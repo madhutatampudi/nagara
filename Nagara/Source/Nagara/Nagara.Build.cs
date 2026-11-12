@@ -18,13 +18,17 @@ public class Nagara : ModuleRules
 			"StateTreeModule",
 			"GameplayStateTreeModule",
 			"UMG",
-			"Slate"
+			"Slate",
+			"PhysicsCore"
 		});
 
-		PrivateDependencyModuleNames.AddRange(new string[] { });
+		// Frame timing for the physics benchmark (GGameThreadTime / GPU cycles)
+		PrivateDependencyModuleNames.AddRange(new string[] { "RenderCore", "RHI" });
+
 
 		PublicIncludePaths.AddRange(new string[] {
 			"Nagara",
+			"Nagara/Physics",
 			"Nagara/Variant_Platforming",
 			"Nagara/Variant_Platforming/Animation",
 			"Nagara/Variant_Combat",

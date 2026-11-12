@@ -1,5 +1,46 @@
 # NAGARA — Change Log
 
+## 2026-11-12 — Phase 2: physics test arena
+**Approved by user:** Phase 2 proposal plus the Geometry Collection and Fracture plugins.
+
+### Added
+- `Source/Nagara/Physics/`:
+  - `UNagaraPhysicsSubsystem`: the budget manager. Distance activation (30 m, +20% hysteresis), active-body cap 64 (soft) / 80 (hard, freezes moving bodies), ragdoll cap 4 with settle-to-sleep after 4 s, debris cap 60 with a 6 s lifetime, on-screen stats (`nagara.Physics.Debug 1`), and CSV stats. All limits are console variables, so mobile device profiles can lower them later.
+  - `UNagaraPhysicsObjectComponent`: registers a body with the budget.
+  - Actors: pushable block, pressure plate, gate, hinged physics door, physics prop, boulder, boulder spawner, breakable actor (mesh-swap grid destruction), ragdoll dummy, wind zone.
+  - `INagaraActivatable` (switch → gate) and `INagaraImpactReceiver` (boulder → wall or dummy) interfaces.
+  - Console commands: `nagara.Physics.Stress N`, `.BreakAll`, `.RagdollAll`, `.ResetArena`.
+  - `ANagaraPhysicsBenchmark`: a scripted 6-stage benchmark (`-NagaraBenchmark`) that writes a summary CSV and the full CSV profile.
+- `Content/Physics/` (9 Blueprints, 4 colour materials) and `Content/Maps/Test/Lvl_PhysicsArena`, built by `Tools/Python/phase2_physics_arena.py`.
+- `Tests/NagaraPhysicsTests.cpp`: 9 tests (budget cap, priority, hysteresis, hard cap, debris, ragdoll cap, plate, break grid, arena contents).
+- `Config/DefaultEngine.ini`: `NagaraDebris` collision profile (ignores Pawn, Camera and Visibility).
+- Plugins: `GeometryCollectionPlugin` (runtime) and `Fracture` (editor only). Not used by code yet; they're there for the Chaos-vs-mesh-swap wall comparison.
+
+### Verified (dev PC: Ryzen 7 6800H, RTX 3050 Ti Laptop, 1080p, Scalability High, Lumen)
+- Build: Succeeded, 0 warnings. Automation: **16/16 passed**. CompileAllBlueprints: 0 errors, 58 project Blueprints.
+- Benchmark (`Saved/Profiling/NagaraPhysicsBenchmark_20261112_085922.csv`):
+
+| Stage | Avg FPS | Max frame ms | Game thread ms | GPU ms | Peak simulating | Debris |
+|---|---|---|---|---|---|---|
+| Idle | 64.6 | 18.4 | 4.5 | 14.7 | 20 | 0 |
+| 30 boulders | 64.0 | 17.8 | 5.4 | 14.9 | 51 | 0 |
+| Break + ragdoll | 63.5 | 18.2 | 5.7 | 15.0 | 51 | 24 |
+| 60 boulders | 63.0 | 17.9 | 6.1 | 15.2 | 83 | 0 |
+
+- CSV profile, idle (about 18 bodies) vs stress (about 77 bodies): Chaos worker time 0.80 → 1.16 ms, game-thread physics 0.11 → 0.13 ms. **The frame is GPU-bound (Lumen at 1080p); physics is not the bottleneck on PC.**
+
+### Known issues
+- The hard cap is checked every 0.2 s, so bursts can overshoot it by a few bodies (peak 83 vs 80).
+- Bodies frozen by the hard cap mid-motion hang in place until budget frees up. This is acceptable for far, low-priority props; game content should avoid relying on it.
+- The Chaos Geometry Collection comparison wall isn't built yet. It needs a fracture step done by hand in the editor.
+- Benchmark runs in `-game` mode with editor binaries (uncooked). Cooked builds will differ slightly.
+
+## 2026-11-12 — Direction change: PC first, mobile port later
+- Decided by the user. Recorded in `Docs/Decisions.md`; `Docs/ArtDirection.md` production rules updated.
+- `DefaultEngine.ini`: hardware targeting **Mobile/Scalable → Desktop/Maximum**. Lumen and Nanite are used on PC, with the port-aware rules in `Decisions.md`.
+- `Nagara.uproject`: Windows is now listed first in target platforms.
+- Phase 1 gate: the user confirmed movement feels good on PC.
+
 ## 2026-11-12 — Art direction recorded (proposed)
 - Added `Docs/Concept/` with the user's concept art (asset showcase and protagonist sheet).
 - Added `Docs/ArtDirection.md`: black, gold and emerald dark mythic fantasy, mobile production rules, and scope notes parking non-prototype content. Status: proposed and accepted as the working direction; final fidelity is set after profiling.
