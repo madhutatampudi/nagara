@@ -1,0 +1,30 @@
+# Unreal Engine generated folders
+Nagara/Binaries/
+Nagara/DerivedDataCache/
+Nagara/Intermediate/
+Nagara/Saved/
+Nagara/Build/
+Nagara/Plugins/*/Binaries/
+Nagara/Plugins/*/Intermediate/
+
+# IDE / project files (regenerate with "Generate Visual Studio project files")
+Nagara/.vs/
+Nagara/.vsconfig
+*.sln
+*.slnx
+*.suo
+*.sdf
+*.opensdf
+*.VC.db
+*.VC.opendb
+.idea/
+.vscode/
+*.code-workspace
+
+# Build outputs / logs
+Nagara/Saved_build_log.txt
+*.log
+
+# OS
+Thumbs.db
+.DS_Store

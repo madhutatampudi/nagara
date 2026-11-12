@@ -1,0 +1,39 @@
+﻿{
+    "FileVersion":  3,
+    "EngineAssociation":  "{1D6F1239-4284-CEE3-3E93-538E0B9CAB6B}",
+    "Category":  "",
+    "Description":  "NAGARA: The Forgotten Yuga (working title) - mobile action roguelite prototype",
+    "Modules":  [
+                    {
+                        "Name":  "Nagara",
+                        "Type":  "Runtime",
+                        "LoadingPhase":  "Default",
+                        "AdditionalDependencies":  [
+                                                       "Engine",
+                                                       "AIModule",
+                                                       "UMG"
+                                                   ]
+                    }
+                ],
+    "Plugins":  [
+                    {
+                        "Name":  "ModelingToolsEditorMode",
+                        "Enabled":  true,
+                        "TargetAllowList":  [
+                                                "Editor"
+                                            ]
+                    },
+                    {
+                        "Name":  "StateTree",
+                        "Enabled":  true
+                    },
+                    {
+                        "Name":  "GameplayStateTree",
+                        "Enabled":  true
+                    }
+                ],
+    "TargetPlatforms":  [
+                            "Android",
+                            "Windows"
+                        ]
+}

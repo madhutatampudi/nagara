@@ -1,0 +1,51 @@
+// Copyright Epic Games, Inc. All Rights Reserved.
+
+using UnrealBuildTool;
+
+public class Nagara : ModuleRules
+{
+	public Nagara(ReadOnlyTargetRules Target) : base(Target)
+	{
+		PCHUsage = PCHUsageMode.UseExplicitOrSharedPCHs;
+
+		PublicDependencyModuleNames.AddRange(new string[] {
+			"Core",
+			"CoreUObject",
+			"Engine",
+			"InputCore",
+			"EnhancedInput",
+			"AIModule",
+			"StateTreeModule",
+			"GameplayStateTreeModule",
+			"UMG",
+			"Slate"
+		});
+
+		PrivateDependencyModuleNames.AddRange(new string[] { });
+
+		PublicIncludePaths.AddRange(new string[] {
+			"Nagara",
+			"Nagara/Variant_Platforming",
+			"Nagara/Variant_Platforming/Animation",
+			"Nagara/Variant_Combat",
+			"Nagara/Variant_Combat/AI",
+			"Nagara/Variant_Combat/Animation",
+			"Nagara/Variant_Combat/Gameplay",
+			"Nagara/Variant_Combat/Interfaces",
+			"Nagara/Variant_Combat/UI",
+			"Nagara/Variant_SideScrolling",
+			"Nagara/Variant_SideScrolling/AI",
+			"Nagara/Variant_SideScrolling/Gameplay",
+			"Nagara/Variant_SideScrolling/Interfaces",
+			"Nagara/Variant_SideScrolling/UI"
+		});
+
+		// Uncomment if you are using Slate UI
+		// PrivateDependencyModuleNames.AddRange(new string[] { "Slate", "SlateCore" });
+
+		// Uncomment if you are using online features
+		// PrivateDependencyModuleNames.Add("OnlineSubsystem");
+
+		// To include OnlineSubsystemSteam, add it to the plugins section in your uproject file with the Enabled attribute set to true
+	}
+}
