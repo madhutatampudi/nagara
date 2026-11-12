@@ -245,15 +245,26 @@ historical lore or approved world terminology.
     the conflict before changing either.
 -   Keep a changelog of approved decisions and revisions.
 
-## 2A.4 Phase A --- Kingdom development (open)
+## 2A.4 Phase A --- Kingdom development (decided 2026-11-13)
 
-Three questions remain open. The assistant's recommendations are not
-automatically canon.
+The owner's eight approved Phase A decisions, the proposals that are
+still awaiting approval, and the remaining open questions are recorded
+in `PHASE_A_KINGDOM_DECISIONS.md` (same folder).
 
-1.  Kingdom geography: river, forest or mountain-pass.
-2.  Political authority: royal line, ruler and council, or generational
-    covenant.
-3.  Last generation: prosperous, declining, or divided and changing.
+**APPROVED CANON:**
+
+1.  Geography: forest kingdom.
+2.  Political authority: generational covenant, no hereditary ruler.
+3.  Last generation: divided and changing.
+4.  Architecture: ground-level and canopy settlements combined.
+5.  Settlement scale: one Great City and many villages.
+6.  The Great City is built around an ancient giant tree.
+7.  The Great Tree's cultural meaning: Tree of Life.
+8.  Protection: shared responsibility with dedicated specialists.
+
+The Great Tree is a geographical and cultural landmark. It is not
+automatically the source of Astra, the Yuga cycle or the destruction.
+The covenant is political and social, not automatically cosmic.
 
 ------------------------------------------------------------------------
 

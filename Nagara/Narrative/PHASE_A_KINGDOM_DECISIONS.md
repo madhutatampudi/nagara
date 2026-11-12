@@ -1,0 +1,210 @@
+# NAGARA — Phase A: The Kingdom When It Was Alive
+
+**Consolidated record of decisions.** Source: the owner's ChatGPT worldbuilding conversation of 2026-11-13, reconciled against the Master Story Bible and the existing game.
+
+**How to read this file**
+- **APPROVED CANON:** the owner explicitly chose it. Locked.
+- **PROPOSED:** suggested during the conversation. The owner asked for all new details to stay proposed until approved. Not canon.
+- **OPEN:** not decided.
+- **PLACEHOLDER:** a working name only. Never official lore.
+
+---
+
+## 1. Approved canon (8 decisions)
+
+| # | Topic | Owner's choice | What it means |
+|---|---|---|---|
+| 1 | Geography | **B — Forest kingdom** | An ancient forest civilisation: hidden settlements, groves, conflict over nature and resources. |
+| 2 | Authority | **C — Generational covenant** | No hereditary ruler. Communities renew an agreement every generation. |
+| 3 | Last generation | **C — Divided and changing** | Old traditions challenged by new ideas; progress, disagreement, hope and tension. The catastrophe interrupts a generation still arguing about its future. |
+| 4 | Architecture | **C — Ground and canopy combined** | Major settlement on the forest floor, smaller communities among giant trees, elevated bridges and hidden settlements; regions build differently. |
+| 5 | Settlement scale | **A — One Great City and many villages** | A single major urban centre; remote settlements depend on it. |
+| 6 | The Great City's identity | **A — Built around an ancient giant tree** | One extraordinary tree stands at the city's heart and the city grew around it over generations. |
+| 7 | What the Great Tree means | **B — Tree of Life** | It represents nature, life and the bond between civilisation and forest. People celebrate its seasonal changes and see themselves as its protectors. |
+| 8 | Who protects the Great Tree | **C — Shared responsibility with dedicated specialists** | Everyone has responsibilities; a specialist group keeps ecological knowledge, coordinates protection and handles serious threats. |
+
+### Constraints that came with these choices
+These were stated as conditions of the options the owner picked. Treat them as binding unless the owner says otherwise.
+- **The Great Tree is a geographical and cultural landmark.** It is not automatically the source of Astra, a divine being, the cause of the Yuga cycle or the cause of the destruction. Its age, origin and any supernatural nature are OPEN.
+- **The covenant is political and social.** It is not automatically a magical or divine contract, and it is not yet connected to the Yuga cycle.
+- **The Great City is the centre of the kingdom but does not own it.** Authority comes from the covenant. There is no palace, throne room or royal bloodline.
+- **The tree and the covenant are two different things.** The tree is shared cultural memory; the covenant governs the people.
+
+---
+
+## 2. Proposed details (not canon until approved)
+
+### 2.1 Forest regions (working descriptions, not place names)
+| Region | Character |
+|---|---|
+| Deepwood | Ancient, enormous trees, hidden paths and settlements |
+| Greenheart | Fertile clearings, farms, villages and everyday life |
+| Rootlands | Dense roots, underground passages and old stone structures |
+| High Canopy | Elevated settlements, bridges and watch platforms |
+| Mistbound | Wetlands, fog-covered valleys and isolated communities |
+| Outer Marches | Forest borders, trade routes and contact with outsiders |
+
+The forest is lived-in, not untouched wilderness: people have shaped and cultivated it for generations.
+
+### 2.2 Settlement hierarchy (four levels)
+1. **The Great City:** the only major urban centre.
+2. **Regional settlements:** intermediate centres, each specialised (trade, craft, agricultural storage, forest stations, knowledge). They are not rival cities.
+3. **Villages and canopy communities:** the backbone of the kingdom, with considerable local independence. Canopy communities are not automatically wealthier than ground villages.
+4. **Isolated settlements:** remote homes, outposts, healers' dwellings and half-abandoned places that may hold forgotten knowledge.
+
+**Interdependence:** the city supplies specialist medicine, tools, markets, archives and the place for covenant decisions. It depends on the villages for food, managed timber, medicinal plants, labour, local knowledge and tradition. It cannot survive alone.
+
+### 2.3 Village types
+| Type | Livelihood | Setting |
+|---|---|---|
+| Farming | Agriculture, food storage, livestock | Open clearings |
+| Craft | Metal, wood, pottery, weaving | Near roads and materials |
+| Gathering | Herbs, medicines, forest products | Dense woodland |
+| Border | Guiding, trade, protection | Forest edges and hard routes |
+
+A typical village has a shared central courtyard, homes on small paths, a community water source, food storage, a common workshop, a small gathering space, and fields and managed forest outside.
+
+### 2.4 The Great City
+- **Layout:** organic and radial. It spreads outward from the Great Tree without perfect rings, because it grew over centuries.
+- **Five functional zones:** Root Enclosure, Inner City, Living Quarters, Outer City, Forest Edge.
+- **Eight districts (names not final):** Root Enclosure, Assembly Quarter, Great Market, Artisan Quarter, Archive Quarter, Residential Quarter, Canopy Quarter, Outer Quarter.
+- **The Great Tree's look:** a trunk wider than several buildings, roots breaking through old stone roads, branches shading parts of the city, gardens among the roots, water channels adapted to the root system. Ancient but imperfect and scarred.
+- **Four historical periods:**
+  1. *The First Settlement:* a small community beside a tree that was already old.
+  2. *The Growing Community:* permanent settlement, first substantial stone buildings.
+  3. *The Great Expansion:* the kingdom's urban centre, with canopy districts, archives and water management.
+  4. *The Divided Generation:* prosperous but changing; new construction beside old, and argument over development around the tree.
+- **Great Assembly Hall (PLACEHOLDER name):** a large circular public building with many entrances, seating for representatives, an open centre for proceedings, record rooms and an outer courtyard where citizens gather.
+
+### 2.5 Canopy construction
+- Platforms rest on independent timber and stone frameworks.
+- Stable bridges connect them, rather than fragile ropes everywhere.
+- Lighter materials are used at height.
+- Living trees are not hollowed out indiscriminately.
+- Access is by stairs, ramps, ladders and lifts.
+
+### 2.6 Material palette
+Weathered stone, dark aged timber, terracotta, copper and bronze fittings, woven fibre, clay and plaster.
+
+**Principles**
+- Buildings respond to their surroundings.
+- Wealth shows as craftsmanship and space, not gold.
+- Public buildings are more elaborate than homes.
+- Everything shows generations of repair.
+- Regions vary within a shared style.
+
+### 2.7 Daily and seasonal life
+- **Day:** morning (cooking, farmers leaving, stalls opening, furnaces lit, children to lessons), afternoon (traders, repairs, council meetings, healers gathering plants), evening (shared meals, courtyards, travellers' stories, watchkeepers).
+- **Seasons:** dry (repairs, building, long-distance trade), rain (flooded routes, water collection), growing (planting, shared labour), harvest (markets, storage, festivals).
+
+### 2.8 The covenant in practice
+- **Covenant Assembly / Great Assembly (PLACEHOLDER names):** regional representatives, knowledge keepers, guild representatives and community delegates. Local councils handle everyday matters.
+- **The Assembly handles:** kingdom-wide agreements, disputes between regions, shortages, major trade routes, shared infrastructure and changes to the covenant itself.
+- **Generational renewal:** representatives gather to review the previous generation's promises. They ask what was kept, what was neglected and what the next generation must inherit. It can be uncomfortable rather than celebratory.
+- **Three cultural principles (not yet laws):**
+  1. Take without destroying.
+  2. Preserve what others depend upon.
+  3. Leave something living for the next generation.
+- **Built-in weakness:** everyone has a voice, but nobody necessarily agrees.
+
+### 2.9 The divided generation
+- **Three currents of thought (not factions):** preservationists, reformers and a practical middle who back whoever solves real problems. Nobody is wholly right or wrong.
+- **Three live debates:** preservation (is development damaging the forest?), expansion (roads, trade, new settlements), and representation (does the Great City understand remote communities?).
+- None of these has to cause the catastrophe.
+
+### 2.10 Tree of Life culture
+- **Meanings:** life, renewal, interdependence (the most important), responsibility, belonging.
+- **Not everyone is devout:** some feel spiritual affection, some see a natural wonder, some just think of home.
+- **Traditions**
+  - *Returning to the Roots:* visiting the root courtyard after a long journey.
+  - *The First Sapling:* a family plants a tree when a child comes of age.
+  - *The Fallen Wood:* only naturally fallen timber is used, for toys, instruments and memorial objects.
+  - *The Shared Canopy:* meals and settling quarrels under large trees.
+- **Ceremonies**
+  - *Day of Renewal:* a joyful new-growing-season festival.
+  - *First Rain Gathering.*
+  - *Day of Many Hands:* a yearly day of shared repair work.
+  - *The Quiet Evening:* stories about people who mattered, funny ones included.
+
+### 2.11 Protecting the tree and forest
+- **Philosophy:** everyone is responsible; knowledge must be preserved; protection must not become ownership.
+- **Three layers:** community responsibility, forest specialists, covenant oversight. None controls everything.
+- **Ordinary people's duties** follow their trade (farmers and soil, builders and roots, woodworkers and timber rules, guides reporting changes). People break the rules for understandable reasons, and the system has to deal with need, not only punish.
+- **Specialist organisation, "The Verdant Wardens" (PLACEHOLDER name):** not all soldiers. Five proposed divisions:
+  1. *Rootkeepers:* tree and soil.
+  2. *Greenhands:* plants and ecology.
+  3. *Pathfinders:* routes, wildlife, remote settlements.
+  4. *Living Architects:* building near roots and in the canopy.
+  5. *Recordkeepers:* historical and environmental archives.
+- **Limits on them:** they observe, advise and warn. They cannot declare a village guilty or seize land without a recognised process.
+- **How they arose:** informal elders' knowledge, then shared information between settlements, then formal specialists, then a divided generation inside the organisation too.
+- **Three management zones around the tree:** Inner Root Zone (strict limits), Living Canopy Zone (controlled access), Outer Green Zone (gardens and gathering). These are rules, not magical barriers or a fortress.
+- **Six conflict seeds:** the starving village, the ambitious builder, the missing records, the changing forest, the specialist who broke the rules, the generation that wants change.
+- **Guard-rail:** this is not an ancient secret society that knows everything.
+
+### 2.12 Tree's fate after the fall
+Three possibilities are kept open on purpose: it survives, it is wounded, or it has changed. None is selected, because the answer depends on what caused the destruction.
+
+---
+
+## 3. Reconciliation with the existing game
+
+| Existing element | Status |
+|---|---|
+| Forgotten Forest map (`Lvl_ForgottenForest`) | Fits as one forest region. Where it sits in the kingdom is OPEN. |
+| "Forgotten Shrine", "Shrine Warden", "Ember Relic" | PLACEHOLDER names. Not lore. The specialist organisation is **not** assumed to be the Shrine Warden. |
+| Hybrid procedural generation | Procedural routes connect handcrafted places. Important historical places are never randomly invented. |
+| Great City and Great Tree | Would be a handcrafted landmark, not generated. Not built; no implementation is approved. |
+| Forest enemies | Origins OPEN. Not assumed to be former specialists. |
+| Sage, Priestess, Guardian, Merchant, Villagers | Possible links only; each needs its own history first (Phase B). |
+| Physics | No real-time ecosystem, root or leaf simulation. Performance-first direction stands. |
+
+**No conflict found** between the eight approved decisions and the Story Bible's locked canon or the built prototype.
+
+---
+
+## 4. Open
+
+### 4.1 One question left unanswered in the conversation
+**What kind of specialists are they?** A — knowledge-first, B — protector-first, C — balanced.
+
+### 4.2 Flagged open during the conversation
+- Kingdom name, forest name, Great City name, the organisation's final name.
+- Covenant rules: renewal interval, voting method, whether every community is represented equally.
+- City population and scale.
+- The specialists' leadership, recruitment, uniforms and look.
+- The tree's real age, origin and nature, and its fate after the fall.
+- Any relationship between Astra and the forest, the tree or the specialists.
+- Whether the covenant or the specialists played a part in the catastrophe.
+
+### 4.3 Phase A topics the conversation did not reach
+From the Story Bible's Phase A list (sections 4.2 and 18):
+- Climate, beyond the four seasons.
+- Food, farming and trade goods in detail; clothing.
+- Family structures and social expectations.
+- Law, justice and punishment.
+- Education and craft training.
+- Music, art and storytelling; beliefs and local customs beyond the tree.
+- Military organisation and defence.
+- Neighbouring regions and outsiders.
+- Class differences and who is left out.
+- What "restore the kingdom" (the protagonist's approved motivation) means in a kingdom with no throne.
+- How long ago the kingdom fell (this may belong to Phase C).
+
+### 4.4 Approval still needed
+Everything in section 2 is PROPOSED. The owner chose directions but did not approve the details that followed each choice.
+
+---
+
+## 5. Decision log
+
+| Date | Decision | Status |
+|---|---|---|
+| 2026-11-13 | Geography: forest kingdom | APPROVED |
+| 2026-11-13 | Authority: generational covenant, no hereditary ruler | APPROVED |
+| 2026-11-13 | Last generation: divided and changing | APPROVED |
+| 2026-11-13 | Architecture: ground and canopy combined | APPROVED |
+| 2026-11-13 | Settlement scale: one Great City and many villages | APPROVED |
+| 2026-11-13 | Great City built around an ancient giant tree | APPROVED |
+| 2026-11-13 | Great Tree's cultural meaning: Tree of Life | APPROVED |
+| 2026-11-13 | Protection: shared responsibility with specialists | APPROVED |
