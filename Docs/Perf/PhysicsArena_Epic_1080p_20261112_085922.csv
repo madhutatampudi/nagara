@@ -1,0 +1,7 @@
+Stage,Frames,AvgFrameMs,AvgFPS,MaxFrameMs,AvgGameThreadMs,AvgRenderThreadMs,AvgGpuMs,PeakSimulating,PeakAwake,PeakRagdolls,PeakDebris
+Warmup,306,16.38,61.1,91.48,6.33,29.07,15.77,18,16,0,0
+Idle,324,15.49,64.6,18.39,4.52,15.47,14.74,20,5,1,0
+Boulders30,513,15.63,64.0,17.77,5.41,15.61,14.92,51,39,2,0
+Break+Ragdoll,381,15.76,63.5,18.20,5.67,15.75,15.04,51,35,1,24
+Boulders60,631,15.86,63.0,17.88,6.11,15.85,15.15,83,70,2,0
+Settle,312,16.08,62.2,18.02,5.40,16.07,15.37,78,64,0,0

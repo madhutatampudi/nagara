@@ -20,8 +20,9 @@ ANagaraPhysicsDoor::ANagaraPhysicsDoor()
 	Leaf->BodyInstance.bSimulatePhysics = true;
 	Leaf->BodyInstance.AngularDamping = 3.f; // stops the door flapping forever
 
-	// Swing1 = rotation about the hinge's vertical (Z) axis. Everything else locked.
-	Hinge->SetAngularSwing1Limit(EAngularConstraintMotion::ACM_Limited, MaxSwingAngle);
+	// Same as the editor's "Hinge" constraint preset: Swing1 (vertical axis) free, the rest locked.
+	// The surrounding frame stops the swing. (Swing1 *limited* with Swing2 locked barely moved in testing.)
+	Hinge->SetAngularSwing1Limit(EAngularConstraintMotion::ACM_Free, 0.f);
 	Hinge->SetAngularSwing2Limit(EAngularConstraintMotion::ACM_Locked, 0.f);
 	Hinge->SetAngularTwistLimit(EAngularConstraintMotion::ACM_Locked, 0.f);
 	Hinge->SetLinearXLimit(ELinearConstraintMotion::LCM_Locked, 0.f);
@@ -45,13 +46,13 @@ void ANagaraPhysicsDoor::OnConstruction(const FTransform& Transform)
 		const FVector Scale = Leaf->GetRelativeScale3D();
 		const FVector Min = Local.Min * Scale;
 		const FVector Center = Local.GetCenter() * Scale;
-		Leaf->SetRelativeLocation(FVector(-Center.X, -Min.Y, -Min.Z));
+		// small gaps so the leaf neither grinds on the floor nor catches the frame at the hinge
+		Leaf->SetRelativeLocation(FVector(-Center.X, -Min.Y + HingeClearance, -Min.Z + FloorClearance));
 	}
 }
 
 void ANagaraPhysicsDoor::BeginPlay()
 {
-	Hinge->SetAngularSwing1Limit(EAngularConstraintMotion::ACM_Limited, MaxSwingAngle);
 	Leaf->SetMassOverrideInKg(NAME_None, MassKg, true);
 
 	// constrain the leaf to the world at the hinge

@@ -43,9 +43,9 @@ protected:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Components")
 	TObjectPtr<UStaticMeshComponent> Intact;
 
-	/** Impact strength needed to break (kg*cm/s). A 150 kg boulder at ~4 m/s is about 60000. */
+	/** Impact strength needed to break (kg*cm/s). Measured: a 150 kg boulder off the arena ramp arrives at ~38000. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Breakable", meta=(ClampMin=0))
-	float BreakImpulseThreshold = 50000.f;
+	float BreakImpulseThreshold = 30000.f;
 
 	/** Upper limit on pieces spawned */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Breakable", meta=(ClampMin=1, ClampMax=128))

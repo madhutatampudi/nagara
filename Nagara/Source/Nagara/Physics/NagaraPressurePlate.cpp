@@ -20,7 +20,8 @@ ANagaraPressurePlate::ANagaraPressurePlate()
 	Plate = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Plate"));
 	Plate->SetupAttachment(Root);
 	Plate->SetMobility(EComponentMobility::Movable);
-	Plate->SetCollisionProfileName(UCollisionProfile::BlockAll_ProfileName);
+	// visual only: a colliding disc forms a rim that a sliding block can't get over
+	Plate->SetCollisionProfileName(UCollisionProfile::NoCollision_ProfileName);
 
 	Trigger = CreateDefaultSubobject<UBoxComponent>(TEXT("Trigger"));
 	Trigger->SetupAttachment(Root);

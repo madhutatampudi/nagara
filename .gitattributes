@@ -1,4 +1,4 @@
-# Text normalization
+﻿# Text normalization
 * text=auto
 *.cpp text eol=crlf
 *.h text eol=crlf
@@ -7,9 +7,9 @@
 *.uproject text eol=crlf
 *.md text
 
-# Unreal binary assets -> Git LFS (lockable so two people never edit the same asset)
-*.uasset filter=lfs diff=lfs merge=lfs -text lockable
-*.umap   filter=lfs diff=lfs merge=lfs -text lockable
+# Unreal binary assets -> Git LFS (no "lockable": it makes files read-only without an LFS server)
+*.uasset filter=lfs diff=lfs merge=lfs -text
+*.umap   filter=lfs diff=lfs merge=lfs -text
 
 # Source art / media -> Git LFS
 *.fbx  filter=lfs diff=lfs merge=lfs -text

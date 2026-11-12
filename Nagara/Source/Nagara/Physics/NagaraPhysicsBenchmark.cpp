@@ -4,6 +4,16 @@
 #include "NagaraPhysicsBenchmark.h"
 #include "NagaraPhysicsCommands.h"
 #include "NagaraPhysicsSubsystem.h"
+#include "NagaraBreakableActor.h"
+#include "NagaraGate.h"
+#include "NagaraPhysicsDoor.h"
+#include "NagaraPhysicsProp.h"
+#include "NagaraPressurePlate.h"
+#include "NagaraPushableBlock.h"
+#include "NagaraRagdollDummy.h"
+#include "NagaraWindZone.h"
+#include "Components/StaticMeshComponent.h"
+#include "EngineUtils.h"
 #include "Engine/Engine.h"
 #include "Engine/World.h"
 #include "HAL/PlatformTime.h"
@@ -34,12 +44,30 @@ void ANagaraPhysicsBenchmark::BeginPlay()
 		return;
 	}
 
+	// remember where the wind-zone crates start
+	for (TActorIterator<ANagaraWindZone> Wind(GetWorld()); Wind; ++Wind)
+	{
+		for (TActorIterator<ANagaraPhysicsProp> Prop(GetWorld()); Prop; ++Prop)
+		{
+			if (!Prop->IsA<ANagaraBoulder>() && FVector::Dist2D(Prop->GetActorLocation(), Wind->GetActorLocation()) < 900.f)
+			{
+				WindCrates.Add({ *Prop, Prop->GetActorLocation() });
+			}
+		}
+	}
+
 	// Fixed sequence. The first stage absorbs shader compilation and streaming hitches.
 	Stages = {
 		{ TEXT("Warmup"),        5.f, nullptr },
-		{ TEXT("Idle"),          5.f, nullptr },
-		{ TEXT("Boulders30"),    8.f, [](UWorld* W) { NagaraPhysicsCommands::Stress(W, 30); } },
-		{ TEXT("Break+Ragdoll"), 6.f, [](UWorld* W) { NagaraPhysicsCommands::BreakAll(W); NagaraPhysicsCommands::RagdollAll(W); } },
+		{ TEXT("Idle"),          5.f, [this](UWorld*) { StartStationChecks(); } },
+		{ TEXT("Boulders30"),    8.f, [this](UWorld* W) { CheckPuzzleAndDoor(); NagaraPhysicsCommands::Stress(W, 30); } },
+		{ TEXT("Break+Ragdoll"), 6.f, [this](UWorld* W)
+			{
+				CheckImpactsBeforeScripted();
+				bScriptedImpactsStarted = true;
+				NagaraPhysicsCommands::BreakAll(W);
+				NagaraPhysicsCommands::RagdollAll(W);
+			} },
 		{ TEXT("Boulders60"),   10.f, [](UWorld* W) { NagaraPhysicsCommands::Stress(W, 60); } }, // spawns over 6 s
 		{ TEXT("Settle"),        5.f, nullptr },
 	};
@@ -97,6 +125,15 @@ void ANagaraPhysicsBenchmark::Tick(float DeltaSeconds)
 	S.RenderMsSum += FPlatformTime::ToMilliseconds(GRenderThreadTime);
 	S.GpuMsSum += FPlatformTime::ToMilliseconds(RHIGetGPUFrameCycles(0));
 
+	// watch for boulders knocking dummies down on their own (before the scripted RagdollAll)
+	if (!bScriptedImpactsStarted && !bDummyHitByBoulder)
+	{
+		for (TActorIterator<ANagaraRagdollDummy> It(GetWorld()); It; ++It)
+		{
+			if (It->IsRagdolling()) { bDummyHitByBoulder = true; break; }
+		}
+	}
+
 	if (const UNagaraPhysicsSubsystem* Physics = GetWorld()->GetSubsystem<UNagaraPhysicsSubsystem>())
 	{
 		const FNagaraPhysicsStats P = Physics->GetStats();
@@ -139,6 +176,13 @@ void ANagaraPhysicsBenchmark::Finish()
 		UE_LOG(LogNagaraBenchmark, Display, TEXT("NAGARA_BENCH %s"), *Line);
 	}
 
+	CheckWind();
+	Csv += TEXT("\nCheck,Result,Detail\n");
+	for (const FCheck& C : Checks)
+	{
+		Csv += FString::Printf(TEXT("%s,%s,%s\n"), *C.Name, C.bPass ? TEXT("PASS") : TEXT("FAIL"), *C.Detail);
+	}
+
 	const FString Path = FPaths::ProjectSavedDir() / TEXT("Profiling") /
 		FString::Printf(TEXT("NagaraPhysicsBenchmark_%s.csv"), *FDateTime::Now().ToString(TEXT("%Y%m%d_%H%M%S")));
 	FFileHelper::SaveStringToFile(Csv, *Path);
@@ -163,4 +207,89 @@ void ANagaraPhysicsBenchmark::Finish()
 			FPlatformMisc::RequestExit(false, TEXT("NagaraPhysicsBenchmark"));
 		}), 3.f, false);
 	}
+}
+
+// ---------------------------------------------------------------- station checks
+
+void ANagaraPhysicsBenchmark::AddCheck(const FString& Name, bool bPass, const FString& Detail)
+{
+	Checks.Add({ Name, bPass, Detail });
+	UE_LOG(LogNagaraBenchmark, Display, TEXT("NAGARA_CHECK %s %s (%s)"), bPass ? TEXT("PASS") : TEXT("FAIL"), *Name, *Detail);
+}
+
+void ANagaraPhysicsBenchmark::StartStationChecks()
+{
+	UWorld* World = GetWorld();
+
+	// Puzzle: place the block on the plate (player pushing it is a manual play-test item)
+	TActorIterator<ANagaraPushableBlock> Block(World);
+	TActorIterator<ANagaraPressurePlate> Plate(World);
+	if (Block && Plate)
+	{
+		Block->SetActorLocation(Plate->GetActorLocation() + FVector(0.f, 0.f, 80.f), false, nullptr, ETeleportType::ResetPhysics);
+	}
+
+	// Door: spin the leaf about the vertical axis (velocity change, mass independent).
+	// Note: a straight linear shove through the leaf centre was cancelled by the hinge solver in testing.
+	TActorIterator<ANagaraPhysicsDoor> Door(World);
+	if (Door && Door->GetLeaf())
+	{
+		UStaticMeshComponent* Leaf = Door->GetLeaf();
+		DoorStartYaw = Leaf->GetComponentRotation().Yaw;
+		DoorStartLocation = Leaf->GetComponentLocation();
+		Leaf->AddAngularImpulseInDegrees(FVector(0.f, 0.f, 180.f), NAME_None, true);
+	}
+}
+
+void ANagaraPhysicsBenchmark::CheckPuzzleAndDoor()
+{
+	UWorld* World = GetWorld();
+
+	TActorIterator<ANagaraPressurePlate> Plate(World);
+	TActorIterator<ANagaraGate> Gate(World);
+	if (Plate && Gate)
+	{
+		AddCheck(TEXT("Plate pressed by block"), Plate->IsActive(), FString::Printf(TEXT("mass on plate %.0f kg"), Plate->GetMassOnPlate()));
+		AddCheck(TEXT("Gate opened by plate"), Gate->IsOpen(), Gate->IsOpen() ? TEXT("open") : TEXT("closed"));
+	}
+	else
+	{
+		AddCheck(TEXT("Plate/gate present"), false, TEXT("missing actor"));
+	}
+
+	TActorIterator<ANagaraPhysicsDoor> Door(World);
+	if (Door && Door->GetLeaf())
+	{
+		const UStaticMeshComponent* Leaf = Door->GetLeaf();
+		const float Swing = FMath::Abs(FRotator::NormalizeAxis(Leaf->GetComponentRotation().Yaw - DoorStartYaw));
+		const float Drift = FVector::Dist(Leaf->GetComponentLocation(), DoorStartLocation);
+		const bool bLevel = FMath::Abs(Leaf->GetComponentRotation().Pitch) < 5.f && FMath::Abs(Leaf->GetComponentRotation().Roll) < 5.f;
+		AddCheck(TEXT("Door swings on hinge"), Swing > 15.f && Drift < 120.f && bLevel,
+			FString::Printf(TEXT("swing %.0f deg, centre moved %.0f cm, upright %s"), Swing, Drift, bLevel ? TEXT("yes") : TEXT("no")));
+	}
+	else
+	{
+		AddCheck(TEXT("Door present"), false, TEXT("missing actor"));
+	}
+}
+
+void ANagaraPhysicsBenchmark::CheckImpactsBeforeScripted()
+{
+	TActorIterator<ANagaraBreakableActor> Wall(GetWorld());
+	AddCheck(TEXT("Boulder breaks wall on its own"), Wall && Wall->IsBroken(), Wall && Wall->IsBroken() ? TEXT("broken by impact") : TEXT("still intact before BreakAll"));
+	AddCheck(TEXT("Boulder knocks dummy down on its own"), bDummyHitByBoulder, bDummyHitByBoulder ? TEXT("ragdolled by impact") : TEXT("no dummy hit before RagdollAll"));
+}
+
+void ANagaraPhysicsBenchmark::CheckWind()
+{
+	float MaxMove = 0.f;
+	for (const TPair<TWeakObjectPtr<AActor>, FVector>& Crate : WindCrates)
+	{
+		if (const AActor* A = Crate.Key.Get())
+		{
+			MaxMove = FMath::Max(MaxMove, static_cast<float>(FVector::Dist2D(A->GetActorLocation(), Crate.Value)));
+		}
+	}
+	AddCheck(TEXT("Wind moves crates"), WindCrates.Num() > 0 && MaxMove > 100.f,
+		FString::Printf(TEXT("%d crates, max moved %.0f cm"), WindCrates.Num(), MaxMove));
 }

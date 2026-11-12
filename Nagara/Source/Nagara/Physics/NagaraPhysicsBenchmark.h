@@ -51,6 +51,26 @@ private:
 	void EnterStage(int32 Index);
 	void Finish();
 
+	// Runtime checks that each arena station actually works (not just exists)
+	struct FCheck
+	{
+		FString Name;
+		bool bPass = false;
+		FString Detail;
+	};
+	void AddCheck(const FString& Name, bool bPass, const FString& Detail);
+	void StartStationChecks();      // pushes block onto plate, shoves door
+	void CheckPuzzleAndDoor();      // gate open? door swung?
+	void CheckImpactsBeforeScripted(); // did boulders alone break the wall / knock dummies?
+	void CheckWind();               // did crates in the wind zone move?
+
+	TArray<FCheck> Checks;
+	bool bDummyHitByBoulder = false;
+	bool bScriptedImpactsStarted = false;
+	float DoorStartYaw = 0.f;
+	FVector DoorStartLocation = FVector::ZeroVector;
+	TArray<TPair<TWeakObjectPtr<AActor>, FVector>> WindCrates;
+
 	TArray<FStage> Stages;
 	TArray<FStageStats> Results;
 	int32 CurrentStage = INDEX_NONE;

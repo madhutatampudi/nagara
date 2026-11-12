@@ -1,13 +1,13 @@
-# NAGARA — Decision Log
+﻿# NAGARA â€” Decision Log
 
 Decisions made by the user that change or extend the original brief (`NAGARA_Claude_Code_Project_Brief.md`). The brief itself is left unedited, and **this log takes precedence where they differ.**
 
 | Date | Decision | Replaces / affects | Notes |
 |---|---|---|---|
-| 2026-11-12 | **PC (Windows) first, mobile port later** | Brief §3 platform "Android and iOS", §13 targets, Phase 8 | The mobile port becomes a later phase after the PC game works. Android and iOS are still final targets. |
+| 2026-11-12 | **PC (Windows) first, mobile port later** | Brief Â§3 platform "Android and iOS", Â§13 targets, Phase 8 | The mobile port becomes a later phase after the PC game works. Android and iOS are still final targets. |
 | 2026-11-12 | **PC rendering: Lumen + Nanite, port-aware** | Hardware targeting changed from Mobile/Scalable to **Desktop/Maximum** | Nanite meshes keep auto-generated fallback meshes for mobile. Lighting is set up separately for mobile at port time. Scalability presets must reach 60 FPS on a mid-range PC. |
-| 2026-11-12 | Primary input: keyboard, mouse and gamepad | Brief §6.4 (touch layout) | The touch-control code stays in place for the port (`bForceTouchControls` to test on PC). |
-| 2026-11-12 | Art direction: black, gold and emerald dark mythic fantasy (proposed) | Brief §17 open decision 5 | See `ArtDirection.md`. |
+| 2026-11-12 | Primary input: keyboard, mouse and gamepad | Brief Â§6.4 (touch layout) | The touch-control code stays in place for the port (`bForceTouchControls` to test on PC). |
+| 2026-11-12 | Art direction: black, gold and emerald dark mythic fantasy (proposed) | Brief Â§17 open decision 5 | See `ArtDirection.md`. |
 
 ## Port-aware rules (so the mobile port stays possible)
 1. Game logic never depends on Lumen, Nanite or Virtual Shadow Maps. They only affect visuals.
@@ -19,5 +19,5 @@ Decisions made by the user that change or extend the original brief (`NAGARA_Cla
 ## Performance targets (PC, provisional)
 | Hardware | Target |
 |---|---|
-| Mid-range laptop (dev machine: Ryzen 7 6800H, RTX 3050 Ti 4 GB, 16 GB RAM) | 60 FPS at 1080p on "High" scalability |
+| Mid-range laptop (dev machine: Ryzen 7 6800H, RTX 3050 Ti 4 GB, 16 GB RAM) | 60 FPS at 1080p on "High" scalability (`scalability 2`). Physics arena measured ~110 FPS High / ~63 FPS Epic (`scalability 3`) |
 | Minimum spec | To be set after profiling |

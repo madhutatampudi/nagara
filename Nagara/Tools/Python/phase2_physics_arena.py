@@ -122,7 +122,8 @@ setup_mesh(cdo.get_editor_property("door"), CUBE, V(0.3, 4.0, 3.0), MAT_STONE, V
 finish(bp_gate)
 
 bp_plate, cdo = blueprint("BP_PressurePlate", unreal.NagaraPressurePlate)
-setup_mesh(cdo.get_editor_property("plate"), CYLINDER, V(1.6, 1.6, 0.1), MAT_EMERALD, V(0, 0, 5))
+# thin, non-colliding disc (collision is off in C++) so the block slides straight over it
+setup_mesh(cdo.get_editor_property("plate"), CYLINDER, V(1.8, 1.8, 0.03), MAT_EMERALD, V(0, 0, 1.5))
 finish(bp_plate)
 
 bp_door, cdo = blueprint("BP_PhysicsDoor", unreal.NagaraPhysicsDoor)
@@ -142,8 +143,13 @@ finish(bp_dummy)
 # ------------------------------------------------------------------ level
 
 if assets.does_asset_exist(MAP_PATH):
-    assets.delete_asset(MAP_PATH)
-if not levels.new_level(MAP_PATH, False):
+    # a loaded map can't be deleted; open it and clear it instead
+    if not levels.load_level(MAP_PATH):
+        raise RuntimeError("could not open " + MAP_PATH)
+    old = [a for a in actors.get_all_level_actors() if not isinstance(a, (unreal.WorldSettings, unreal.Brush))]
+    actors.destroy_actors(old)
+    log(f"cleared {len(old)} actors from existing map")
+elif not levels.new_level(MAP_PATH, False):
     raise RuntimeError("could not create " + MAP_PATH)
 
 
@@ -220,10 +226,11 @@ box("GateWall_R", V(2100, 1950, 150), (30, 500, 300), MAT_STONE)
 box("Reward_Chest", V(2600, 1500, 50), (120, 80, 100), MAT_GOLD)
 plate.set_editor_property("targets", [gate])
 
-# --- 4 PHYSICS DOOR in a wall (hinge at y=1440, leaf spans 1440..1560)
+# --- 4 PHYSICS DOOR in a wall (hinge at y=1440, leaf spans ~1443..1563)
+# walls stop 15 cm short of the leaf on both sides so the swinging corners never touch the frame
 spawn(bp_door.generated_class(), V(-800, 1440, 0), None, "PhysicsDoor")
-box("DoorWall_L", V(-800, 1190, 125), (20, 500, 250), MAT_STONE)
-box("DoorWall_R", V(-800, 1812, 125), (20, 500, 250), MAT_STONE)
+box("DoorWall_L", V(-800, 1175, 125), (20, 500, 250), MAT_STONE)   # 925..1425
+box("DoorWall_R", V(-800, 1828, 125), (20, 500, 250), MAT_STONE)   # 1578..2078
 sign("4 PHYSICS DOOR", V(-800, 1500, 400), yaw=0.0)
 
 # --- 6 WIND ZONE blowing toward +Y, with loose crates

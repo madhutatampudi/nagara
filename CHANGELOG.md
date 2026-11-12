@@ -16,24 +16,41 @@
 - `Config/DefaultEngine.ini`: `NagaraDebris` collision profile (ignores Pawn, Camera and Visibility).
 - Plugins: `GeometryCollectionPlugin` (runtime) and `Fracture` (editor only). Not used by code yet; they're there for the Chaos-vs-mesh-swap wall comparison.
 
-### Verified (dev PC: Ryzen 7 6800H, RTX 3050 Ti Laptop, 1080p, Scalability High, Lumen)
+### Verified (dev PC: Ryzen 7 6800H, RTX 3050 Ti Laptop, 1080p, Lumen; `-game` with editor binaries, uncooked)
 - Build: Succeeded, 0 warnings. Automation: **16/16 passed**. CompileAllBlueprints: 0 errors, 58 project Blueprints.
-- Benchmark (`Saved/Profiling/NagaraPhysicsBenchmark_20261112_085922.csv`):
+- Benchmark at **Scalability High (`scalability 2`)**: `Docs/Perf/PhysicsArena_High_1080p_20261112_092446.csv`
 
 | Stage | Avg FPS | Max frame ms | Game thread ms | GPU ms | Peak simulating | Debris |
 |---|---|---|---|---|---|---|
-| Idle | 64.6 | 18.4 | 4.5 | 14.7 | 20 | 0 |
-| 30 boulders | 64.0 | 17.8 | 5.4 | 14.9 | 51 | 0 |
-| Break + ragdoll | 63.5 | 18.2 | 5.7 | 15.0 | 51 | 24 |
-| 60 boulders | 63.0 | 17.9 | 6.1 | 15.2 | 83 | 0 |
+| Idle | 111.9 | 11.6 | 5.0 | 8.2 | 20 | 24 |
+| 30 boulders | 111.4 | 11.9 | 5.8 | 8.2 | 51 | 24 |
+| Break + ragdoll | 111.7 | 12.7 | 5.0 | 8.2 | 51 | 0 |
+| 60 boulders | 110.0 | 13.0 | 6.2 | 8.3 | 83 | 0 |
 
-- CSV profile, idle (about 18 bodies) vs stress (about 77 bodies): Chaos worker time 0.80 → 1.16 ms, game-thread physics 0.11 → 0.13 ms. **The frame is GPU-bound (Lumen at 1080p); physics is not the bottleneck on PC.**
+  Debris shows 24 during Idle because a boulder broke the wall by itself, before the scripted break.
+- Earlier run at **Scalability Epic (`scalability 3`)**, before the plate, door and threshold fixes: ~63 FPS, GPU about 15 ms (`Docs/Perf/PhysicsArena_Epic_1080p_20261112_085922.csv`).
+- CSV profile at Epic, idle (about 18 bodies) vs stress (about 77 bodies): Chaos worker time 0.80 → 1.16 ms, game-thread physics 0.11 → 0.13 ms. **The frame is GPU-bound (Lumen); physics is not the bottleneck on PC.**
+- **Runtime station checks** (run by the benchmark): all 6 PASS.
+  - Block on plate: 300 kg pressed, gate opened.
+  - Door: 56° swing on its hinge, stays upright.
+  - A boulder breaks the wall and knocks a dummy down without scripting.
+  - Wind moved crates up to 29 m.
 
-### Known issues
+### Fixed during verification
+- Pressure plate disc was a collision rim the sliding block couldn't get over. It's now visual-only, with collision off and the disc thinner.
+- Door: a limited Swing1 with Swing2 locked did not turn in Chaos, so it now uses the editor's "Hinge" preset (Swing1 free, the frame stops the swing). Added hinge and floor clearance, and moved the frame walls 15 cm off the leaf.
+- Breakable threshold lowered from 50000 to 30000. The measured ramp-boulder impact is about 38000–40000.
+- Stress bursts now spawn 1 boulder per 0.1 s. Spawning them all at once made them overlap and explode out of the arena.
+- Active-body hard cap added (soft 64, hard 80), because moving bodies were never frozen and the cap was being ignored (106 bodies).
+- `.gitattributes`: removed LFS `lockable`, which made committed assets read-only and broke editor saves.
+- Arena script now refills an existing map instead of trying to delete it.
+
+### Known issues / not yet verified
+- **Needs a hands-on play test:** pushing the block by walking into it, pushing the door by walking into it, and the camera and player feel inside the wind zone.
 - The hard cap is checked every 0.2 s, so bursts can overshoot it by a few bodies (peak 83 vs 80).
 - Bodies frozen by the hard cap mid-motion hang in place until budget frees up. This is acceptable for far, low-priority props; game content should avoid relying on it.
 - The Chaos Geometry Collection comparison wall isn't built yet. It needs a fracture step done by hand in the editor.
-- Benchmark runs in `-game` mode with editor binaries (uncooked). Cooked builds will differ slightly.
+- The original Phase 2 gate asked for phone measurements. Per `Docs/Decisions.md` (PC first), phone profiling moves to the mobile port phase.
 
 ## 2026-11-12 — Direction change: PC first, mobile port later
 - Decided by the user. Recorded in `Docs/Decisions.md`; `Docs/ArtDirection.md` production rules updated.

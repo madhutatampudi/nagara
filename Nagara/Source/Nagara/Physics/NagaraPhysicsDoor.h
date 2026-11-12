@@ -21,9 +21,11 @@ public:
 
 	virtual void OnConstruction(const FTransform& Transform) override;
 
+	UStaticMeshComponent* GetLeaf() const { return Leaf; }
+
 protected:
 
-	/** The hinge. Its location is the hinge line, and the door leaf hangs off it along +Y. */
+	/** The hinge (actor root). Its location is the hinge line; the door leaf hangs off it along +Y. */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Components")
 	TObjectPtr<UPhysicsConstraintComponent> Hinge;
 
@@ -34,12 +36,16 @@ protected:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Components")
 	TObjectPtr<UNagaraPhysicsObjectComponent> PhysicsObject;
 
-	/** Maximum swing each way (degrees) */
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Door", meta=(ClampMin=1, ClampMax=170, Units="deg"))
-	float MaxSwingAngle = 100.f;
-
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Door", meta=(ClampMin=1, Units="kg"))
 	float MassKg = 60.f;
+
+	/** Gap between the hinge line and the leaf edge, so the leaf corner can't catch the frame (cm) */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Door", meta=(ClampMin=0, Units="cm"))
+	float HingeClearance = 3.f;
+
+	/** Gap under the leaf so it doesn't drag on the floor (cm) */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Door", meta=(ClampMin=0, Units="cm"))
+	float FloorClearance = 2.f;
 
 	virtual void BeginPlay() override;
 };

@@ -20,6 +20,8 @@ ANagaraBreakableActor::ANagaraBreakableActor()
 
 void ANagaraBreakableActor::ReceiveImpact_Implementation(const FVector& Impulse, const FVector& Location, AActor* Source)
 {
+	UE_LOG(LogTemp, Verbose, TEXT("NAGARA_IMPACT %s hit by %s: impulse %.0f (threshold %.0f)"),
+		*GetName(), *GetNameSafe(Source), Impulse.Size(), BreakImpulseThreshold);
 	if (Impulse.Size() >= BreakImpulseThreshold)
 	{
 		Break(Location, Impulse);
