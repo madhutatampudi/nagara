@@ -4,7 +4,7 @@
 
 **How to read this file**
 - **APPROVED CANON:** the owner explicitly chose it. Locked.
-- **PROPOSED:** suggested during the conversation. The owner asked for all new details to stay proposed until approved. Not canon.
+- **PROPOSED:** suggested but not yet approved. Not canon.
 - **OPEN:** not decided.
 - **PLACEHOLDER:** a working name only. Never official lore.
 
@@ -33,7 +33,12 @@ These were stated as conditions of the options the owner picked. Treat them as b
 
 ---
 
-## 2. Proposed details (not canon until approved)
+## 2. Approved details
+
+**APPROVED CANON as of 2026-11-13.** The owner approved everything in this section in one decision ("Approve all"). Three things inside it keep their own status:
+- **Names marked PLACEHOLDER stay placeholders.** The structures are approved; the names ("Verdant Wardens", "Covenant Assembly", "Great Assembly", "Great Assembly Hall", the district names and the regional working descriptions) are not final.
+- **Section 2.12 stays OPEN.** What is approved there is that the tree's fate is deliberately undecided.
+- **The six conflict seeds in 2.11 and the example people elsewhere are approved as the kind of conflict the kingdom contains.** They are not yet specific plot events or named characters.
 
 ### 2.1 Forest regions (working descriptions, not place names)
 | Region | Character |
@@ -102,7 +107,7 @@ Weathered stone, dark aged timber, terracotta, copper and bronze fittings, woven
 - **Covenant Assembly / Great Assembly (PLACEHOLDER names):** regional representatives, knowledge keepers, guild representatives and community delegates. Local councils handle everyday matters.
 - **The Assembly handles:** kingdom-wide agreements, disputes between regions, shortages, major trade routes, shared infrastructure and changes to the covenant itself.
 - **Generational renewal:** representatives gather to review the previous generation's promises. They ask what was kept, what was neglected and what the next generation must inherit. It can be uncomfortable rather than celebratory.
-- **Three cultural principles (not yet laws):**
+- **Three cultural principles (cultural values; the covenant's actual laws are still OPEN):**
   1. Take without destroying.
   2. Preserve what others depend upon.
   3. Leave something living for the next generation.
@@ -190,7 +195,7 @@ From the Story Bible's Phase A list (sections 4.2 and 18):
 - How long ago the kingdom fell (this may belong to Phase C).
 
 ### 4.3 Approval still needed
-Everything in section 2 is PROPOSED. The owner chose directions but did not approve the details that followed each choice.
+Nothing outstanding. Section 2 was approved on 2026-11-13. Final names are still needed for everything marked PLACEHOLDER.
 
 ---
 
@@ -207,3 +212,4 @@ Everything in section 2 is PROPOSED. The owner chose directions but did not appr
 | 2026-11-13 | Great Tree's cultural meaning: Tree of Life | APPROVED |
 | 2026-11-13 | Protection: shared responsibility with specialists | APPROVED |
 | 2026-11-13 | Specialists are a balanced organisation (scholars, workers, scouts, protectors) | APPROVED |
+| 2026-11-13 | All section 2 details approved together (regions, settlement hierarchy, village types, Great City layout and history, canopy construction, materials, daily and seasonal life, covenant practice, the divided generation, Tree of Life culture, protection system). Placeholder names stay placeholders; the tree's fate stays open. | APPROVED |

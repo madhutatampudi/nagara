@@ -247,9 +247,10 @@ historical lore or approved world terminology.
 
 ## 2A.4 Phase A --- Kingdom development (decided 2026-11-13)
 
-The owner's nine approved Phase A decisions, the proposals that are
-still awaiting approval, and the remaining open questions are recorded
-in `PHASE_A_KINGDOM_DECISIONS.md` (same folder).
+The owner's nine approved Phase A decisions, the supporting details
+(approved together on 2026-11-13) and the remaining open questions are
+recorded in `PHASE_A_KINGDOM_DECISIONS.md` (same folder). Names marked
+PLACEHOLDER there are still not official.
 
 **APPROVED CANON:**
 
