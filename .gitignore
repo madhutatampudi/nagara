@@ -28,3 +28,8 @@ Nagara/Saved_build_log.txt
 # OS
 Thumbs.db
 .DS_Store
+
+# graphify: commit the graph outputs, keep the per-machine cache and interpreter paths local
+graphify-out/cache/
+graphify-out/.graphify_python
+graphify-out/.graphify_root
