@@ -10,7 +10,7 @@
 
 ---
 
-## 1. Approved canon (15 decisions)
+## 1. Approved canon (18 decisions)
 
 | # | Topic | Owner's choice | What it means |
 |---|---|---|---|
@@ -29,6 +29,9 @@
 | 13 | Guild and knowledge-keeper voices | **A — Advisory only** | They speak and warn; only population-based delegates vote. Experts can be right and still be ignored. |
 | 14 | Defence | **B — A covenant levy** | No standing army. Every settlement owes trained people in an emergency, called up by the Assembly. |
 | 15 | Outside the forest | **B — Trading neighbours, on uneasy terms** | Salt, metal and cloth come in; forest goods go out. Reformers want more contact, preservationists less. |
+| 16 | Justice | **A — Repair, not punishment** | The offender owes work or goods to whoever was harmed, decided by the local council in the village courtyard. It fails for harms that cannot be repaired. |
+| 17 | Who is left out of the covenant | **A — Newcomers** | People who arrived from outside, and their children, live and work in the kingdom but are not counted. A growing group has no voice under population voting. |
+| 18 | What "restore the kingdom" means to the protagonist | **A — Bring the people back together** | Find the scattered survivors and get them to renew the covenant. His goal depends on people who may not want it. |
 
 ### Constraints that came with these choices
 These were stated as conditions of the options the owner picked. Treat them as binding unless the owner says otherwise.
@@ -128,6 +131,11 @@ Weathered stone, dark aged timber, terracotta, copper and bronze fittings, woven
 - **Neighbours trade with the kingdom on uneasy terms.** They are not approved as invaders or as the cause of the fall. Who they are, and their names, are OPEN.
 - **OPEN:** the exact voting method, and where the kingdom stands in the 25-year interval when it falls.
 
+### 2.8b Justice, exclusion and the protagonist's goal (approved 2026-11-13)
+- **Justice is repair.** There is no approved prison system, judge class or exile penalty. What the kingdom does about a harm that cannot be repaired is OPEN.
+- **Newcomers are uncounted.** This is the kingdom's clearest injustice, and it grows with the trade in decision 15. How long a family must live in the forest before it counts, if ever, is OPEN.
+- **The protagonist's goal is people, not buildings or a throne.** This defines his approved initial motivation without revealing his identity, why he holds the goal, or whether he succeeds. It also means survivors exist and are scattered; where they are and how many is OPEN.
+
 ### 2.9 The divided generation
 - **Three currents of thought (not factions):** preservationists, reformers and a practical middle who back whoever solves real problems. Nobody is wholly right or wrong.
 - **Three live debates:** preservation (is development damaging the forest?), expansion (roads, trade, new settlements), and representation (does the Great City understand remote communities?).
@@ -200,13 +208,12 @@ From the Story Bible's Phase A list (sections 4.2 and 18):
 - Climate, beyond the four seasons.
 - Food, farming and trade goods in detail; clothing.
 - Family structures and social expectations.
-- Law, justice and punishment.
+- What is done about harms that cannot be repaired.
 - Education and craft training.
 - Music, art and storytelling; beliefs and local customs beyond the tree.
 - Defence details: how the levy is trained and led, and whether it was ever called.
 - Who the neighbours are, and what they think of the forest kingdom.
-- Class differences and who is left out.
-- What "restore the kingdom" (the protagonist's approved motivation) means in a kingdom with no throne.
+- Class and wealth differences beyond the uncounted newcomers.
 - How long ago the kingdom fell (this may belong to Phase C).
 
 ### 4.3 Approval still needed
@@ -234,3 +241,6 @@ Nothing outstanding. Section 2 was approved on 2026-11-13. Final names are still
 | 2026-11-13 | Guild and knowledge-keeper voices are advisory only | APPROVED |
 | 2026-11-13 | Defence is a covenant levy, with no standing army | APPROVED |
 | 2026-11-13 | Outside the forest: trading neighbours on uneasy terms | APPROVED |
+| 2026-11-13 | Justice is repair, decided by local councils | APPROVED |
+| 2026-11-13 | Newcomers and their children are not counted in the covenant | APPROVED |
+| 2026-11-13 | "Restore the kingdom" means reuniting survivors to renew the covenant | APPROVED |
