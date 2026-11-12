@@ -8,7 +8,8 @@
 detailed world and plot development still in progress\
 **Project type:** Single-player, offline-first, third-person action
 roguelite\
-**Primary platform:** Android and iOS\
+**Initial development target:** PC (Windows)\
+**Eventual release platforms:** Android and iOS (mobile port later)\
 **Engine:** Unreal Engine 5\
 **Art and asset workflow:** Blender → Unreal Engine 5\
 **Narrative tone:** Human, emotionally grounded, mysterious, tragic,
@@ -190,6 +191,69 @@ characters, the history and the rules of the world.
 
 The ending should not be a simple "good ending" that erases every loss.
 Breaking the cycle must have weight and consequences.
+
+------------------------------------------------------------------------
+
+# 2A. EXISTING DEVELOPMENT RECONCILIATION --- IMPORTANT
+
+*Added 2026-11-13 at the owner's instruction.*
+
+The Story Bible is being developed alongside an existing game project.
+Some gameplay systems, character designs, visual concepts and prototype
+elements have already been established. New story decisions must be
+checked against that work before becoming canon.
+
+## 2A.1 Existing decisions that must be preserved
+
+| Area | Previously established direction |
+|---|---|
+| Game | Third-person action roguelite |
+| Combat | Real-time combos, dodging, blocking and counters |
+| Camera | GTA-style third-person camera |
+| World generation | Hybrid procedural generation with handcrafted landmarks |
+| Physics | Advanced physics, prioritising performance |
+| Progression | Roguelite progression with permanent unlocks |
+| Protagonist | Quiet, formal warrior with mysterious identity |
+| Sword | Black greatsword with emerald Astra energy |
+| Astra abilities | Vajra Breaker, Serpent's Reach, Divine Bastion |
+| Ultimate | Vajra Storm and divine-warrior transformation |
+| Visual direction | Stylised realism, black obsidian, royal gold and emerald |
+
+## 2A.2 Conflicts that need reconciliation
+
+**Platform:** The existing project direction is **PC first, mobile
+later**. The Story Bible must not describe Android and iOS as the
+primary development platforms. Distinguish the initial development
+target (PC) from the eventual release platforms (Android and iOS).
+
+**Astra prototype:** The prototype currently has an orange Agni Astra
+burst. The established Astra visual direction is emerald green. The
+orange effect is recorded as an existing prototype implementation that
+may need revision. The approved Astra design is not silently changed.
+
+**Forest map names:** Forgotten Shrine, Shrine Warden and Ember Relic
+are temporary development names. They are not official story names,
+historical lore or approved world terminology.
+
+## 2A.3 Rules for future development
+
+-   Existing approved decisions cannot be silently overwritten.
+-   Prototype implementations are not automatically canon.
+-   Placeholder names are not official lore.
+-   New story proposals must be labelled PROPOSED until approved.
+-   If a new story idea conflicts with an existing gameplay system, flag
+    the conflict before changing either.
+-   Keep a changelog of approved decisions and revisions.
+
+## 2A.4 Phase A --- Kingdom development (open)
+
+Three questions remain open. The assistant's recommendations are not
+automatically canon.
+
+1.  Kingdom geography: river, forest or mountain-pass.
+2.  Political authority: royal line, ruler and council, or generational
+    covenant.
+3.  Last generation: prosperous, declining, or divided and changing.
 
 ------------------------------------------------------------------------
 
@@ -905,7 +969,8 @@ requested.
 
 The following broad game direction has already been established:
 
--   Single-player, offline-first mobile game.
+-   Single-player, offline-first game: developed PC first, with Android
+    and iOS as eventual release platforms (see section 2A).
 -   Third-person camera inspired by the familiar
     over-the-shoulder/open-world camera style.
 -   Real-time combo combat.
