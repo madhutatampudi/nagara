@@ -10,7 +10,7 @@
 
 ---
 
-## 1. Approved canon (9 decisions)
+## 1. Approved canon (12 decisions)
 
 | # | Topic | Owner's choice | What it means |
 |---|---|---|---|
@@ -23,6 +23,9 @@
 | 7 | What the Great Tree means | **B — Tree of Life** | It represents nature, life and the bond between civilisation and forest. People celebrate its seasonal changes and see themselves as its protectors. |
 | 8 | Who protects the Great Tree | **C — Shared responsibility with dedicated specialists** | Everyone has responsibilities; a specialist group keeps ecological knowledge, coordinates protection and handles serious threats. |
 | 9 | What kind of specialists | **C — Balanced organisation** | Scholars, forest workers, scouts and trained protectors in one organisation. Members specialise in different fields but share a common responsibility. Not an order of forest knights. |
+| 10 | Covenant renewal | **A — Once a generation, about every 25 years** | Renewal is rare and enormous. Most people see only one or two in a lifetime. |
+| 11 | Who gets a voice | **B — By population** | The Great City, with most of the people, dominates. Villages feel ruled by people who have never seen their fields. |
+| 12 | A community that refuses to renew | **C — Nobody knows; it has never happened** | The last generation is the first to face the question seriously. |
 
 ### Constraints that came with these choices
 These were stated as conditions of the options the owner picked. Treat them as binding unless the owner says otherwise.
@@ -113,6 +116,13 @@ Weathered stone, dark aged timber, terracotta, copper and bronze fittings, woven
   3. Leave something living for the next generation.
 - **Built-in weakness:** everyone has a voice, but nobody necessarily agrees.
 
+### 2.8a Covenant rules (approved 2026-11-13)
+- **Renewal** happens once a generation, about every 25 years.
+- **Voice is by population,** so the Great City outweighs the villages. This sharpens the approved *representation debate* (2.9) and sits in deliberate tension with the constraint that the city "does not own the kingdom": in law it does not, in practice it can outvote everyone.
+- **Refusal has no precedent.** No community has ever refused to renew, so there is no rule for what happens.
+- **To reconcile (OPEN):** section 2.8 gives guilds and knowledge keepers "recognised voices". Whether those are voting seats or advisory voices under a by-population system is not decided.
+- **OPEN:** the exact voting method, and where the kingdom stands in the 25-year interval when it falls.
+
 ### 2.9 The divided generation
 - **Three currents of thought (not factions):** preservationists, reformers and a practical middle who back whoever solves real problems. Nobody is wholly right or wrong.
 - **Three live debates:** preservation (is development damaging the forest?), expansion (roads, trade, new settlements), and representation (does the Great City understand remote communities?).
@@ -173,7 +183,7 @@ Three possibilities are kept open on purpose: it survives, it is wounded, or it 
 
 ### 4.1 Flagged open during the conversation
 - Kingdom name, forest name, Great City name, the organisation's final name.
-- Covenant rules: renewal interval, voting method, whether every community is represented equally.
+- Covenant details: the exact voting method; whether guild and knowledge-keeper voices vote or only advise; how close the last generation was to a renewal.
 - City population and scale.
 - The specialists' leadership, recruitment, uniforms and look.
 - The tree's real age, origin and nature, and its fate after the fall.
@@ -213,3 +223,6 @@ Nothing outstanding. Section 2 was approved on 2026-11-13. Final names are still
 | 2026-11-13 | Protection: shared responsibility with specialists | APPROVED |
 | 2026-11-13 | Specialists are a balanced organisation (scholars, workers, scouts, protectors) | APPROVED |
 | 2026-11-13 | All section 2 details approved together (regions, settlement hierarchy, village types, Great City layout and history, canopy construction, materials, daily and seasonal life, covenant practice, the divided generation, Tree of Life culture, protection system). Placeholder names stay placeholders; the tree's fate stays open. | APPROVED |
+| 2026-11-13 | Covenant renewed once a generation (about 25 years) | APPROVED |
+| 2026-11-13 | Voice in the covenant is by population | APPROVED |
+| 2026-11-13 | No community has ever refused to renew; the consequence is unknown | APPROVED |

@@ -247,7 +247,7 @@ historical lore or approved world terminology.
 
 ## 2A.4 Phase A --- Kingdom development (decided 2026-11-13)
 
-The owner's nine approved Phase A decisions, the supporting details
+The owner's twelve approved Phase A decisions, the supporting details
 (approved together on 2026-11-13) and the remaining open questions are
 recorded in `PHASE_A_KINGDOM_DECISIONS.md` (same folder). Names marked
 PLACEHOLDER there are still not official.
@@ -264,6 +264,10 @@ PLACEHOLDER there are still not official.
 8.  Protection: shared responsibility with dedicated specialists.
 9.  The specialists are a balanced organisation: scholars, forest
     workers, scouts and trained protectors.
+10. The covenant is renewed once a generation, about every 25 years.
+11. Voice in the covenant is by population.
+12. No community has ever refused to renew; what would happen is
+    unknown.
 
 The Great Tree is a geographical and cultural landmark. It is not
 automatically the source of Astra, the Yuga cycle or the destruction.
