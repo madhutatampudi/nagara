@@ -45,8 +45,10 @@
 - `.gitattributes`: removed LFS `lockable`, which made committed assets read-only and broke editor saves.
 - Arena script now refills an existing map instead of trying to delete it.
 
+### Play test
+- 2026-11-12: the user play-tested `Lvl_PhysicsArena` in the editor and reported it as good. **Phase 2 gate closed (PC).**
+
 ### Known issues / not yet verified
-- **Needs a hands-on play test:** pushing the block by walking into it, pushing the door by walking into it, and the camera and player feel inside the wind zone.
 - The hard cap is checked every 0.2 s, so bursts can overshoot it by a few bodies (peak 83 vs 80).
 - Bodies frozen by the hard cap mid-motion hang in place until budget frees up. This is acceptable for far, low-priority props; game content should avoid relying on it.
 - The Chaos Geometry Collection comparison wall isn't built yet. It needs a fracture step done by hand in the editor.
