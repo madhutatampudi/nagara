@@ -27,11 +27,12 @@ Emerald is reserved for the player and Astra power, and red for danger. Attack t
 ## First realm: The Forgotten Forest
 Uses the sheet's **Ancient Temple** and **Mystic Forest** looks: overgrown stone temples, stepwells, shrines, ruined palace, misty canopy and waterfalls. Modular kit: arches, pillars, ruined walls, statues, trees and foliage.
 
-## Mobile production rules (performance comes first)
-- Keep the silhouette and palette, and bake the fine detail: filigree and engraving go into normal and mask maps, not geometry.
-- Hero budget (targets to validate by profiling): about 30–50k triangles at LOD0, LOD1 and LOD2 as shown on the sheet, 2K texture sets packed with ORM (AO, Roughness, Metallic).
-- Cape: bone or animation-driven, or a very light cloth setup. No full cloth simulation on mobile.
-- Emissive glow: material emissive plus limited bloom on high tier only. Niagara particle counts are capped per the scalability tiers.
+## Production rules (PC first, mobile port later; see `Decisions.md`)
+- PC uses Lumen and Nanite. Environment meshes may be Nanite, which auto-generates mobile fallbacks.
+- Keep the silhouette and palette readable at a distance. Fine filigree can be geometry on PC heroes, but ornament detail also goes into normal and mask maps so lower LODs and the mobile port still read correctly.
+- Hero budget (targets to validate by profiling): about 80–120k triangles at LOD0 on PC, with LOD1, LOD2 and a **mobile LOD of about 30–50k** kept from the start. Texture sets at 4K (PC) / 2K (mobile), packed with ORM (AO, Roughness, Metallic).
+- Cape: Chaos Cloth allowed on PC high scalability. A bone or animation-driven fallback is required for low settings and mobile.
+- Emissive glow: material emissive plus bloom. Niagara particle counts scale with the scalability tier.
 - Enemies and props share material instances and trim sheets wherever possible.
 
 ## Scope notes
