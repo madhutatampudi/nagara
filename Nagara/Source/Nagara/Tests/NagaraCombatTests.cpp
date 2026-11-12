@@ -64,6 +64,59 @@ bool FNagaraComboFlowTest::RunTest(const FString&)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FNagaraMoreCombosTest, "Nagara.Combat.Combo.ExtraStrings", NagaraCombatTestFlags)
+bool FNagaraMoreCombosTest::RunTest(const FString&)
+{
+	TArray<FNagaraAttackStep> S;
+	int32 Light = 0, Heavy = 0, Charged = 0;
+	NagaraCombat::MakeDefaultSwordCombo(S, Light, Heavy, Charged);
+	using E = ENagaraAttackInput;
+	auto Walk = [&](std::initializer_list<E> Inputs)
+	{
+		int32 Cur = INDEX_NONE;
+		FString Seq;
+		for (E In : Inputs)
+		{
+			Cur = NagaraCombat::ResolveNextStep(S, Cur, In, Light, Heavy);
+			Seq += (S.IsValidIndex(Cur) ? S[Cur].Name.ToString() : FString(TEXT("-"))) + TEXT(" ");
+		}
+		return Seq.TrimEnd();
+	};
+
+	TestEqual(TEXT("L H L"), Walk({ E::Light, E::Heavy, E::Light }), FString(TEXT("Light1 RisingSlash Skyfall")));
+	TestEqual(TEXT("H H H"), Walk({ E::Heavy, E::Heavy, E::Heavy }), FString(TEXT("Heavy Cleave Earthshaker")));
+	TestEqual(TEXT("H L"), Walk({ E::Heavy, E::Light }), FString(TEXT("Heavy Finisher")));
+	TestEqual(TEXT("L L H L still the finisher"), Walk({ E::Light, E::Light, E::Heavy, E::Light }), FString(TEXT("Light1 Light2 Heavy Finisher")));
+	TestEqual(TEXT("L L L unchanged"), Walk({ E::Light, E::Light, E::Light }), FString(TEXT("Light1 Light2 Light3")));
+
+	const FNagaraAttackStep& Rising = S[NagaraCombat::SwordStep::RisingSlash];
+	const FNagaraAttackStep& Quake = S[NagaraCombat::SwordStep::Earthshaker];
+	TestTrue(TEXT("rising slash launches"), Rising.Launch >= 500.f);
+	TestTrue(TEXT("earthshaker is an area hit"), Quake.AreaRadius > 0.f);
+	TestTrue(TEXT("earthshaker breaks guards"), Quake.bGuardBreak);
+	TestTrue(TEXT("dash strike lunges"), S[NagaraCombat::SwordStep::DashStrike].Lunge > 0.f);
+	TestTrue(TEXT("riposte is the strongest light opener"), S[NagaraCombat::SwordStep::Riposte].Damage > S[NagaraCombat::SwordStep::Finisher].Damage);
+
+	// openers by situation
+	NagaraCombat::FOpenerSteps O;
+	O.LightStart = Light; O.HeavyStart = Heavy;
+	O.Riposte = NagaraCombat::SwordStep::Riposte;
+	O.DodgeCounter = NagaraCombat::SwordStep::EvasiveSlash;
+	O.Sprint = NagaraCombat::SwordStep::DashStrike;
+	NagaraCombat::FOpenerContext C;
+	TestEqual(TEXT("plain light"), NagaraCombat::ResolveOpener(S, E::Light, C, O), int32(Light));
+	C.bSprinting = true;
+	TestEqual(TEXT("sprint light"), NagaraCombat::ResolveOpener(S, E::Light, C, O), O.Sprint);
+	C.bDodgeCounterWindow = true;
+	TestEqual(TEXT("dodge counter beats sprint"), NagaraCombat::ResolveOpener(S, E::Light, C, O), O.DodgeCounter);
+	C.bRiposteWindow = true;
+	TestEqual(TEXT("riposte beats everything"), NagaraCombat::ResolveOpener(S, E::Light, C, O), O.Riposte);
+	TestEqual(TEXT("heavy ignores light openers"), NagaraCombat::ResolveOpener(S, E::Heavy, C, O), int32(Heavy));
+	O.Riposte = INDEX_NONE;
+	TestEqual(TEXT("missing riposte falls back"), NagaraCombat::ResolveOpener(S, E::Light, C, O), O.DodgeCounter);
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FNagaraInputBufferTest, "Nagara.Combat.Combo.InputBuffer", NagaraCombatTestFlags)
 bool FNagaraInputBufferTest::RunTest(const FString&)
 {
@@ -163,7 +216,8 @@ bool FNagaraCombatAssetsTest::RunTest(const FString&)
 	{
 		return false;
 	}
-	TestEqual(TEXT("6 steps"), Combo->Steps.Num(), 6);
+	TestEqual(TEXT("full moveset"), Combo->Steps.Num(), int32(NagaraCombat::SwordStep::Count));
+	TestTrue(TEXT("openers wired"), Combo->Steps.IsValidIndex(Combo->SprintStep) && Combo->Steps.IsValidIndex(Combo->DodgeCounterStep) && Combo->Steps.IsValidIndex(Combo->RiposteStep));
 	for (const FNagaraAttackStep& Step : Combo->Steps)
 	{
 		TestNotNull(*FString::Printf(TEXT("%s montage"), *Step.Name.ToString()), Step.Montage.Get());

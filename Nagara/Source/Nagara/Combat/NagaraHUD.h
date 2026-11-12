@@ -15,4 +15,9 @@ class ANagaraHUD : public AHUD
 public:
 
 	virtual void DrawHUD() override;
+
+private:
+
+	/** Route banner (room names, ambush, victory) and objective line */
+	void DrawRoute(float Scale, UFont* Font, const FLinearColor& Gold);
 };

@@ -39,6 +39,8 @@ ANagaraEnemy::ANagaraEnemy()
 void ANagaraEnemy::BeginPlay()
 {
 	Super::BeginPlay();
+	// the template sets CurrentHP in its constructor; per-instance MaxHP overrides (elite enemies) need it here
+	CurrentHP = MaxHP;
 	Poise = MaxPoise;
 	SavedMaxWalkSpeed = GetCharacterMovement()->MaxWalkSpeed;
 	if (bPassive)
@@ -166,6 +168,29 @@ void ANagaraEnemy::NotifyDanger(const FVector& DangerLocation, AActor* DangerSou
 			const FVector To = (DangerSource->GetActorLocation() - GetActorLocation()).GetSafeNormal2D();
 			SetActorRotation(FRotator(0.f, To.Rotation().Yaw, 0.f));
 		}
+	}
+}
+
+void ANagaraEnemy::SetPassive(bool bNewPassive)
+{
+	bPassive = bNewPassive;
+	if (bPassive)
+	{
+		LockAI();
+		return;
+	}
+	if (!IsCombatAlive())
+	{
+		return;
+	}
+	// Tick may also have paused the tree under the passive reason
+	if (UBrainComponent* Brain = FindBrain(this))
+	{
+		Brain->ResumeLogic(TEXT("NagaraPassive"));
+	}
+	if (!bStaggered && !bGuarding)
+	{
+		UnlockAI();
 	}
 }
 

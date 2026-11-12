@@ -35,23 +35,25 @@ Uses the sheet's **Ancient Temple** and **Mystic Forest** looks: overgrown stone
 - Emissive glow: material emissive plus bloom. Niagara particle counts scale with the scalability tier.
 - Enemies and props share material instances and trim sheets wherever possible.
 
-## Character roster (user concept sheets, 2026-11-12)
-Twelve character types. The proposed role mapping below still needs the user's confirmation.
+## Character roster (confirmed by the user's production blueprint, 2026-11-13)
+Full specification for each character (appearance, Blender hierarchy, rig, animation list, VFX, LOD and the production order): **[Characters/CharacterBlueprint.md](Characters/CharacterBlueprint.md)**. That document is authoritative. It overrides the earlier proposed mapping.
 
-| Character | Sheet notes | Proposed role |
-|---|---|---|
-| Eternal Warrior | Black/gold/emerald armour, greatsword | Protagonist |
-| Sage | Robes, staff, wisdom and healing | Ally / guide NPC (hub, lore) |
-| Priestess | Healer, sacred relic, blessing aura | Ally NPC (healing / blessings) |
-| Merchant | Trader, goods | Shop NPC (run upgrades) |
-| Villager | Common folk | Ambient NPCs |
-| Guardian | Heavy armour, shield and spear | Shield enemy or ally; candidate for **Temple Guardian** |
-| Shadow Warrior | Hooded assassin, dual blades, teleport | Fast enemy; candidate for **Spirit Hunter** |
-| Forest Beast | Thorn-armoured quadruped, pounce | First-realm creature; candidate for **Ancient Guardian** boss or elite |
-| Demon Knight | Infernal armour, greatsword, fire aura | Later elite (parked) |
-| Undead Archer | Ranged, soul arrows | Later ranged enemy (parked) |
-| Sorcerer | Staff, dark magic | Later caster (parked) |
-| Dragon Lord | 50 ft dragon, flame breath | Final boss of a later realm (parked) |
+| # | Character | Role (blueprint) | Rig |
+|---|---|---|---|
+| - | Eternal Warrior | Protagonist (built first) | Humanoid (UE5 Manny skeleton) |
+| 01 | Sage | Friendly NPC: guide, lore, story | Humanoid + facial, hair, robe bones |
+| 02 | Priestess | Friendly NPC: healing, blessings | Humanoid + facial |
+| 03 | Merchant | Friendly NPC: trading, upgrades (interaction component) | Humanoid + facial |
+| 04 | Villager | Ambient NPCs, modular variants | Shared humanoid |
+| 05 | Guardian | Friendly NPC / defensive combat ally | Humanoid + shield/spear sockets |
+| 06 | Shadow Warrior | Stealth enemy (ambush, dual daggers) | Humanoid + limited cloak bones |
+| 07 | Demon Knight | Elite enemy (heavy greatsword) | Humanoid |
+| 08 | Forest Beast | Quadruped creature enemy | Dedicated quadruped |
+| 09 | Undead Archer | Ranged enemy | Humanoid |
+| 10 | Sorcerer | Magical caster enemy | Humanoid |
+| 11 | Dragon Lord | Major/final boss (separate production project) | Dedicated dragon + wing rig |
+
+**Open question:** the Guardian is now an ally, so it can no longer stand in for the brief's **Temple Guardian** enemy. Which roster characters map to the prototype enemies (Temple Guardian, Spirit Hunter, Ancient Guardian boss) is still to be confirmed. Current candidates are the Shadow Warrior for the Spirit Hunter and the Forest Beast for the Ancient Guardian.
 
 The Phase 3 **Forest Raider** is a placeholder mannequin with a moss-green tint until its art exists. Any character shown with sacred ornaments stays original fiction and is never presented as a specific deity.
 

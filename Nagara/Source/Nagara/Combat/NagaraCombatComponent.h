@@ -223,6 +223,10 @@ public:
 	/** Full heal and back to idle (respawn and tests) */
 	void ResetCombat();
 
+	/** Restores health (not while dead) */
+	UFUNCTION(BlueprintCallable, Category="Combat")
+	void Heal(float Amount);
+
 	/** Overrides where the player respawns */
 	void SetRespawnTransform(const FTransform& T) { RespawnTransform = T; }
 
@@ -244,6 +248,7 @@ private:
 	void StartCharge();
 	void ResolveCharge();
 	bool TryChain(bool bForceRestart);
+	int32 ResolveOpenerStep(ENagaraAttackInput Input) const;
 	void ReturnToNeutral();
 	void EnterBlock();
 	void StopAttackAnims();
@@ -291,6 +296,7 @@ private:
 
 	double DodgeStartTime = 0.0;
 	double LastDodgeEndTime = -100.0;
+	double LastPerfectBlockTime = -100.0;
 	FVector DodgeDir = FVector::ForwardVector;
 
 	double StateEndTime = 0.0;

@@ -19,7 +19,8 @@ public class Nagara : ModuleRules
 			"GameplayStateTreeModule",
 			"UMG",
 			"Slate",
-			"PhysicsCore"
+			"PhysicsCore",
+			"NavigationSystem"
 		});
 
 		// Frame timing for the physics benchmark (GGameThreadTime / GPU cycles)
@@ -30,6 +31,7 @@ public class Nagara : ModuleRules
 			"Nagara",
 			"Nagara/Physics",
 			"Nagara/Combat",
+			"Nagara/World",
 			"Nagara/Variant_Platforming",
 			"Nagara/Variant_Platforming/Animation",
 			"Nagara/Variant_Combat",

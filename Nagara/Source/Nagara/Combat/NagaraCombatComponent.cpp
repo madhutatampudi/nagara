@@ -178,6 +178,16 @@ void UNagaraCombatComponent::ResetCombat()
 	OnHealthChanged.Broadcast(HP, MaxHP);
 }
 
+void UNagaraCombatComponent::Heal(float Amount)
+{
+	if (!IsAlive() || Amount <= 0.f)
+	{
+		return;
+	}
+	HP = FMath::Min(HP + Amount, MaxHP);
+	OnHealthChanged.Broadcast(HP, MaxHP);
+}
+
 void UNagaraCombatComponent::TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction)
 {
 	Super::TickComponent(DeltaTime, TickType, ThisTickFunction);
@@ -202,6 +212,21 @@ void UNagaraCombatComponent::TickComponent(float DeltaTime, ELevelTick TickType,
 			{
 				DesiredYaw = Ctrl->GetControlRotation().Yaw;
 				bHasDesiredYaw = true;
+			}
+		}
+	}
+
+	// lunge: dash strikes and ripostes drive the character forward at the start of the swing
+	if (State == ENagaraCombatState::Attacking && !bChargeActive && ComboData && ComboData->Steps.IsValidIndex(CurrentStep))
+	{
+		const FNagaraAttackStep& Step = ComboData->Steps[CurrentStep];
+		if (Step.Lunge > 0.f && T - StepStartTime < Step.LungeTime)
+		{
+			if (ACharacter* Char = GetCharacter())
+			{
+				const FVector Dir = bHasDesiredYaw ? FRotator(0.f, DesiredYaw, 0.f).Vector() : Char->GetActorForwardVector();
+				FVector& Vel = Char->GetCharacterMovement()->Velocity;
+				Vel = FVector(Dir.X * Step.Lunge, Dir.Y * Step.Lunge, Vel.Z);
 			}
 		}
 	}
@@ -277,9 +302,32 @@ void UNagaraCombatComponent::ReturnToNeutral()
 		}
 		else if (ComboData)
 		{
-			StartStep(NagaraCombat::ResolveNextStep(ComboData->Steps, INDEX_NONE, Input, ComboData->LightStart, ComboData->HeavyStart), true);
+			StartStep(ResolveOpenerStep(Input), true);
 		}
 	}
+}
+
+int32 UNagaraCombatComponent::ResolveOpenerStep(ENagaraAttackInput Input) const
+{
+	if (!ComboData)
+	{
+		return INDEX_NONE;
+	}
+	const double T = Now();
+	NagaraCombat::FOpenerContext Ctx;
+	Ctx.bRiposteWindow = T - LastPerfectBlockTime <= ComboData->RiposteWindow;
+	Ctx.bDodgeCounterWindow = T - LastDodgeEndTime <= ComboData->DodgeCounterWindow;
+	if (const ACharacter* Char = GetCharacter())
+	{
+		Ctx.bSprinting = Char->GetCharacterMovement()->IsMovingOnGround() && Char->GetVelocity().Size2D() >= ComboData->SprintAttackSpeed;
+	}
+	NagaraCombat::FOpenerSteps Openers;
+	Openers.LightStart = ComboData->LightStart;
+	Openers.HeavyStart = ComboData->HeavyStart;
+	Openers.Riposte = ComboData->RiposteStep;
+	Openers.DodgeCounter = ComboData->DodgeCounterStep;
+	Openers.Sprint = ComboData->SprintStep;
+	return NagaraCombat::ResolveOpener(ComboData->Steps, Input, Ctx, Openers);
 }
 
 // ------------------------------------------------------------------ attacks
@@ -320,7 +368,7 @@ void UNagaraCombatComponent::PressAttack(ENagaraAttackInput Input)
 		}
 		else
 		{
-			StartStep(NagaraCombat::ResolveNextStep(ComboData->Steps, INDEX_NONE, Input, ComboData->LightStart, ComboData->HeavyStart), true);
+			StartStep(ResolveOpenerStep(Input), true);
 		}
 		break;
 
@@ -649,8 +697,16 @@ void UNagaraCombatComponent::HandleAttackTrace()
 
 	const FVector Fwd = Char->GetActorForwardVector();
 	const FVector Base = Char->GetActorLocation();
-	const FVector Start = Base + Fwd * 30.f;
-	const FVector End = Base + Fwd * FMath::Max(30.f, Step.Reach - Step.Radius);
+	const bool bArea = Step.AreaRadius > 0.f;
+	const FVector Start = bArea ? Base : Base + Fwd * 30.f;
+	const FVector End = bArea ? Base + FVector(0, 0, 1.f) : Base + Fwd * FMath::Max(30.f, Step.Reach - Step.Radius);
+	const float SweepRadius = bArea ? Step.AreaRadius : Step.Radius;
+	if (bArea)
+	{
+		// ground slam ring at the feet
+		const float HalfHeight = Char->GetCapsuleComponent() ? Char->GetCapsuleComponent()->GetScaledCapsuleHalfHeight() : 90.f;
+		SpawnFX(PerfectBlockFXClass, Base - FVector(0, 0, HalfHeight - 5.f), Step.AreaRadius);
+	}
 
 	FCollisionObjectQueryParams Objects;
 	Objects.AddObjectTypesToQuery(ECC_Pawn);
@@ -660,11 +716,11 @@ void UNagaraCombatComponent::HandleAttackTrace()
 	FCollisionQueryParams Params(SCENE_QUERY_STAT(NagaraSwordTrace), false, Char);
 
 	TArray<FHitResult> Hits;
-	GetWorld()->SweepMultiByObjectType(Hits, Start, End, FQuat::Identity, Objects, FCollisionShape::MakeSphere(Step.Radius), Params);
+	GetWorld()->SweepMultiByObjectType(Hits, Start, End, FQuat::Identity, Objects, FCollisionShape::MakeSphere(SweepRadius), Params);
 
 	if (CVarCombatDebug.GetValueOnGameThread() > 0)
 	{
-		DrawDebugCapsule(GetWorld(), (Start + End) * 0.5f, (End - Start).Size() * 0.5f + Step.Radius, Step.Radius,
+		DrawDebugCapsule(GetWorld(), (Start + End) * 0.5f, (End - Start).Size() * 0.5f + SweepRadius, SweepRadius,
 			FRotationMatrix::MakeFromZ(Fwd).ToQuat(), FColor::Orange, false, 1.f);
 	}
 
@@ -832,7 +888,8 @@ ENagaraHitResult UNagaraCombatComponent::ReceiveHit(const FNagaraHit& Hit)
 		break;
 
 	case ENagaraHitResult::PerfectBlocked:
-		SetFeedback(TEXT("PERFECT BLOCK!"), FLinearColor(1.f, 0.85f, 0.3f));
+		SetFeedback(TEXT("PERFECT BLOCK!  LMB = RIPOSTE"), FLinearColor(1.f, 0.85f, 0.3f));
+		LastPerfectBlockTime = Now();
 		SpawnFX(PerfectBlockFXClass, Owner->GetActorLocation() + Owner->GetActorForwardVector() * 60.f, 120.f);
 		if (INagaraCombatTarget* Attacker = Cast<INagaraCombatTarget>(Hit.Instigator))
 		{

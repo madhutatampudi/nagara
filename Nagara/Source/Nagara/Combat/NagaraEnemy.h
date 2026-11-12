@@ -101,6 +101,10 @@ public:
 	/** Raises the guard now (ignores chance and cooldown) */
 	void StartGuard();
 
+	/** Puts the enemy to sleep (no moving or attacking) or wakes it up; encounters use this */
+	UFUNCTION(BlueprintCallable, Category="Nagara")
+	void SetPassive(bool bNewPassive);
+
 protected:
 
 	virtual void BeginPlay() override;

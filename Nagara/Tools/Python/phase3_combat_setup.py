@@ -148,6 +148,7 @@ else:
     combo = tools.create_asset("DA_SwordCombo", DATA_DIR, unreal.NagaraComboData, factory)
     log("created DA_SwordCombo")
 
+combo.reset_to_default_combo()  # full moveset from code (see update_sword_combo.py)
 new_steps = []
 for s in combo.get_editor_property("steps"):  # elements are copies: edit, collect, write back
     section = str(s.get_editor_property("section"))

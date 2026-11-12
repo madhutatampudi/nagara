@@ -34,6 +34,34 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Combo")
 	int32 ChargedStep = 5;
 
+	/** Light pressed while sprinting starts this step (-1 = off) */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Combo|Openers")
+	int32 SprintStep = INDEX_NONE;
+
+	/** Light pressed right after a dodge starts this step (-1 = off) */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Combo|Openers")
+	int32 DodgeCounterStep = INDEX_NONE;
+
+	/** Light pressed right after a perfect block starts this step (-1 = off) */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Combo|Openers")
+	int32 RiposteStep = INDEX_NONE;
+
+	/** Seconds after a dodge in which Light becomes the dodge counter */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Combo|Openers", meta=(ClampMin=0, Units="s"))
+	float DodgeCounterWindow = 0.45f;
+
+	/** Seconds after a perfect block in which Light becomes the riposte */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Combo|Openers", meta=(ClampMin=0, Units="s"))
+	float RiposteWindow = 1.0f;
+
+	/** Ground speed above which Light counts as a sprint attack */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Combo|Openers", meta=(ClampMin=0, Units="cm/s"))
+	float SprintAttackSpeed = 560.f;
+
+	/** Rebuilds Steps and openers from the code default moveset (montages must be re-assigned afterwards) */
+	UFUNCTION(CallInEditor, BlueprintCallable, Category="Combo")
+	void ResetToDefaultCombo();
+
 	/** Montage played when heavy is pressed from idle: windup, then a loop section while held, then the attack section */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Combo|Charge")
 	TObjectPtr<UAnimMontage> ChargeMontage;

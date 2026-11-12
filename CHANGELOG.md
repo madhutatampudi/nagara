@@ -1,5 +1,14 @@
 # NAGARA — Change Log
 
+## 2026-11-13 — Phase 4: handcrafted Forgotten Forest route (in progress) and more combos
+**Phase 4 (user approved).** New map `Lvl_ForgottenForest`, built by `Tools/Python/phase4_forest_route.py`: start clearing, Whispering Path (secret alcove behind a breakable wall), Raider Glade (ambush), Ruined Courtyard (spike plates, swinging log, push-block puzzle) and the Forgotten Shrine landmark (elite warden, goal relic).
+- **New code (`Source/Nagara/World`):** `ANagaraRoomModule` (metadata, sockets, respawn point), `ANagaraEncounter` (sleeping enemies, lock and reward gates), `ANagaraSwingTrap`, `ANagaraSpikeTrap`, `ANagaraRouteGoal`, `UNagaraRouteSubsystem` (banners, objective, completion), `ANagaraRouteCheck`, pure rules in `NagaraWorldTypes`.
+- **Also:** `ANagaraEnemy::SetPassive`, per-instance enemy MaxHP now applies, `UNagaraCombatComponent::Heal`, HUD room banner and objective line.
+- **More combos:** Rising Slash > Skyfall (L H L), Cleave > Earthshaker (H H H), Heavy > Finisher (H L), Dash Strike (sprint + L), Evasive Slash (dodge, L), Riposte (perfect block, L); HUD combo list.
+- **Verified:** build clean; 26/26 automation tests; route check 15/15 (`-NagaraRouteCheck`), 106-115 FPS on High.
+- **Not yet verified:** the combat check with the new combo stages, CompileAllBlueprints, raiders actually fighting after an encounter wakes them (the check defeats them instantly), and a user play test.
+- **Docs:** `Docs/Characters/CharacterBlueprint.md` (user's character production blueprint); roster in `ArtDirection.md` updated.
+
 ## 2026-11-12 — Phase 3 tuning after the first play test
 User feedback: attacks felt clunky, blocking sometimes failed, and the hero punches instead of using the sword.
 - **Combo chaining:** any attack pressed during a swing now carries into the next one at the combo point. Before, presses older than 0.45 s were dropped and the full recovery played out.

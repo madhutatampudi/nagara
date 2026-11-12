@@ -92,6 +92,18 @@ struct FNagaraAttackStep
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Attack|Trace", meta=(ClampMin=0, Units="cm"))
 	float Radius = 70.f;
 
+	/** If > 0, the hit is a circle of this radius around the character instead of a forward sweep (ground slams) */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Attack|Trace", meta=(ClampMin=0, Units="cm"))
+	float AreaRadius = 0.f;
+
+	/** Forward speed driven at the start of the attack (dash strikes). 0 = none. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Attack|Movement", meta=(ClampMin=0, Units="cm/s"))
+	float Lunge = 0.f;
+
+	/** How long the lunge drives the character */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Attack|Movement", meta=(ClampMin=0, Units="s"))
+	float LungeTime = 0.2f;
+
 	/** Step index to continue with on a light input, -1 = string ends */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Attack|Combo")
 	int32 NextOnLight = INDEX_NONE;
@@ -198,6 +210,42 @@ namespace NagaraCombat
 		return Steps.IsValidIndex(Next) ? Next : INDEX_NONE;
 	}
 
+	/** Situations that change which attack a button press starts from neutral */
+	struct FOpenerContext
+	{
+		bool bRiposteWindow = false;      // just perfect-blocked
+		bool bDodgeCounterWindow = false; // just finished a dodge
+		bool bSprinting = false;
+	};
+
+	/** Special opener step indices (INDEX_NONE = not used) */
+	struct FOpenerSteps
+	{
+		int32 LightStart = 0;
+		int32 HeavyStart = INDEX_NONE;
+		int32 Riposte = INDEX_NONE;
+		int32 DodgeCounter = INDEX_NONE;
+		int32 Sprint = INDEX_NONE;
+	};
+
+	/** First step for a press from neutral. Light: riposte > dodge counter > sprint strike > light opener. Heavy: heavy opener. */
+	inline int32 ResolveOpener(const TArray<FNagaraAttackStep>& Steps, ENagaraAttackInput Input, const FOpenerContext& Ctx, const FOpenerSteps& Openers)
+	{
+		int32 Pick = INDEX_NONE;
+		if (Input == ENagaraAttackInput::Light)
+		{
+			if (Ctx.bRiposteWindow && Steps.IsValidIndex(Openers.Riposte)) { Pick = Openers.Riposte; }
+			else if (Ctx.bDodgeCounterWindow && Steps.IsValidIndex(Openers.DodgeCounter)) { Pick = Openers.DodgeCounter; }
+			else if (Ctx.bSprinting && Steps.IsValidIndex(Openers.Sprint)) { Pick = Openers.Sprint; }
+			else { Pick = Openers.LightStart; }
+		}
+		else if (Input == ENagaraAttackInput::Heavy)
+		{
+			Pick = Openers.HeavyStart;
+		}
+		return Steps.IsValidIndex(Pick) ? Pick : INDEX_NONE;
+	}
+
 	/** True if an input pressed at InputTime is still usable at Now (InputTime <= 0 means "no input") */
 	inline bool IsInputFresh(double Now, double InputTime, float Window)
 	{
@@ -278,10 +326,28 @@ namespace NagaraCombat
 		return FMath::Min(MaxPoise, Current + Rate * DeltaSeconds);
 	}
 
+	/** Step indices of the default sword combo */
+	namespace SwordStep
+	{
+		enum : int32
+		{
+			Light1, Light2, Light3, Heavy, Finisher, ChargedHeavy,
+			RisingSlash, Cleave, Skyfall, Earthshaker, DashStrike, EvasiveSlash, Riposte,
+			Count
+		};
+	}
+
 	/**
-	 *  The sword combo from brief §6.2 (Light -> Light -> Heavy -> Finisher) plus a held charged heavy.
-	 *  Montages are left empty; content (Python setup) assigns them.
-	 *  Indices: 0 Light1, 1 Light2, 2 Light3, 3 Heavy, 4 Finisher, 5 ChargedHeavy.
+	 *  The default sword moveset. Montages are left empty; content (Python setup) assigns them.
+	 *    L L L                  Light1 Light2 Light3
+	 *    L L H L                ... Heavy Finisher           (brief §6.2)
+	 *    L H L                  Light1 RisingSlash Skyfall
+	 *    H H H                  Heavy Cleave Earthshaker (area slam, guard break)
+	 *    H L                    Heavy Finisher
+	 *    hold H                 ChargedHeavy (guard break)
+	 *    sprint + L             DashStrike (lunge), continues into Light2
+	 *    dodge, then L          EvasiveSlash
+	 *    perfect block, then L  Riposte
 	 */
 	NAGARA_API void MakeDefaultSwordCombo(TArray<FNagaraAttackStep>& OutSteps, int32& OutLightStart, int32& OutHeavyStart, int32& OutChargedStep);
 }

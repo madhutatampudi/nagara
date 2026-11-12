@@ -45,7 +45,7 @@ private:
 
 	enum class EStage : uint8
 	{
-		Warmup, LightCombo, Finisher, Charged, Block, PerfectBlock, GuardBreak, Dodge, PlainHit, Astra, Death, AIFight, Done
+		Warmup, LightCombo, Finisher, HeavyString, Charged, Block, PerfectBlock, GuardBreak, Dodge, PlainHit, Riposte, Astra, Death, AIFight, Done
 	};
 
 	struct FRow

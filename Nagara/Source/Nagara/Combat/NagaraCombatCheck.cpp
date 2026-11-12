@@ -234,6 +234,32 @@ void ANagaraCombatCheck::Tick(float DeltaSeconds)
 			Record(TEXT("FinisherString"), Seq.Contains(TEXT("Light1 Light2 Heavy Finisher")) && Staggers > 0,
 				FString::Printf(TEXT("steps [%s] enemy damage %.0f, staggers %d"), *Seq.TrimEnd(), EnemyHPBefore - E->CurrentHP, Staggers));
 			Mark = FVector::ZeroVector;
+			EnterStage(EStage::HeavyString);
+		}
+		break;
+
+	case EStage::HeavyString:
+		if (Step == 0)
+		{
+			if (T < 2.0) { break; } // let the enemy recover from the finisher stagger
+			E->ResetForTest(); E->CurrentHP = 1000.f;
+			PlaceEnemyInFront(E, 160.f);
+			FacePlayerToward(E->GetActorLocation());
+			EnemyHPBefore = E->CurrentHP;
+			HistoryBefore = C->GetStepHistory().Num();
+			P->DoHeavyAttackStart(); P->DoHeavyAttackEnd(); // tap: resolves to Heavy at the first charge check
+			Step = 1;
+		}
+		else if (Step == 1 && bNewStep && CurStep == TEXT("Heavy")) { P->DoHeavyAttackStart(); P->DoHeavyAttackEnd(); Step = 2; }
+		else if (Step == 2 && bNewStep && CurStep == TEXT("Cleave")) { P->DoHeavyAttackStart(); P->DoHeavyAttackEnd(); Step = 3; }
+		else if ((Step >= 1 && T > 1.5 && PlayerIdle()) || T > 10.0)
+		{
+			const TArray<FName>& H = C->GetStepHistory();
+			FString Seq;
+			for (int32 i = HistoryBefore; i < H.Num(); ++i) { Seq += H[i].ToString() + TEXT(" "); }
+			const float Dmg = EnemyHPBefore - E->CurrentHP;
+			Record(TEXT("HeavyString"), Seq.Contains(TEXT("Heavy Cleave Earthshaker")) && Dmg >= 60.f,
+				FString::Printf(TEXT("steps [%s] enemy damage %.0f"), *Seq.TrimEnd(), Dmg));
 			EnterStage(EStage::Charged);
 		}
 		break;
@@ -383,6 +409,41 @@ void ANagaraCombatCheck::Tick(float DeltaSeconds)
 		}
 		else if ((Step == 1 && T > 1.0 && PlayerIdle()) || T > 4.0)
 		{
+			EnterStage(EStage::Riposte);
+		}
+		break;
+
+	case EStage::Riposte:
+		if (Step == 0 && T > 0.3 && PlayerIdle())
+		{
+			C->ResetCombat();
+			E->ResetForTest(); E->CurrentHP = 1000.f;
+			PlaceEnemyInFront(E, 160.f);
+			FacePlayerToward(E->GetActorLocation());
+			HistoryBefore = C->GetStepHistory().Num();
+			P->DoBlockStart();
+			Step = 1;
+			StageStart = GetWorld()->GetTimeSeconds();
+		}
+		else if (Step == 1 && T > 0.05)
+		{
+			PlaceEnemyInFront(E, 160.f);
+			const ENagaraHitResult R = E->DeliverSwingTo(P, false); // perfect block opens the riposte window
+			EnemyHPBefore = E->CurrentHP;
+			P->DoLightAttack();
+			P->DoBlockEnd();
+			Rows.Add({ TEXT("_riposte_block"), R == ENagaraHitResult::PerfectBlocked, UEnum::GetValueAsString(R) });
+			Step = 2;
+		}
+		else if (Step == 2 && ((T > 1.0 && PlayerIdle()) || T > 5.0))
+		{
+			const FRow Blk = Rows.Pop();
+			const TArray<FName>& H = C->GetStepHistory();
+			const bool bRiposte = H.Num() > HistoryBefore && H[HistoryBefore] == TEXT("Riposte");
+			const float Dmg = EnemyHPBefore - E->CurrentHP;
+			Record(TEXT("Riposte"), Blk.bPass && bRiposte && Dmg >= 35.f,
+				FString::Printf(TEXT("%s, then LMB -> %s, enemy damage %.0f"), *Blk.Detail,
+					H.Num() > HistoryBefore ? *H[HistoryBefore].ToString() : TEXT("-"), Dmg));
 			EnterStage(EStage::Astra);
 		}
 		break;
