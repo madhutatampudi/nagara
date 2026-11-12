@@ -55,6 +55,17 @@ void ANagaraHUD::DrawHUD()
 		DrawText(StateName, Gold, X, Y - 34.f * Scale, Font, Scale);
 	}
 
+	// combat feedback, centre screen, fades out
+	const float Age = Combat->GetFeedbackAge();
+	if (!Combat->GetFeedbackText().IsEmpty() && Age < 1.2f)
+	{
+		FLinearColor Col = Combat->GetFeedbackColor();
+		Col.A = FMath::Clamp(1.f - (Age - 0.7f) / 0.5f, 0.f, 1.f);
+		float TW = 0.f, TH = 0.f;
+		GetTextSize(Combat->GetFeedbackText(), TW, TH, Font, Scale * 1.4f);
+		DrawText(Combat->GetFeedbackText(), Col, (Canvas->ClipX - TW) * 0.5f, Canvas->ClipY * 0.32f, Font, Scale * 1.4f);
+	}
+
 	if (CVarShowControls.GetValueOnGameThread() > 0)
 	{
 		DrawText(TEXT("LMB light   F heavy (hold = charge)   RMB block   Ctrl dodge   E Astra   Shift sprint   Space jump"),

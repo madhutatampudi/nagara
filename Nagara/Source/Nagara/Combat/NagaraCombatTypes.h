@@ -117,7 +117,7 @@ struct FNagaraDefenseTuning
 
 	/** Full cone angle in front of the blocker that the block covers (degrees) */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Block", meta=(ClampMin=0, ClampMax=360))
-	float BlockConeDegrees = 140.f;
+	float BlockConeDegrees = 160.f;
 
 	/** Perfect block: a block raised just before the hit negates it and staggers the attacker */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Block")

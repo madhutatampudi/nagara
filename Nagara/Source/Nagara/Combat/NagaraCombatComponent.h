@@ -40,13 +40,17 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Combat|Health", meta=(ClampMin=1))
 	float MaxHP = 100.f;
 
-	/** Time an attack press stays buffered for a mid-swing combo check (CheckCombo notify) */
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Combat|Combo", meta=(ClampMin=0, Units="s"))
-	float ComboInputWindow = 0.45f;
+	/** Global attack animation speed (1 = authored speed). Above 1 feels snappier. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Combat|Combo", meta=(ClampMin=0.5, ClampMax=2))
+	float AttackSpeedScale = 1.2f;
 
-	/** Time an attack press stays buffered for chaining when the current swing finishes */
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Combat|Combo", meta=(ClampMin=0, Units="s"))
-	float ChainAtEndWindow = 1.0f;
+	/** How fast the character turns toward its attack / block target (higher = snappier) */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Combat|Targeting", meta=(ClampMin=1))
+	float FacingInterpSpeed = 20.f;
+
+	/** While blocking, the guard turns to face the nearest enemy inside this radius (else the camera direction) */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Combat|Block", meta=(ClampMin=0, Units="cm"))
+	float BlockTrackRadius = 700.f;
 
 	/** Movement speed multiplier while attacking */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Combat|Movement", meta=(ClampMin=0, ClampMax=1))
@@ -110,7 +114,7 @@ public:
 
 	/** Brief freeze of attacker and target when a hit lands (0 = off) */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Combat|Feel", meta=(ClampMin=0, Units="s"))
-	float HitStopDuration = 0.06f;
+	float HitStopDuration = 0.04f;
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Combat|Feel", meta=(ClampMin=0.01, ClampMax=1))
 	float HitStopDilation = 0.05f;
@@ -211,6 +215,11 @@ public:
 	const TArray<FName>& GetStepHistory() const { return StepHistory; }
 	ENagaraHitResult GetLastHitResult() const { return LastHitResult; }
 
+	/** Short combat message for the HUD ("BLOCKED", "GUARD BROKEN"...) and when it was raised */
+	const FString& GetFeedbackText() const { return FeedbackText; }
+	FLinearColor GetFeedbackColor() const { return FeedbackColor; }
+	float GetFeedbackAge() const { return float(Now() - FeedbackTime); }
+
 	/** Full heal and back to idle (respawn and tests) */
 	void ResetCombat();
 
@@ -234,11 +243,14 @@ private:
 	bool StartStep(int32 StepIndex, bool bForceRestart);
 	void StartCharge();
 	void ResolveCharge();
-	bool TryChain(float Window, bool bForceRestart);
+	bool TryChain(bool bForceRestart);
 	void ReturnToNeutral();
 	void EnterBlock();
 	void StopAttackAnims();
 	void FaceBestTarget();
+	AActor* FindTarget(const FVector& Desired, float Radius, float ConeDegrees) const;
+	void SetDesiredYawToward(const AActor* Target, bool bSnap);
+	void SetFeedback(const FString& Text, const FLinearColor& Color);
 	void NotifyDangerAhead();
 	void ApplyStepToActor(AActor* Target, UPrimitiveComponent* HitComponent, const FNagaraAttackStep& Step, const FVector& ImpactPoint);
 	void ApplyDamageAmount(float Amount);
@@ -257,6 +269,12 @@ private:
 
 	int32 CurrentStep = INDEX_NONE;
 	int32 PlayId = 0;
+	double StepStartTime = 0.0;
+	float DesiredYaw = 0.f;
+	bool bHasDesiredYaw = false;
+	FString FeedbackText;
+	FLinearColor FeedbackColor = FLinearColor::White;
+	double FeedbackTime = -100.0;
 	TArray<FName> StepHistory;
 	TSet<TWeakObjectPtr<AActor>> HitThisStep;
 

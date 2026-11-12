@@ -1,5 +1,18 @@
 # NAGARA — Change Log
 
+## 2026-11-12 — Phase 3 tuning after the first play test
+User feedback: attacks felt clunky, blocking sometimes failed, and the hero punches instead of using the sword.
+- **Combo chaining:** any attack pressed during a swing now carries into the next one at the combo point. Before, presses older than 0.45 s were dropped and the full recovery played out.
+- **Speed and turning:** attacks play 20% faster (`AttackSpeedScale`). The hero turns smoothly toward the target (`FacingInterpSpeed`) instead of snapping, and stick input no longer spins the hero mid-swing.
+- **Hit-stop:** 0.06 s → 0.04 s.
+- **Block:**
+  - Right mouse now cancels an attack and raises the guard immediately.
+  - The guard snaps to the nearest enemy and then tracks the nearest enemy within 7 m; with no enemy nearby it follows the camera.
+  - The block cone is 140° → 160°.
+- **HUD feedback:** BLOCKED / PERFECT BLOCK! / GUARD BROKEN / HIT FROM THE SIDE / ENEMY GUARDING / GUARD BREAK! / DODGED.
+- **Verified:** build 0 warnings, tests 22/22, combat check 11/11.
+- **Not fixed:** sword animations. The template only ships unarmed montages, so real sword animations (e.g. Mixamo great-sword set) need the user's download, then retargeting.
+
 ## 2026-11-12 — Phase 3: combat
 **Approved by user:** Phase 3 plan with the controls they chose: LMB light, F heavy (hold to charge), RMB block, Left Ctrl dodge, E Astra. On gamepad: X / Y / LT / B / RB. Sprint (Shift) and jump (Space) are unchanged.
 

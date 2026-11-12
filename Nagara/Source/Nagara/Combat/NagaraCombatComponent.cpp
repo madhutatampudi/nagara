@@ -90,17 +90,12 @@ void UNagaraCombatComponent::SetState(ENagaraCombatState NewState)
 	ACharacter* Char = GetCharacter();
 	UCharacterMovementComponent* Move = Char ? Char->GetCharacterMovement() : nullptr;
 
-	if (State == ENagaraCombatState::Blocking)
+	const bool bWasManualFacing = State == ENagaraCombatState::Blocking || State == ENagaraCombatState::Attacking;
+	const bool bManualFacing = NewState == ENagaraCombatState::Blocking || NewState == ENagaraCombatState::Attacking;
+
+	if (State == ENagaraCombatState::Blocking && GuardVisual.IsValid())
 	{
-		if (Move)
-		{
-			Move->bOrientRotationToMovement = bDefaultOrientToMovement;
-			Move->bUseControllerDesiredRotation = bDefaultUseControllerDesiredRotation;
-		}
-		if (GuardVisual.IsValid())
-		{
-			GuardVisual->SetVisibility(false);
-		}
+		GuardVisual->SetVisibility(false);
 	}
 	if (State == ENagaraCombatState::Dodging)
 	{
@@ -109,18 +104,20 @@ void UNagaraCombatComponent::SetState(ENagaraCombatState NewState)
 
 	State = NewState;
 
-	if (State == ENagaraCombatState::Blocking)
+	// While attacking or blocking, this component turns the character (toward the target / threat / camera)
+	// instead of the movement component turning it toward the stick.
+	if (Move && bManualFacing != bWasManualFacing)
 	{
-		// face where the camera looks while guarding, so the block covers the threat in view
-		if (Move)
-		{
-			Move->bOrientRotationToMovement = false;
-			Move->bUseControllerDesiredRotation = true;
-		}
-		if (GuardVisual.IsValid())
-		{
-			GuardVisual->SetVisibility(true);
-		}
+		Move->bOrientRotationToMovement = bManualFacing ? false : bDefaultOrientToMovement;
+		Move->bUseControllerDesiredRotation = bManualFacing ? false : bDefaultUseControllerDesiredRotation;
+	}
+	if (!bManualFacing)
+	{
+		bHasDesiredYaw = false;
+	}
+	if (State == ENagaraCombatState::Blocking && GuardVisual.IsValid())
+	{
+		GuardVisual->SetVisibility(true);
 	}
 }
 
@@ -190,6 +187,34 @@ void UNagaraCombatComponent::TickComponent(float DeltaTime, ELevelTick TickType,
 	if (bAstraBurstPending && T >= AstraBurstTime)
 	{
 		DoAstraBurst();
+	}
+
+	// guard tracks the nearest threat; with none around it follows the camera
+	if (State == ENagaraCombatState::Blocking)
+	{
+		if (AActor* Threat = FindTarget(FVector::ForwardVector, BlockTrackRadius, 360.f))
+		{
+			SetDesiredYawToward(Threat, false);
+		}
+		else if (const ACharacter* Char = GetCharacter())
+		{
+			if (const AController* Ctrl = Char->GetController())
+			{
+				DesiredYaw = Ctrl->GetControlRotation().Yaw;
+				bHasDesiredYaw = true;
+			}
+		}
+	}
+
+	// smooth turn toward the attack / block target
+	if (bHasDesiredYaw && (State == ENagaraCombatState::Attacking || State == ENagaraCombatState::Blocking))
+	{
+		if (ACharacter* Char = GetCharacter())
+		{
+			const FRotator Cur = Char->GetActorRotation();
+			const FRotator Target(0.f, DesiredYaw, 0.f);
+			Char->SetActorRotation(FMath::RInterpTo(Cur, Target, DeltaTime / FMath::Max(Char->CustomTimeDilation, 0.01f), FacingInterpSpeed));
+		}
 	}
 
 	switch (State)
@@ -333,21 +358,23 @@ bool UNagaraCombatComponent::StartStep(int32 StepIndex, bool bForceRestart)
 
 	SetState(ENagaraCombatState::Attacking);
 	CurrentStep = StepIndex;
+	StepStartTime = Now();
 	bChargeActive = false;
 	HitThisStep.Reset();
 	StepHistory.Add(Step.Name);
 	FaceBestTarget();
 
+	const float Rate = Step.PlayRate * AttackSpeedScale;
 	const FAnimMontageInstance* Inst = Anim->GetActiveInstanceForMontage(Step.Montage);
 	if (!bForceRestart && Inst && !Inst->IsStopped())
 	{
 		// same montage still playing: jump to the next section (keeps the blend smooth)
 		Anim->Montage_JumpToSection(Step.Section, Step.Montage);
-		Anim->Montage_SetPlayRate(Step.Montage, Step.PlayRate);
+		Anim->Montage_SetPlayRate(Step.Montage, Rate);
 	}
 	else
 	{
-		if (Anim->Montage_Play(Step.Montage, Step.PlayRate, EMontagePlayReturnType::MontageLength, 0.f, true) <= 0.f)
+		if (Anim->Montage_Play(Step.Montage, Rate, EMontagePlayReturnType::MontageLength, 0.f, true) <= 0.f)
 		{
 			UE_LOG(LogNagaraCombat, Warning, TEXT("Could not play montage for step %s"), *Step.Name.ToString());
 			ReturnToNeutral();
@@ -376,13 +403,14 @@ void UNagaraCombatComponent::StartCharge()
 	}
 	SetState(ENagaraCombatState::Attacking);
 	CurrentStep = ComboData->HeavyStart;
+	StepStartTime = Now();
 	bChargeActive = true;
 	bCharged = false;
 	ChargeLoops = 0;
 	HitThisStep.Reset();
 	FaceBestTarget();
 
-	if (Anim->Montage_Play(ComboData->ChargeMontage, 1.f, EMontagePlayReturnType::MontageLength, 0.f, true) <= 0.f)
+	if (Anim->Montage_Play(ComboData->ChargeMontage, AttackSpeedScale, EMontagePlayReturnType::MontageLength, 0.f, true) <= 0.f)
 	{
 		ReturnToNeutral();
 		return;
@@ -427,12 +455,14 @@ void UNagaraCombatComponent::ResolveCharge()
 		return;
 	}
 	const FNagaraAttackStep& Step = ComboData->Steps[CurrentStep];
+	StepStartTime = Now();
 	HitThisStep.Reset();
 	StepHistory.Add(Step.Name);
 	FaceBestTarget();
 	if (UAnimInstance* Anim = GetAnim())
 	{
 		Anim->Montage_JumpToSection(ComboData->ChargeAttackSection, ComboData->ChargeMontage);
+		Anim->Montage_SetPlayRate(ComboData->ChargeMontage, Step.PlayRate * AttackSpeedScale);
 	}
 	NotifyDangerAhead();
 	OnStepStarted.Broadcast(Step.Name);
@@ -442,13 +472,15 @@ void UNagaraCombatComponent::HandleCheckCombo()
 {
 	if (State == ENagaraCombatState::Attacking && !bChargeActive)
 	{
-		TryChain(ComboInputWindow, false);
+		TryChain(false);
 	}
 }
 
-bool UNagaraCombatComponent::TryChain(float Window, bool bForceRestart)
+bool UNagaraCombatComponent::TryChain(bool bForceRestart)
 {
-	if (!ComboData || !NagaraCombat::IsInputFresh(Now(), LastAttackInputTime, Window))
+	// any press made during the current swing counts, however early: the swing carries straight
+	// into the next one at the combo point instead of dropping the input
+	if (!ComboData || LastAttackInputTime <= 0.0 || LastAttackInputTime < StepStartTime - 0.05)
 	{
 		return false;
 	}
@@ -464,7 +496,7 @@ void UNagaraCombatComponent::OnAttackBlendingOut(UAnimMontage* Montage, bool bIn
 	{
 		return; // stale (a newer swing started) or cancelled by a dodge / hit
 	}
-	if (!TryChain(ChainAtEndWindow, true))
+	if (!TryChain(true))
 	{
 		ReturnToNeutral();
 	}
@@ -492,22 +524,20 @@ void UNagaraCombatComponent::StopAttackAnims()
 	}
 }
 
-void UNagaraCombatComponent::FaceBestTarget()
+AActor* UNagaraCombatComponent::FindTarget(const FVector& Desired, float Radius, float ConeDegrees) const
 {
-	ACharacter* Char = GetCharacter();
-	if (!Char)
+	const ACharacter* Char = GetCharacter();
+	if (!Char || Radius <= 0.f)
 	{
-		return;
+		return nullptr;
 	}
 	const FVector Origin = Char->GetActorLocation();
-	const FVector Accel = Char->GetCharacterMovement()->GetCurrentAcceleration();
-	const FVector Desired = Accel.SizeSquared2D() > 1.f ? Accel.GetSafeNormal2D() : Char->GetActorForwardVector().GetSafeNormal2D();
-	const float MinDot = FMath::Cos(FMath::DegreesToRadians(SoftLockAngle * 0.5f));
+	const float MinDot = ConeDegrees >= 360.f ? -2.f : FMath::Cos(FMath::DegreesToRadians(ConeDegrees * 0.5f));
 
 	TArray<FOverlapResult> Overlaps;
 	FCollisionQueryParams Params(SCENE_QUERY_STAT(NagaraSoftLock), false, Char);
 	GetWorld()->OverlapMultiByObjectType(Overlaps, Origin, FQuat::Identity, FCollisionObjectQueryParams(ECC_Pawn),
-		FCollisionShape::MakeSphere(SoftLockRadius), Params);
+		FCollisionShape::MakeSphere(Radius), Params);
 
 	AActor* Best = nullptr;
 	float BestDistSq = TNumericLimits<float>::Max();
@@ -530,12 +560,55 @@ void UNagaraCombatComponent::FaceBestTarget()
 			Best = A;
 		}
 	}
+	return Best;
+}
 
-	const FVector FaceDir = Best ? (Best->GetActorLocation() - Origin).GetSafeNormal2D() : Desired;
-	if (!FaceDir.IsNearlyZero())
+void UNagaraCombatComponent::SetDesiredYawToward(const AActor* Target, bool bSnap)
+{
+	ACharacter* Char = GetCharacter();
+	if (!Char || !Target)
 	{
-		Char->SetActorRotation(FRotator(0.f, FaceDir.Rotation().Yaw, 0.f));
+		return;
 	}
+	const FVector Dir = (Target->GetActorLocation() - Char->GetActorLocation()).GetSafeNormal2D();
+	if (Dir.IsNearlyZero())
+	{
+		return;
+	}
+	DesiredYaw = Dir.Rotation().Yaw;
+	bHasDesiredYaw = true;
+	if (bSnap)
+	{
+		Char->SetActorRotation(FRotator(0.f, DesiredYaw, 0.f));
+	}
+}
+
+void UNagaraCombatComponent::FaceBestTarget()
+{
+	ACharacter* Char = GetCharacter();
+	if (!Char)
+	{
+		return;
+	}
+	const FVector Accel = Char->GetCharacterMovement()->GetCurrentAcceleration();
+	const FVector Desired = Accel.SizeSquared2D() > 1.f ? Accel.GetSafeNormal2D() : Char->GetActorForwardVector().GetSafeNormal2D();
+
+	if (AActor* Best = FindTarget(Desired, SoftLockRadius, SoftLockAngle))
+	{
+		SetDesiredYawToward(Best, false);
+	}
+	else if (!Desired.IsNearlyZero())
+	{
+		DesiredYaw = Desired.Rotation().Yaw;
+		bHasDesiredYaw = true;
+	}
+}
+
+void UNagaraCombatComponent::SetFeedback(const FString& Text, const FLinearColor& Color)
+{
+	FeedbackText = Text;
+	FeedbackColor = Color;
+	FeedbackTime = Now();
 }
 
 void UNagaraCombatComponent::NotifyDangerAhead()
@@ -628,6 +701,14 @@ void UNagaraCombatComponent::ApplyStepToActor(AActor* Target, UPrimitiveComponen
 			Hit.ImpactPoint = ImpactPoint;
 			const ENagaraHitResult R = CT->ReceiveCombatHit(Hit);
 			bLanded = (R == ENagaraHitResult::Hit || R == ENagaraHitResult::GuardBroken);
+			if (R == ENagaraHitResult::Blocked)
+			{
+				SetFeedback(TEXT("ENEMY GUARDING - hold F for a charged heavy"), FLinearColor(0.8f, 0.8f, 0.8f));
+			}
+			else if (R == ENagaraHitResult::GuardBroken)
+			{
+				SetFeedback(TEXT("GUARD BREAK!"), FLinearColor(1.f, 0.6f, 0.1f));
+			}
 			if (CVarCombatDebug.GetValueOnGameThread() > 0)
 			{
 				UE_LOG(LogNagaraCombat, Log, TEXT("%s -> %s: %s"), *Step.Name.ToString(), *Target->GetName(), *UEnum::GetValueAsString(R));
@@ -662,7 +743,15 @@ void UNagaraCombatComponent::ApplyStepToActor(AActor* Target, UPrimitiveComponen
 void UNagaraCombatComponent::BlockStart()
 {
 	bBlockHeld = true;
-	if (State == ENagaraCombatState::Idle)
+	if (State == ENagaraCombatState::Attacking)
+	{
+		// raising the guard cancels the swing, so block is always available when it matters
+		StopAttackAnims();
+		CurrentStep = INDEX_NONE;
+		LastAttackInputTime = 0.0;
+		EnterBlock();
+	}
+	else if (State == ENagaraCombatState::Idle)
 	{
 		EnterBlock();
 	}
@@ -681,6 +770,12 @@ void UNagaraCombatComponent::EnterBlock()
 {
 	SetState(ENagaraCombatState::Blocking);
 	BlockStartTime = Now(); // the guard rises now, so the perfect-block window starts now
+
+	// snap the guard onto the nearest threat so a late block still covers it
+	if (AActor* Threat = FindTarget(FVector::ForwardVector, BlockTrackRadius, 360.f))
+	{
+		SetDesiredYawToward(Threat, true);
+	}
 }
 
 void UNagaraCombatComponent::Dodge()
@@ -732,7 +827,12 @@ ENagaraHitResult UNagaraCombatComponent::ReceiveHit(const FNagaraHit& Hit)
 
 	switch (Out.Result)
 	{
+	case ENagaraHitResult::Dodged:
+		SetFeedback(TEXT("DODGED"), FLinearColor(0.6f, 0.9f, 1.f));
+		break;
+
 	case ENagaraHitResult::PerfectBlocked:
+		SetFeedback(TEXT("PERFECT BLOCK!"), FLinearColor(1.f, 0.85f, 0.3f));
 		SpawnFX(PerfectBlockFXClass, Owner->GetActorLocation() + Owner->GetActorForwardVector() * 60.f, 120.f);
 		if (INagaraCombatTarget* Attacker = Cast<INagaraCombatTarget>(Hit.Instigator))
 		{
@@ -741,6 +841,7 @@ ENagaraHitResult UNagaraCombatComponent::ReceiveHit(const FNagaraHit& Hit)
 		break;
 
 	case ENagaraHitResult::Blocked:
+		SetFeedback(TEXT("BLOCKED"), FLinearColor(0.9f, 0.9f, 0.9f));
 		ApplyDamageAmount(Out.Damage);
 		if (Char && State != ENagaraCombatState::Dead)
 		{
@@ -750,6 +851,14 @@ ENagaraHitResult UNagaraCombatComponent::ReceiveHit(const FNagaraHit& Hit)
 
 	case ENagaraHitResult::GuardBroken:
 	case ENagaraHitResult::Hit:
+		if (Out.Result == ENagaraHitResult::GuardBroken)
+		{
+			SetFeedback(TEXT("GUARD BROKEN - dodge charged attacks"), FLinearColor(1.f, 0.25f, 0.2f));
+		}
+		else if (D.bBlocking)
+		{
+			SetFeedback(TEXT("HIT FROM THE SIDE - face the enemy"), FLinearColor(1.f, 0.4f, 0.3f));
+		}
 		ApplyDamageAmount(Out.Damage);
 		if (State != ENagaraCombatState::Dead)
 		{

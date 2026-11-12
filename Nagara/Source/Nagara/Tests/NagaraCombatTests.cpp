@@ -111,9 +111,9 @@ bool FNagaraBlockRulesTest::RunTest(const FString&)
 	TestEqual(TEXT("hit from behind"), O.Result, ENagaraHitResult::Hit);
 	TestEqual(TEXT("full damage from behind"), O.Damage, 20.f);
 
-	// cone edge: 140 deg cone covers +-70 deg
-	TestTrue(TEXT("60 deg inside cone"), NagaraCombat::IsInsideBlockCone(FMath::Cos(FMath::DegreesToRadians(60.f)), T));
-	TestFalse(TEXT("80 deg outside cone"), NagaraCombat::IsInsideBlockCone(FMath::Cos(FMath::DegreesToRadians(80.f)), T));
+	// cone edge: 160 deg cone covers +-80 deg
+	TestTrue(TEXT("75 deg inside cone"), NagaraCombat::IsInsideBlockCone(FMath::Cos(FMath::DegreesToRadians(75.f)), T));
+	TestFalse(TEXT("85 deg outside cone"), NagaraCombat::IsInsideBlockCone(FMath::Cos(FMath::DegreesToRadians(85.f)), T));
 	return true;
 }
 
