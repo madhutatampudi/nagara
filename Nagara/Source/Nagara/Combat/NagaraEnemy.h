@@ -65,6 +65,10 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Nagara|Reactions")
 	TObjectPtr<UAnimSequenceBase> HeavyHitReact;
 
+	/** The life bar is hidden beyond this distance from the player, and while asleep and unhurt */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Nagara|UI", meta=(ClampMin=0, Units="cm"))
+	float LifeBarShowDistance = 1800.f;
+
 	/** When true the AI never attacks or moves (scripted checks, training dummy use) */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Nagara|Debug")
 	bool bPassive = false;
@@ -108,6 +112,10 @@ public:
 protected:
 
 	virtual void BeginPlay() override;
+
+	/** The template's life bar widget, looked up at BeginPlay */
+	UPROPERTY(Transient)
+	TObjectPtr<class UWidgetComponent> LifeBarComp;
 
 	/** Gold disc shown while guarding (tagged NagaraGuard) */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Components")

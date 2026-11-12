@@ -1,6 +1,8 @@
 // NAGARA - first enemy.
 
 #include "NagaraEnemy.h"
+#include "Kismet/GameplayStatics.h"
+#include "Components/WidgetComponent.h"
 #include "NagaraPhysicsSubsystem.h"
 #include "AIController.h"
 #include "BrainComponent.h"
@@ -42,6 +44,7 @@ void ANagaraEnemy::BeginPlay()
 	// the template sets CurrentHP in its constructor; per-instance MaxHP overrides (elite enemies) need it here
 	CurrentHP = MaxHP;
 	Poise = MaxPoise;
+	LifeBarComp = FindComponentByClass<UWidgetComponent>(); // the template's life bar (private there)
 	SavedMaxWalkSpeed = GetCharacterMovement()->MaxWalkSpeed;
 	if (bPassive)
 	{
@@ -68,6 +71,16 @@ void ANagaraEnemy::Tick(float DeltaSeconds)
 	{
 		EndGuard();
 	}
+	// the template shows every life bar all the time, through walls: only show it for enemies that are
+	// awake (or already hurt) and close to the player
+	if (LifeBarComp && IsCombatAlive())
+	{
+		const APawn* PlayerPawn = UGameplayStatics::GetPlayerPawn(this, 0);
+		const bool bNear = PlayerPawn && FVector::DistSquared(PlayerPawn->GetActorLocation(), GetActorLocation()) < FMath::Square(LifeBarShowDistance);
+		const bool bAsleepAndUnhurt = bPassive && CurrentHP >= MaxHP;
+		LifeBarComp->SetHiddenInGame(!bNear || bAsleepAndUnhurt);
+	}
+
 	if (bPassive && IsCombatAlive())
 	{
 		LockAI();
