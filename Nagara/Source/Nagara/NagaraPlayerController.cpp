@@ -8,10 +8,18 @@
 #include "Blueprint/UserWidget.h"
 #include "Nagara.h"
 #include "Widgets/Input/SVirtualJoystick.h"
+#include "Camera/PlayerCameraManager.h"
 
 void ANagaraPlayerController::BeginPlay()
 {
 	Super::BeginPlay();
+
+	// keep the orbit camera from flipping under the floor or straight overhead
+	if (PlayerCameraManager)
+	{
+		PlayerCameraManager->ViewPitchMin = CameraPitchMin;
+		PlayerCameraManager->ViewPitchMax = CameraPitchMax;
+	}
 
 	// only spawn touch controls on local player controllers
 	if (IsLocalPlayerController() && ShouldUseTouchControls())

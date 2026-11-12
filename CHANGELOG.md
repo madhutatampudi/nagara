@@ -1,5 +1,32 @@
 # NAGARA — Change Log
 
+## 2026-11-12 — Phase 1 (Foundation), step 2: movement, camera, input
+
+**Approved by user:** Phase 1 proposal, including enabling the editor-only Python Editor Script plugin.
+
+### Changed
+- `Nagara.uproject`: enabled `PythonScriptPlugin` (Editor targets only; not in game builds).
+- `NagaraCharacter`: GTA-style camera (350 cm arm, +60 cm raise, positional lag 12 / max 120 cm, no rotation lag, wall collision); zoom 200–550 cm with smooth blend; analog walk→jog (450 cm/s), sprint (700 cm/s) via held input or touch stick-hold (full tilt 0.4 s, hysteresis); snappier turning/acceleration/braking; separate touch / mouse / gamepad look sensitivity and invert-Y. New UI hooks `DoSprintStart/End`, `DoZoom`.
+- `NagaraPlayerController`: camera pitch limits (−60° / +35°); `ShouldUseTouchControls()` made public.
+- `IMC_Default`: Left Shift and Gamepad L3 → `IA_Sprint`; Mouse Wheel → `IA_Zoom`.
+- `BP_ThirdPersonCharacter`: `SprintAction` / `ZoomAction` assigned.
+
+### Added
+- `Source/Nagara/NagaraMovementTuning.h` — tuning struct + pure sprint/zoom logic.
+- `Source/Nagara/Tests/NagaraMovementTests.cpp` — 7 automation tests.
+- `Content/Input/Actions/IA_Sprint`, `IA_Zoom`.
+- `Tools/Python/phase1_input_setup.py` — idempotent asset setup script.
+
+### Verified
+- Build `NagaraEditor Win64 Development`: **Succeeded**, 0 warnings.
+- Automation `Nagara.*`: **7/7 passed**.
+- `CompileAllBlueprints`: **0 errors, 0 warnings**, 49 project Blueprints.
+- Blueprint does not override the new C++ camera/movement defaults (checked via Python).
+
+### Not yet done
+- In-editor play test of feel (user).
+- Real-device touch test (Android toolchain not installed).
+
 ## 2026-11-11 — Phase 1 (Foundation), step 1: project creation
 
 **Approved by user:** create project from the UE 5.8 **C++ Third Person** template; git + Git LFS; **Mobile + Scalable** hardware targeting.

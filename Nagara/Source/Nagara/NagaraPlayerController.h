@@ -40,11 +40,21 @@ protected:
 	UPROPERTY(EditAnywhere, Config, Category = "Input|Touch Controls")
 	bool bForceTouchControls = false;
 
+	/** Most downward look, degrees (negative = camera above the player looking down) */
+	UPROPERTY(EditAnywhere, Category="Camera", meta=(ClampMin=-89, ClampMax=0))
+	float CameraPitchMin = -60.f;
+
+	/** Most upward look, degrees (positive = camera low, looking up) */
+	UPROPERTY(EditAnywhere, Category="Camera", meta=(ClampMin=0, ClampMax=89))
+	float CameraPitchMax = 35.f;
+
 	/** Gameplay initialization */
 	virtual void BeginPlay() override;
 
 	/** Input mapping context setup */
 	virtual void SetupInputComponent() override;
+
+public:
 
 	/** Returns true if the player should use UMG touch controls */
 	bool ShouldUseTouchControls() const;
