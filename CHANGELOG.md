@@ -1,5 +1,9 @@
 # NAGARA — Change Log
 
+## 2026-11-12 — Art direction recorded (proposed)
+- Added `Docs/Concept/` with the user's concept art (asset showcase and protagonist sheet).
+- Added `Docs/ArtDirection.md`: black, gold and emerald dark mythic fantasy, mobile production rules, and scope notes parking non-prototype content. Status: proposed and accepted as the working direction; final fidelity is set after profiling.
+
 ## 2026-11-12 — Phase 1 (Foundation), step 2: movement, camera, input
 
 **Approved by user:** Phase 1 proposal, including enabling the editor-only Python Editor Script plugin.
