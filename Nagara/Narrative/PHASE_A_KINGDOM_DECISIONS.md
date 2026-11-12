@@ -10,7 +10,7 @@
 
 ---
 
-## 1. Approved canon (18 decisions)
+## 1. Approved canon (21 decisions)
 
 | # | Topic | Owner's choice | What it means |
 |---|---|---|---|
@@ -32,6 +32,9 @@
 | 16 | Justice | **A — Repair, not punishment** | The offender owes work or goods to whoever was harmed, decided by the local council in the village courtyard. It fails for harms that cannot be repaired. |
 | 17 | Who is left out of the covenant | **A — Newcomers** | People who arrived from outside, and their children, live and work in the kingdom but are not counted. A growing group has no voice under population voting. |
 | 18 | What "restore the kingdom" means to the protagonist | **A — Bring the people back together** | Find the scattered survivors and get them to renew the covenant. His goal depends on people who may not want it. |
+| 19 | Naming style | **A — Invented names built from Sanskrit roots** | Matches the title and art direction. Every name is checked so it is not the name of a real deity, scripture or sacred figure. |
+| 20 | What "Nagara" refers to | **A — The Great City itself** | "Nagara" means "city". People simply call the Great City "the Nagara". The title names the place the protagonist is trying to bring back to life. |
+| 21 | Households | **A — Extended families around a shared courtyard** | Grandparents, siblings and cousins share one compound. Each ruined home is a whole family's story. |
 
 ### Constraints that came with these choices
 These were stated as conditions of the options the owner picked. Treat them as binding unless the owner says otherwise.
@@ -136,6 +139,11 @@ Weathered stone, dark aged timber, terracotta, copper and bronze fittings, woven
 - **Newcomers are uncounted.** This is the kingdom's clearest injustice, and it grows with the trade in decision 15. How long a family must live in the forest before it counts, if ever, is OPEN.
 - **The protagonist's goal is people, not buildings or a throne.** This defines his approved initial motivation without revealing his identity, why he holds the goal, or whether he succeeds. It also means survivors exist and are scattered; where they are and how many is OPEN.
 
+### 2.8c Names and households (approved 2026-11-13)
+- **The Great City is called "the Nagara".** This replaces "Great City" as its in-world name. Whether it also has an older or formal name is OPEN.
+- **Naming rule:** new names are invented from Sanskrit roots and checked against real deities, scriptures and sacred figures before being proposed. No name is final until the owner approves it. Everything marked PLACEHOLDER still needs a name under this rule.
+- **Households are extended families in courtyard compounds.** Craft apprenticeships and how newcomers' households differ are OPEN.
+
 ### 2.9 The divided generation
 - **Three currents of thought (not factions):** preservationists, reformers and a practical middle who back whoever solves real problems. Nobody is wholly right or wrong.
 - **Three live debates:** preservation (is development damaging the forest?), expansion (roads, trade, new settlements), and representation (does the Great City understand remote communities?).
@@ -195,7 +203,7 @@ Three possibilities are kept open on purpose: it survives, it is wounded, or it 
 ## 4. Open
 
 ### 4.1 Flagged open during the conversation
-- Kingdom name, forest name, Great City name, the organisation's final name.
+- Kingdom name, forest name and the organisation's final name. (The Great City is "the Nagara".)
 - Covenant details: the exact voting method; whether guild and knowledge-keeper voices vote or only advise; how close the last generation was to a renewal.
 - City population and scale.
 - The specialists' leadership, recruitment, uniforms and look.
@@ -207,7 +215,7 @@ Three possibilities are kept open on purpose: it survives, it is wounded, or it 
 From the Story Bible's Phase A list (sections 4.2 and 18):
 - Climate, beyond the four seasons.
 - Food, farming and trade goods in detail; clothing.
-- Family structures and social expectations.
+- Social expectations within and between households (marriage, inheritance, who leaves home).
 - What is done about harms that cannot be repaired.
 - Education and craft training.
 - Music, art and storytelling; beliefs and local customs beyond the tree.
@@ -244,3 +252,6 @@ Nothing outstanding. Section 2 was approved on 2026-11-13. Final names are still
 | 2026-11-13 | Justice is repair, decided by local councils | APPROVED |
 | 2026-11-13 | Newcomers and their children are not counted in the covenant | APPROVED |
 | 2026-11-13 | "Restore the kingdom" means reuniting survivors to renew the covenant | APPROVED |
+| 2026-11-13 | Names are invented from Sanskrit roots and checked against real sacred names | APPROVED |
+| 2026-11-13 | "Nagara" is the Great City; people call it "the Nagara" | APPROVED |
+| 2026-11-13 | Households are extended families around a shared courtyard | APPROVED |

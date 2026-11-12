@@ -247,7 +247,7 @@ historical lore or approved world terminology.
 
 ## 2A.4 Phase A --- Kingdom development (decided 2026-11-13)
 
-The owner's eighteen approved Phase A decisions, the supporting details
+The owner's twenty-one approved Phase A decisions, the supporting details
 (approved together on 2026-11-13) and the remaining open questions are
 recorded in `PHASE_A_KINGDOM_DECISIONS.md` (same folder). Names marked
 PLACEHOLDER there are still not official.
@@ -275,6 +275,10 @@ PLACEHOLDER there are still not official.
 17. Newcomers and their children are not counted in the covenant.
 18. To the protagonist, "restore the kingdom" means bringing the
     scattered survivors back together to renew the covenant.
+19. Names are invented from Sanskrit roots and checked so they are
+    not real deities, scriptures or sacred figures.
+20. "Nagara" is the Great City itself; people call it "the Nagara".
+21. Households are extended families around a shared courtyard.
 
 The Great Tree is a geographical and cultural landmark. It is not
 automatically the source of Astra, the Yuga cycle or the destruction.
