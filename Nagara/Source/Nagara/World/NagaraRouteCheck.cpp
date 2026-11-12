@@ -135,6 +135,30 @@ bool ANagaraRouteCheck::RunEncounterStage(ANagaraEncounter* Encounter, const FSt
 			FString::Printf(TEXT("state %s, lock gates closed %d, enemies awake %d/%d"),
 				*UEnum::GetValueAsString(Encounter->GetState()), bGatesClosed, Awake, Encounter->Enemies.Num()));
 		Screenshot(Name + TEXT("Fight"));
+		HPBefore = PlayerHP();
+		Step = 10;
+		StepTime = Now;
+	}
+	else if (Step == 10)
+	{
+		// woken raiders must actually come for the player: close the distance and land (or have blocked) a hit
+		float Closest = 1.0e9f;
+		for (const ANagaraEnemy* E : Encounter->Enemies)
+		{
+			if (E && Player.IsValid())
+			{
+				Closest = FMath::Min(Closest, float(FVector::Dist2D(E->GetActorLocation(), Player->GetActorLocation())));
+			}
+		}
+		ClosestEnemy = FMath::Min(ClosestEnemy, Closest);
+		const float Lost = HPBefore - PlayerHP();
+		if (Lost <= 0.f && Now - StepTime < 20.0)
+		{
+			return false;
+		}
+		Record(Name + TEXT("AI"), Lost > 0.f,
+			FString::Printf(TEXT("after %.1f s: closest enemy %.0f cm, player lost %.0f HP"), Now - StepTime, ClosestEnemy, Lost));
+		ClosestEnemy = 1.0e9f;
 
 		// defeat everyone
 		for (ANagaraEnemy* E : Encounter->Enemies)

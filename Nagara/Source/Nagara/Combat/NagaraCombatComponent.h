@@ -289,6 +289,7 @@ private:
 	bool bHeavyHeld = false;
 	bool bChargeActive = false;
 	bool bCharged = false;
+	bool bPressDuringCharge = false;
 	int32 ChargeLoops = 0;
 
 	bool bBlockHeld = false;

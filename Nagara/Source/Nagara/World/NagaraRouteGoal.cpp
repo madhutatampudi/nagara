@@ -32,7 +32,7 @@ ANagaraRouteGoal::ANagaraRouteGoal()
 
 	Glow = CreateDefaultSubobject<UPointLightComponent>(TEXT("Glow"));
 	Glow->SetupAttachment(Trigger);
-	Glow->SetIntensity(8000.f);
+	Glow->SetIntensity(2500.f);
 	Glow->SetAttenuationRadius(900.f);
 	Glow->SetLightColor(FLinearColor(1.f, 0.7f, 0.25f));
 	Glow->SetCastShadows(false);
@@ -78,11 +78,11 @@ void ANagaraRouteGoal::OnTriggerOverlap(UPrimitiveComponent* OverlappedComp, AAc
 		}
 		Route->NotifySecretFound(RewardName);
 		Relic->SetVisibility(false);
-		Glow->SetIntensity(1500.f);
+		Glow->SetIntensity(600.f);
 	}
 	else
 	{
 		Route->NotifyRouteComplete();
-		Glow->SetIntensity(30000.f);
+		Glow->SetIntensity(8000.f);
 	}
 }

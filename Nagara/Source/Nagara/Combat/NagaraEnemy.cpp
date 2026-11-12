@@ -405,6 +405,8 @@ void ANagaraEnemy::DoAttackTrace(FName DamageSourceBone)
 
 	const UAnimInstance* Anim = GetMesh()->GetAnimInstance();
 	const bool bCharged = Anim && ChargedAttackMontage && Anim->Montage_IsPlaying(ChargedAttackMontage);
+	UE_LOG(LogNagaraEnemy, Verbose, TEXT("NAGARA_TRACE %s swing from bone %s at height %.0f: %d pawn hits"),
+		*GetName(), *DamageSourceBone.ToString(), Start.Z - (GetActorLocation().Z - GetSimpleCollisionHalfHeight()), Hits.Num());
 
 	TSet<AActor*> Done;
 	for (const FHitResult& H : Hits)

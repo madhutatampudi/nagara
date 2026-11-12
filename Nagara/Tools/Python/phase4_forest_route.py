@@ -192,6 +192,7 @@ def point_light(label, loc, intensity, color, radius):
     lc.set_editor_property("intensity", intensity)
     lc.set_light_color(color)
     lc.set_editor_property("attenuation_radius", radius)
+    lc.set_editor_property("volumetric_scattering_intensity", 0.15)
     return a
 
 
@@ -210,7 +211,8 @@ def gate(label, x, y):
 
 sun = movable(spawn(unreal.DirectionalLight, V(0, 0, 2000), R(yaw=-35, pitch=-32), "Sun", "Lights"))
 sun.light_component.set_editor_property("atmosphere_sun_light", True)
-sun.light_component.set_editor_property("intensity", 6.0)
+sun.light_component.set_editor_property("intensity", 5.0)
+sun.light_component.set_editor_property("volumetric_scattering_intensity", 0.4)
 sun.light_component.set_editor_property("light_color", unreal.Color(r=255, g=226, b=180, a=255))
 spawn(unreal.SkyAtmosphere, V(0, 0, 0), None, "SkyAtmosphere", "Lights")
 sky = movable(spawn(unreal.SkyLight, V(0, 0, 800), None, "SkyLight", "Lights"))
@@ -218,9 +220,9 @@ sky.light_component.set_editor_property("real_time_capture", True)
 sky.light_component.set_editor_property("intensity", 0.8)
 fog = spawn(unreal.ExponentialHeightFog, V(0, 0, -200), None, "ForestFog", "Lights")
 fc = fog.component
-fc.set_editor_property("fog_density", 0.035)
+fc.set_editor_property("fog_density", 0.012)
 fc.set_editor_property("fog_height_falloff", 0.35)
-fc.set_editor_property("fog_inscattering_luminance", unreal.LinearColor(0.22, 0.30, 0.24, 1.0))
+fc.set_editor_property("fog_inscattering_luminance", unreal.LinearColor(0.05, 0.07, 0.06, 1.0))
 fc.set_volumetric_fog(True)
 
 # ---------------------------------------------------------------- ground and walls
@@ -290,14 +292,14 @@ spawn(unreal.PlayerStart, V(-1000, 0, 100), R(), "PlayerStart")
 box("StartShrine_Base", -250, 250, 900, 1300, 0, 80, MAT_RUIN)
 mesh_actor("StartShrine_Pillar", CYLINDER, V(0, 1100, 260), V(0.6, 0.6, 3.6), MAT_RUIN)
 mesh_actor("StartShrine_Lamp", SPHERE, V(0, 1100, 470), V(0.45, 0.45, 0.45), MAT_GOLD, collide=False)
-point_light("StartShrine_Light", V(0, 1000, 480), 9000.0, unreal.LinearColor(1.0, 0.62, 0.25, 1.0), 1600.0)
+point_light("StartShrine_Light", V(0, 1000, 480), 2500.0, unreal.LinearColor(1.0, 0.62, 0.25, 1.0), 1600.0)
 sign("THE FORGOTTEN FOREST", V(1300, 0, 520), yaw=180.0, size=60.0)
 
 # ---------------------------------------------------------------- room 1: path + secret alcove
 
 secret_wall = spawn(BP["BP_BreakableWall"], V(3500, 500, 150), R(yaw=90), "SecretWall", "Mechanisms")
 # a few cracks of light hint at the secret
-point_light("Alcove_Light", V(3500, 1100, 250), 4000.0, unreal.LinearColor(1.0, 0.7, 0.3, 1.0), 800.0)
+point_light("Alcove_Light", V(3500, 1100, 250), 1500.0, unreal.LinearColor(1.0, 0.7, 0.3, 1.0), 800.0)
 secret = spawn(unreal.NagaraRouteGoal, V(3500, 1050, 110), R(), "SecretRelic", "Mechanisms")
 secret.set_editor_property("is_secret", True)
 secret.get_editor_property("relic").set_material(0, MAT_EMERALD)
@@ -355,7 +357,7 @@ box("Shrine_Lintel_N", 14600, 15800, 420, 580, 740, 840, MAT_RUIN)
 box("Shrine_Lintel_S", 14600, 15800, -580, -420, 740, 840, MAT_RUIN)
 mesh_actor("Shrine_Flame_Pillar", CYLINDER, V(15500, 0, 40 + 300), V(0.9, 0.9, 6.0), MAT_GOLD)
 mesh_actor("Shrine_Flame_Orb", SPHERE, V(15500, 0, 720), V(1.2, 1.2, 1.2), MAT_GOLD, collide=False)
-point_light("Shrine_Flame_Light", V(15500, 0, 760), 40000.0, unreal.LinearColor(1.0, 0.5, 0.15, 1.0), 3500.0)
+point_light("Shrine_Flame_Light", V(15500, 0, 760), 6000.0, unreal.LinearColor(1.0, 0.5, 0.15, 1.0), 3500.0)
 mesh_actor("BrokenArch_L", CUBE, V(16300, -900, 400), V(0.8, 0.8, 8.0), MAT_RUIN, R(roll=8))
 mesh_actor("BrokenArch_R", CUBE, V(16300, 900, 300), V(0.8, 0.8, 6.0), MAT_RUIN, R(roll=-14))
 

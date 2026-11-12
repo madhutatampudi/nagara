@@ -375,7 +375,11 @@ void UNagaraCombatComponent::PressAttack(ENagaraAttackInput Input)
 	case ENagaraCombatState::Attacking:
 		if (bChargeActive)
 		{
-			return; // charging: the heavy button decides what happens
+			// winding up a heavy: holding decides tap vs charge, but a fresh press is remembered so that
+			// mashing H H H (or H L) still chains once the heavy swing comes out
+			bPressDuringCharge = true;
+			BufferedInput = Input;
+			return;
 		}
 		// fallthrough: buffer for the combo check
 	case ENagaraCombatState::Dodging:
@@ -454,6 +458,7 @@ void UNagaraCombatComponent::StartCharge()
 	StepStartTime = Now();
 	bChargeActive = true;
 	bCharged = false;
+	bPressDuringCharge = false;
 	ChargeLoops = 0;
 	HitThisStep.Reset();
 	FaceBestTarget();
@@ -504,6 +509,9 @@ void UNagaraCombatComponent::ResolveCharge()
 	}
 	const FNagaraAttackStep& Step = ComboData->Steps[CurrentStep];
 	StepStartTime = Now();
+	// a press made during the wind-up of a tapped heavy chains off it; a held (charged) heavy does not auto-chain
+	LastAttackInputTime = (bPressDuringCharge && !bCharged) ? Now() : 0.0;
+	bPressDuringCharge = false;
 	HitThisStep.Reset();
 	StepHistory.Add(Step.Name);
 	FaceBestTarget();

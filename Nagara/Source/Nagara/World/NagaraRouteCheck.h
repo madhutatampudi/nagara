@@ -85,6 +85,7 @@ private:
 	TArray<TWeakObjectPtr<ANagaraRoomModule>> Rooms;
 
 	float HPBefore = 0.f;
+	float ClosestEnemy = 1.0e9f;
 	int32 RoomCursor = 0;
 	int32 RoomsOk = 0;
 	FString RoomsDetail;
