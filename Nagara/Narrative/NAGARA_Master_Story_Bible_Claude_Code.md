@@ -247,7 +247,7 @@ historical lore or approved world terminology.
 
 ## 2A.4 Phase A --- Kingdom development (decided 2026-11-13)
 
-The owner's eight approved Phase A decisions, the proposals that are
+The owner's nine approved Phase A decisions, the proposals that are
 still awaiting approval, and the remaining open questions are recorded
 in `PHASE_A_KINGDOM_DECISIONS.md` (same folder).
 
@@ -261,6 +261,8 @@ in `PHASE_A_KINGDOM_DECISIONS.md` (same folder).
 6.  The Great City is built around an ancient giant tree.
 7.  The Great Tree's cultural meaning: Tree of Life.
 8.  Protection: shared responsibility with dedicated specialists.
+9.  The specialists are a balanced organisation: scholars, forest
+    workers, scouts and trained protectors.
 
 The Great Tree is a geographical and cultural landmark. It is not
 automatically the source of Astra, the Yuga cycle or the destruction.

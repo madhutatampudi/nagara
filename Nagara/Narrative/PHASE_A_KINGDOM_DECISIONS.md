@@ -10,7 +10,7 @@
 
 ---
 
-## 1. Approved canon (8 decisions)
+## 1. Approved canon (9 decisions)
 
 | # | Topic | Owner's choice | What it means |
 |---|---|---|---|
@@ -22,6 +22,7 @@
 | 6 | The Great City's identity | **A — Built around an ancient giant tree** | One extraordinary tree stands at the city's heart and the city grew around it over generations. |
 | 7 | What the Great Tree means | **B — Tree of Life** | It represents nature, life and the bond between civilisation and forest. People celebrate its seasonal changes and see themselves as its protectors. |
 | 8 | Who protects the Great Tree | **C — Shared responsibility with dedicated specialists** | Everyone has responsibilities; a specialist group keeps ecological knowledge, coordinates protection and handles serious threats. |
+| 9 | What kind of specialists | **C — Balanced organisation** | Scholars, forest workers, scouts and trained protectors in one organisation. Members specialise in different fields but share a common responsibility. Not an order of forest knights. |
 
 ### Constraints that came with these choices
 These were stated as conditions of the options the owner picked. Treat them as binding unless the owner says otherwise.
@@ -165,10 +166,7 @@ Three possibilities are kept open on purpose: it survives, it is wounded, or it 
 
 ## 4. Open
 
-### 4.1 One question left unanswered in the conversation
-**What kind of specialists are they?** A — knowledge-first, B — protector-first, C — balanced.
-
-### 4.2 Flagged open during the conversation
+### 4.1 Flagged open during the conversation
 - Kingdom name, forest name, Great City name, the organisation's final name.
 - Covenant rules: renewal interval, voting method, whether every community is represented equally.
 - City population and scale.
@@ -177,7 +175,7 @@ Three possibilities are kept open on purpose: it survives, it is wounded, or it 
 - Any relationship between Astra and the forest, the tree or the specialists.
 - Whether the covenant or the specialists played a part in the catastrophe.
 
-### 4.3 Phase A topics the conversation did not reach
+### 4.2 Phase A topics the conversation did not reach
 From the Story Bible's Phase A list (sections 4.2 and 18):
 - Climate, beyond the four seasons.
 - Food, farming and trade goods in detail; clothing.
@@ -191,7 +189,7 @@ From the Story Bible's Phase A list (sections 4.2 and 18):
 - What "restore the kingdom" (the protagonist's approved motivation) means in a kingdom with no throne.
 - How long ago the kingdom fell (this may belong to Phase C).
 
-### 4.4 Approval still needed
+### 4.3 Approval still needed
 Everything in section 2 is PROPOSED. The owner chose directions but did not approve the details that followed each choice.
 
 ---
@@ -208,3 +206,4 @@ Everything in section 2 is PROPOSED. The owner chose directions but did not appr
 | 2026-11-13 | Great City built around an ancient giant tree | APPROVED |
 | 2026-11-13 | Great Tree's cultural meaning: Tree of Life | APPROVED |
 | 2026-11-13 | Protection: shared responsibility with specialists | APPROVED |
+| 2026-11-13 | Specialists are a balanced organisation (scholars, workers, scouts, protectors) | APPROVED |
