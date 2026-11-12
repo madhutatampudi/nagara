@@ -247,7 +247,7 @@ historical lore or approved world terminology.
 
 ## 2A.4 Phase A --- Kingdom development (decided 2026-11-13)
 
-The owner's twelve approved Phase A decisions, the supporting details
+The owner's fifteen approved Phase A decisions, the supporting details
 (approved together on 2026-11-13) and the remaining open questions are
 recorded in `PHASE_A_KINGDOM_DECISIONS.md` (same folder). Names marked
 PLACEHOLDER there are still not official.
@@ -268,6 +268,9 @@ PLACEHOLDER there are still not official.
 11. Voice in the covenant is by population.
 12. No community has ever refused to renew; what would happen is
     unknown.
+13. Guild and knowledge-keeper voices in the Assembly are advisory.
+14. Defence is a covenant levy; there is no standing army.
+15. Outside the forest are trading neighbours on uneasy terms.
 
 The Great Tree is a geographical and cultural landmark. It is not
 automatically the source of Astra, the Yuga cycle or the destruction.

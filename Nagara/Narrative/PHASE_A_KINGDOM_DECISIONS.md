@@ -10,7 +10,7 @@
 
 ---
 
-## 1. Approved canon (12 decisions)
+## 1. Approved canon (15 decisions)
 
 | # | Topic | Owner's choice | What it means |
 |---|---|---|---|
@@ -26,6 +26,9 @@
 | 10 | Covenant renewal | **A — Once a generation, about every 25 years** | Renewal is rare and enormous. Most people see only one or two in a lifetime. |
 | 11 | Who gets a voice | **B — By population** | The Great City, with most of the people, dominates. Villages feel ruled by people who have never seen their fields. |
 | 12 | A community that refuses to renew | **C — Nobody knows; it has never happened** | The last generation is the first to face the question seriously. |
+| 13 | Guild and knowledge-keeper voices | **A — Advisory only** | They speak and warn; only population-based delegates vote. Experts can be right and still be ignored. |
+| 14 | Defence | **B — A covenant levy** | No standing army. Every settlement owes trained people in an emergency, called up by the Assembly. |
+| 15 | Outside the forest | **B — Trading neighbours, on uneasy terms** | Salt, metal and cloth come in; forest goods go out. Reformers want more contact, preservationists less. |
 
 ### Constraints that came with these choices
 These were stated as conditions of the options the owner picked. Treat them as binding unless the owner says otherwise.
@@ -120,7 +123,9 @@ Weathered stone, dark aged timber, terracotta, copper and bronze fittings, woven
 - **Renewal** happens once a generation, about every 25 years.
 - **Voice is by population,** so the Great City outweighs the villages. This sharpens the approved *representation debate* (2.9) and sits in deliberate tension with the constraint that the city "does not own the kingdom": in law it does not, in practice it can outvote everyone.
 - **Refusal has no precedent.** No community has ever refused to renew, so there is no rule for what happens.
-- **To reconcile (OPEN):** section 2.8 gives guilds and knowledge keepers "recognised voices". Whether those are voting seats or advisory voices under a by-population system is not decided.
+- **Guild and knowledge-keeper voices are advisory.** Section 2.8's "recognised voices" means the right to speak and warn in the Assembly, not to vote.
+- **Defence is a covenant levy.** Because voice is by population, the Great City's delegates can decide when villages must send their people. Day-to-day safety is local watchkeepers plus the specialists' protectors (decision 9).
+- **Neighbours trade with the kingdom on uneasy terms.** They are not approved as invaders or as the cause of the fall. Who they are, and their names, are OPEN.
 - **OPEN:** the exact voting method, and where the kingdom stands in the 25-year interval when it falls.
 
 ### 2.9 The divided generation
@@ -198,8 +203,8 @@ From the Story Bible's Phase A list (sections 4.2 and 18):
 - Law, justice and punishment.
 - Education and craft training.
 - Music, art and storytelling; beliefs and local customs beyond the tree.
-- Military organisation and defence.
-- Neighbouring regions and outsiders.
+- Defence details: how the levy is trained and led, and whether it was ever called.
+- Who the neighbours are, and what they think of the forest kingdom.
 - Class differences and who is left out.
 - What "restore the kingdom" (the protagonist's approved motivation) means in a kingdom with no throne.
 - How long ago the kingdom fell (this may belong to Phase C).
@@ -226,3 +231,6 @@ Nothing outstanding. Section 2 was approved on 2026-11-13. Final names are still
 | 2026-11-13 | Covenant renewed once a generation (about 25 years) | APPROVED |
 | 2026-11-13 | Voice in the covenant is by population | APPROVED |
 | 2026-11-13 | No community has ever refused to renew; the consequence is unknown | APPROVED |
+| 2026-11-13 | Guild and knowledge-keeper voices are advisory only | APPROVED |
+| 2026-11-13 | Defence is a covenant levy, with no standing army | APPROVED |
+| 2026-11-13 | Outside the forest: trading neighbours on uneasy terms | APPROVED |
