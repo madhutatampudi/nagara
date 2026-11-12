@@ -7,11 +7,16 @@
 #include "GameFramework/Character.h"
 #include "Logging/LogMacros.h"
 #include "NagaraMovementTuning.h"
+#include "CombatAttacker.h"
+#include "CombatDamageable.h"
+#include "NagaraCombatTarget.h"
 #include "NagaraCharacter.generated.h"
 
 class USpringArmComponent;
 class UCameraComponent;
 class UInputAction;
+class UNagaraCombatComponent;
+class UStaticMeshComponent;
 struct FInputActionValue;
 
 DECLARE_LOG_CATEGORY_EXTERN(LogTemplateCharacter, Log, All);
@@ -22,7 +27,7 @@ DECLARE_LOG_CATEGORY_EXTERN(LogTemplateCharacter, Log, All);
  *  analog walk/jog, sprint (held input on PC/gamepad, stick-hold on touch) and camera zoom.
  */
 UCLASS(abstract)
-class ANagaraCharacter : public ACharacter
+class ANagaraCharacter : public ACharacter, public ICombatAttacker, public ICombatDamageable, public INagaraCombatTarget
 {
 	GENERATED_BODY()
 
@@ -34,7 +39,40 @@ class ANagaraCharacter : public ACharacter
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Components", meta = (AllowPrivateAccess = "true"))
 	UCameraComponent* FollowCamera;
 
+	/** Sword combat, defence, health and Astra */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Components", meta = (AllowPrivateAccess = "true"))
+	TObjectPtr<UNagaraCombatComponent> Combat;
+
+	/** Placeholder sword held in the right hand (mesh and offset set in the Blueprint) */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Components", meta = (AllowPrivateAccess = "true"))
+	TObjectPtr<UStaticMeshComponent> Sword;
+
+	/** Gold guard disc shown while blocking */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Components", meta = (AllowPrivateAccess = "true"))
+	TObjectPtr<UStaticMeshComponent> GuardShield;
+
 protected:
+
+	/** Light attack (LMB / X) */
+	UPROPERTY(EditAnywhere, Category="Input|Combat")
+	UInputAction* LightAttackAction;
+
+	/** Heavy attack, hold to charge (F / Y) */
+	UPROPERTY(EditAnywhere, Category="Input|Combat")
+	UInputAction* HeavyAttackAction;
+
+	/** Block, hold (RMB / LT) */
+	UPROPERTY(EditAnywhere, Category="Input|Combat")
+	UInputAction* BlockAction;
+
+	/** Dodge (Left Ctrl / B) */
+	UPROPERTY(EditAnywhere, Category="Input|Combat")
+	UInputAction* DodgeAction;
+
+	/** Astra ability (E / RB) */
+	UPROPERTY(EditAnywhere, Category="Input|Combat")
+	UInputAction* AstraAction;
+
 
 	/** Jump Input Action */
 	UPROPERTY(EditAnywhere, Category="Input")
@@ -180,6 +218,38 @@ public:
 	/** Zooms the camera; positive = closer */
 	UFUNCTION(BlueprintCallable, Category="Input")
 	virtual void DoZoom(float Amount);
+
+	// Combat entry points (keyboard, gamepad and future touch UI all route through these)
+	UFUNCTION(BlueprintCallable, Category="Input|Combat") virtual void DoLightAttack();
+	UFUNCTION(BlueprintCallable, Category="Input|Combat") virtual void DoHeavyAttackStart();
+	UFUNCTION(BlueprintCallable, Category="Input|Combat") virtual void DoHeavyAttackEnd();
+	UFUNCTION(BlueprintCallable, Category="Input|Combat") virtual void DoBlockStart();
+	UFUNCTION(BlueprintCallable, Category="Input|Combat") virtual void DoBlockEnd();
+	UFUNCTION(BlueprintCallable, Category="Input|Combat") virtual void DoDodge();
+	UFUNCTION(BlueprintCallable, Category="Input|Combat") virtual void DoAstra();
+
+	// ICombatAttacker (template montage notifies)
+	virtual void DoAttackTrace(FName DamageSourceBone) override;
+	virtual void CheckCombo() override;
+	virtual void CheckChargedAttack() override;
+
+	// ICombatDamageable (template enemies and hazards)
+	virtual void ApplyDamage(float Damage, AActor* DamageCauser, const FVector& DamageLocation, const FVector& DamageImpulse) override;
+	virtual void HandleDeath() override {}
+	virtual void ApplyHealing(float Healing, AActor* Healer) override {}
+	virtual void NotifyDanger(const FVector& DangerLocation, AActor* DangerSource) override {}
+
+	// INagaraCombatTarget
+	virtual ENagaraHitResult ReceiveCombatHit(const FNagaraHit& Hit) override;
+	virtual void ForceStagger(float Duration, AActor* Source) override;
+	virtual bool IsCombatAlive() const override;
+
+	/** Combat component (never null) */
+	UNagaraCombatComponent* GetCombat() const { return Combat; }
+
+protected:
+
+	virtual bool CanJumpInternal_Implementation() const override;
 
 public:
 

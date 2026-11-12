@@ -2,7 +2,7 @@
 
 **Status:** Proposed — accepted by the user on 2026-11-12 as the working direction. Not final; exact visual fidelity is settled after mobile profiling (brief §17, open decision 5).
 
-**References:** [Character sheet](Concept/Nagara_Eternal_Warrior_Character_Sheet.png) · [Asset showcase](Concept/Nagara_Asset_Showcase.png)
+**References:** [Character sheet](Concept/Nagara_Eternal_Warrior_Character_Sheet.png) · [Asset showcase](Concept/Nagara_Asset_Showcase.png) · Character roster sheets [1](Concept/Nagara_Character_Roster_1.png) · [2](Concept/Nagara_Character_Compendium_2.png) · [3](Concept/Nagara_Character_Compendium_3.png)
 
 ## Style in one line
 Dark mythic fantasy: ornate, Indian-inspired armour and architecture in **black, gold and emerald**, lit by glowing Astra energy against moody, overgrown ruins.
@@ -34,6 +34,26 @@ Uses the sheet's **Ancient Temple** and **Mystic Forest** looks: overgrown stone
 - Cape: Chaos Cloth allowed on PC high scalability. A bone or animation-driven fallback is required for low settings and mobile.
 - Emissive glow: material emissive plus bloom. Niagara particle counts scale with the scalability tier.
 - Enemies and props share material instances and trim sheets wherever possible.
+
+## Character roster (user concept sheets, 2026-11-12)
+Twelve character types. The proposed role mapping below still needs the user's confirmation.
+
+| Character | Sheet notes | Proposed role |
+|---|---|---|
+| Eternal Warrior | Black/gold/emerald armour, greatsword | Protagonist |
+| Sage | Robes, staff, wisdom and healing | Ally / guide NPC (hub, lore) |
+| Priestess | Healer, sacred relic, blessing aura | Ally NPC (healing / blessings) |
+| Merchant | Trader, goods | Shop NPC (run upgrades) |
+| Villager | Common folk | Ambient NPCs |
+| Guardian | Heavy armour, shield and spear | Shield enemy or ally; candidate for **Temple Guardian** |
+| Shadow Warrior | Hooded assassin, dual blades, teleport | Fast enemy; candidate for **Spirit Hunter** |
+| Forest Beast | Thorn-armoured quadruped, pounce | First-realm creature; candidate for **Ancient Guardian** boss or elite |
+| Demon Knight | Infernal armour, greatsword, fire aura | Later elite (parked) |
+| Undead Archer | Ranged, soul arrows | Later ranged enemy (parked) |
+| Sorcerer | Staff, dark magic | Later caster (parked) |
+| Dragon Lord | 50 ft dragon, flame breath | Final boss of a later realm (parked) |
+
+The Phase 3 **Forest Raider** is a placeholder mannequin with a moss-green tint until its art exists. Any character shown with sacred ornaments stays original fiction and is never presented as a specific deity.
 
 ## Scope notes
 Items in the showcase that are **parked for future realms or content**, not part of the prototype:

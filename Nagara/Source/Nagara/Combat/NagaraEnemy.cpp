@@ -1,0 +1,419 @@
+// NAGARA - first enemy.
+
+#include "NagaraEnemy.h"
+#include "NagaraPhysicsSubsystem.h"
+#include "AIController.h"
+#include "BrainComponent.h"
+#include "CombatLifeBar.h"
+#include "Animation/AnimInstance.h"
+#include "Animation/AnimMontage.h"
+#include "Components/SkeletalMeshComponent.h"
+#include "Components/StaticMeshComponent.h"
+#include "Components/WidgetComponent.h"
+#include "Engine/World.h"
+#include "GameFramework/CharacterMovementComponent.h"
+
+DEFINE_LOG_CATEGORY_STATIC(LogNagaraEnemy, Log, All);
+
+static UBrainComponent* FindBrain(const APawn* Pawn);
+
+ANagaraEnemy::ANagaraEnemy()
+{
+	// Our handler runs instead of ACombatEnemy::AttackMontageEnded (the montage end delegate copies this binding when an attack starts)
+	OnAttackMontageEnded.Unbind();
+	OnAttackMontageEnded.BindUObject(this, &ANagaraEnemy::NagaraAttackMontageEnded);
+
+	GuardShield = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("GuardShield"));
+	GuardShield->SetupAttachment(RootComponent);
+	GuardShield->SetRelativeLocation(FVector(55.f, 0.f, 10.f));
+	GuardShield->SetRelativeRotation(FRotator(90.f, 0.f, 0.f));
+	GuardShield->SetRelativeScale3D(FVector(1.1f, 1.1f, 0.02f));
+	GuardShield->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	GuardShield->SetCastShadow(false);
+	GuardShield->SetHiddenInGame(true);
+	GuardShield->ComponentTags.Add(TEXT("NagaraGuard"));
+
+	MaxHP = 90.f;
+}
+
+void ANagaraEnemy::BeginPlay()
+{
+	Super::BeginPlay();
+	Poise = MaxPoise;
+	SavedMaxWalkSpeed = GetCharacterMovement()->MaxWalkSpeed;
+	if (bPassive)
+	{
+		LockAI();
+	}
+}
+
+void ANagaraEnemy::Tick(float DeltaSeconds)
+{
+	Super::Tick(DeltaSeconds);
+
+	const double Now = GetWorld()->GetTimeSeconds();
+	Poise = NagaraCombat::RegenPoise(Poise, MaxPoise, PoiseRegenRate, float(Now - LastHitTime), PoiseRegenDelay, DeltaSeconds);
+
+	if (bStaggered && Now >= StaggerEndTime)
+	{
+		bStaggered = false;
+		if (!bGuarding && !bPassive && IsCombatAlive())
+		{
+			UnlockAI();
+		}
+	}
+	if (bGuarding && Now >= GuardEndTime)
+	{
+		EndGuard();
+	}
+	if (bPassive && IsCombatAlive())
+	{
+		LockAI();
+		// the StateTree may start after BeginPlay (on possession); keep it paused
+		UBrainComponent* Brain = FindBrain(this);
+		if (Brain && Brain->IsRunning() && !Brain->IsPaused())
+		{
+			Brain->PauseLogic(TEXT("NagaraPassive"));
+		}
+	}
+}
+
+// ------------------------------------------------------------------ AI lock (stagger / guard / passive)
+
+static UBrainComponent* FindBrain(const APawn* Pawn)
+{
+	const AAIController* AI = Pawn ? Cast<AAIController>(Pawn->GetController()) : nullptr;
+	return AI ? AI->FindComponentByClass<UBrainComponent>() : nullptr;
+}
+
+void ANagaraEnemy::LockAI()
+{
+	if (bAILocked)
+	{
+		return;
+	}
+	bAILocked = true;
+	bIsAttacking = true; // DoAIComboAttack / DoAIChargedAttack ignore requests while this is set
+	// the template StateTree tasks set walk speed and move orders themselves, so pause the tree too
+	if (UBrainComponent* Brain = FindBrain(this))
+	{
+		Brain->PauseLogic(TEXT("NagaraLock"));
+	}
+	if (AAIController* AI = Cast<AAIController>(GetController()))
+	{
+		AI->StopMovement();
+	}
+	SavedMaxWalkSpeed = GetCharacterMovement()->MaxWalkSpeed;
+	GetCharacterMovement()->MaxWalkSpeed = 0.f;
+}
+
+void ANagaraEnemy::UnlockAI()
+{
+	if (!bAILocked)
+	{
+		return;
+	}
+	bAILocked = false;
+	bIsAttacking = false;
+	GetCharacterMovement()->MaxWalkSpeed = SavedMaxWalkSpeed;
+	if (UBrainComponent* Brain = FindBrain(this))
+	{
+		Brain->ResumeLogic(TEXT("NagaraLock"));
+	}
+	// release a StateTree attack task that was waiting on the interrupted attack
+	if (bPendingAttackComplete)
+	{
+		bPendingAttackComplete = false;
+		OnAttackCompleted.ExecuteIfBound();
+	}
+}
+
+void ANagaraEnemy::NagaraAttackMontageEnded(UAnimMontage* Montage, bool bInterrupted)
+{
+	if (bAILocked)
+	{
+		bPendingAttackComplete = true; // report it when the stagger/guard ends
+		return;
+	}
+	AttackMontageEnded(Montage, bInterrupted);
+}
+
+// ------------------------------------------------------------------ guard
+
+void ANagaraEnemy::NotifyDanger(const FVector& DangerLocation, AActor* DangerSource)
+{
+	// passive dummies and staggered / guarding enemies don't run the template's evade reaction
+	if (bPassive || bAILocked || !IsCombatAlive())
+	{
+		return;
+	}
+	Super::NotifyDanger(DangerLocation, DangerSource);
+
+	const double Now = GetWorld()->GetTimeSeconds();
+	if (!IsCombatAlive() || bStaggered || bGuarding || Now < NextGuardAllowedTime || bPassive)
+	{
+		return;
+	}
+	if (bIsAttacking && !bAILocked)
+	{
+		return; // committed to a swing
+	}
+	if (FMath::FRand() < GuardChance)
+	{
+		StartGuard();
+		if (DangerSource)
+		{
+			const FVector To = (DangerSource->GetActorLocation() - GetActorLocation()).GetSafeNormal2D();
+			SetActorRotation(FRotator(0.f, To.Rotation().Yaw, 0.f));
+		}
+	}
+}
+
+void ANagaraEnemy::StartGuard()
+{
+	const double Now = GetWorld()->GetTimeSeconds();
+	bGuarding = true;
+	GuardEndTime = Now + GuardTime;
+	NextGuardAllowedTime = Now + GuardTime + GuardCooldown;
+	GuardShield->SetHiddenInGame(false);
+	LockAI();
+}
+
+void ANagaraEnemy::EndGuard()
+{
+	bGuarding = false;
+	GuardShield->SetHiddenInGame(true);
+	if (!bStaggered && !bPassive && IsCombatAlive())
+	{
+		UnlockAI();
+	}
+}
+
+// ------------------------------------------------------------------ being hit
+
+ENagaraHitResult ANagaraEnemy::ReceiveCombatHit(const FNagaraHit& Hit)
+{
+	if (!IsCombatAlive())
+	{
+		return ENagaraHitResult::Ignored;
+	}
+	LastHitTime = GetWorld()->GetTimeSeconds();
+	const FVector Away = (GetActorLocation() - Hit.Origin).GetSafeNormal2D();
+	const FVector ToAttacker = -Away;
+	const bool bFacing = FVector::DotProduct(GetActorForwardVector().GetSafeNormal2D(), ToAttacker) > 0.3f;
+
+	ENagaraHitResult Result = ENagaraHitResult::Hit;
+	float Damage = Hit.Damage;
+	bool bStagger = false;
+
+	if (bGuarding && bFacing)
+	{
+		if (Hit.bGuardBreak)
+		{
+			Result = ENagaraHitResult::GuardBroken;
+			Damage *= GuardBreakDamageMultiplier;
+			EndGuard();
+			bStagger = true;
+		}
+		else
+		{
+			Result = ENagaraHitResult::Blocked;
+			Damage *= GuardDamageMultiplier;
+		}
+	}
+	else
+	{
+		bStagger = NagaraCombat::ApplyPoiseDamage(Poise, Hit.PoiseDamage, MaxPoise);
+	}
+
+	ApplyHP(Damage);
+
+	if (IsCombatAlive())
+	{
+		const float KnockScale = (Result == ENagaraHitResult::Blocked) ? 0.3f : 1.f;
+		LaunchCharacter(Away * Hit.Knockback * KnockScale + FVector::UpVector * (bStagger ? Hit.Launch : 0.f), true, bStagger && Hit.Launch > 0.f);
+
+		if (bStagger)
+		{
+			Stagger(StaggerTime, true);
+		}
+		else if (Result == ENagaraHitResult::Hit && !bIsAttacking)
+		{
+			// light hits flinch an idle enemy but don't cancel its swings (poise does that)
+			if (LightHitReacts.Num() > 0)
+			{
+				PlayReact(LightHitReacts[FMath::RandRange(0, LightHitReacts.Num() - 1)]);
+			}
+		}
+		ReceivedDamage(Damage, Hit.ImpactPoint, Away);
+	}
+	else if (GetMesh()->IsSimulatingPhysics())
+	{
+		GetMesh()->AddImpulse((Away * Hit.Knockback + FVector::UpVector * 200.f), NAME_None, true);
+	}
+	return Result;
+}
+
+void ANagaraEnemy::ForceStagger(float Duration, AActor* Source)
+{
+	if (IsCombatAlive())
+	{
+		Stagger(Duration, true);
+	}
+}
+
+void ANagaraEnemy::Stagger(float Duration, bool bHeavy)
+{
+	if (bGuarding)
+	{
+		bGuarding = false;
+		GuardShield->SetHiddenInGame(true);
+	}
+	LockAI();
+	bStaggered = true;
+	++StaggerCount;
+	StaggerEndTime = GetWorld()->GetTimeSeconds() + Duration;
+
+	if (UAnimInstance* Anim = GetMesh()->GetAnimInstance())
+	{
+		if (ComboAttackMontage) { Anim->Montage_Stop(0.1f, ComboAttackMontage); }
+		if (ChargedAttackMontage) { Anim->Montage_Stop(0.1f, ChargedAttackMontage); }
+	}
+	PlayReact(bHeavy && HeavyHitReact ? HeavyHitReact.Get() : (LightHitReacts.Num() > 0 ? LightHitReacts[0].Get() : nullptr));
+}
+
+void ANagaraEnemy::PlayReact(UAnimSequenceBase* AnimAsset)
+{
+	UAnimInstance* Anim = GetMesh()->GetAnimInstance();
+	if (Anim && AnimAsset)
+	{
+		Anim->PlaySlotAnimationAsDynamicMontage(AnimAsset, TEXT("DefaultSlot"), 0.08f, 0.2f);
+	}
+}
+
+void ANagaraEnemy::ApplyHP(float Amount)
+{
+	if (Amount <= 0.f || !IsCombatAlive())
+	{
+		return;
+	}
+	CurrentHP = FMath::Max(0.f, CurrentHP - Amount);
+	if (CurrentHP <= 0.f)
+	{
+		HandleDeath();
+	}
+	else if (LifeBarWidget)
+	{
+		LifeBarWidget->SetLifePercentage(CurrentHP / MaxHP);
+	}
+}
+
+void ANagaraEnemy::ApplyDamage(float Damage, AActor* DamageCauser, const FVector& DamageLocation, const FVector& DamageImpulse)
+{
+	// template damage sources (lava floor etc.) go through the same rules
+	FNagaraHit Hit;
+	Hit.Damage = Damage;
+	Hit.PoiseDamage = Damage;
+	Hit.Knockback = DamageImpulse.Size2D();
+	Hit.Instigator = DamageCauser;
+	Hit.Origin = DamageCauser ? DamageCauser->GetActorLocation() : DamageLocation;
+	Hit.ImpactPoint = DamageLocation;
+	ReceiveCombatHit(Hit);
+}
+
+float ANagaraEnemy::TakeDamage(float Damage, FDamageEvent const& DamageEvent, AController* EventInstigator, AActor* DamageCauser)
+{
+	// engine damage (e.g. UGameplayStatics::ApplyDamage) - no partial ragdoll, NAGARA rules only
+	const float Before = CurrentHP;
+	ApplyHP(Damage);
+	return Before - CurrentHP;
+}
+
+void ANagaraEnemy::HandleDeath()
+{
+	bGuarding = false;
+	bStaggered = false;
+	GuardShield->SetHiddenInGame(true);
+	Super::HandleDeath(); // full ragdoll, life bar hidden, removal timer
+
+	// the death ragdoll counts against the physics budget (oldest ragdolls freeze beyond the cap)
+	if (UNagaraPhysicsSubsystem* Physics = GetWorld()->GetSubsystem<UNagaraPhysicsSubsystem>())
+	{
+		Physics->RegisterRagdoll(GetMesh());
+	}
+	UE_LOG(LogNagaraEnemy, Log, TEXT("%s defeated"), *GetName());
+}
+
+// ------------------------------------------------------------------ attacking
+
+ENagaraHitResult ANagaraEnemy::DeliverSwingTo(AActor* Target, bool bChargedSwing)
+{
+	INagaraCombatTarget* CT = Cast<INagaraCombatTarget>(Target);
+	if (!CT || !CT->IsCombatAlive())
+	{
+		return ENagaraHitResult::Ignored;
+	}
+	FNagaraHit Hit;
+	Hit.Damage = bChargedSwing ? ChargedSwingDamage : SwingDamage;
+	Hit.PoiseDamage = Hit.Damage;
+	Hit.Knockback = bChargedSwing ? 500.f : MeleeKnockbackImpulse;
+	Hit.Launch = bChargedSwing ? 200.f : 0.f;
+	Hit.bGuardBreak = bChargedSwing;
+	Hit.Instigator = this;
+	Hit.Origin = GetActorLocation();
+	Hit.ImpactPoint = Target->GetActorLocation();
+	return CT->ReceiveCombatHit(Hit);
+}
+
+void ANagaraEnemy::DoAttackTrace(FName DamageSourceBone)
+{
+	if (bStaggered || !IsCombatAlive())
+	{
+		return;
+	}
+	const FVector Start = GetMesh()->GetSocketLocation(DamageSourceBone);
+	const FVector End = Start + GetActorForwardVector() * MeleeTraceDistance;
+	FCollisionQueryParams Params(SCENE_QUERY_STAT(NagaraEnemyTrace), false, this);
+	TArray<FHitResult> Hits;
+	GetWorld()->SweepMultiByObjectType(Hits, Start, End, FQuat::Identity, FCollisionObjectQueryParams(ECC_Pawn),
+		FCollisionShape::MakeSphere(MeleeTraceRadius), Params);
+
+	const UAnimInstance* Anim = GetMesh()->GetAnimInstance();
+	const bool bCharged = Anim && ChargedAttackMontage && Anim->Montage_IsPlaying(ChargedAttackMontage);
+
+	TSet<AActor*> Done;
+	for (const FHitResult& H : Hits)
+	{
+		AActor* A = H.GetActor();
+		if (!A || Done.Contains(A) || !A->ActorHasTag(FName("Player")))
+		{
+			continue;
+		}
+		Done.Add(A);
+		if (Cast<INagaraCombatTarget>(A))
+		{
+			DeliverSwingTo(A, bCharged);
+		}
+		else if (ICombatDamageable* D = Cast<ICombatDamageable>(A))
+		{
+			D->ApplyDamage(MeleeDamage, this, H.ImpactPoint, H.ImpactNormal * -MeleeKnockbackImpulse + FVector::UpVector * MeleeLaunchImpulse);
+		}
+	}
+}
+
+void ANagaraEnemy::ResetForTest()
+{
+	CurrentHP = MaxHP;
+	Poise = MaxPoise;
+	bStaggered = false;
+	bGuarding = false;
+	GuardShield->SetHiddenInGame(true);
+	if (LifeBarWidget)
+	{
+		LifeBarWidget->SetLifePercentage(1.f);
+	}
+	if (!bPassive)
+	{
+		UnlockAI();
+	}
+}

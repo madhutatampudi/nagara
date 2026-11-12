@@ -29,6 +29,7 @@ public class Nagara : ModuleRules
 		PublicIncludePaths.AddRange(new string[] {
 			"Nagara",
 			"Nagara/Physics",
+			"Nagara/Combat",
 			"Nagara/Variant_Platforming",
 			"Nagara/Variant_Platforming/Animation",
 			"Nagara/Variant_Combat",

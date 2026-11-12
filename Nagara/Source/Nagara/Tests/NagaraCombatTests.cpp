@@ -1,0 +1,196 @@
+// NAGARA - Phase 3 automation tests: combo transitions, input buffering, block / perfect block / guard break,
+// dodge invulnerability, poise and stagger, and the combat assets.
+
+#include "Misc/AutomationTest.h"
+#include "NagaraCombatTypes.h"
+#include "NagaraComboData.h"
+#include "NagaraCharacter.h"
+#include "NagaraCombatComponent.h"
+#include "NagaraEnemy.h"
+#include "Animation/AnimMontage.h"
+#include "Engine/Blueprint.h"
+
+#if WITH_DEV_AUTOMATION_TESTS
+
+namespace
+{
+	constexpr EAutomationTestFlags NagaraCombatTestFlags = EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter;
+
+	int32 Find(const TArray<FNagaraAttackStep>& Steps, const TCHAR* Name)
+	{
+		return Steps.IndexOfByPredicate([Name](const FNagaraAttackStep& S) { return S.Name == FName(Name); });
+	}
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FNagaraComboFlowTest, "Nagara.Combat.Combo.LightLightHeavyFinisher", NagaraCombatTestFlags)
+bool FNagaraComboFlowTest::RunTest(const FString&)
+{
+	TArray<FNagaraAttackStep> S;
+	int32 Light = 0, Heavy = 0, Charged = 0;
+	NagaraCombat::MakeDefaultSwordCombo(S, Light, Heavy, Charged);
+	using E = ENagaraAttackInput;
+
+	// brief §6.2: Light -> Light -> Heavy -> Finisher
+	int32 Cur = NagaraCombat::ResolveNextStep(S, INDEX_NONE, E::Light, Light, Heavy);
+	TestEqual(TEXT("light opener"), Cur, Find(S, TEXT("Light1")));
+	Cur = NagaraCombat::ResolveNextStep(S, Cur, E::Light, Light, Heavy);
+	TestEqual(TEXT("second light"), Cur, Find(S, TEXT("Light2")));
+	Cur = NagaraCombat::ResolveNextStep(S, Cur, E::Heavy, Light, Heavy);
+	TestEqual(TEXT("heavy in string"), Cur, Find(S, TEXT("Heavy")));
+	Cur = NagaraCombat::ResolveNextStep(S, Cur, E::Light, Light, Heavy);
+	TestEqual(TEXT("finisher"), Cur, Find(S, TEXT("Finisher")));
+	TestEqual(TEXT("string ends after finisher"), NagaraCombat::ResolveNextStep(S, Cur, E::Light, Light, Heavy), int32(INDEX_NONE));
+
+	// three lights end the light string
+	Cur = Find(S, TEXT("Light3"));
+	TestEqual(TEXT("no fourth light"), NagaraCombat::ResolveNextStep(S, Cur, E::Light, Light, Heavy), int32(INDEX_NONE));
+	TestEqual(TEXT("heavy after third light"), NagaraCombat::ResolveNextStep(S, Cur, E::Heavy, Light, Heavy), Find(S, TEXT("Heavy")));
+
+	// heavy from idle, charged step exists and breaks guards
+	TestEqual(TEXT("heavy opener"), NagaraCombat::ResolveNextStep(S, INDEX_NONE, E::Heavy, Light, Heavy), Find(S, TEXT("Heavy")));
+	TestTrue(TEXT("charged step valid"), S.IsValidIndex(Charged));
+	TestTrue(TEXT("charged breaks guard"), S[Charged].bGuardBreak);
+	TestEqual(TEXT("no input -> none"), NagaraCombat::ResolveNextStep(S, INDEX_NONE, E::None, Light, Heavy), int32(INDEX_NONE));
+
+	// finisher is the strongest normal attack and always breaks a fresh enemy's poise (30)
+	TestTrue(TEXT("finisher damage > heavy"), S[Find(S, TEXT("Finisher"))].Damage > S[Find(S, TEXT("Heavy"))].Damage);
+	TestTrue(TEXT("finisher poise >= 30"), S[Find(S, TEXT("Finisher"))].PoiseDamage >= 30.f);
+	// every link points at a real step
+	for (const FNagaraAttackStep& Step : S)
+	{
+		TestTrue(*FString::Printf(TEXT("%s light link"), *Step.Name.ToString()), Step.NextOnLight == INDEX_NONE || S.IsValidIndex(Step.NextOnLight));
+		TestTrue(*FString::Printf(TEXT("%s heavy link"), *Step.Name.ToString()), Step.NextOnHeavy == INDEX_NONE || S.IsValidIndex(Step.NextOnHeavy));
+	}
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FNagaraInputBufferTest, "Nagara.Combat.Combo.InputBuffer", NagaraCombatTestFlags)
+bool FNagaraInputBufferTest::RunTest(const FString&)
+{
+	TestTrue(TEXT("fresh inside window"), NagaraCombat::IsInputFresh(10.0, 9.7, 0.45f));
+	TestFalse(TEXT("stale after window"), NagaraCombat::IsInputFresh(10.0, 9.5, 0.45f));
+	TestFalse(TEXT("no input"), NagaraCombat::IsInputFresh(10.0, 0.0, 0.45f));
+	TestFalse(TEXT("future input ignored"), NagaraCombat::IsInputFresh(10.0, 10.5, 0.45f));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FNagaraBlockRulesTest, "Nagara.Combat.Defence.BlockAndPerfectBlock", NagaraCombatTestFlags)
+bool FNagaraBlockRulesTest::RunTest(const FString&)
+{
+	FNagaraDefenseTuning T;
+	FNagaraDefenseState D;
+	D.bBlocking = true;
+	D.FacingDot = 1.f;
+
+	D.BlockHeldTime = 0.5f;
+	FNagaraHitOutcome O = NagaraCombat::ResolveIncomingHit(D, 20.f, false, T);
+	TestEqual(TEXT("late block = Blocked"), O.Result, ENagaraHitResult::Blocked);
+	TestEqual(TEXT("block damage x0.25"), O.Damage, 5.f);
+
+	D.BlockHeldTime = 0.1f;
+	O = NagaraCombat::ResolveIncomingHit(D, 20.f, false, T);
+	TestEqual(TEXT("early block = PerfectBlocked"), O.Result, ENagaraHitResult::PerfectBlocked);
+	TestEqual(TEXT("perfect block no damage"), O.Damage, 0.f);
+	TestTrue(TEXT("perfect block staggers attacker"), O.bStaggerAttacker);
+
+	T.bPerfectBlockEnabled = false;
+	O = NagaraCombat::ResolveIncomingHit(D, 20.f, false, T);
+	TestEqual(TEXT("perfect block can be switched off"), O.Result, ENagaraHitResult::Blocked);
+	T.bPerfectBlockEnabled = true;
+
+	// guard break beats any block, even a perfectly timed one
+	O = NagaraCombat::ResolveIncomingHit(D, 20.f, true, T);
+	TestEqual(TEXT("guard break"), O.Result, ENagaraHitResult::GuardBroken);
+	TestEqual(TEXT("guard break damage x0.6"), O.Damage, 12.f);
+	TestTrue(TEXT("guard break staggers defender"), O.bStaggerDefender);
+
+	// attacks from behind are not blocked
+	D.BlockHeldTime = 0.5f;
+	D.FacingDot = -1.f;
+	O = NagaraCombat::ResolveIncomingHit(D, 20.f, false, T);
+	TestEqual(TEXT("hit from behind"), O.Result, ENagaraHitResult::Hit);
+	TestEqual(TEXT("full damage from behind"), O.Damage, 20.f);
+
+	// cone edge: 140 deg cone covers +-70 deg
+	TestTrue(TEXT("60 deg inside cone"), NagaraCombat::IsInsideBlockCone(FMath::Cos(FMath::DegreesToRadians(60.f)), T));
+	TestFalse(TEXT("80 deg outside cone"), NagaraCombat::IsInsideBlockCone(FMath::Cos(FMath::DegreesToRadians(80.f)), T));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FNagaraDodgeRulesTest, "Nagara.Combat.Defence.DodgeIFrames", NagaraCombatTestFlags)
+bool FNagaraDodgeRulesTest::RunTest(const FString&)
+{
+	FNagaraDefenseTuning T;
+	FNagaraDefenseState D;
+	D.bDodging = true;
+
+	D.DodgeElapsed = 0.0f;
+	TestEqual(TEXT("before i-frames"), NagaraCombat::ResolveIncomingHit(D, 10.f, false, T).Result, ENagaraHitResult::Hit);
+	D.DodgeElapsed = 0.15f;
+	TestEqual(TEXT("inside i-frames"), NagaraCombat::ResolveIncomingHit(D, 10.f, true, T).Result, ENagaraHitResult::Dodged);
+	TestEqual(TEXT("dodge takes no damage"), NagaraCombat::ResolveIncomingHit(D, 10.f, false, T).Damage, 0.f);
+	D.DodgeElapsed = 0.4f;
+	TestEqual(TEXT("after i-frames"), NagaraCombat::ResolveIncomingHit(D, 10.f, false, T).Result, ENagaraHitResult::Hit);
+
+	FNagaraDefenseState Dead;
+	Dead.bDead = true;
+	TestEqual(TEXT("dead ignores hits"), NagaraCombat::ResolveIncomingHit(Dead, 10.f, false, T).Result, ENagaraHitResult::Ignored);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FNagaraPoiseTest, "Nagara.Combat.Stagger.Poise", NagaraCombatTestFlags)
+bool FNagaraPoiseTest::RunTest(const FString&)
+{
+	float Poise = 30.f;
+	TestFalse(TEXT("light 1"), NagaraCombat::ApplyPoiseDamage(Poise, 8.f, 30.f));
+	TestFalse(TEXT("light 2"), NagaraCombat::ApplyPoiseDamage(Poise, 8.f, 30.f));
+	TestFalse(TEXT("light 3"), NagaraCombat::ApplyPoiseDamage(Poise, 12.f, 30.f));
+	TestEqual(TEXT("poise left after a light string"), Poise, 2.f);
+	TestTrue(TEXT("next hit staggers"), NagaraCombat::ApplyPoiseDamage(Poise, 8.f, 30.f));
+	TestEqual(TEXT("poise refills after stagger"), Poise, 30.f);
+
+	TestEqual(TEXT("no regen during delay"), NagaraCombat::RegenPoise(10.f, 30.f, 10.f, 1.0f, 1.5f, 1.f), 10.f);
+	TestEqual(TEXT("regen after delay"), NagaraCombat::RegenPoise(10.f, 30.f, 10.f, 2.0f, 1.5f, 1.f), 20.f);
+	TestEqual(TEXT("regen clamps"), NagaraCombat::RegenPoise(28.f, 30.f, 10.f, 2.0f, 1.5f, 1.f), 30.f);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FNagaraCombatAssetsTest, "Nagara.Combat.Assets.Wiring", NagaraCombatTestFlags)
+bool FNagaraCombatAssetsTest::RunTest(const FString&)
+{
+	const UNagaraComboData* Combo = LoadObject<UNagaraComboData>(nullptr, TEXT("/Game/Combat/Data/DA_SwordCombo.DA_SwordCombo"));
+	if (!TestNotNull(TEXT("DA_SwordCombo"), Combo))
+	{
+		return false;
+	}
+	TestEqual(TEXT("6 steps"), Combo->Steps.Num(), 6);
+	for (const FNagaraAttackStep& Step : Combo->Steps)
+	{
+		TestNotNull(*FString::Printf(TEXT("%s montage"), *Step.Name.ToString()), Step.Montage.Get());
+		if (Step.Montage)
+		{
+			TestTrue(*FString::Printf(TEXT("%s section %s exists"), *Step.Name.ToString(), *Step.Section.ToString()),
+				Step.Montage->GetSectionIndex(Step.Section) != INDEX_NONE);
+		}
+	}
+	TestNotNull(TEXT("charge montage"), Combo->ChargeMontage.Get());
+
+	const UBlueprint* Hero = LoadObject<UBlueprint>(nullptr, TEXT("/Game/ThirdPerson/Blueprints/BP_ThirdPersonCharacter.BP_ThirdPersonCharacter"));
+	if (TestNotNull(TEXT("hero BP"), Hero) && TestNotNull(TEXT("hero class"), Hero->GeneratedClass.Get()))
+	{
+		const ANagaraCharacter* CDO = Cast<ANagaraCharacter>(Hero->GeneratedClass->GetDefaultObject());
+		if (TestNotNull(TEXT("hero CDO"), CDO))
+		{
+			TestTrue(TEXT("hero uses DA_SwordCombo"), CDO->GetCombat()->ComboData == Combo);
+		}
+	}
+
+	const UBlueprint* Raider = LoadObject<UBlueprint>(nullptr, TEXT("/Game/Combat/Blueprints/BP_ForestRaider.BP_ForestRaider"));
+	if (TestNotNull(TEXT("BP_ForestRaider"), Raider))
+	{
+		TestTrue(TEXT("raider is a NagaraEnemy"), Raider->GeneratedClass && Raider->GeneratedClass->IsChildOf(ANagaraEnemy::StaticClass()));
+	}
+	return true;
+}
+
+#endif

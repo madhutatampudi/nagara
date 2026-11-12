@@ -1,0 +1,135 @@
+// NAGARA - first enemy (Forest Raider). Reuses the template's StateTree combat AI and adds
+// NAGARA hit rules: poise / stagger, a chance to guard, guard break, perfect-block stagger, budgeted death ragdoll.
+
+#pragma once
+
+#include "CoreMinimal.h"
+#include "CombatEnemy.h"
+#include "NagaraCombatTarget.h"
+#include "NagaraEnemy.generated.h"
+
+class UAnimSequenceBase;
+class UStaticMeshComponent;
+
+UCLASS(abstract)
+class ANagaraEnemy : public ACombatEnemy, public INagaraCombatTarget
+{
+	GENERATED_BODY()
+
+public:
+
+	ANagaraEnemy();
+
+	// ---------------- Tuning ----------------
+
+	/** Stagger build-up the enemy can take before it staggers */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Nagara|Poise", meta=(ClampMin=1))
+	float MaxPoise = 30.f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Nagara|Poise", meta=(ClampMin=0))
+	float PoiseRegenRate = 10.f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Nagara|Poise", meta=(ClampMin=0, Units="s"))
+	float PoiseRegenDelay = 1.5f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Nagara|Poise", meta=(ClampMin=0, Units="s"))
+	float StaggerTime = 1.2f;
+
+	/** Chance (0-1) to raise a guard when the player starts an attack in front of it */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Nagara|Guard", meta=(ClampMin=0, ClampMax=1))
+	float GuardChance = 0.3f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Nagara|Guard", meta=(ClampMin=0, Units="s"))
+	float GuardTime = 1.0f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Nagara|Guard", meta=(ClampMin=0, Units="s"))
+	float GuardCooldown = 2.5f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Nagara|Guard", meta=(ClampMin=0, ClampMax=1))
+	float GuardDamageMultiplier = 0.2f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Nagara|Guard", meta=(ClampMin=0, ClampMax=1))
+	float GuardBreakDamageMultiplier = 0.6f;
+
+	/** Damage dealt by the enemy's normal swings */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Nagara|Attack", meta=(ClampMin=0))
+	float SwingDamage = 12.f;
+
+	/** Damage dealt by its charged swing, which also breaks the player's guard */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Nagara|Attack", meta=(ClampMin=0))
+	float ChargedSwingDamage = 20.f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Nagara|Reactions")
+	TArray<TObjectPtr<UAnimSequenceBase>> LightHitReacts;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Nagara|Reactions")
+	TObjectPtr<UAnimSequenceBase> HeavyHitReact;
+
+	/** When true the AI never attacks or moves (scripted checks, training dummy use) */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Nagara|Debug")
+	bool bPassive = false;
+
+	// ---------------- INagaraCombatTarget ----------------
+
+	virtual ENagaraHitResult ReceiveCombatHit(const FNagaraHit& Hit) override;
+	virtual void ForceStagger(float Duration, AActor* Source) override;
+	virtual bool IsCombatAlive() const override { return CurrentHP > 0.f; }
+
+	// ---------------- template overrides ----------------
+
+	virtual void DoAttackTrace(FName DamageSourceBone) override;
+	virtual void ApplyDamage(float Damage, AActor* DamageCauser, const FVector& DamageLocation, const FVector& DamageImpulse) override;
+	virtual void HandleDeath() override;
+	virtual void NotifyDanger(const FVector& DangerLocation, AActor* DangerSource) override;
+	virtual float TakeDamage(float Damage, struct FDamageEvent const& DamageEvent, AController* EventInstigator, AActor* DamageCauser) override;
+	virtual void Tick(float DeltaSeconds) override;
+
+	// ---------------- queries / test hooks ----------------
+
+	UFUNCTION(BlueprintPure, Category="Nagara") bool IsStaggered() const { return bStaggered; }
+	UFUNCTION(BlueprintPure, Category="Nagara") bool IsGuarding() const { return bGuarding; }
+	UFUNCTION(BlueprintPure, Category="Nagara") float GetPoise() const { return Poise; }
+	UFUNCTION(BlueprintPure, Category="Nagara") float GetMaxHP() const { return MaxHP; }
+	int32 GetStaggerCount() const { return StaggerCount; }
+
+	/** Hits a target with one of this enemy's swings (used by the attack trace and by runtime checks) */
+	ENagaraHitResult DeliverSwingTo(AActor* Target, bool bChargedSwing);
+
+	/** Full heal, clears stagger and guard */
+	void ResetForTest();
+
+	/** Raises the guard now (ignores chance and cooldown) */
+	void StartGuard();
+
+protected:
+
+	virtual void BeginPlay() override;
+
+	/** Gold disc shown while guarding (tagged NagaraGuard) */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Components")
+	TObjectPtr<UStaticMeshComponent> GuardShield;
+
+private:
+
+	/** Replaces the template's attack-end handler so a stagger can hold the StateTree attack task */
+	void NagaraAttackMontageEnded(UAnimMontage* Montage, bool bInterrupted);
+
+	void Stagger(float Duration, bool bHeavy);
+	void LockAI();
+	void UnlockAI();
+	void EndGuard();
+	void PlayReact(UAnimSequenceBase* Anim);
+	void ApplyHP(float Amount);
+
+	float Poise = 30.f;
+	double LastHitTime = -100.0;
+	bool bStaggered = false;
+	double StaggerEndTime = 0.0;
+	int32 StaggerCount = 0;
+	bool bGuarding = false;
+	double GuardEndTime = 0.0;
+	double NextGuardAllowedTime = 0.0;
+	bool bAILocked = false;
+	bool bPendingAttackComplete = false;
+	float SavedMaxWalkSpeed = 0.f;
+};

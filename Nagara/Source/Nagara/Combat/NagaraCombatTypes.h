@@ -1,0 +1,287 @@
+// NAGARA - combat data types and pure combat rules (no world access, unit tested in NagaraCombatTests.cpp).
+
+#pragma once
+
+#include "CoreMinimal.h"
+#include "NagaraCombatTypes.generated.h"
+
+class UAnimMontage;
+
+/** Which attack button started or continues a combo */
+UENUM(BlueprintType)
+enum class ENagaraAttackInput : uint8
+{
+	None,
+	Light,
+	Heavy
+};
+
+/** What happened to an incoming hit */
+UENUM(BlueprintType)
+enum class ENagaraHitResult : uint8
+{
+	Ignored,        // target dead or not hittable
+	Hit,            // full damage
+	Blocked,        // reduced damage
+	PerfectBlocked, // no damage, attacker staggered
+	GuardBroken,    // guard-break attack through a block: reduced damage, defender staggered
+	Dodged          // dodge invulnerability window
+};
+
+/** High-level state of a fighter */
+UENUM(BlueprintType)
+enum class ENagaraCombatState : uint8
+{
+	Idle,
+	Attacking,
+	Blocking,
+	Dodging,
+	Staggered,
+	CastingAstra,
+	Dead
+};
+
+/** One attack in a combo string. Steps link to each other by index, so the whole string is data. */
+USTRUCT(BlueprintType)
+struct FNagaraAttackStep
+{
+	GENERATED_BODY()
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Attack")
+	FName Name;
+
+	/** Montage that holds this attack. Placeholder template montages for now; swap for sword animations later. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Attack|Animation")
+	TObjectPtr<UAnimMontage> Montage;
+
+	/** Section of the montage to play */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Attack|Animation")
+	FName Section;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Attack|Animation", meta=(ClampMin=0.1))
+	float PlayRate = 1.f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Attack|Damage", meta=(ClampMin=0))
+	float Damage = 10.f;
+
+	/** Stagger build-up dealt to the target. Target staggers when its poise runs out. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Attack|Damage", meta=(ClampMin=0))
+	float PoiseDamage = 8.f;
+
+	/** Horizontal knockback speed given to the target (cm/s) */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Attack|Damage", meta=(ClampMin=0, Units="cm/s"))
+	float Knockback = 150.f;
+
+	/** Upward speed given to the target (cm/s) */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Attack|Damage", meta=(ClampMin=0, Units="cm/s"))
+	float Launch = 0.f;
+
+	/** Physics impulse sent to breakables and ragdoll dummies (kg*cm/s). 0 = none. Breakable wall threshold is 30000. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Attack|Damage", meta=(ClampMin=0))
+	float ImpactImpulse = 0.f;
+
+	/** Goes through a block and staggers the blocker */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Attack|Damage")
+	bool bGuardBreak = false;
+
+	/** How far in front of the character the hit reaches (cm) */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Attack|Trace", meta=(ClampMin=0, Units="cm"))
+	float Reach = 190.f;
+
+	/** Sweep sphere radius (cm) */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Attack|Trace", meta=(ClampMin=0, Units="cm"))
+	float Radius = 70.f;
+
+	/** Step index to continue with on a light input, -1 = string ends */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Attack|Combo")
+	int32 NextOnLight = INDEX_NONE;
+
+	/** Step index to continue with on a heavy input, -1 = string ends */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Attack|Combo")
+	int32 NextOnHeavy = INDEX_NONE;
+};
+
+/** Defensive tuning shared by the player (and used by the pure rules) */
+USTRUCT(BlueprintType)
+struct FNagaraDefenseTuning
+{
+	GENERATED_BODY()
+
+	/** Damage taken while blocking, as a fraction */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Block", meta=(ClampMin=0, ClampMax=1))
+	float BlockDamageMultiplier = 0.25f;
+
+	/** Damage taken when a guard-break attack goes through a block */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Block", meta=(ClampMin=0, ClampMax=1))
+	float GuardBreakDamageMultiplier = 0.6f;
+
+	/** Full cone angle in front of the blocker that the block covers (degrees) */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Block", meta=(ClampMin=0, ClampMax=360))
+	float BlockConeDegrees = 140.f;
+
+	/** Perfect block: a block raised just before the hit negates it and staggers the attacker */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Block")
+	bool bPerfectBlockEnabled = true;
+
+	/** Seconds after raising the block that count as a perfect block */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Block", meta=(ClampMin=0, Units="s"))
+	float PerfectBlockWindow = 0.2f;
+
+	/** Dodge invulnerability starts this long after the dodge begins */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Dodge", meta=(ClampMin=0, Units="s"))
+	float DodgeIFrameStart = 0.03f;
+
+	/** ...and ends this long after the dodge begins */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Dodge", meta=(ClampMin=0, Units="s"))
+	float DodgeIFrameEnd = 0.35f;
+};
+
+/** A hit being delivered to a fighter */
+USTRUCT(BlueprintType)
+struct FNagaraHit
+{
+	GENERATED_BODY()
+
+	UPROPERTY(BlueprintReadWrite, Category="Hit") float Damage = 0.f;
+	UPROPERTY(BlueprintReadWrite, Category="Hit") float PoiseDamage = 0.f;
+	UPROPERTY(BlueprintReadWrite, Category="Hit") float Knockback = 0.f;
+	UPROPERTY(BlueprintReadWrite, Category="Hit") float Launch = 0.f;
+	UPROPERTY(BlueprintReadWrite, Category="Hit") bool bGuardBreak = false;
+	/** Who delivered it (for facing checks, perfect-block stagger and kill credit) */
+	UPROPERTY(BlueprintReadWrite, Category="Hit") TObjectPtr<AActor> Instigator = nullptr;
+	/** World location the hit came from (usually the attacker's position) */
+	UPROPERTY(BlueprintReadWrite, Category="Hit") FVector Origin = FVector::ZeroVector;
+	UPROPERTY(BlueprintReadWrite, Category="Hit") FVector ImpactPoint = FVector::ZeroVector;
+};
+
+/** Defender state the hit rules need */
+struct FNagaraDefenseState
+{
+	bool bDead = false;
+	bool bBlocking = false;
+	/** Seconds the block has been held */
+	float BlockHeldTime = 0.f;
+	bool bDodging = false;
+	/** Seconds since the dodge began */
+	float DodgeElapsed = 0.f;
+	/** Dot product of the defender's forward vector and the direction to the attacker (1 = straight ahead) */
+	float FacingDot = 1.f;
+};
+
+/** Result of resolving a hit against a defender */
+struct FNagaraHitOutcome
+{
+	ENagaraHitResult Result = ENagaraHitResult::Ignored;
+	float Damage = 0.f;
+	bool bStaggerAttacker = false;
+	bool bStaggerDefender = false;
+};
+
+namespace NagaraCombat
+{
+	/** Next step for an input: from no step it is the input's opener, otherwise the current step's link. INDEX_NONE if none. */
+	inline int32 ResolveNextStep(const TArray<FNagaraAttackStep>& Steps, int32 Current, ENagaraAttackInput Input, int32 LightStart, int32 HeavyStart)
+	{
+		int32 Next = INDEX_NONE;
+		if (Input == ENagaraAttackInput::None)
+		{
+			return INDEX_NONE;
+		}
+		if (!Steps.IsValidIndex(Current))
+		{
+			Next = (Input == ENagaraAttackInput::Light) ? LightStart : HeavyStart;
+		}
+		else
+		{
+			Next = (Input == ENagaraAttackInput::Light) ? Steps[Current].NextOnLight : Steps[Current].NextOnHeavy;
+		}
+		return Steps.IsValidIndex(Next) ? Next : INDEX_NONE;
+	}
+
+	/** True if an input pressed at InputTime is still usable at Now (InputTime <= 0 means "no input") */
+	inline bool IsInputFresh(double Now, double InputTime, float Window)
+	{
+		return InputTime > 0.0 && Now >= InputTime && (Now - InputTime) <= Window;
+	}
+
+	inline bool IsDodgeInvulnerable(float DodgeElapsed, const FNagaraDefenseTuning& Tuning)
+	{
+		return DodgeElapsed >= Tuning.DodgeIFrameStart && DodgeElapsed <= Tuning.DodgeIFrameEnd;
+	}
+
+	/** True if an attack from FacingDot is inside the block cone */
+	inline bool IsInsideBlockCone(float FacingDot, const FNagaraDefenseTuning& Tuning)
+	{
+		return FacingDot >= FMath::Cos(FMath::DegreesToRadians(Tuning.BlockConeDegrees * 0.5f));
+	}
+
+	/**
+	 *  Resolves a hit. Order: dead > dodge i-frames > block (guard break beats any block, then perfect block, then normal block) > hit.
+	 *  Guard-break attacks cannot be parried: dodge them.
+	 */
+	inline FNagaraHitOutcome ResolveIncomingHit(const FNagaraDefenseState& Defender, float Damage, bool bGuardBreak, const FNagaraDefenseTuning& Tuning)
+	{
+		FNagaraHitOutcome Out;
+		if (Defender.bDead)
+		{
+			return Out;
+		}
+		if (Defender.bDodging && IsDodgeInvulnerable(Defender.DodgeElapsed, Tuning))
+		{
+			Out.Result = ENagaraHitResult::Dodged;
+			return Out;
+		}
+		if (Defender.bBlocking && IsInsideBlockCone(Defender.FacingDot, Tuning))
+		{
+			if (bGuardBreak)
+			{
+				Out.Result = ENagaraHitResult::GuardBroken;
+				Out.Damage = Damage * Tuning.GuardBreakDamageMultiplier;
+				Out.bStaggerDefender = true;
+			}
+			else if (Tuning.bPerfectBlockEnabled && Defender.BlockHeldTime <= Tuning.PerfectBlockWindow)
+			{
+				Out.Result = ENagaraHitResult::PerfectBlocked;
+				Out.bStaggerAttacker = true;
+			}
+			else
+			{
+				Out.Result = ENagaraHitResult::Blocked;
+				Out.Damage = Damage * Tuning.BlockDamageMultiplier;
+			}
+			return Out;
+		}
+		Out.Result = ENagaraHitResult::Hit;
+		Out.Damage = Damage;
+		return Out;
+	}
+
+	/** Applies stagger build-up. Returns true if poise broke (the target staggers); poise then refills to Max. */
+	inline bool ApplyPoiseDamage(float& InOutPoise, float Amount, float MaxPoise)
+	{
+		InOutPoise -= FMath::Max(Amount, 0.f);
+		if (InOutPoise <= 0.f)
+		{
+			InOutPoise = MaxPoise;
+			return true;
+		}
+		return false;
+	}
+
+	/** Poise refills at Rate per second once Delay seconds have passed since the last hit */
+	inline float RegenPoise(float Current, float MaxPoise, float Rate, float TimeSinceHit, float Delay, float DeltaSeconds)
+	{
+		if (TimeSinceHit < Delay)
+		{
+			return Current;
+		}
+		return FMath::Min(MaxPoise, Current + Rate * DeltaSeconds);
+	}
+
+	/**
+	 *  The sword combo from brief §6.2 (Light -> Light -> Heavy -> Finisher) plus a held charged heavy.
+	 *  Montages are left empty; content (Python setup) assigns them.
+	 *  Indices: 0 Light1, 1 Light2, 2 Light3, 3 Heavy, 4 Finisher, 5 ChargedHeavy.
+	 */
+	NAGARA_API void MakeDefaultSwordCombo(TArray<FNagaraAttackStep>& OutSteps, int32& OutLightStart, int32& OutHeavyStart, int32& OutChargedStep);
+}

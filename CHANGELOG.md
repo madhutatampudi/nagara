@@ -1,5 +1,90 @@
 # NAGARA — Change Log
 
+## 2026-11-12 — Phase 3: combat
+**Approved by user:** Phase 3 plan with the controls they chose: LMB light, F heavy (hold to charge), RMB block, Left Ctrl dodge, E Astra. On gamepad: X / Y / LT / B / RB. Sprint (Shift) and jump (Space) are unchanged.
+
+### Added
+- `Source/Nagara/Combat/`:
+  - `NagaraCombatTypes.h`: attack steps, defence tuning and hit data, plus pure rules:
+    - combo transitions and the input buffer
+    - block, perfect block and guard break, plus a 140° block cone
+    - dodge i-frames
+    - poise and stagger with regeneration
+  - `UNagaraComboData`: data asset for the combo string. The default sword string follows brief §6.2:
+    - Light → Light → Light, or Light → Light → Heavy → Finisher.
+    - Heavy held through a charge loop becomes a guard-breaking ChargedHeavy.
+  - `UNagaraCombatComponent` (on the hero):
+    - combos driven by the template montage notifies, with soft-lock facing onto the nearest enemy
+    - charged heavy, block (raises a gold guard disc and faces the camera), perfect block (staggers the attacker; can be switched off)
+    - dodge (0.28 s burst, i-frames 0.03–0.35 s, backstep if there's no input)
+    - hit-stun / stagger reactions, hit-stop, death and respawn, 100 HP
+  - **Agni-inspired Astra** prototype: 8 s cooldown. A 6.5 m fire burst that damages and staggers enemies, knocks back loose physics props and sends impacts to breakables. Uses a placeholder ring-and-flash effect (`ANagaraAstraBurst`).
+  - `INagaraCombatTarget`: hit interface shared by the player and enemies.
+  - `ANagaraEnemy`, a subclass of the template `ACombatEnemy` that keeps its StateTree AI:
+    - 90 HP and 30 poise; staggers when poise breaks
+    - 30% chance to guard when the player swings at it; guard break goes through
+    - its charged swing breaks the player's guard
+    - pauses its StateTree while staggered or guarding; a passive mode for training
+    - its death ragdoll is registered with the Phase 2 physics budget
+  - `ANagaraHUD`: canvas HUD showing HP, Astra cooldown, combat state and a controls line (`nagara.HUD.ShowControls`).
+  - `ANagaraCombatCheck`: scripted runtime check (`-NagaraCombatCheck`) that writes PASS/FAIL rows to `Saved/Profiling/NagaraCombatCheck_*.csv`.
+  - Console variable `nagara.Combat.Debug 1`: draws sweeps and logs every hit result.
+- `ANagaraCharacter`:
+  - Combat, Sword (on `hand_r`) and GuardShield components.
+  - The template's attacker / damageable interfaces, so template montages and enemies work with our hero.
+  - `Do*` entry points for every combat action (port rule 4).
+  - Movement speed is scaled while attacking or blocking. No movement input or jumping while staggered, dodging or casting.
+- Content (built by `Tools/Python/phase3_combat_setup.py`):
+  - `IA_LightAttack` / `IA_HeavyAttack` / `IA_Block` / `IA_Dodge` / `IA_Astra` mapped in `IMC_Default` (25 mappings).
+  - `DA_SwordCombo`, `BP_AgniAstraBurst`, `BP_PerfectBlockFlash`.
+  - `BP_ForestRaider` (moss-green placeholder).
+  - Fire, blade and raider materials.
+  - `Lvl_CombatArena`: two active raiders, a passive training raider, a breakable wall, a ragdoll dummy and an Astra crate ring.
+- `Tools/Python/build_navmesh.py`: bakes the arena navmesh inside the full editor. The commandlet locks nav builds, so run it after the setup script:
+
+  `UnrealEditor.exe Nagara.uproject "-ExecCmds=py <path>/build_navmesh.py"`
+- `ANagaraGameMode` uses `ANagaraHUD`.
+- `Tests/NagaraCombatTests.cpp`: 6 tests.
+  - combo flow, input buffer, block / perfect block / guard break, dodge i-frames, poise
+  - asset wiring
+
+### Changed (template content)
+- `Variant_Combat/Blueprints/AI/BP_CombatEnemy` is reparented from `ACombatEnemy` onto `ANagaraEnemy`. The template StateTree requires its context actor to be a `BP_CombatEnemy`, so `BP_ForestRaider` is a child of it. The template's own `Lvl_Combat` enemies now follow NAGARA hit rules too.
+
+### Verified (dev PC, `-game` with editor binaries)
+- Build: Succeeded, 0 warnings.
+- Automation: **22/22 passed** (16 earlier + 6 new).
+- CompileAllBlueprints: 0 errors, 0 warnings.
+- **Runtime combat check: 11/11 PASS on two consecutive runs** (`Docs/Perf/NagaraCombatCheck_20261112_225621.csv`, screenshots in `Docs/Phase3/`):
+  - Light string: 34 damage.
+  - Light → Light → Heavy → Finisher: 64 damage, the enemy staggers.
+  - Charged heavy breaks the enemy's guard.
+  - Block takes 3 of 12 damage.
+  - Perfect block: 0 damage, and the attacker staggers.
+  - The enemy's charged swing breaks the player's guard.
+  - Dodge: no damage inside the i-frames, 3 m travel.
+  - Unblocked hit: 12 damage, and the player staggers.
+  - Astra: 25 damage, the enemy is thrown back, 8/8 crates pushed.
+  - Enemy death ragdoll counts in the physics budget (1 of 4).
+  - Enemy AI walks about 8 m to the player and hits them.
+- Regression: physics arena benchmark at High still passes all station checks, at about 99–108 FPS.
+
+### Fixed during verification
+- The copied raider Blueprint didn't run the template StateTree (the context class has to be `BP_CombatEnemy`). Fixed with the reparent above.
+- Stagger, guard and passive modes now pause the enemy StateTree. The template tasks set walk speed and move orders themselves, so stopping movement alone didn't hold the enemy.
+- Passive and staggered enemies ignore the template's evade-on-danger reaction.
+- The navmesh couldn't be built in the commandlet, so the full-editor bake script was added.
+
+### Known issues / not yet verified
+- **Needs the user's play test** (Phase 3 gate): feel, timings, camera during fights, and enemy aggression.
+- Animations are placeholders: unarmed template punches holding a box-shaped blade, rifle-stance hit reactions, and a dash for the dodge. There's no backstep animation (the backstep slides).
+- Enemy health bars and the "Flanking/Attacking" floating state text come from the template enemy Blueprint (debug-style labels).
+- Lock-on is deferred (optional in the brief). There's no stamina, per the brief.
+- Re-running `phase3_combat_setup.py` rebuilds the arena without a navmesh. Run `build_navmesh.py` afterwards.
+
+### Concept art
+- `Docs/Concept/`: three character roster sheets from the user (twelve character types). The proposed role mapping is in `Docs/ArtDirection.md`.
+
 ## 2026-11-12 — Phase 2: physics test arena
 **Approved by user:** Phase 2 proposal plus the Geometry Collection and Fracture plugins.
 

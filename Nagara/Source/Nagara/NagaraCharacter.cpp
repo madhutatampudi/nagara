@@ -12,6 +12,8 @@
 #include "EnhancedInputSubsystems.h"
 #include "InputActionValue.h"
 #include "NagaraPlayerController.h"
+#include "NagaraCombatComponent.h"
+#include "Components/StaticMeshComponent.h"
 #include "Nagara.h"
 
 ANagaraCharacter::ANagaraCharacter()
@@ -60,6 +62,26 @@ ANagaraCharacter::ANagaraCharacter()
 
 	DesiredCameraDistance = DefaultCameraDistance;
 
+	// Combat
+	Combat = CreateDefaultSubobject<UNagaraCombatComponent>(TEXT("Combat"));
+
+	Sword = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Sword"));
+	Sword->SetupAttachment(GetMesh(), TEXT("hand_r"));
+	Sword->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	Sword->SetGenerateOverlapEvents(false);
+
+	GuardShield = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("GuardShield"));
+	GuardShield->SetupAttachment(RootComponent);
+	GuardShield->SetRelativeLocation(FVector(55.f, 0.f, 10.f));
+	GuardShield->SetRelativeRotation(FRotator(90.f, 0.f, 0.f));
+	GuardShield->SetRelativeScale3D(FVector(1.1f, 1.1f, 0.02f));
+	GuardShield->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	GuardShield->SetCastShadow(false);
+	GuardShield->ComponentTags.Add(TEXT("NagaraGuard"));
+
+	// template enemies only damage actors tagged Player
+	Tags.Add(FName("Player"));
+
 	// Note: The skeletal mesh and anim blueprint references on the Mesh component (inherited from Character)
 	// are set in the derived blueprint asset named ThirdPersonCharacter (to avoid direct content references in C++)
 }
@@ -95,7 +117,7 @@ void ANagaraCharacter::Tick(float DeltaSeconds)
 
 	bIsSprinting = NagaraMovement::StepSprint(bIsSprinting, bSprintHeld, bAutoSprintFromStick, Tilt, DeltaSeconds,
 		SprintHoldTimer, MovementTuning);
-	GetCharacterMovement()->MaxWalkSpeed = NagaraMovement::GetMaxSpeed(bIsSprinting, MovementTuning);
+	GetCharacterMovement()->MaxWalkSpeed = NagaraMovement::GetMaxSpeed(bIsSprinting, MovementTuning) * Combat->GetMoveSpeedScale();
 
 	// Blend toward the zoom target. The spring arm still shortens itself on wall hits.
 	if (!FMath::IsNearlyEqual(CameraBoom->TargetArmLength, DesiredCameraDistance, 0.5f))
@@ -133,6 +155,32 @@ void ANagaraCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputCom
 		if (ZoomAction)
 		{
 			EnhancedInputComponent->BindAction(ZoomAction, ETriggerEvent::Triggered, this, &ANagaraCharacter::Zoom);
+		}
+
+		// Combat
+		if (LightAttackAction)
+		{
+			EnhancedInputComponent->BindAction(LightAttackAction, ETriggerEvent::Started, this, &ANagaraCharacter::DoLightAttack);
+		}
+		if (HeavyAttackAction)
+		{
+			EnhancedInputComponent->BindAction(HeavyAttackAction, ETriggerEvent::Started, this, &ANagaraCharacter::DoHeavyAttackStart);
+			EnhancedInputComponent->BindAction(HeavyAttackAction, ETriggerEvent::Completed, this, &ANagaraCharacter::DoHeavyAttackEnd);
+			EnhancedInputComponent->BindAction(HeavyAttackAction, ETriggerEvent::Canceled, this, &ANagaraCharacter::DoHeavyAttackEnd);
+		}
+		if (BlockAction)
+		{
+			EnhancedInputComponent->BindAction(BlockAction, ETriggerEvent::Started, this, &ANagaraCharacter::DoBlockStart);
+			EnhancedInputComponent->BindAction(BlockAction, ETriggerEvent::Completed, this, &ANagaraCharacter::DoBlockEnd);
+			EnhancedInputComponent->BindAction(BlockAction, ETriggerEvent::Canceled, this, &ANagaraCharacter::DoBlockEnd);
+		}
+		if (DodgeAction)
+		{
+			EnhancedInputComponent->BindAction(DodgeAction, ETriggerEvent::Started, this, &ANagaraCharacter::DoDodge);
+		}
+		if (AstraAction)
+		{
+			EnhancedInputComponent->BindAction(AstraAction, ETriggerEvent::Started, this, &ANagaraCharacter::DoAstra);
 		}
 	}
 	else
@@ -178,7 +226,7 @@ void ANagaraCharacter::ApplyLook(float Yaw, float Pitch, float Sensitivity)
 
 void ANagaraCharacter::DoMove(float Right, float Forward)
 {
-	if (GetController() != nullptr)
+	if (GetController() != nullptr && !Combat->BlocksMovementInput())
 	{
 		// find out which way is forward
 		const FRotator Rotation = GetController()->GetControlRotation();
@@ -228,4 +276,50 @@ void ANagaraCharacter::DoZoom(float Amount)
 {
 	DesiredCameraDistance = NagaraMovement::StepCameraDistance(DesiredCameraDistance, Amount, CameraZoomStep,
 		MinCameraDistance, MaxCameraDistance);
+}
+
+// ------------------------------------------------------------------ combat routing
+
+void ANagaraCharacter::DoLightAttack() { Combat->LightAttack(); }
+void ANagaraCharacter::DoHeavyAttackStart() { Combat->HeavyAttackStart(); }
+void ANagaraCharacter::DoHeavyAttackEnd() { Combat->HeavyAttackEnd(); }
+void ANagaraCharacter::DoBlockStart() { Combat->BlockStart(); }
+void ANagaraCharacter::DoBlockEnd() { Combat->BlockEnd(); }
+void ANagaraCharacter::DoDodge() { Combat->Dodge(); }
+void ANagaraCharacter::DoAstra() { Combat->Astra(); }
+
+void ANagaraCharacter::DoAttackTrace(FName DamageSourceBone) { Combat->HandleAttackTrace(); }
+void ANagaraCharacter::CheckCombo() { Combat->HandleCheckCombo(); }
+void ANagaraCharacter::CheckChargedAttack() { Combat->HandleCheckChargedAttack(); }
+
+void ANagaraCharacter::ApplyDamage(float Damage, AActor* DamageCauser, const FVector& DamageLocation, const FVector& DamageImpulse)
+{
+	FNagaraHit Hit;
+	Hit.Damage = Damage;
+	Hit.Knockback = DamageImpulse.Size2D();
+	Hit.Instigator = DamageCauser;
+	Hit.Origin = DamageCauser ? DamageCauser->GetActorLocation() : DamageLocation;
+	Hit.ImpactPoint = DamageLocation;
+	Combat->ReceiveHit(Hit);
+}
+
+ENagaraHitResult ANagaraCharacter::ReceiveCombatHit(const FNagaraHit& Hit)
+{
+	return Combat->ReceiveHit(Hit);
+}
+
+void ANagaraCharacter::ForceStagger(float Duration, AActor* Source)
+{
+	Combat->ForceStagger(Duration, Source);
+}
+
+bool ANagaraCharacter::IsCombatAlive() const
+{
+	return Combat->IsAlive();
+}
+
+bool ANagaraCharacter::CanJumpInternal_Implementation() const
+{
+	const ENagaraCombatState S = Combat->GetState();
+	return Super::CanJumpInternal_Implementation() && (S == ENagaraCombatState::Idle || S == ENagaraCombatState::Blocking);
 }
