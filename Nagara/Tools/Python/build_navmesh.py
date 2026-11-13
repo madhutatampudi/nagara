@@ -34,6 +34,11 @@ def tick(delta):
         if building and f < 3000:
             return
         navs = [a for a in actors.get_all_level_actors() if isinstance(a, unreal.RecastNavMesh)]
+        if os.environ.get("NAGARA_NAV_DYNAMIC") == "1":
+            # procedural maps: rebuild tiles at runtime around geometry spawned during play (this map only)
+            for n in navs:
+                n.set_editor_property("runtime_generation", unreal.RuntimeGenerationType.DYNAMIC)
+            unreal.log("NAGARA: runtime generation set to Dynamic on %d navmesh actor(s)" % len(navs))
         # probe: can we project the arena centre onto the navmesh?
         loc = unreal.NavigationSystemV1.project_point_to_navigation(world(), unreal.Vector(0, 0, 0), None, None, unreal.Vector(100, 100, 300))
         unreal.log("NAGARA: navmesh actors %s, projection of (0,0,0): %s" % ([n.get_name() for n in navs], loc))

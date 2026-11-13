@@ -130,7 +130,7 @@ float UNagaraCombatComponent::GetMoveSpeedScale() const
 	case ENagaraCombatState::Staggered:
 	case ENagaraCombatState::CastingAstra:
 	case ENagaraCombatState::Dead: return 0.f;
-	default: return 1.f;
+	default: return SpeedMultiplier;
 	}
 }
 
@@ -268,7 +268,7 @@ void UNagaraCombatComponent::TickComponent(float DeltaTime, ELevelTick TickType,
 		break;
 
 	case ENagaraCombatState::Dead:
-		if (T >= StateEndTime)
+		if (bRespawnOnDeath && T >= StateEndTime)
 		{
 			Respawn();
 		}
@@ -755,7 +755,7 @@ void UNagaraCombatComponent::ApplyStepToActor(AActor* Target, UPrimitiveComponen
 		if (CT->IsCombatAlive())
 		{
 			FNagaraHit Hit;
-			Hit.Damage = Step.Damage;
+			Hit.Damage = Step.Damage * DamageMultiplier;
 			Hit.PoiseDamage = Step.PoiseDamage;
 			Hit.Knockback = Step.Knockback;
 			Hit.Launch = Step.Launch;
@@ -781,7 +781,7 @@ void UNagaraCombatComponent::ApplyStepToActor(AActor* Target, UPrimitiveComponen
 	}
 	else if (ICombatDamageable* D = Cast<ICombatDamageable>(Target))
 	{
-		D->ApplyDamage(Step.Damage, Owner, ImpactPoint, Dir * Step.Knockback + FVector::UpVector * Step.Launch);
+		D->ApplyDamage(Step.Damage * DamageMultiplier, Owner, ImpactPoint, Dir * Step.Knockback + FVector::UpVector * Step.Launch);
 		bLanded = true;
 	}
 
@@ -883,7 +883,7 @@ ENagaraHitResult UNagaraCombatComponent::ReceiveHit(const FNagaraHit& Hit)
 	const FVector ToAttacker = (Hit.Origin - Owner->GetActorLocation()).GetSafeNormal2D();
 	D.FacingDot = ToAttacker.IsNearlyZero() ? 1.f : FVector::DotProduct(Owner->GetActorForwardVector().GetSafeNormal2D(), ToAttacker);
 
-	const FNagaraHitOutcome Out = NagaraCombat::ResolveIncomingHit(D, Hit.Damage, Hit.bGuardBreak, Defense);
+	const FNagaraHitOutcome Out = NagaraCombat::ResolveIncomingHit(D, Hit.Damage * DamageTakenMultiplier, Hit.bGuardBreak, Defense);
 	LastHitResult = Out.Result;
 
 	const FVector Away = -ToAttacker;
@@ -1011,6 +1011,12 @@ void UNagaraCombatComponent::Die()
 		}
 	}
 	UE_LOG(LogNagaraCombat, Log, TEXT("%s died; respawning in %.1fs"), *GetNameSafe(GetOwner()), RespawnDelay);
+	OnDied.Broadcast();
+}
+
+void UNagaraCombatComponent::ReduceAstraCooldown(float Seconds)
+{
+	AstraReadyTime = FMath::Max(Now(), AstraReadyTime - FMath::Max(Seconds, 0.f));
 }
 
 void UNagaraCombatComponent::Respawn()
@@ -1098,7 +1104,7 @@ void UNagaraCombatComponent::DoAstraBurst()
 			if (CT->IsCombatAlive())
 			{
 				FNagaraHit Hit;
-				Hit.Damage = AstraDamage;
+				Hit.Damage = AstraDamage * DamageMultiplier;
 				Hit.PoiseDamage = AstraPoiseDamage;
 				Hit.Knockback = AstraKnockback;
 				Hit.Launch = AstraLaunch;
@@ -1112,7 +1118,7 @@ void UNagaraCombatComponent::DoAstraBurst()
 		}
 		else if (ICombatDamageable* D = Cast<ICombatDamageable>(A))
 		{
-			D->ApplyDamage(AstraDamage, Char, A->GetActorLocation(), Dir * AstraKnockback + FVector::UpVector * AstraLaunch);
+			D->ApplyDamage(AstraDamage * DamageMultiplier, Char, A->GetActorLocation(), Dir * AstraKnockback + FVector::UpVector * AstraLaunch);
 			++Targets;
 		}
 		if (A->Implements<UNagaraImpactReceiver>())

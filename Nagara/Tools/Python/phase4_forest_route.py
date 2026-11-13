@@ -116,6 +116,7 @@ def mesh_actor(label, mesh, loc, scale, material, rot=None, collide=True, folder
     smc.set_material(0, material)
     a.set_actor_scale3d(scale)
     if not collide:
+        smc.set_collision_profile_name("NoCollision")  # set_collision_enabled alone is not saved with the level
         smc.set_collision_enabled(unreal.CollisionEnabled.NO_COLLISION)
         smc.set_editor_property("can_ever_affect_navigation", False)
     return a
@@ -139,7 +140,8 @@ wall_count = [0]
 
 def wall_x(x, y0, y1, doors=()):
     """Wall across the route (constant x) from y0 to y1, with door gaps (centre, width)."""
-    cuts = sorted((c - w / 2, c + w / 2) for c, w in doors)
+    # 10 cm clearance each side: a gate that exactly fills its doorway scrapes the wall and cannot rise
+    cuts = sorted((c - w / 2 - 10, c + w / 2 + 10) for c, w in doors)
     start = y0
     for a, b in cuts + [(y1, y1)]:
         if a > start:
@@ -148,12 +150,13 @@ def wall_x(x, y0, y1, doors=()):
         start = max(start, b)
     for a, b in cuts:  # lintel above each gap, so the doorway reads as a doorway
         wall_count[0] += 1
-        box(f"Lintel_{wall_count[0]}", x - WALL_T / 2, x + WALL_T / 2, a, b, 450, WALL_H, MAT_RUIN)
+        box(f"Lintel_{wall_count[0]}", x - WALL_T / 2, x + WALL_T / 2, a, b, 450, WALL_H, MAT_RUIN, collide=False)
 
 
 def wall_y(y, x0, x1, doors=()):
     """Wall along the route (constant y) from x0 to x1, with door gaps (centre, width)."""
-    cuts = sorted((c - w / 2, c + w / 2) for c, w in doors)
+    # 10 cm clearance each side: a gate that exactly fills its doorway scrapes the wall and cannot rise
+    cuts = sorted((c - w / 2 - 10, c + w / 2 + 10) for c, w in doors)
     start = x0
     for a, b in cuts + [(x1, x1)]:
         if a > start:
@@ -162,7 +165,7 @@ def wall_y(y, x0, x1, doors=()):
         start = max(start, b)
     for a, b in cuts:
         wall_count[0] += 1
-        box(f"Lintel_{wall_count[0]}", a, b, y - WALL_T / 2, y + WALL_T / 2, 300, WALL_H, MAT_RUIN)
+        box(f"Lintel_{wall_count[0]}", a, b, y - WALL_T / 2, y + WALL_T / 2, 300, WALL_H, MAT_RUIN, collide=False)
 
 
 def tree(label, x, y, height, radius, collide=True):

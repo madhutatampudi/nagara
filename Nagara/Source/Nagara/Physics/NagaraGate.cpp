@@ -43,3 +43,9 @@ void ANagaraGate::Tick(float DeltaSeconds)
 		SetActorTickEnabled(false);
 	}
 }
+
+float ANagaraGate::GetOpenAlpha() const
+{
+	const float Full = OpenOffset.Size();
+	return Full > KINDA_SMALL_NUMBER ? FVector::Dist(Door->GetRelativeLocation(), ClosedLocation) / Full : 0.f;
+}

@@ -18,7 +18,8 @@ enum class ENagaraRoomType : uint8
 	Secret,
 	Elite,
 	Landmark,
-	Boss
+	Boss,
+	Treasure
 };
 
 /** Phase of a spike trap cycle */

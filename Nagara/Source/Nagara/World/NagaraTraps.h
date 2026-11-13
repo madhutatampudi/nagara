@@ -69,6 +69,9 @@ public:
 	/** World location of the log right now */
 	FVector GetLogLocation() const;
 
+	/** Materials for generated rooms (placed traps set them in the editor) */
+	void SetTrapMaterials(UMaterialInterface* LogMat, UMaterialInterface* RopeMat);
+
 protected:
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Components")
@@ -136,6 +139,9 @@ public:
 	/** Height the spikes rise to (cm) */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Trap", meta=(ClampMin=10, Units="cm"))
 	float SpikeHeight = 90.f;
+
+	/** Materials for generated rooms (placed traps set them in the editor) */
+	void SetTrapMaterials(UMaterialInterface* BaseMat, UMaterialInterface* SpikeMat);
 
 protected:
 

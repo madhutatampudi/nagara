@@ -81,6 +81,49 @@ void ANagaraEnemy::Tick(float DeltaSeconds)
 		LifeBarComp->SetHiddenInGame(!bNear || bAsleepAndUnhurt);
 	}
 
+	// Attack pressure. The template StateTree sometimes walks up to the player and then stands there for
+	// 10-20 s (measured by the route check), so an awake enemy that has had the player in reach long enough
+	// swings on its own. The watchdog also frees an attack that never started playing.
+	if (!bPassive && !bAILocked && !bStaggered && !bGuarding && IsCombatAlive())
+	{
+		const UAnimInstance* Anim = GetMesh()->GetAnimInstance();
+		const bool bMontagePlaying = Anim && Anim->IsAnyMontagePlaying();
+		AttackStuckTime = (bIsAttacking && !bMontagePlaying) ? AttackStuckTime + DeltaSeconds : 0.f;
+		if (AttackStuckTime > 1.f)
+		{
+			AttackStuckTime = 0.f;
+			AttackMontageEnded(nullptr, true);
+		}
+
+		APawn* Target = UGameplayStatics::GetPlayerPawn(this, 0);
+		const INagaraCombatTarget* TargetCombat = Cast<INagaraCombatTarget>(Target);
+		const float Reach = GetSimpleCollisionRadius() + 34.f + AttackReach;
+		const bool bInReach = TargetCombat && TargetCombat->IsCombatAlive()
+			&& FVector::DistSquared2D(Target->GetActorLocation(), GetActorLocation()) < FMath::Square(Reach);
+		TimeInReach = bInReach ? TimeInReach + DeltaSeconds : 0.f;
+		if (bInReach && !bIsAttacking && TimeInReach >= NextAttackDelay)
+		{
+			FRotator Facing = (Target->GetActorLocation() - GetActorLocation()).GetSafeNormal2D().Rotation();
+			Facing.Pitch = 0.f;
+			SetActorRotation(Facing);
+			if (FMath::FRand() < ChargedAttackChance)
+			{
+				DoAIChargedAttack();
+			}
+			else
+			{
+				DoAIComboAttack();
+			}
+			TimeInReach = 0.f;
+			NextAttackDelay = FMath::FRandRange(MinAttackDelay, MaxAttackDelay);
+		}
+	}
+	else
+	{
+		TimeInReach = 0.f;
+		AttackStuckTime = 0.f;
+	}
+
 	if (bPassive && IsCombatAlive())
 	{
 		LockAI();

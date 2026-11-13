@@ -65,6 +65,21 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Nagara|Reactions")
 	TObjectPtr<UAnimSequenceBase> HeavyHitReact;
 
+	/** With the player this close (beyond touching distance, cm) the enemy counts as in reach */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Nagara|Attack", meta=(ClampMin=0, Units="cm"))
+	float AttackReach = 80.f;
+
+	/** In reach this long (random between the two) without attacking: swing */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Nagara|Attack", meta=(ClampMin=0.1, Units="s"))
+	float MinAttackDelay = 0.9f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Nagara|Attack", meta=(ClampMin=0.1, Units="s"))
+	float MaxAttackDelay = 2.2f;
+
+	/** Share of those swings that are the charged, guard-breaking one */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Nagara|Attack", meta=(ClampMin=0, ClampMax=1))
+	float ChargedAttackChance = 0.25f;
+
 	/** The life bar is hidden beyond this distance from the player, and while asleep and unhurt */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Nagara|UI", meta=(ClampMin=0, Units="cm"))
 	float LifeBarShowDistance = 1800.f;
@@ -105,6 +120,15 @@ public:
 	/** Raises the guard now (ignores chance and cooldown) */
 	void StartGuard();
 
+	/** Sets toughness and damage before play begins (generated rooms scale enemies by difficulty) */
+	void ConfigureStats(float InMaxHP, float InSwingDamage, float InChargedSwingDamage)
+	{
+		MaxHP = InMaxHP;
+		CurrentHP = InMaxHP;
+		SwingDamage = InSwingDamage;
+		ChargedSwingDamage = InChargedSwingDamage;
+	}
+
 	/** Puts the enemy to sleep (no moving or attacking) or wakes it up; encounters use this */
 	UFUNCTION(BlueprintCallable, Category="Nagara")
 	void SetPassive(bool bNewPassive);
@@ -144,4 +168,7 @@ private:
 	bool bAILocked = false;
 	bool bPendingAttackComplete = false;
 	float SavedMaxWalkSpeed = 0.f;
+	float TimeInReach = 0.f;
+	float NextAttackDelay = 1.2f;
+	float AttackStuckTime = 0.f;
 };

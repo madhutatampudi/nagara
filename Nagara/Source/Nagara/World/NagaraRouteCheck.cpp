@@ -187,12 +187,12 @@ bool ANagaraRouteCheck::RunEncounterStage(ANagaraEncounter* Encounter, const FSt
 			for (AActor* G : Encounter->LockGates)
 			{
 				const ANagaraGate* Gate = Cast<ANagaraGate>(G);
-				bAllOpen &= Gate && Gate->IsOpen();
+				bAllOpen &= Gate && Gate->IsOpen() && Gate->GetOpenAlpha() > 0.9f; // physically risen, not just told to open
 			}
 			for (AActor* G : Encounter->RewardGates)
 			{
 				const ANagaraGate* Gate = Cast<ANagaraGate>(G);
-				bAllOpen &= Gate && Gate->IsOpen();
+				bAllOpen &= Gate && Gate->IsOpen() && Gate->GetOpenAlpha() > 0.9f; // physically risen, not just told to open
 			}
 			Record(Name + TEXT("Clear"), bAllOpen, FString::Printf(TEXT("cleared, %d alive, all gates open %d"), Encounter->CountAlive(), bAllOpen));
 			HealPlayer();
@@ -551,10 +551,10 @@ void ANagaraRouteCheck::Tick(float DeltaSeconds)
 				EnterStage(EStage::Shrine);
 			}
 		}
-		else if (Step == 2 && (PuzzleGate->IsOpen() || Now - StepTime > 3.0))
+		else if (Step == 2 && (PuzzleGate->GetOpenAlpha() > 0.9f || Now - StepTime > 4.0))
 		{
-			Record(TEXT("Puzzle"), PuzzleGate->IsOpen(), FString::Printf(TEXT("block pushed onto plate in %.1f s, plate mass %.0f kg, gate open %d"),
-				HPBefore, PuzzlePlate->GetMassOnPlate(), PuzzleGate->IsOpen()));
+			Record(TEXT("Puzzle"), PuzzleGate->IsOpen() && PuzzleGate->GetOpenAlpha() > 0.9f, FString::Printf(TEXT("block pushed onto plate in %.1f s, plate mass %.0f kg, gate risen %.0f%%"),
+				HPBefore, PuzzlePlate->GetMassOnPlate(), PuzzleGate->GetOpenAlpha() * 100.f));
 			Screenshot(TEXT("Puzzle"));
 			EnterStage(EStage::Shrine);
 		}

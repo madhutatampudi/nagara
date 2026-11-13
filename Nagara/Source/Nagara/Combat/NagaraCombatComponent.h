@@ -227,6 +227,27 @@ public:
 	UFUNCTION(BlueprintCallable, Category="Combat")
 	void Heal(float Amount);
 
+	// ---------------- run modifiers (pickups and relics set these; reset each run) ----------------
+
+	/** Scales all damage the owner deals */
+	UPROPERTY(BlueprintReadWrite, Category="Combat|Run") float DamageMultiplier = 1.f;
+
+	/** Scales all damage the owner takes (below 1 = tougher) */
+	UPROPERTY(BlueprintReadWrite, Category="Combat|Run") float DamageTakenMultiplier = 1.f;
+
+	/** Scales movement speed outside attacks and blocks */
+	UPROPERTY(BlueprintReadWrite, Category="Combat|Run") float SpeedMultiplier = 1.f;
+
+	/** False = stay down after death; a run manager decides what happens (the loop) */
+	UPROPERTY(BlueprintReadWrite, Category="Combat|Run") bool bRespawnOnDeath = true;
+
+	/** Fired once when the owner dies */
+	FSimpleMulticastDelegate OnDied;
+
+	/** Brings the Astra closer to ready */
+	UFUNCTION(BlueprintCallable, Category="Combat")
+	void ReduceAstraCooldown(float Seconds);
+
 	/** Overrides where the player respawns */
 	void SetRespawnTransform(const FTransform& T) { RespawnTransform = T; }
 

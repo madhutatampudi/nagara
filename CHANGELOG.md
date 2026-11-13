@@ -1,5 +1,18 @@
 # NAGARA — Change Log
 
+## 2026-11-13 — Phase 5: procedural runs, pickups and the loop
+User request: procedurally generated levels where no run looks the same, loot and power-ups, and a loop storyline. Phase 4's gate was closed on the user's instruction to move on.
+- **Seeded layout (`World/NagaraRunLayout`):** a run is 7 main rooms plus up to 2 side branches on a grid. The main route never doubles back, so it cannot cross itself. Start, a shuffled mix of path, combat and trap/puzzle rooms, then an elite fight and the landmark. Branches are a secret room (behind a cracked wall) and a treasure room. The same seed always rebuilds the same run; `-NagaraSeed=N` reproduces one.
+- **Generator (`World/NagaraRunGenerator`):** builds every room at runtime from instanced meshes (about 20-70 ms per run) and places encounters, gates, traps, the push-block puzzle, pickups and the goal. New map `Lvl_ForestRun` (`Tools/Python/phase5_run_map.py`). Its navmesh is Dynamic on that map only; no project-wide setting changed.
+- **Pickups (`World/NagaraPickup`):** health, Astra charge, and three power-ups that last until the loop resets (Might, Swiftness, Ward). Placed in rooms, dropped by defeated enemies (35%), and awarded for winning a fight; rare double-strength ones sit in secret and treasure rooms and drop from the elite. Names and effects are gameplay placeholders.
+- **The loop (`World/NagaraRunSubsystem`):** dying (or finishing) reloads the level as the next loop with a new seed. Power-ups are lost. Why time returns is deliberately not decided in code (Story Bible 2.4).
+- **Fix (found by the new checks): gates never physically opened in the handcrafted route.** They were told to open, but the doorway walls and lintel blocked the door from rising, so the route could not be walked past the Raider Glade. Doorways now have 10 cm clearance and non-colliding lintels, and both checks verify the door has actually risen.
+- **Fix: enemies stood next to the hero for 10-20 s without attacking.** An awake enemy that has the player in reach now swings after 0.9-2.2 s (`AttackReach`, `MinAttackDelay`, `MaxAttackDelay`, `ChargedAttackChance`). Measured first hit: about 3 s, down from 8-20+ s.
+- **Fix:** `M_FlatCol` now allows instanced static meshes; without it the generated rooms rendered in the engine's default material.
+- **Also:** enemy life bars are hidden when far away or asleep; run modifiers on the combat component (damage dealt, damage taken, speed); `OnDied`; a `Treasure` room type.
+- **Verified:** build clean; 27/27 automation tests (new: 1,200 generated layouts all valid, 400 seeds give 300+ distinct layouts); run check 31/31 over 6 seeds including a real fight, reward pickup and a death into the next loop, at 113-121 FPS; route check 17/17; combat check 13/13. Results in `Docs/Perf/`.
+- **Not done yet:** detailed textures and materials (rooms are still flat-colour gray-box), a redesigned HUD, saved permanent progression (Phase 6), and a user play test.
+
 ## 2026-11-13 — Phase 4: handcrafted Forgotten Forest route (awaiting play test) and more combos
 **Phase 4 (user approved).** New map `Lvl_ForgottenForest`, built by `Tools/Python/phase4_forest_route.py`: start clearing, Whispering Path (secret alcove behind a breakable wall), Raider Glade (ambush), Ruined Courtyard (spike plates, swinging log, push-block puzzle) and the Forgotten Shrine landmark (elite warden, goal relic).
 - **New code (`Source/Nagara/World`):** `ANagaraRoomModule` (metadata, sockets, respawn point), `ANagaraEncounter` (sleeping enemies, lock and reward gates), `ANagaraSwingTrap`, `ANagaraSpikeTrap`, `ANagaraRouteGoal`, `UNagaraRouteSubsystem` (banners, objective, completion), `ANagaraRouteCheck`, pure rules in `NagaraWorldTypes`.
@@ -9,7 +22,7 @@
 - **Lighting pass:** the first build washed the Shrine out to white. Fog density 0.035 → 0.012, shrine light 40000 → 6000, relic and lamp lights reduced.
 - **Route check now also proves woken raiders fight:** each encounter must land a hit on the player before the check defeats the enemies. Raiders take roughly 3-16 s to throw a first attack (template AI behaviour).
 - **Verified:** build clean; 26/26 automation tests; CompileAllBlueprints 0 errors, 0 warnings; combat check 13/13; route check 17/17 at 87-107 FPS on High (results in `Docs/Perf/`, screenshots in `Docs/Phase4/`).
-- **Not yet verified:** a user play test (the Phase 4 gate). Known rough edges: enemy health bars show through walls, the Shrine room is still bright, and all art is gray-box.
+- **Correction (later the same day):** the route check here passed while the gates were in fact stuck shut; see the Phase 5 entry. Known rough edges: the Shrine room is still bright, and all art is gray-box.
 - **Narrative:** the user's Master Story Bible is in `Nagara/Narrative/`. Names used in this map (Forgotten Shrine, Shrine Warden, Ember Relic, room subtitles) are level placeholders, **not canon**.
 - **Docs:** `Docs/Characters/CharacterBlueprint.md` (user's character production blueprint); roster in `ArtDirection.md` updated.
 

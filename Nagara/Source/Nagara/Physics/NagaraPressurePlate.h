@@ -30,6 +30,9 @@ public:
 	UFUNCTION(BlueprintPure, Category="Pressure Plate")
 	float GetMassOnPlate() const { return MassOnPlate; }
 
+	/** Wires a gate or trap to this plate at runtime (generated rooms) */
+	void AddTarget(AActor* Target, bool bLatchOn) { Targets.Add(Target); bLatch = bLatchOn; }
+
 protected:
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Components")

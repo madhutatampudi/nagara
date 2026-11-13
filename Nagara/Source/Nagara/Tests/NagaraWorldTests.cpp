@@ -2,6 +2,7 @@
 
 #include "Misc/AutomationTest.h"
 #include "NagaraWorldTypes.h"
+#include "NagaraRunLayout.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -79,6 +80,59 @@ bool FNagaraRouteValidationTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("room without exit"), NagaraWorld::ValidateRoute(Bad).Contains(TEXT("no exit")));
 
 	TestFalse(TEXT("single room rejected"), NagaraWorld::ValidateRoute({ Room(0, T::Start, 1, 1) }).IsEmpty());
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FNagaraRunLayoutTest, "Nagara.World.Run.Layout", NagaraWorldTestFlags)
+bool FNagaraRunLayoutTest::RunTest(const FString& Parameters)
+{
+	// the same seed always gives the same run (reproducible bug reports)
+	const FNagaraRunLayout A = NagaraRun::Generate(12345);
+	const FNagaraRunLayout B = NagaraRun::Generate(12345);
+	TestEqual(TEXT("same seed, same layout"), NagaraRun::Describe(A), NagaraRun::Describe(B));
+	bool bSameVariants = A.Rooms.Num() == B.Rooms.Num();
+	for (int32 i = 0; bSameVariants && i < A.Rooms.Num(); ++i)
+	{
+		bSameVariants = A.Rooms[i].Variant == B.Rooms[i].Variant && A.Rooms[i].Doors == B.Rooms[i].Doors;
+	}
+	TestTrue(TEXT("same seed, same room contents"), bSameVariants);
+
+	// every seed is valid, for several run lengths
+	int32 Invalid = 0;
+	FString FirstProblem;
+	TSet<FString> Distinct;
+	for (int32 Seed = 1; Seed <= 400; ++Seed)
+	{
+		for (int32 Main : { 5, 7, 10 })
+		{
+			const FNagaraRunLayout L = NagaraRun::Generate(Seed, Main, 2);
+			const FString Problem = NagaraRun::Validate(L);
+			if (!Problem.IsEmpty())
+			{
+				++Invalid;
+				if (FirstProblem.IsEmpty()) { FirstProblem = FString::Printf(TEXT("seed %d main %d: %s"), Seed, Main, *Problem); }
+			}
+			if (Main == 7) { Distinct.Add(NagaraRun::Describe(L)); }
+		}
+	}
+	TestEqual(FString::Printf(TEXT("all 1200 generated runs valid (%s)"), *FirstProblem), Invalid, 0);
+	// no two runs should look the same: nearly every seed gives a different shape and room order
+	TestTrue(FString::Printf(TEXT("400 seeds give %d distinct layouts (need 300+)"), Distinct.Num()), Distinct.Num() >= 300);
+
+	// the validator catches broken layouts
+	FNagaraRunLayout Broken = NagaraRun::Generate(7);
+	Broken.Rooms[2].Doors = 0;
+	TestFalse(TEXT("one-sided doorway rejected"), NagaraRun::Validate(Broken).IsEmpty());
+	Broken = NagaraRun::Generate(7);
+	Broken.Rooms[3].Cell = Broken.Rooms[1].Cell;
+	TestFalse(TEXT("overlapping rooms rejected"), NagaraRun::Validate(Broken).IsEmpty());
+	Broken = NagaraRun::Generate(7);
+	Broken.Rooms[Broken.NumMain - 2].Type = ENagaraRoomType::Path;
+	TestFalse(TEXT("missing elite rejected"), NagaraRun::Validate(Broken).IsEmpty());
+
+	// loop seeds: deterministic, never zero, and they move on
+	TestEqual(TEXT("next seed is deterministic"), NagaraRun::NextSeed(99), NagaraRun::NextSeed(99));
+	TestTrue(TEXT("next seed differs"), NagaraRun::NextSeed(99) != 99 && NagaraRun::NextSeed(99) > 0);
 	return true;
 }
 

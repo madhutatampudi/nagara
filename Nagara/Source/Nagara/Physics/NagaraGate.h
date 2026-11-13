@@ -25,6 +25,10 @@ public:
 	UFUNCTION(BlueprintPure, Category="Gate")
 	bool IsOpen() const { return bOpen; }
 
+	/** 0 = fully closed, 1 = fully open: where the door actually is, not just where it was told to go */
+	UFUNCTION(BlueprintPure, Category="Gate")
+	float GetOpenAlpha() const;
+
 protected:
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Components")

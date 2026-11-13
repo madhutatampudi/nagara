@@ -32,6 +32,8 @@ public:
 	UFUNCTION(BlueprintPure, Category="Goal")
 	bool IsCollected() const { return bCollected; }
 
+	UStaticMeshComponent* GetRelic() const { return Relic; }
+
 protected:
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Components")

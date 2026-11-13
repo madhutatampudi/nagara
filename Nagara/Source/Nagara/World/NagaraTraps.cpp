@@ -189,3 +189,18 @@ void ANagaraSpikeTrap::Tick(float DeltaSeconds)
 		HitOverlaps(Area, this, Memory, Now, UpTime + 0.05f, Damage, 0.f, Launch, FVector::ZeroVector);
 	}
 }
+
+void ANagaraSwingTrap::SetTrapMaterials(UMaterialInterface* LogMat, UMaterialInterface* RopeMat)
+{
+	if (LogMat) { Log->SetMaterial(0, LogMat); }
+	if (RopeMat) { Rope->SetMaterial(0, RopeMat); }
+}
+
+void ANagaraSpikeTrap::SetTrapMaterials(UMaterialInterface* BaseMat, UMaterialInterface* SpikeMat)
+{
+	if (BaseMat) { Base->SetMaterial(0, BaseMat); }
+	if (SpikeMat)
+	{
+		for (UStaticMeshComponent* Spike : Spikes) { Spike->SetMaterial(0, SpikeMat); }
+	}
+}
