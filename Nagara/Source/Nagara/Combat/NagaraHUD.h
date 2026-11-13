@@ -1,11 +1,20 @@
-// NAGARA - prototype HUD drawn with the canvas: player health, Astra cooldown, combat state and controls help.
-// Placeholder until a UMG HUD is designed.
+// NAGARA - in-game HUD, drawn on the canvas with crisp Slate fonts.
+//
+// Design (after reviewing HUD guidance for action games and roguelites): one vitals cluster in the bottom-left
+// corner, run information in the top-right, the objective in the top-left, and everything situational
+// (move list, controls, banners, warnings) shown only when it is relevant. Palette: obsidian, royal gold, emerald.
 
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Fonts/SlateFontInfo.h"
 #include "GameFramework/HUD.h"
 #include "NagaraHUD.generated.h"
+
+class ANagaraRunGenerator;
+class UNagaraCombatComponent;
+class UNagaraRouteSubsystem;
+class UNagaraRunSubsystem;
 
 UCLASS()
 class ANagaraHUD : public AHUD
@@ -14,10 +23,55 @@ class ANagaraHUD : public AHUD
 
 public:
 
+	ANagaraHUD();
+
 	virtual void DrawHUD() override;
 
 private:
 
-	/** Route banner (room names, ambush, victory) and objective line */
-	void DrawRoute(float Scale, UFont* Font, const FLinearColor& Gold);
+	enum class EAlign : uint8 { Left, Center, Right };
+
+	// ---- drawing helpers (positions and sizes in 1080p units, scaled by S)
+	FSlateFontInfo Font(float Size, bool bBold = false) const;
+	FVector2D Measure(const FString& Text, const FSlateFontInfo& InFont) const;
+	void Label(const FString& Text, float X, float Y, const FSlateFontInfo& InFont, FLinearColor Color, EAlign Align = EAlign::Left);
+	void Box(float X, float Y, float W, float H, const FLinearColor& Color);
+	void Frame(float X, float Y, float W, float H, const FLinearColor& Color, float Thickness = 1.f);
+	void Diamond(float CX, float CY, float Radius, const FLinearColor& Color);
+
+	// ---- panels
+	void DrawVitals(const UNagaraCombatComponent* Combat, float Dt);
+	void DrawBuffs(float X, float Y);
+	void DrawObjective(const UNagaraRouteSubsystem* Route);
+	void DrawBanner(const UNagaraRouteSubsystem* Route);
+	void DrawRunPanel(const UNagaraCombatComponent* Combat);
+	void DrawCombatText(const UNagaraCombatComponent* Combat);
+	void DrawMoves(const UNagaraCombatComponent* Combat, float Dt);
+	void DrawWarnings(const UNagaraCombatComponent* Combat, float Dt);
+
+	UPROPERTY()
+	TObjectPtr<UFont> RuntimeFont;
+
+	/** Pixels per 1080p unit */
+	float S = 1.f;
+	float W = 1920.f;
+	float H = 1080.f;
+	double Time = 0.0;
+
+	// health bar animation
+	float ShownHP = -1.f;      // smoothed fill
+	float GhostHP = -1.f;      // slower "damage taken" trail
+	float LastHP = -1.f;
+	float HurtFlash = 0.f;
+	float HealFlash = 0.f;
+
+	// move list
+	float MovesAlpha = 0.f;
+	double FirstDrawTime = -1.0;
+
+	// run minimap
+	TWeakObjectPtr<ANagaraRunGenerator> Generator;
+	bool bLookedForGenerator = false;
+	TSet<int32> VisitedRooms;
+	int32 CurrentRoom = INDEX_NONE;
 };

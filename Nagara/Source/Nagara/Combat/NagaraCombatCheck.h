@@ -83,6 +83,7 @@ private:
 	int32 HistoryBefore = 0;
 	FVector Mark = FVector::ZeroVector;
 	TArray<FVector> PropStart;
+	float ClosestFighter = 1.0e9f;
 	double FinishTime = 0.0;
 
 	TArray<FRow> Rows;

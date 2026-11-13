@@ -34,6 +34,9 @@ public:
 	/** e.g. "Might x2   Ward" */
 	FString GetBuffSummary() const;
 
+	/** Power-ups gained this run, in the order they were first picked up */
+	void GetBuffs(TArray<TPair<FString, int32>>& Out) const;
+
 	// ---------------- multi-seed check (-NagaraRunCheck) ----------------
 
 	int32 CheckRunsTotal = 0;

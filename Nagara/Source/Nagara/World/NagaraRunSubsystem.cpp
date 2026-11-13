@@ -87,3 +87,12 @@ FString UNagaraRunSubsystem::GetBuffSummary() const
 	}
 	return Out.TrimEnd();
 }
+
+void UNagaraRunSubsystem::GetBuffs(TArray<TPair<FString, int32>>& Out) const
+{
+	Out.Reset();
+	for (const FString& Name : BuffOrder)
+	{
+		Out.Emplace(Name, Buffs.FindRef(Name));
+	}
+}

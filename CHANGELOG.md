@@ -1,5 +1,17 @@
 # NAGARA — Change Log
 
+## 2026-11-13 — HUD redesign
+User request: the HUD looked basic; research similar games and make it better and friendlier. Guidance followed: keep vitals in one corner cluster, show situational information only when it is relevant, make the health bar itself warn the player, keep everything readable at a glance. The design is original (obsidian, gold, emerald), not a copy of any game's HUD.
+- **Vitals (bottom left):** framed health bar with a pale trail showing damage just taken, quarter marks, large number, and a red pulse below 30%. Astra emblem (a diamond that fills as it recharges, with the key on it when ready) and a recharge line. Power-up chips with counts.
+- **Run panel (top right, generated runs):** loop number, room N of M, a room map that reveals rooms as you visit them (fights red, traps violet, rewards gold, your room outlined in emerald), and the seed for bug reports.
+- **Objective (top left)** and a lighter **banner** with gold rules instead of a grey bar.
+- **Moves panel:** controls and combos are hidden by default. Hold **Tab** to see them; they also show for the first 9 seconds of a first loop. The combo being performed is highlighted, and the current move's name appears near the hero.
+- **Warnings:** soft red screen edges on every hit and while health is low; the screen dims on death.
+- **Technical:** text now uses crisp Slate fonts at any resolution. Console: `nagara.HUD.ShowMoves 1`, `nagara.HUD.Show 0`. `-NagaraShot` captures HUD screenshots (`Docs/Phase5/`).
+- **Verified:** build clean; 27/27 tests; Blueprints 0 errors; run check 21/21 over 4 seeds; route check 17/17; combat check 13/13 on three consecutive runs.
+- **Known issue:** one earlier combat-check run today failed its enemy-AI stage (the arena enemy reached the hero but landed no hit in 30 s). It did not recur in three further runs.
+- **Not done:** UMG menus (pause, settings, death/victory screens), controller glyphs, and a user play test.
+
 ## 2026-11-13 — Phase 5: procedural runs, pickups and the loop
 User request: procedurally generated levels where no run looks the same, loot and power-ups, and a loop storyline. Phase 4's gate was closed on the user's instruction to move on.
 - **Seeded layout (`World/NagaraRunLayout`):** a run is 7 main rooms plus up to 2 side branches on a grid. The main route never doubles back, so it cannot cross itself. Start, a shuffled mix of path, combat and trap/puzzle rooms, then an elite fight and the landmark. Branches are a secret room (behind a cracked wall) and a treasure room. The same seed always rebuilds the same run; `-NagaraSeed=N` reproduces one.

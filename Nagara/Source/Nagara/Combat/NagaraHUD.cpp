@@ -1,37 +1,159 @@
-// NAGARA - prototype HUD.
+// NAGARA - in-game HUD.
 
 #include "NagaraHUD.h"
 #include "NagaraCombatComponent.h"
 #include "NagaraRouteSubsystem.h"
+#include "NagaraRunGenerator.h"
+#include "NagaraRunSubsystem.h"
+#include "CanvasItem.h"
 #include "Engine/Canvas.h"
-#include "Engine/Engine.h"
-#include "Engine/Font.h"
+#include "Engine/GameInstance.h"
+#include "Engine/Texture2D.h"
+#include "Engine/World.h"
+#include "EngineUtils.h"
+#include "Fonts/FontMeasure.h"
+#include "Framework/Application/SlateApplication.h"
 #include "GameFramework/Pawn.h"
+#include "GameFramework/PlayerController.h"
 #include "HAL/IConsoleManager.h"
+#include "InputCoreTypes.h"
+#include "RenderUtils.h"
+#include "Rendering/SlateRenderer.h"
+#include "Styling/CoreStyle.h"
+#include "TextureResource.h"
+#include "Engine/Font.h"
+#include "UObject/ConstructorHelpers.h"
 
-static TAutoConsoleVariable<int32> CVarShowControls(
-	TEXT("nagara.HUD.ShowControls"), 1,
-	TEXT("1 = show the combat controls line at the top of the screen"));
+static TAutoConsoleVariable<int32> CVarShowMoves(
+	TEXT("nagara.HUD.ShowMoves"), 0,
+	TEXT("1 = always show the controls and move list (otherwise hold Tab)"));
 
-static TAutoConsoleVariable<int32> CVarShowCombos(
-	TEXT("nagara.HUD.ShowCombos"), 1,
-	TEXT("1 = show the combo list on the right of the screen"));
+static TAutoConsoleVariable<int32> CVarShowHUD(
+	TEXT("nagara.HUD.Show"), 1,
+	TEXT("0 = hide the whole HUD (clean screenshots)"));
 
 namespace
 {
-	struct FComboLine { const TCHAR* Input; const TCHAR* Name; const TCHAR* Step; };
+	// palette: obsidian, royal gold, emerald, parchment for body text
+	const FLinearColor Gold(0.86f, 0.66f, 0.22f);
+	const FLinearColor GoldDim(0.55f, 0.42f, 0.16f);
+	const FLinearColor Emerald(0.10f, 0.85f, 0.45f);
+	const FLinearColor Parchment(0.93f, 0.90f, 0.82f);
+	const FLinearColor Obsidian(0.02f, 0.02f, 0.025f);
+	const FLinearColor Blood(0.85f, 0.10f, 0.07f);
+
+	FLinearColor A(const FLinearColor& C, float Alpha) { return FLinearColor(C.R, C.G, C.B, C.A * Alpha); }
+
+	struct FMoveLine { const TCHAR* Input; const TCHAR* Name; const TCHAR* Step; };
 	// Step = the attack that lights the line up while it plays
-	const FComboLine ComboLines[] = {
-		{ TEXT("L  L  L"),          TEXT("Light string"),            TEXT("Light3") },
-		{ TEXT("L  L  H  L"),       TEXT("Finisher"),                TEXT("Finisher") },
-		{ TEXT("L  H  L"),          TEXT("Rising Slash > Skyfall"),  TEXT("Skyfall") },
-		{ TEXT("H  H  H"),          TEXT("Cleave > Earthshaker"),    TEXT("Earthshaker") },
-		{ TEXT("hold H"),           TEXT("Charged heavy (guard break)"), TEXT("ChargedHeavy") },
-		{ TEXT("Sprint + L"),       TEXT("Dash Strike"),             TEXT("DashStrike") },
-		{ TEXT("Dodge, then L"),    TEXT("Evasive Slash"),           TEXT("EvasiveSlash") },
-		{ TEXT("Perfect block, L"), TEXT("Riposte"),                 TEXT("Riposte") },
+	const FMoveLine MoveLines[] = {
+		{ TEXT("L  L  L"),          TEXT("Light string"),                TEXT("Light3") },
+		{ TEXT("L  L  H  L"),       TEXT("Finisher"),                    TEXT("Finisher") },
+		{ TEXT("L  H  L"),          TEXT("Rising Slash > Skyfall"),      TEXT("Skyfall") },
+		{ TEXT("H  H  H"),          TEXT("Cleave > Earthshaker"),        TEXT("Earthshaker") },
+		{ TEXT("hold H"),           TEXT("Charged heavy (breaks guard)"), TEXT("ChargedHeavy") },
+		{ TEXT("Sprint + L"),       TEXT("Dash Strike"),                 TEXT("DashStrike") },
+		{ TEXT("Dodge, then L"),    TEXT("Evasive Slash"),               TEXT("EvasiveSlash") },
+		{ TEXT("Perfect block, L"), TEXT("Riposte"),                     TEXT("Riposte") },
 	};
+
+	struct FControlLine { const TCHAR* Key; const TCHAR* Action; };
+	const FControlLine ControlLines[] = {
+		{ TEXT("LMB"), TEXT("Light attack  (L)") },
+		{ TEXT("F"), TEXT("Heavy attack  (H), hold to charge") },
+		{ TEXT("RMB"), TEXT("Block  (tap just before a hit: perfect block)") },
+		{ TEXT("Ctrl"), TEXT("Dodge") },
+		{ TEXT("E"), TEXT("Astra") },
+		{ TEXT("Shift"), TEXT("Sprint") },
+		{ TEXT("Space"), TEXT("Jump") },
+	};
+
+	FLinearColor BuffColor(const FString& Name)
+	{
+		if (Name == TEXT("Might")) { return FLinearColor(1.f, 0.45f, 0.08f); }
+		if (Name == TEXT("Swiftness")) { return FLinearColor(0.25f, 0.65f, 1.f); }
+		return Gold; // Ward
+	}
 }
+
+ANagaraHUD::ANagaraHUD()
+{
+	static ConstructorHelpers::FObjectFinder<UFont> Roboto(TEXT("/Engine/EngineFonts/Roboto.Roboto"));
+	RuntimeFont = Roboto.Object;
+}
+
+// ------------------------------------------------------------------ helpers
+
+FSlateFontInfo ANagaraHUD::Font(float Size, bool bBold) const
+{
+	return FCoreStyle::GetDefaultFontStyle(bBold ? "Bold" : "Regular", FMath::Max(6, FMath::RoundToInt(Size * S)));
+}
+
+FVector2D ANagaraHUD::Measure(const FString& Text, const FSlateFontInfo& InFont) const
+{
+	if (!FSlateApplication::IsInitialized() || S <= 0.f)
+	{
+		return FVector2D::ZeroVector;
+	}
+	const FVector2D Px = FSlateApplication::Get().GetRenderer()->GetFontMeasureService()->Measure(Text, InFont);
+	return Px / S;
+}
+
+void ANagaraHUD::Label(const FString& Text, float X, float Y, const FSlateFontInfo& InFont, FLinearColor Color, EAlign Align)
+{
+	if (Text.IsEmpty() || Color.A <= 0.01f || !RuntimeFont)
+	{
+		return;
+	}
+	if (Align != EAlign::Left)
+	{
+		const float TextW = Measure(Text, InFont).X;
+		X -= Align == EAlign::Center ? TextW * 0.5f : TextW;
+	}
+	FCanvasTextItem Item(FVector2D(X * S, Y * S), FText::FromString(Text), InFont, Color);
+	Item.Font = RuntimeFont; // the canvas only takes the crisp Slate path when a runtime-cached font is attached
+	Item.BlendMode = SE_BLEND_Translucent;
+	Item.EnableShadow(FLinearColor(0.f, 0.f, 0.f, Color.A * 0.85f), FVector2D(1.f, 1.f) * FMath::Max(1.f, S));
+	Canvas->DrawItem(Item);
+}
+
+void ANagaraHUD::Box(float X, float Y, float BoxW, float BoxH, const FLinearColor& Color)
+{
+	if (BoxW > 0.f && BoxH > 0.f && Color.A > 0.003f)
+	{
+		DrawRect(Color, X * S, Y * S, BoxW * S, BoxH * S);
+	}
+}
+
+void ANagaraHUD::Frame(float X, float Y, float BoxW, float BoxH, const FLinearColor& Color, float Thickness)
+{
+	Box(X, Y, BoxW, Thickness, Color);
+	Box(X, Y + BoxH - Thickness, BoxW, Thickness, Color);
+	Box(X, Y + Thickness, Thickness, BoxH - 2.f * Thickness, Color);
+	Box(X + BoxW - Thickness, Y + Thickness, Thickness, BoxH - 2.f * Thickness, Color);
+}
+
+void ANagaraHUD::Diamond(float CX, float CY, float Radius, const FLinearColor& Color)
+{
+	if (Radius <= 0.f || Color.A <= 0.003f)
+	{
+		return;
+	}
+	const FVector2D Top((CX) * S, (CY - Radius) * S);
+	const FVector2D Bottom((CX) * S, (CY + Radius) * S);
+	const FVector2D Left((CX - Radius) * S, CY * S);
+	const FVector2D Right((CX + Radius) * S, CY * S);
+	FCanvasTriangleItem Upper(Left, Top, Right, GWhiteTexture);
+	Upper.SetColor(Color);
+	Upper.BlendMode = SE_BLEND_Translucent;
+	Canvas->DrawItem(Upper);
+	FCanvasTriangleItem Lower(Left, Right, Bottom, GWhiteTexture);
+	Lower.SetColor(Color);
+	Lower.BlendMode = SE_BLEND_Translucent;
+	Canvas->DrawItem(Lower);
+}
+
+// ------------------------------------------------------------------ frame
 
 void ANagaraHUD::DrawHUD()
 {
@@ -39,116 +161,423 @@ void ANagaraHUD::DrawHUD()
 
 	const APawn* Pawn = GetOwningPawn();
 	const UNagaraCombatComponent* Combat = Pawn ? Pawn->FindComponentByClass<UNagaraCombatComponent>() : nullptr;
-	if (!Combat || !Canvas)
+	if (!Combat || !Canvas || !GetWorld() || CVarShowHUD.GetValueOnGameThread() == 0)
 	{
 		return;
 	}
 
-	const float Scale = Canvas->ClipY / 1080.f;
-	UFont* Font = GEngine->GetMediumFont();
-	const FLinearColor Gold(0.83f, 0.62f, 0.18f);
-
-	// health bar, bottom left
-	const float X = 40.f * Scale;
-	const float Y = Canvas->ClipY - 90.f * Scale;
-	const float W = 360.f * Scale;
-	const float H = 18.f * Scale;
-	const float Pct = Combat->GetMaxHP() > 0.f ? Combat->GetHP() / Combat->GetMaxHP() : 0.f;
-	DrawRect(FLinearColor(0.f, 0.f, 0.f, 0.6f), X - 3.f, Y - 3.f, W + 6.f, H + 6.f);
-	DrawRect(FLinearColor(0.35f, 0.04f, 0.03f, 1.f), X, Y, W, H);
-	DrawRect(Gold, X, Y, W * Pct, H);
-	DrawText(FString::Printf(TEXT("%.0f / %.0f"), Combat->GetHP(), Combat->GetMaxHP()), FLinearColor::White, X + 8.f * Scale, Y - 1.f, Font, Scale * 0.9f);
-
-	// Astra cooldown
-	const float CD = Combat->GetAstraCooldownRemaining();
-	const FString Astra = CD > 0.f ? FString::Printf(TEXT("AGNI ASTRA  %.1fs"), CD) : TEXT("AGNI ASTRA  READY  [E]");
-	DrawText(Astra, CD > 0.f ? FLinearColor(0.6f, 0.6f, 0.6f) : FLinearColor(1.f, 0.5f, 0.1f), X, Y + H + 10.f * Scale, Font, Scale);
-
-	// state (helps while tuning)
-	if (Combat->GetState() != ENagaraCombatState::Idle)
+	S = Canvas->ClipY / 1080.f;
+	W = Canvas->ClipX / S;
+	H = 1080.f;
+	Time = GetWorld()->GetTimeSeconds();
+	const float Dt = FMath::Min(GetWorld()->GetDeltaSeconds(), 0.1f);
+	if (FirstDrawTime < 0.0)
 	{
-		FString StateName = UEnum::GetDisplayValueAsText(Combat->GetState()).ToString().ToUpper();
-		const FName Step = Combat->GetCurrentStepName();
-		if (!Step.IsNone())
-		{
-			StateName += TEXT("  ") + Step.ToString();
-		}
-		DrawText(StateName, Gold, X, Y - 34.f * Scale, Font, Scale);
+		FirstDrawTime = Time;
+	}
+	const UNagaraRouteSubsystem* Route = GetWorld()->GetSubsystem<UNagaraRouteSubsystem>();
+
+	DrawWarnings(Combat, Dt);
+	if (Route)
+	{
+		DrawBanner(Route);
+		DrawObjective(Route);
+	}
+	DrawRunPanel(Combat);
+	DrawVitals(Combat, Dt);
+	DrawCombatText(Combat);
+	DrawMoves(Combat, Dt);
+}
+
+// ------------------------------------------------------------------ vitals (bottom left)
+
+void ANagaraHUD::DrawVitals(const UNagaraCombatComponent* Combat, float Dt)
+{
+	const float MaxHP = FMath::Max(Combat->GetMaxHP(), 1.f);
+	const float HP = FMath::Clamp(Combat->GetHP(), 0.f, MaxHP);
+	if (ShownHP < 0.f)
+	{
+		ShownHP = GhostHP = LastHP = HP;
+	}
+	if (HP < LastHP - 0.01f) { HurtFlash = 1.f; }
+	if (HP > LastHP + 0.01f) { HealFlash = 1.f; }
+	LastHP = HP;
+	HurtFlash = FMath::Max(0.f, HurtFlash - Dt * 3.f);
+	HealFlash = FMath::Max(0.f, HealFlash - Dt * 1.6f);
+	ShownHP = FMath::FInterpTo(ShownHP, HP, Dt, 14.f);
+	// the pale trail shows how much the last hits took, then drains
+	GhostHP = GhostHP > HP ? FMath::FInterpConstantTo(GhostHP, HP, Dt, MaxHP * 0.22f) : HP;
+
+	const float X = 56.f;
+	const float Y = H - 132.f;
+	const float Pct = ShownHP / MaxHP;
+	const bool bLow = HP / MaxHP < 0.3f && Combat->IsAlive();
+	const float Pulse = 0.5f + 0.5f * FMath::Sin(float(Time) * 7.f);
+
+	// ---- Astra emblem: a diamond that fills as the Astra recharges
+	const float CD = Combat->GetAstraCooldownRemaining();
+	const float Ready = Combat->AstraCooldown > 0.f ? 1.f - FMath::Clamp(CD / Combat->AstraCooldown, 0.f, 1.f) : 1.f;
+	const bool bReady = CD <= 0.f;
+	const float EX = X + 40.f;
+	const float EY = Y + 46.f;
+	Diamond(EX, EY, 44.f, A(Obsidian, 0.75f));
+	Diamond(EX, EY, 40.f, bReady ? Gold : GoldDim);
+	Diamond(EX, EY, 36.f, Obsidian);
+	Diamond(EX, EY, 31.f, A(Emerald, 0.16f));
+	const float Glow = bReady ? 0.8f + 0.2f * FMath::Sin(float(Time) * 3.f) : 0.55f;
+	Diamond(EX, EY, 31.f * FMath::Sqrt(Ready), A(Emerald, Glow));
+	if (bReady)
+	{
+		Label(TEXT("E"), EX, EY - 16.f, Font(17.f, true), Obsidian, EAlign::Center);
+	}
+	else
+	{
+		Label(FString::Printf(TEXT("%.0f"), FMath::CeilToFloat(CD)), EX, EY - 15.f, Font(16.f, true), Parchment, EAlign::Center);
 	}
 
-	// combat feedback, centre screen, fades out
+	// ---- health bar
+	const float BX = X + 100.f;
+	const float BY = Y + 30.f;
+	const float BW = 420.f;
+	const float BH = 18.f;
+	Box(BX - 4.f, BY - 4.f, BW + 8.f, BH + 8.f, A(Obsidian, 0.72f));
+	Box(BX, BY, BW, BH, FLinearColor(0.11f, 0.025f, 0.02f, 0.9f));
+	Box(BX, BY, BW * (GhostHP / MaxHP), BH, A(Parchment, 0.6f));
+	FLinearColor Fill = bLow ? FMath::Lerp(Blood, FLinearColor(1.f, 0.3f, 0.2f), Pulse) : Gold;
+	Fill = FMath::Lerp(Fill, FLinearColor::White, HealFlash * 0.6f);
+	Box(BX, BY, BW * Pct, BH, Fill);
+	Box(BX, BY, BW * Pct, 4.f, FLinearColor(1.f, 1.f, 1.f, 0.22f));
+	Box(BX, BY + BH - 4.f, BW * Pct, 4.f, FLinearColor(0.f, 0.f, 0.f, 0.22f));
+	for (int32 i = 1; i < 4; ++i)
+	{
+		Box(BX + BW * i / 4.f - 1.f, BY, 2.f, BH, A(Obsidian, 0.55f));
+	}
+	Frame(BX - 4.f, BY - 4.f, BW + 8.f, BH + 8.f, bLow ? FMath::Lerp(Gold, Blood, Pulse) : Gold, 1.5f);
+	Diamond(BX - 4.f, BY + BH * 0.5f, 8.f, Gold);
+	Diamond(BX + BW + 4.f, BY + BH * 0.5f, 8.f, Gold);
+
+	const FString HPText = FString::Printf(TEXT("%.0f"), FMath::CeilToFloat(HP));
+	const FSlateFontInfo Big = Font(22.f, true);
+	Label(HPText, BX + 6.f, BY - 38.f, Big, bLow ? FMath::Lerp(Parchment, Blood, Pulse) : Parchment);
+	Label(FString::Printf(TEXT("/ %.0f"), MaxHP), BX + 12.f + Measure(HPText, Big).X, BY - 28.f, Font(12.f), A(Gold, 0.9f));
+
+	// state tag at the right end of the bar
+	const ENagaraCombatState State = Combat->GetState();
+	if (State == ENagaraCombatState::Blocking || State == ENagaraCombatState::Staggered || State == ENagaraCombatState::Dodging)
+	{
+		const FString Tag = UEnum::GetDisplayValueAsText(State).ToString().ToUpper();
+		Label(Tag, BX + BW, BY - 28.f, Font(12.f, true), State == ENagaraCombatState::Staggered ? Blood : Gold, EAlign::Right);
+	}
+
+	// ---- Astra line under the health bar
+	const float AY = BY + BH + 14.f;
+	Box(BX, AY, BW, 5.f, A(Obsidian, 0.7f));
+	Box(BX, AY, BW * Ready, 5.f, A(Emerald, bReady ? 1.f : 0.7f));
+	Label(bReady ? TEXT("ASTRA  READY") : *FString::Printf(TEXT("ASTRA  %.1fs"), CD), BX, AY + 10.f, Font(11.f, true), bReady ? Emerald : A(Parchment, 0.6f));
+
+	DrawBuffs(BX + 150.f, AY + 9.f);
+}
+
+void ANagaraHUD::DrawBuffs(float X, float Y)
+{
+	const UNagaraRunSubsystem* Run = GetGameInstance() ? GetGameInstance()->GetSubsystem<UNagaraRunSubsystem>() : nullptr;
+	if (!Run || !Run->IsRunActive())
+	{
+		return;
+	}
+	TArray<TPair<FString, int32>> Buffs;
+	Run->GetBuffs(Buffs);
+	const FSlateFontInfo Small = Font(10.f, true);
+	for (const TPair<FString, int32>& Buff : Buffs)
+	{
+		const FString Text = Buff.Value > 1 ? FString::Printf(TEXT("%s  x%d"), *Buff.Key.ToUpper(), Buff.Value) : Buff.Key.ToUpper();
+		const float ChipW = Measure(Text, Small).X + 20.f;
+		const FLinearColor Color = BuffColor(Buff.Key);
+		Box(X, Y, ChipW, 20.f, A(Obsidian, 0.7f));
+		Box(X, Y, 3.f, 20.f, Color);
+		Label(Text, X + 11.f, Y + 3.f, Small, Color);
+		X += ChipW + 8.f;
+	}
+}
+
+// ------------------------------------------------------------------ objective (top left) and banner
+
+void ANagaraHUD::DrawObjective(const UNagaraRouteSubsystem* Route)
+{
+	const FString Objective = Route->GetObjective().ToString();
+	if (Objective.IsEmpty())
+	{
+		return;
+	}
+	const float X = 56.f;
+	const float Y = 48.f;
+	const FSlateFontInfo Body = Font(15.f);
+	const float PanelW = FMath::Max(Measure(Objective, Body).X, 120.f) + 58.f;
+	Box(X - 16.f, Y - 12.f, PanelW, 64.f, A(Obsidian, 0.42f));
+	Box(X - 16.f, Y - 12.f, 3.f, 64.f, Gold);
+	Diamond(X + 6.f, Y + 9.f, 6.f, Gold);
+	Label(TEXT("OBJECTIVE"), X + 22.f, Y - 1.f, Font(10.f, true), A(Gold, 0.95f));
+	Label(Objective, X + 22.f, Y + 19.f, Body, Parchment);
+}
+
+void ANagaraHUD::DrawBanner(const UNagaraRouteSubsystem* Route)
+{
+	const float Age = Route->GetBannerAge();
+	const float Dur = Route->GetBannerDuration();
+	const FString Title = Route->GetBannerTitle().ToString();
+	if (Title.IsEmpty() || Age < 0.f || Age >= Dur)
+	{
+		return;
+	}
+	const float Alpha = FMath::Clamp(FMath::Min(Age / 0.35f, (Dur - Age) / 0.6f), 0.f, 1.f);
+	const float CX = W * 0.5f;
+	const float Y = 176.f + (1.f - FMath::Clamp(Age / 0.35f, 0.f, 1.f)) * 10.f; // settles into place
+	const FString Sub = Route->GetBannerSubtitle().ToString();
+
+	// soft dark band instead of a hard bar
+	for (int32 i = 0; i < 4; ++i)
+	{
+		Box(0.f, Y - 22.f - i * 9.f, W, (Sub.IsEmpty() ? 84.f : 116.f) + i * 18.f, A(Obsidian, 0.13f * Alpha));
+	}
+	const FSlateFontInfo TitleFont = Font(34.f, true);
+	const float TitleW = Measure(Title, TitleFont).X;
+	Label(Title, CX, Y, TitleFont, A(Gold, Alpha), EAlign::Center);
+	// gold rules with diamond ends either side of the title
+	for (float Side : { -1.f, 1.f })
+	{
+		const float Inner = CX + Side * (TitleW * 0.5f + 28.f);
+		const float Outer = Inner + Side * 150.f;
+		Box(FMath::Min(Inner, Outer), Y + 29.f, 150.f, 2.f, A(Gold, Alpha * 0.85f));
+		Diamond(Inner, Y + 30.f, 6.f, A(Gold, Alpha));
+		Diamond(Outer, Y + 30.f, 3.f, A(Gold, Alpha * 0.8f));
+	}
+	Label(Sub, CX, Y + 62.f, Font(15.f), A(Parchment, Alpha), EAlign::Center);
+}
+
+// ------------------------------------------------------------------ run panel and room map (top right)
+
+void ANagaraHUD::DrawRunPanel(const UNagaraCombatComponent* Combat)
+{
+	const UNagaraRunSubsystem* Run = GetGameInstance() ? GetGameInstance()->GetSubsystem<UNagaraRunSubsystem>() : nullptr;
+	if (!Run || !Run->IsRunActive())
+	{
+		return;
+	}
+	if (!bLookedForGenerator)
+	{
+		bLookedForGenerator = true;
+		for (TActorIterator<ANagaraRunGenerator> It(GetWorld()); It; ++It)
+		{
+			Generator = *It;
+		}
+	}
+	const ANagaraRunGenerator* Gen = Generator.Get();
+	if (!Gen || Gen->GetNumRooms() == 0)
+	{
+		return;
+	}
+	const FNagaraRunLayout& Layout = Gen->GetLayout();
+	if (const APawn* Pawn = GetOwningPawn())
+	{
+		const int32 Here = Gen->FindRoomIndexAt(Pawn->GetActorLocation());
+		if (Here != INDEX_NONE)
+		{
+			CurrentRoom = Here;
+			VisitedRooms.Add(Here);
+		}
+	}
+
+	const float RX = W - 56.f;
+	Label(FString::Printf(TEXT("LOOP %d"), Run->GetLoop()), RX, 40.f, Font(22.f, true), Gold, EAlign::Right);
+	FString Where = TEXT("");
+	if (Layout.Rooms.IsValidIndex(CurrentRoom))
+	{
+		Where = Layout.Rooms[CurrentRoom].MainIndex != INDEX_NONE
+			? FString::Printf(TEXT("ROOM  %d / %d"), Layout.Rooms[CurrentRoom].MainIndex + 1, Layout.NumMain) : FString(TEXT("SIDE ROOM"));
+	}
+	Label(Where, RX, 74.f, Font(12.f, true), A(Parchment, 0.85f), EAlign::Right);
+
+	// ---- room map: rooms you have been in, plus outlines of rooms you have seen a doorway to
+	TSet<int32> Known = VisitedRooms;
+	for (int32 Index : VisitedRooms)
+	{
+		for (int32 Dir = 0; Dir < NagaraRun::NumDirs; ++Dir)
+		{
+			if (Layout.Rooms[Index].HasDoor(Dir))
+			{
+				const int32 Other = Layout.FindRoomAt(Layout.Rooms[Index].Cell + NagaraRun::DirOffset(Dir));
+				if (Other != INDEX_NONE) { Known.Add(Other); }
+			}
+		}
+	}
+	if (Known.Num() == 0)
+	{
+		return;
+	}
+	FIntPoint Min(MAX_int32, MAX_int32);
+	FIntPoint Max(MIN_int32, MIN_int32);
+	for (int32 Index : Known)
+	{
+		Min = Min.ComponentMin(Layout.Rooms[Index].Cell);
+		Max = Max.ComponentMax(Layout.Rooms[Index].Cell);
+	}
+	const float Cell = 20.f;
+	const float Step = 27.f;
+	const float MapW = (Max.X - Min.X) * Step + Cell;
+	const float MapH = (Max.Y - Min.Y) * Step + Cell;
+	const float MX = RX - MapW;
+	const float MY = 108.f;
+	Box(MX - 12.f, MY - 12.f, MapW + 24.f, MapH + 24.f, A(Obsidian, 0.45f));
+	Box(MX - 12.f, MY - 12.f, MapW + 24.f, 2.f, A(Gold, 0.8f));
+	auto CellPos = [&](const FIntPoint& C) { return FVector2D(MX + (C.X - Min.X) * Step, MY + (Max.Y - C.Y) * Step); };
+
+	// links between visited rooms and what lies beyond their doorways
+	for (int32 Index : VisitedRooms)
+	{
+		const FVector2D P = CellPos(Layout.Rooms[Index].Cell);
+		for (int32 Dir = 0; Dir < NagaraRun::NumDirs; ++Dir)
+		{
+			if (!Layout.Rooms[Index].HasDoor(Dir))
+			{
+				continue;
+			}
+			const FIntPoint O = NagaraRun::DirOffset(Dir);
+			const float LX = P.X + Cell * 0.5f - 2.f + O.X * (Step * 0.5f);
+			const float LY = P.Y + Cell * 0.5f - 2.f - O.Y * (Step * 0.5f);
+			Box(O.X != 0 ? LX - 2.f : LX, O.Y != 0 ? LY - 2.f : LY, O.X != 0 ? 8.f : 4.f, O.Y != 0 ? 8.f : 4.f, A(Parchment, 0.55f));
+		}
+	}
+	for (int32 Index : Known)
+	{
+		const FNagaraRunRoom& Room = Layout.Rooms[Index];
+		const FVector2D P = CellPos(Room.Cell);
+		if (!VisitedRooms.Contains(Index))
+		{
+			Frame(P.X, P.Y, Cell, Cell, A(Parchment, 0.4f), 1.5f);
+			continue;
+		}
+		const bool bHere = Index == CurrentRoom;
+		FLinearColor Fill = A(Parchment, 0.8f);
+		if (Room.Type == ENagaraRoomType::Combat || Room.Type == ENagaraRoomType::Elite) { Fill = FLinearColor(0.75f, 0.3f, 0.22f, 0.9f); }
+		else if (Room.Type == ENagaraRoomType::Secret || Room.Type == ENagaraRoomType::Treasure || Room.Type == ENagaraRoomType::Landmark) { Fill = A(Gold, 0.95f); }
+		else if (Room.Type == ENagaraRoomType::TrapPuzzle) { Fill = FLinearColor(0.55f, 0.5f, 0.7f, 0.9f); }
+		Box(P.X, P.Y, Cell, Cell, Fill);
+		if (bHere)
+		{
+			Frame(P.X - 3.f, P.Y - 3.f, Cell + 6.f, Cell + 6.f, Emerald, 2.f);
+			Diamond(P.X + Cell * 0.5f, P.Y + Cell * 0.5f, 5.f, Obsidian);
+		}
+	}
+	Label(FString::Printf(TEXT("seed %d"), Run->GetSeed()), RX, MY + MapH + 18.f, Font(9.f), A(Parchment, 0.4f), EAlign::Right);
+}
+
+// ------------------------------------------------------------------ combat text
+
+void ANagaraHUD::DrawCombatText(const UNagaraCombatComponent* Combat)
+{
+	// what just happened ("PERFECT BLOCK!", "GUARD BROKEN"...), centre screen, fading
 	const float Age = Combat->GetFeedbackAge();
 	if (!Combat->GetFeedbackText().IsEmpty() && Age < 1.2f)
 	{
-		FLinearColor Col = Combat->GetFeedbackColor();
-		Col.A = FMath::Clamp(1.f - (Age - 0.7f) / 0.5f, 0.f, 1.f);
-		float TW = 0.f, TH = 0.f;
-		GetTextSize(Combat->GetFeedbackText(), TW, TH, Font, Scale * 1.4f);
-		DrawText(Combat->GetFeedbackText(), Col, (Canvas->ClipX - TW) * 0.5f, Canvas->ClipY * 0.32f, Font, Scale * 1.4f);
+		const float Alpha = FMath::Clamp(1.f - (Age - 0.7f) / 0.5f, 0.f, 1.f);
+		const float Pop = 1.f + 0.25f * FMath::Clamp(1.f - Age / 0.12f, 0.f, 1.f); // quick pop on arrival
+		Label(Combat->GetFeedbackText(), W * 0.5f, 336.f, Font(24.f * Pop, true), A(Combat->GetFeedbackColor(), Alpha), EAlign::Center);
 	}
 
-	if (CVarShowCombos.GetValueOnGameThread() > 0)
+	// the move being performed, low and central so it sits near the hero
+	const FName Step = Combat->GetCurrentStepName();
+	if (Combat->GetState() == ENagaraCombatState::Attacking && !Step.IsNone())
 	{
-		const float CX = Canvas->ClipX - 360.f * Scale;
-		float CY = 90.f * Scale;
-		DrawText(TEXT("COMBOS  (L = LMB, H = F)"), Gold, CX, CY, Font, Scale);
-		CY += 26.f * Scale;
-		const FName Current = Combat->GetCurrentStepName();
-		for (const FComboLine& Line : ComboLines)
-		{
-			const bool bActive = !Current.IsNone() && Current == FName(Line.Step);
-			const FLinearColor Col = bActive ? FLinearColor(1.f, 0.55f, 0.1f) : FLinearColor(0.9f, 0.85f, 0.7f, 0.85f);
-			DrawText(Line.Input, Col, CX, CY, Font, Scale * 0.9f);
-			DrawText(Line.Name, Col, CX + 140.f * Scale, CY, Font, Scale * 0.9f);
-			CY += 22.f * Scale;
-		}
+		const FString Name = FName::NameToDisplayString(Step.ToString(), false).ToUpper();
+		const FSlateFontInfo MoveFont = Font(14.f, true);
+		const float TextW = Measure(Name, MoveFont).X;
+		const float Y = H - 196.f;
+		Diamond(W * 0.5f - TextW * 0.5f - 16.f, Y + 11.f, 4.f, Gold);
+		Diamond(W * 0.5f + TextW * 0.5f + 16.f, Y + 11.f, 4.f, Gold);
+		Label(Name, W * 0.5f, Y, MoveFont, Gold, EAlign::Center);
 	}
-
-	if (CVarShowControls.GetValueOnGameThread() > 0)
-	{
-		DrawText(TEXT("LMB light   F heavy (hold = charge)   RMB block   Ctrl dodge   E Astra   Shift sprint   Space jump"),
-			FLinearColor(0.9f, 0.85f, 0.7f, 0.8f), 40.f * Scale, 30.f * Scale, Font, Scale);
-	}
-
-	DrawRoute(Scale, Font, Gold);
 }
 
-void ANagaraHUD::DrawRoute(float Scale, UFont* Font, const FLinearColor& Gold)
+// ------------------------------------------------------------------ controls and move list (hold Tab)
+
+void ANagaraHUD::DrawMoves(const UNagaraCombatComponent* Combat, float Dt)
 {
-	const UNagaraRouteSubsystem* Route = GetWorld() ? GetWorld()->GetSubsystem<UNagaraRouteSubsystem>() : nullptr;
-	if (!Route)
+	const APlayerController* PC = GetOwningPlayerController();
+	const UNagaraRunSubsystem* Run = GetGameInstance() ? GetGameInstance()->GetSubsystem<UNagaraRunSubsystem>() : nullptr;
+	const bool bFirstLoop = !Run || !Run->IsRunActive() || Run->GetLoop() <= 1;
+	// shown on request, and for the first moments of a first run so a new player sees the controls once
+	const bool bWanted = CVarShowMoves.GetValueOnGameThread() > 0 || (PC && PC->IsInputKeyDown(EKeys::Tab))
+		|| (bFirstLoop && Time - FirstDrawTime < 9.0);
+	MovesAlpha = FMath::FInterpTo(MovesAlpha, bWanted ? 1.f : 0.f, Dt, 10.f);
+
+	Label(TEXT("[Tab]  Moves"), W - 56.f, H - 62.f, Font(11.f, true), A(Parchment, 0.5f * (1.f - MovesAlpha)), EAlign::Right);
+	if (MovesAlpha < 0.02f)
 	{
 		return;
 	}
+	const float Al = MovesAlpha;
+	const float PanelW = 470.f;
+	const float PanelH = 520.f;
+	const float X = W - 56.f - PanelW;
+	const float Y = 300.f;
+	Box(X, Y, PanelW, PanelH, A(Obsidian, 0.78f * Al));
+	Box(X, Y, PanelW, 2.f, A(Gold, Al));
+	Box(X, Y + PanelH - 2.f, PanelW, 2.f, A(Gold, 0.5f * Al));
 
-	// objective, top left under the controls line
-	if (!Route->GetObjective().IsEmpty())
+	float RowY = Y + 18.f;
+	Diamond(X + 26.f, RowY + 10.f, 5.f, A(Gold, Al));
+	Label(TEXT("CONTROLS"), X + 42.f, RowY, Font(12.f, true), A(Gold, Al));
+	RowY += 32.f;
+	for (const FControlLine& Line : ControlLines)
 	{
-		DrawText(TEXT("OBJECTIVE"), Gold, 40.f * Scale, 70.f * Scale, Font, Scale * 0.8f);
-		DrawText(Route->GetObjective().ToString(), FLinearColor::White, 40.f * Scale, 92.f * Scale, Font, Scale * 1.1f);
+		Box(X + 24.f, RowY - 2.f, 62.f, 22.f, A(Parchment, 0.12f * Al));
+		Label(Line.Key, X + 55.f, RowY, Font(11.f, true), A(Parchment, Al), EAlign::Center);
+		Label(Line.Action, X + 100.f, RowY, Font(11.f), A(Parchment, 0.85f * Al));
+		RowY += 27.f;
 	}
 
-	// banner: fades in, holds, fades out
-	const float Age = Route->GetBannerAge();
-	const float Dur = Route->GetBannerDuration();
-	if (!Route->GetBannerTitle().IsEmpty() && Age >= 0.f && Age < Dur)
+	RowY += 14.f;
+	Diamond(X + 26.f, RowY + 10.f, 5.f, A(Gold, Al));
+	Label(TEXT("COMBOS"), X + 42.f, RowY, Font(12.f, true), A(Gold, Al));
+	RowY += 32.f;
+	const FName Current = Combat->GetCurrentStepName();
+	for (const FMoveLine& Line : MoveLines)
 	{
-		const float Alpha = FMath::Clamp(FMath::Min(Age / 0.35f, (Dur - Age) / 0.6f), 0.f, 1.f);
-		const FString Title = Route->GetBannerTitle().ToString();
-		const FString Sub = Route->GetBannerSubtitle().ToString();
-		float TW = 0.f, TH = 0.f;
-		const float TitleScale = Scale * 2.4f;
-		GetTextSize(Title, TW, TH, Font, TitleScale);
-		const float BY = Canvas->ClipY * 0.16f;
-		DrawRect(FLinearColor(0.f, 0.f, 0.f, 0.45f * Alpha), 0.f, BY - 14.f * Scale, Canvas->ClipX, TH + 56.f * Scale);
-		FLinearColor TitleCol = Gold;
-		TitleCol.A = Alpha;
-		DrawText(Title, TitleCol, (Canvas->ClipX - TW) * 0.5f, BY, Font, TitleScale);
-		if (!Sub.IsEmpty())
+		const bool bActive = !Current.IsNone() && Current == FName(Line.Step);
+		if (bActive)
 		{
-			float SW = 0.f, SH = 0.f;
-			GetTextSize(Sub, SW, SH, Font, Scale * 1.1f);
-			DrawText(Sub, FLinearColor(0.95f, 0.92f, 0.85f, Alpha), (Canvas->ClipX - SW) * 0.5f, BY + TH + 4.f * Scale, Font, Scale * 1.1f);
+			Box(X + 16.f, RowY - 3.f, PanelW - 32.f, 24.f, A(Gold, 0.22f * Al));
 		}
+		Label(Line.Input, X + 24.f, RowY, Font(11.f, true), A(bActive ? Gold : Parchment, Al));
+		Label(Line.Name, X + 190.f, RowY, Font(11.f), A(bActive ? Gold : Parchment, (bActive ? 1.f : 0.85f) * Al));
+		RowY += 27.f;
+	}
+}
+
+// ------------------------------------------------------------------ warnings (screen edges)
+
+void ANagaraHUD::DrawWarnings(const UNagaraCombatComponent* Combat, float Dt)
+{
+	const float MaxHP = FMath::Max(Combat->GetMaxHP(), 1.f);
+	const bool bAlive = Combat->IsAlive();
+	const bool bLow = bAlive && Combat->GetHP() / MaxHP < 0.3f;
+	// red at the screen edges: a steady pulse when health is low, a quick flash on every hit
+	const float Edge = FMath::Max(bLow ? 0.10f + 0.07f * FMath::Sin(float(Time) * 5.f) : 0.f, HurtFlash * 0.22f);
+	if (Edge > 0.005f)
+	{
+		// many thin overlapping bands read as a soft gradient instead of visible steps
+		for (int32 i = 1; i <= 16; ++i)
+		{
+			const float T = 7.f * i;
+			const FLinearColor C = A(Blood, Edge * 0.16f);
+			Box(0.f, 0.f, W, T, C);
+			Box(0.f, H - T, W, T, C);
+			Box(0.f, T, T, H - 2.f * T, C);
+			Box(W - T, T, T, H - 2.f * T, C);
+		}
+	}
+	if (!bAlive)
+	{
+		Box(0.f, 0.f, W, H, A(Obsidian, 0.55f));
 	}
 }

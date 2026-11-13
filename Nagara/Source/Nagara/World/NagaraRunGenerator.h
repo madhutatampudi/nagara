@@ -174,6 +174,7 @@ private:
 
 	// check state
 	bool bCheck = false;
+	bool bShots = false;
 	int32 CheckStage = 0;
 	double CheckStageTime = 0.0;
 	int32 CheckFrames = 0;

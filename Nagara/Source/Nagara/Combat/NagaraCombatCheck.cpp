@@ -538,12 +538,16 @@ void ANagaraCombatCheck::Tick(float DeltaSeconds)
 		else if (Step == 1)
 		{
 			const bool bHurt = C->GetHP() < PlayerHPBefore || C->GetState() == ENagaraCombatState::Dead;
+			if (Fighter.IsValid())
+			{
+				ClosestFighter = FMath::Min(ClosestFighter, float(FVector::Dist2D(P->GetActorLocation(), Fighter->GetActorLocation())));
+			}
 			if (bHurt || T > 30.0)
 			{
 				const float Approach = Fighter.IsValid() ? FVector::Dist2D(Mark, Fighter->GetActorLocation()) : 0.f;
 				Record(TEXT("EnemyAI"), bHurt && Approach > 200.f,
-					FString::Printf(TEXT("enemy walked %.0f cm and %s the player after %.1fs (player HP %.0f)"),
-						Approach, bHurt ? TEXT("hit") : TEXT("did NOT hit"), T, C->GetHP()));
+					FString::Printf(TEXT("enemy walked %.0f cm, came within %.0f cm and %s the player after %.1fs (player HP %.0f)"),
+						Approach, ClosestFighter, bHurt ? TEXT("hit") : TEXT("did NOT hit"), T, C->GetHP()));
 				Screenshot(TEXT("EnemyAI"));
 				EnterStage(EStage::Done);
 			}

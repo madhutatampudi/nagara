@@ -19,6 +19,7 @@ public class Nagara : ModuleRules
 			"GameplayStateTreeModule",
 			"UMG",
 			"Slate",
+			"SlateCore",
 			"PhysicsCore",
 			"NavigationSystem"
 		});

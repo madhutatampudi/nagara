@@ -169,6 +169,7 @@ void ANagaraRunGenerator::BeginPlay()
 	UNagaraRunSubsystem* Run = GetGameInstance()->GetSubsystem<UNagaraRunSubsystem>();
 	int32 CheckRuns = 0;
 	bCheck = FParse::Param(FCommandLine::Get(), TEXT("NagaraRunCheck")) || FParse::Value(FCommandLine::Get(), TEXT("NagaraRunCheck="), CheckRuns);
+	bShots = FParse::Param(FCommandLine::Get(), TEXT("NagaraShot"));
 	if (bCheck && Run->CheckRunsTotal == 0)
 	{
 		Run->CheckRunsTotal = CheckRuns > 0 ? CheckRuns : 5;
@@ -242,6 +243,34 @@ void ANagaraRunGenerator::Tick(float DeltaSeconds)
 	{
 		TickCheck(DeltaSeconds);
 		return;
+	}
+	if (bShots)
+	{
+		// -NagaraShot: stand still and capture the HUD in two states for review, then quit
+		const double T = GetWorld()->GetTimeSeconds() - CheckStageTime;
+		auto Shot = [](const TCHAR* Name) { FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / TEXT("Screenshots") / Name, true, false); };
+		if (CheckStage == 0 && T > 6.0) { Shot(TEXT("NagaraHUD_Moves.png")); CheckStage = 1; }
+		else if (CheckStage == 1 && T > 9.5)
+		{
+			if (ANagaraCharacter* P = Player.Get())
+			{
+				FNagaraHit Hit;
+				Hit.Damage = 76.f;
+				Hit.bGuardBreak = true;
+				Hit.Instigator = this;
+				Hit.Origin = P->GetActorLocation() + P->GetActorForwardVector() * 100.f;
+				Hit.ImpactPoint = P->GetActorLocation();
+				P->ReceiveCombatHit(Hit);
+				P->GetCombat()->Astra();
+			}
+			UNagaraRunSubsystem* Run = GetGameInstance()->GetSubsystem<UNagaraRunSubsystem>();
+			Run->AddBuff(TEXT("Might"));
+			Run->AddBuff(TEXT("Might"));
+			Run->AddBuff(TEXT("Ward"));
+			CheckStage = 2;
+		}
+		else if (CheckStage == 2 && T > 12.5) { Shot(TEXT("NagaraHUD_LowHealth.png")); CheckStage = 3; }
+		else if (CheckStage == 3 && T > 14.0) { CheckStage = 4; FPlatformMisc::RequestExit(false, TEXT("NagaraShot")); }
 	}
 	const UNagaraRouteSubsystem* Route = GetWorld()->GetSubsystem<UNagaraRouteSubsystem>();
 	if (!bVictoryHandled && Route && Route->IsRouteComplete())
