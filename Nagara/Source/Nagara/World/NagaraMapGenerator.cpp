@@ -207,10 +207,7 @@ void ANagaraMapGenerator::ScatterUndergrowth(int32 Index, FRandomStream& Rng, in
 		{
 			continue;
 		}
-		UStaticMesh* Mesh = UndergrowthMeshes[Rng.RandRange(0, UndergrowthMeshes.Num() - 1)];
-		// plants keep their real size, varied a little
-		const float Height = float(Mesh->GetBoundingBox().GetSize().Z) * Rng.FRandRange(0.9f, 1.7f);
-		AddModelByHeight(Mesh, P, Rng.FRandRange(0.f, 360.f), Height, false, UndergrowthCullDistance);
+		AddPlantCluster(P, Rng, Rng.RandRange(5, 9), Rng.FRandRange(90.f, 220.f));
 	}
 }
 
@@ -460,14 +457,66 @@ void ANagaraMapGenerator::Tick(float DeltaSeconds)
 				// a clearing: its middle is free of trees, so the camera has room
 				if (C.Tier == 2 && C.Type == ENagaraChunkType::Clearing && Layout.Cell(i).X > Best.X && Layout.Cell(i).X < Layout.Length * 3 / 4) { Best = Layout.Cell(i); }
 			}
-			CheckTeleport(ChunkCenter(Best) + FVector(0.f, 0.f, 110.f));
+			CheckTeleport(ChunkCenter(Best) + FVector(-900.f, 0.f, 110.f));
 			Look(4.f);
 			CheckStage = 2;
 		}
 		else if (CheckStage == 2 && T > 11.0) { Shot(TEXT("NagaraWorld_Highland.png")); CheckStage = 3; }
 		else if (CheckStage == 3 && T > 12.0) { CheckTeleport(ChunkCenter(Layout.Goal) + FVector(-1250.f, -300.f, 110.f)); Look(2.f); CheckStage = 4; }
 		else if (CheckStage == 4 && T > 16.0) { Shot(TEXT("NagaraWorld_Goal.png")); CheckStage = 5; }
-		else if (CheckStage == 5 && T > 17.5) { CheckStage = 6; FPlatformMisc::RequestExit(false, TEXT("NagaraShot")); }
+		else if (CheckStage >= 5)
+		{
+			// then one of each kind of place, the nearest to the start, seen from its western side
+			static const ENagaraChunkType Tour[] = { ENagaraChunkType::Clearing, ENagaraChunkType::Forest, ENagaraChunkType::Ruin, ENagaraChunkType::Camp, ENagaraChunkType::Elite, ENagaraChunkType::Ford, ENagaraChunkType::Cache };
+			static const TCHAR* TourNames[] = { TEXT("NagaraWorld_Clearing.png"), TEXT("NagaraWorld_Forest.png"), TEXT("NagaraWorld_Ruin.png"), TEXT("NagaraWorld_Camp.png"), TEXT("NagaraWorld_Elite.png"), TEXT("NagaraWorld_Ford.png"), TEXT("NagaraWorld_Cache.png") };
+			const int32 Stop = (CheckStage - 5) / 2;
+			const double Base = 17.0 + Stop * 5.0;
+			if (Stop >= int32(UE_ARRAY_COUNT(Tour)))
+			{
+				if (T > Base + 1.0) { CheckStage = 1000; FPlatformMisc::RequestExit(false, TEXT("NagaraShot")); }
+			}
+			else if ((CheckStage - 5) % 2 == 0 && T > Base)
+			{
+				int32 Best = INDEX_NONE;
+				for (int32 i = 0; i < Layout.Chunks.Num(); ++i)
+				{
+					const FNagaraChunk& C = Layout.Chunks[i];
+					const bool bWanted = C.Type == Tour[Stop] && (C.Type != ENagaraChunkType::Clearing || C.Variant % 2 == 0);
+					if (bWanted && (Best == INDEX_NONE || C.Distance < Layout.Chunks[Best].Distance)) { Best = i; }
+				}
+				if (Best != INDEX_NONE)
+				{
+					// stand on the western side where the hero and the camera behind them are furthest from any tree or rock
+					const FVector Middle = ChunkCenter(Layout.Cell(Best));
+					FVector Stand = Middle + FVector(-1150.f, -150.f, 0.f);
+					float BestRoom = -1.f;
+					for (float Y = -1100.f; Y <= 1100.f; Y += 100.f)
+					{
+						for (float X = -1250.f; X <= -750.f; X += 100.f)
+						{
+							const FVector Try = Middle + FVector(X, Y, 0.f);
+							float Room = 100000.f;
+							for (const FVector& Circle : Runtime[Best].KeepOut)
+							{
+								for (float Back : { 0.f, 250.f, 450.f })
+								{
+									Room = FMath::Min(Room, float(FVector2D(Try.X - Back - Circle.X, Try.Y - Circle.Y).Size()) - float(Circle.Z));
+								}
+							}
+							if (Room > BestRoom)
+							{
+								BestRoom = Room;
+								Stand = Try;
+							}
+						}
+					}
+					CheckTeleport(Stand + FVector(0.f, 0.f, 110.f));
+					Look(-4.f);
+				}
+				++CheckStage;
+			}
+			else if ((CheckStage - 5) % 2 == 1 && T > Base + 4.0) { Shot(TourNames[Stop]); ++CheckStage; }
+		}
 	}
 	const UNagaraRouteSubsystem* Route = GetWorld()->GetSubsystem<UNagaraRouteSubsystem>();
 	if (!bVictoryHandled && Route && Route->IsRouteComplete() && P && P->GetCombat())
@@ -686,7 +735,8 @@ void ANagaraMapGenerator::ScatterTrees(int32 Index, FRandomStream& Rng, int32 Co
 		{
 			continue;
 		}
-		const float Height = Rng.FRandRange(1100.f, 1900.f) * TreeHeightScale;
+		// scanned trees are broad for their height: kept lower than the simple shapes so the canopy does not close completely
+		const float Height = (TreeMeshes.Num() > 0 ? Rng.FRandRange(800.f, 1350.f) : Rng.FRandRange(1100.f, 1900.f)) * TreeHeightScale;
 		const float Trunk = Rng.FRandRange(36.f, 64.f);
 		if (TreeMeshes.Num() > 0)
 		{
@@ -726,9 +776,8 @@ void ANagaraMapGenerator::ScatterRocks(int32 Index, FRandomStream& Rng, int32 Co
 		const FVector Size(Rng.FRandRange(120.f, 260.f), Rng.FRandRange(110.f, 240.f), Rng.FRandRange(90.f, 220.f));
 		if (RockMeshes.Num() > 0)
 		{
-			const FVector HalfSize = Size * 0.5f;
-			AddModelInBox(RockMeshes[Rng.RandRange(0, RockMeshes.Num() - 1)], P - FVector(HalfSize.X, HalfSize.Y, 20.f), P + FVector(HalfSize.X, HalfSize.Y, Size.Z), Rng.RandRange(0, 1) * 90.f);
-			AddShape(CubeMesh, nullptr, FTransform(FQuat::Identity, P + FVector(0.f, 0.f, Size.Z * 0.4f), Size * 0.75f / 100.f), true, false, false);
+			AddOutcrop(Index, P, Rng, Rng.FRandRange(0.8f, 1.2f));
+			continue;
 		}
 		else
 		{
@@ -803,6 +852,10 @@ void ANagaraMapGenerator::BuildContent(int32 Index)
 				const FVector A = C - S * 130.f - D * 130.f;
 				const FVector B = C + D * Half + S * 130.f;
 				AddBox(FVector(FMath::Min(A.X, B.X), FMath::Min(A.Y, B.Y), C.Z + 0.5f), FVector(FMath::Max(A.X, B.X), FMath::Max(A.Y, B.Y), C.Z + 2.f), PathMat, false);
+				if (Rng.FRand() < 0.5f)
+				{
+					AddCairn(C + D * Rng.FRandRange(500.f, 1100.f) + S * (Rng.RandRange(0, 1) ? 215.f : -215.f), Rng);
+				}
 				for (float Along : { 400.f, 900.f, 1400.f })
 				{
 					RT.KeepOut.Add(FVector(C.X + D.X * Along, C.Y + D.Y * Along, 330.f));
@@ -824,6 +877,11 @@ void ANagaraMapGenerator::BuildContent(int32 Index)
 		{
 			const FVector P = C + FVector(Rng.FRandRange(-900.f, 900.f), Rng.FRandRange(-900.f, 900.f), Top);
 			const FVector Size(Rng.FRandRange(500.f, 1100.f), Rng.FRandRange(500.f, 1100.f), Rng.FRandRange(150.f, 450.f));
+			if (UStaticMesh* Crag = PickMesh(CliffMeshes, Rng))
+			{
+				AddModelInBox(Crag, P - FVector(Size.X * 0.6f, Size.Y * 0.6f, 60.f), P + FVector(Size.X * 0.6f, Size.Y * 0.6f, Size.Z * 1.6f), Rng.RandRange(0, 1) * 90.f);
+				continue;
+			}
 			AddBox(P - FVector(Size.X * 0.5f, Size.Y * 0.5f, 10.f), P + FVector(Size.X * 0.5f, Size.Y * 0.5f, Size.Z), RockMat, false);
 		}
 		break;
@@ -835,15 +893,27 @@ void ANagaraMapGenerator::BuildContent(int32 Index)
 		for (int32 k = 0; k < 5; ++k)
 		{
 			const FVector P = C + FVector(Rng.FRandRange(-1200.f, 1200.f), Rng.FRandRange(-1200.f, 1200.f), -30.f);
+			if (UStaticMesh* Stone = PickMesh(RockMeshes, Rng))
+			{
+				const FVector StoneSize = Stone->GetBoundingBox().GetSize();
+				const float StoneScale = Rng.FRandRange(110.f, 190.f) / FMath::Max(float(FMath::Max(StoneSize.X, StoneSize.Y)), 1.f);
+				AddModelScaled(Stone, P - FVector(0.f, 0.f, StoneSize.Z * StoneScale * 0.55f), FRotator(0.f, Rng.FRandRange(0.f, 360.f), 0.f), StoneScale);
+				AddRubble(P + FVector(0.f, 0.f, 4.f), Rng, 3, 160.f);
+				continue;
+			}
 			AddShape(CubeMesh, RockMat, FTransform(FRotator(0.f, Rng.FRandRange(0.f, 90.f), 0.f).Quaternion(), P + FVector(0.f, 0.f, 12.f), FVector(Rng.FRandRange(0.8f, 1.6f), Rng.FRandRange(0.8f, 1.4f), 0.3f)), false);
 		}
 		break;
 
 	case ENagaraChunkType::Clearing:
+		if (Chunk.Variant % 2 == 0 && TreeMeshes.Num() > 0)
+		{
+			AddElderTree(Index, C + FVector(Rng.FRandRange(-250.f, 250.f), Rng.FRandRange(-250.f, 250.f), 0.f), Rng);
+		}
 		ScatterTrees(Index, Rng, 4, 800.f);
 		if (Rng.FRand() < 0.5f)
 		{
-			AddSpec(Index, ESpawn::Pickup, C + FVector(Rng.FRandRange(-300.f, 300.f), Rng.FRandRange(-300.f, 300.f), 90.f), 0.f, RandomPickup(false));
+			AddSpec(Index, ESpawn::Pickup, RingPoint(Rng.FRandRange(520.f, 640.f), Rng.FRandRange(0.f, 360.f)) + FVector(0.f, 0.f, 90.f), 0.f, RandomPickup(false));
 		}
 		break;
 
@@ -858,6 +928,16 @@ void ANagaraMapGenerator::BuildContent(int32 Index)
 			const FVector Size(90.f, Rng.FRandRange(300.f, 580.f), Rng.FRandRange(140.f, 330.f));
 			AddShape(CubeMesh, RuinMat, FTransform(FRotator(0.f, Angle, 0.f).Quaternion(), P + FVector(0.f, 0.f, Size.Z * 0.5f), Size / 100.f));
 			RT.KeepOut.Add(FVector(P.X, P.Y, 380.f));
+			AddRubble(P, Rng, 6, 260.f);
+			AddPlantCluster(P + FVector(Rng.FRandRange(-120.f, 120.f), Rng.FRandRange(-120.f, 120.f), 0.f), Rng, 6, 150.f);
+			if (k == 0)
+			{
+				if (UStaticMesh* Root = PickMesh(RootMeshes, Rng))
+				{
+					// roots have climbed the first wall
+					AddModelScaled(Root, P + FVector(0.f, 0.f, Size.Z * 0.45f), FRotator(Rng.FRandRange(-20.f, 20.f), Angle + 90.f, 0.f), 1.3f);
+				}
+			}
 		}
 		for (int32 k = 0; k < Rng.RandRange(2, 4); ++k)
 		{
@@ -882,8 +962,7 @@ void ANagaraMapGenerator::BuildContent(int32 Index)
 			for (int32 k = 0; k < 6; ++k)
 			{
 				const FVector P = RingPoint(640.f, k * 60.f + 30.f);
-				AddCylinder(P, 45.f, Rng.FRandRange(380.f, 560.f), RuinMat);
-				RT.KeepOut.Add(FVector(P.X, P.Y, 160.f));
+				AddStandingStone(Index, P, k * 60.f + 30.f, Rng.FRandRange(380.f, 560.f), Rng);
 			}
 		}
 		else
@@ -891,7 +970,19 @@ void ANagaraMapGenerator::BuildContent(int32 Index)
 			// fire ring and bedrolls
 			for (int32 k = 0; k < 5; ++k)
 			{
+				if (UStaticMesh* Stone = PickMesh(PebbleMeshes, Rng))
+				{
+					AddModelScaled(Stone, RingPoint(58.f, k * 72.f) - FVector(0.f, 0.f, 4.f), FRotator(0.f, Rng.FRandRange(0.f, 360.f), 0.f), 34.f / FMath::Max(float(Stone->GetBoundingBox().GetSize().GetMax()), 1.f), false);
+					continue;
+				}
 				AddCylinder(RingPoint(55.f, k * 72.f), 16.f, 26.f, RockMat, false);
+			}
+			if (UStaticMesh* Log = PickMesh(LogMeshes, Rng))
+			{
+				// a fallen trunk dragged up to the fire as a seat
+				const float SeatAngle = Rng.FRandRange(0.f, 360.f);
+				const FVector SeatSize = Log->GetBoundingBox().GetSize();
+				AddModelScaled(Log, RingPoint(210.f, SeatAngle) - FVector(0.f, 0.f, 18.f), FRotator(0.f, SeatAngle + (SeatSize.X >= SeatSize.Y ? 90.f : 0.f), 0.f), 0.8f);
 			}
 			AddLight(C + FVector(0.f, 0.f, 70.f), 1600.f, FLinearColor(1.f, 0.45f, 0.12f), 900.f);
 			for (int32 k = 0; k < 2; ++k)
@@ -946,6 +1037,7 @@ void ANagaraMapGenerator::BuildContent(int32 Index)
 	{
 		ScatterTrees(Index, Rng, 5, 900.f);
 		AddBox(C + FVector(-80.f, -80.f, 0.f), C + FVector(80.f, 80.f, 55.f), RuinMat);
+		AddRubble(C, Rng, 8, 240.f);
 		const bool bRare = Rng.FRand() < 0.4f;
 		AddSpec(Index, ESpawn::Pickup, C + FVector(0.f, 0.f, 150.f), 0.f, RandomPickup(bRare), bRare);
 		for (int32 k = 0; k < 6; ++k)
@@ -973,6 +1065,12 @@ void ANagaraMapGenerator::BuildContent(int32 Index)
 		AddShape(SphereMesh, GoldMat, FTransform(FQuat::Identity, Base + FVector(0.f, 0.f, 470.f), FVector(0.45f)), false);
 		AddLight(Base + FVector(120.f, 0.f, 480.f), 2500.f, FLinearColor(1.f, 0.62f, 0.25f), 1600.f);
 		RT.KeepOut.Add(FVector(Base.X, Base.Y, 420.f));
+		if (RockMeshes.Num() > 0)
+		{
+			AddStandingStone(Index, Base + FVector(-60.f, -330.f, 0.f), 20.f, 300.f, Rng);
+			AddStandingStone(Index, Base + FVector(-60.f, 330.f, 0.f), 160.f, 240.f, Rng);
+			AddCairn(Base + FVector(330.f, 240.f, 0.f), Rng);
+		}
 		ScatterTrees(Index, Rng, 5, 850.f);
 		break;
 	}
@@ -982,7 +1080,7 @@ void ANagaraMapGenerator::BuildContent(int32 Index)
 		AddBox(C + FVector(-600.f, -600.f, 0.f), C + FVector(600.f, 600.f, 40.f), RuinMat);
 		for (const FVector2D& Corner : { FVector2D(-500.f, -500.f), FVector2D(-500.f, 500.f), FVector2D(500.f, -500.f), FVector2D(500.f, 500.f) })
 		{
-			AddCylinder(C + FVector(Corner.X, Corner.Y, 40.f), 40.f, 700.f, RuinMat);
+			AddStandingStone(Index, C + FVector(Corner.X, Corner.Y, 40.f), Rng.FRandRange(0.f, 360.f), 700.f, Rng);
 		}
 		AddCylinder(C + FVector(0.f, 0.f, 40.f), 45.f, 600.f, GoldMat);
 		AddShape(SphereMesh, GoldMat, FTransform(FQuat::Identity, C + FVector(0.f, 0.f, 720.f), FVector(1.2f)), false);
@@ -996,6 +1094,14 @@ void ANagaraMapGenerator::BuildContent(int32 Index)
 	default: // forest, in three densities
 	{
 		const int32 Density = Chunk.Variant % 3;
+		if (Rng.FRand() < ElderTreeChance && TreeMeshes.Num() > 0)
+		{
+			const FVector At = C + FVector(Rng.FRandRange(-700.f, 700.f), Rng.FRandRange(-700.f, 700.f), 0.f);
+			if (!IsKeptOut(Index, At, 0.f))
+			{
+				AddElderTree(Index, At, Rng);
+			}
+		}
 		ScatterTrees(Index, Rng, Density == 0 ? Rng.RandRange(6, 9) : (Density == 1 ? Rng.RandRange(10, 13) : Rng.RandRange(14, 18)), 0.f);
 		ScatterRocks(Index, Rng, Rng.RandRange(0, 2), 0.f);
 		ScatterDeadwood(Index, Rng, Rng.RandRange(0, 2), 0.f);
@@ -1856,4 +1962,183 @@ void ANagaraMapGenerator::TickCheck(float DeltaSeconds)
 	default:
 		return;
 	}
+}
+
+// ------------------------------------------------------------------ set pieces composed from scanned models
+
+UStaticMesh* ANagaraMapGenerator::PickMesh(const TArray<TObjectPtr<UStaticMesh>>& List, FRandomStream& Rng) const
+{
+	return List.Num() > 0 ? List[Rng.RandRange(0, List.Num() - 1)].Get() : nullptr;
+}
+
+void ANagaraMapGenerator::AddModelScaled(UStaticMesh* Mesh, const FVector& Base, const FRotator& Rot, float Scale, bool bShadow, float CullDistance)
+{
+	if (!Mesh)
+	{
+		return;
+	}
+	// however the model is turned, its lowest point rests on Base and it is centred there
+	const FBox Box = Mesh->GetBoundingBox();
+	const FQuat Q = Rot.Quaternion();
+	FBox Turned(ForceInit);
+	for (int32 i = 0; i < 8; ++i)
+	{
+		const FVector Corner((i & 1) ? Box.Max.X : Box.Min.X, (i & 2) ? Box.Max.Y : Box.Min.Y, (i & 4) ? Box.Max.Z : Box.Min.Z);
+		Turned += Q.RotateVector(Corner * Scale);
+	}
+	const FVector Pivot(Turned.GetCenter().X, Turned.GetCenter().Y, Turned.Min.Z);
+	AddShape(Mesh, nullptr, FTransform(Q, Base - Pivot, FVector(Scale)), false, true, bShadow, CullDistance);
+}
+
+void ANagaraMapGenerator::AddPlantCluster(const FVector& P, FRandomStream& Rng, int32 Count, float Radius)
+{
+	// one species per clump, as plants grow
+	UStaticMesh* Mesh = PickMesh(UndergrowthMeshes, Rng);
+	if (!Mesh)
+	{
+		return;
+	}
+	const float Tall = float(Mesh->GetBoundingBox().GetSize().Z);
+	if (Tall > 100.f)
+	{
+		// bushes: fewer, further apart
+		Count = FMath::Max(1, Count / 3);
+		Radius *= 1.6f;
+	}
+	for (int32 i = 0; i < Count; ++i)
+	{
+		const float Angle = Rng.FRandRange(0.f, 2.f * PI);
+		const float Dist = Radius * FMath::Sqrt(Rng.FRand());
+		// the smallest scans read as lawn at their real size, so they are grown into knee-high tufts
+		const float Scale = Rng.FRandRange(0.9f, 1.5f) * (Tall < 45.f ? SmallPlantScale : 1.f);
+		AddModelScaled(Mesh, P + FVector(FMath::Cos(Angle) * Dist, FMath::Sin(Angle) * Dist, -2.f), FRotator(0.f, Rng.FRandRange(0.f, 360.f), 0.f), Scale, false, UndergrowthCullDistance);
+	}
+}
+
+void ANagaraMapGenerator::AddRubble(const FVector& P, FRandomStream& Rng, int32 Count, float Radius)
+{
+	for (int32 i = 0; i < Count; ++i)
+	{
+		const bool bPebble = PebbleMeshes.Num() > 0 && Rng.FRand() < 0.6f;
+		UStaticMesh* Mesh = bPebble ? PickMesh(PebbleMeshes, Rng) : PickMesh(RockMeshes, Rng);
+		if (!Mesh)
+		{
+			return;
+		}
+		const float Widest = float(Mesh->GetBoundingBox().GetSize().GetMax());
+		const float Scale = Rng.FRandRange(35.f, 95.f) / FMath::Max(Widest, 1.f);
+		const float Angle = Rng.FRandRange(0.f, 2.f * PI);
+		const float Dist = Radius * FMath::Sqrt(Rng.FRand());
+		AddModelScaled(Mesh, P + FVector(FMath::Cos(Angle) * Dist, FMath::Sin(Angle) * Dist, -6.f),
+			FRotator(Rng.FRandRange(-25.f, 25.f), Rng.FRandRange(0.f, 360.f), Rng.FRandRange(-25.f, 25.f)), Scale, false, 9000.f);
+	}
+}
+
+void ANagaraMapGenerator::AddOutcrop(int32 Index, const FVector& P, FRandomStream& Rng, float Size)
+{
+	UStaticMesh* Main = PickMesh(RockMeshes, Rng);
+	if (!Main)
+	{
+		return;
+	}
+	// one large mossy rock half sunk in the ground, smaller ones leaning against it, plants in its lee
+	const FVector MainSize = Main->GetBoundingBox().GetSize();
+	const float Scale = Rng.FRandRange(300.f, 470.f) * Size / FMath::Max(float(FMath::Max(MainSize.X, MainSize.Y)), 1.f);
+	const float Yaw = Rng.FRandRange(0.f, 360.f);
+	const float Tall = float(MainSize.Z) * Scale;
+	AddModelScaled(Main, P - FVector(0.f, 0.f, Tall * 0.2f), FRotator(Rng.FRandRange(-8.f, 8.f), Yaw, Rng.FRandRange(-8.f, 8.f)), Scale);
+	const float Reach = 0.5f * Scale * float(FMath::Min(MainSize.X, MainSize.Y));
+	// the unseen blocker is never lower than a step: a flat rock must not grow a walkable island of navmesh on top
+	const float Block = FMath::Max(Tall * 0.7f, 130.f);
+	AddShape(CubeMesh, nullptr, FTransform(FRotator(0.f, Yaw, 0.f).Quaternion(), P + FVector(0.f, 0.f, Block * 0.5f - 10.f),
+		FVector(MainSize.X * Scale * 0.7f, MainSize.Y * Scale * 0.7f, Block) / 100.f), true, false, false);
+	const int32 Others = Rng.RandRange(2, 4);
+	for (int32 k = 0; k < Others; ++k)
+	{
+		UStaticMesh* Mesh = PickMesh(RockMeshes, Rng);
+		const float Angle = Rng.FRandRange(0.f, 2.f * PI);
+		const float Dist = Reach * Rng.FRandRange(0.9f, 1.4f);
+		const float Small = Rng.FRandRange(90.f, 190.f) * Size / FMath::Max(float(Mesh->GetBoundingBox().GetSize().GetMax()), 1.f);
+		AddModelScaled(Mesh, P + FVector(FMath::Cos(Angle) * Dist, FMath::Sin(Angle) * Dist, -14.f),
+			FRotator(Rng.FRandRange(-15.f, 15.f), Rng.FRandRange(0.f, 360.f), Rng.FRandRange(-15.f, 15.f)), Small);
+	}
+	AddRubble(P, Rng, 4, Reach * 1.9f);
+	for (int32 k = 0; k < 3; ++k)
+	{
+		const float Angle = Rng.FRandRange(0.f, 2.f * PI);
+		AddPlantCluster(P + FVector(FMath::Cos(Angle), FMath::Sin(Angle), 0.f) * Reach * 1.5f, Rng, 6, 110.f);
+	}
+	Runtime[Index].KeepOut.Add(FVector(P.X, P.Y, Reach * 1.5f + 150.f));
+}
+
+void ANagaraMapGenerator::AddCairn(const FVector& P, FRandomStream& Rng)
+{
+	// a stack of stones beside the path: someone marked this way once
+	if (RockMeshes.Num() == 0)
+	{
+		return;
+	}
+	float Z = -8.f;
+	const int32 Stones = Rng.RandRange(3, 5);
+	for (int32 k = 0; k < Stones; ++k)
+	{
+		UStaticMesh* Mesh = PickMesh(RockMeshes, Rng);
+		const FVector Size = Mesh->GetBoundingBox().GetSize();
+		const float StoneWidth = FMath::Lerp(95.f, 30.f, float(k) / FMath::Max(Stones - 1, 1));
+		const float Scale = StoneWidth / FMath::Max(float(FMath::Max(Size.X, Size.Y)), 1.f);
+		AddModelScaled(Mesh, P + FVector(Rng.FRandRange(-6.f, 6.f), Rng.FRandRange(-6.f, 6.f), Z), FRotator(0.f, Rng.FRandRange(0.f, 360.f), 0.f), Scale, true, 9000.f);
+		Z += float(Size.Z) * Scale * 0.7f;
+	}
+	AddPlantCluster(P, Rng, 5, 90.f);
+}
+
+void ANagaraMapGenerator::AddStandingStone(int32 Index, const FVector& P, float Yaw, float Height, FRandomStream& Rng)
+{
+	UStaticMesh* Mesh = PickMesh(RockMeshes, Rng);
+	if (!Mesh)
+	{
+		AddCylinder(P, 40.f, Height, RuinMat);
+		Runtime[Index].KeepOut.Add(FVector(P.X, P.Y, 160.f));
+		return;
+	}
+	// a long rock stood on end, leaning a little with age
+	const FVector Size = Mesh->GetBoundingBox().GetSize();
+	const bool bLongX = Size.X >= Size.Y;
+	const float Scale = (Height + 40.f) / FMath::Max(float(FMath::Max(Size.X, Size.Y)), 1.f);
+	const float Lean = Rng.FRandRange(-6.f, 6.f);
+	AddModelScaled(Mesh, P - FVector(0.f, 0.f, 40.f), FRotator(bLongX ? 90.f + Lean : Lean, Yaw, bLongX ? Lean : 90.f + Lean), Scale);
+	AddShape(CylinderMesh, nullptr, FTransform(FQuat::Identity, P + FVector(0.f, 0.f, Height * 0.5f), FVector(1.1f, 1.1f, Height / 100.f)), true, false, false);
+	AddRubble(P, Rng, 3, 120.f);
+	Runtime[Index].KeepOut.Add(FVector(P.X, P.Y, 170.f));
+}
+
+void ANagaraMapGenerator::AddElderTree(int32 Index, const FVector& P, FRandomStream& Rng)
+{
+	UStaticMesh* Tree = PickMesh(TreeMeshes, Rng);
+	if (!Tree)
+	{
+		return;
+	}
+	// an old giant: twice the height of the forest around it, roots breaking the ground, undergrowth in its shade
+	const float Height = Rng.FRandRange(ElderTreeHeight * 0.85f, ElderTreeHeight * 1.15f) * TreeHeightScale;
+	AddModelByHeight(Tree, P - FVector(0.f, 0.f, 25.f), Rng.FRandRange(0.f, 360.f), Height);
+	const float Trunk = Height * 0.035f;
+	AddShape(CylinderMesh, nullptr, FTransform(FQuat::Identity, P + FVector(0.f, 0.f, 200.f), FVector(Trunk / 50.f, Trunk / 50.f, 4.4f)), true, false, false);
+	const int32 Roots = RootMeshes.Num() > 0 ? Rng.RandRange(4, 6) : 0;
+	const float Turn = Rng.FRandRange(0.f, 360.f);
+	for (int32 k = 0; k < Roots; ++k)
+	{
+		UStaticMesh* Root = PickMesh(RootMeshes, Rng);
+		const float Angle = Turn + k * (360.f / Roots) + Rng.FRandRange(-18.f, 18.f);
+		const float Scale = Rng.FRandRange(1.1f, 1.7f);
+		const FVector Dir(FMath::Cos(FMath::DegreesToRadians(Angle)), FMath::Sin(FMath::DegreesToRadians(Angle)), 0.f);
+		AddModelScaled(Root, P + Dir * (Trunk + 150.f * Scale) - FVector(0.f, 0.f, 22.f), FRotator(0.f, Angle, 0.f), Scale);
+	}
+	for (int32 k = 0; k < 6; ++k)
+	{
+		const float Angle = Rng.FRandRange(0.f, 2.f * PI);
+		AddPlantCluster(P + FVector(FMath::Cos(Angle), FMath::Sin(Angle), 0.f) * Rng.FRandRange(Trunk + 220.f, Trunk + 520.f), Rng, 8, 150.f);
+	}
+	AddRubble(P, Rng, 5, Trunk + 380.f);
+	Runtime[Index].KeepOut.Add(FVector(P.X, P.Y, Trunk + 330.f));
 }

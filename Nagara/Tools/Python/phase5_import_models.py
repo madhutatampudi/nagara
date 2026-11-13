@@ -70,4 +70,48 @@ for name in names:
         log(f"MESH {name} | {sm.get_path_name()} | tris {tris} | size {size.x:.0f} x {size.y:.0f} x {size.z:.0f} cm | "
             f"min z {box.min.z:.0f} | materials {len(sm.static_materials)}")
 
+# The level draws these models as instanced, Nanite meshes. Outside the editor a material without the matching
+# usage flags is replaced by the grey default material. The imported materials are instances of the engine's glTF
+# materials, which lack those flags and are not ours to edit, so copy that parent chain into the project once,
+# set the flags on the copy, and point the imported instances at it.
+MASTERS = f"{DST}/_Masters"
+mel = unreal.MaterialEditingLibrary
+_copies = {}
+
+
+def local_copy(material):
+    path = material.get_path_name()
+    if path.startswith("/Game/"):
+        return material
+    if path in _copies:
+        return _copies[path]
+    target = f"{MASTERS}/{material.get_name()}"
+    copy = unreal.load_asset(target) if assets.does_asset_exist(target) else assets.duplicate_asset(path.split(".")[0], target)
+    if isinstance(copy, unreal.MaterialInstanceConstant):
+        mel.set_material_instance_parent(copy, local_copy(copy.get_editor_property("parent")))
+        mel.update_material_instance(copy)
+    else:
+        for flag in ("used_with_instanced_static_meshes", "used_with_nanite"):
+            copy.set_editor_property(flag, True)
+        mel.recompile_material(copy)
+    assets.save_loaded_asset(copy, False)
+    _copies[path] = copy
+    return copy
+
+
+fixed = 0
+for data in registry.get_assets_by_path(DST, recursive=True):
+    if str(data.asset_class_path.asset_name) != "MaterialInstanceConstant" or str(data.package_path).startswith(MASTERS):
+        continue
+    instance = data.get_asset()
+    parent = instance.get_editor_property("parent")
+    if parent and not parent.get_path_name().startswith("/Game/"):
+        mel.set_material_instance_parent(instance, local_copy(parent))
+        mel.update_material_instance(instance)
+        assets.save_loaded_asset(instance, False)
+        fixed += 1
+log(f"{fixed} materials moved onto project copies of their parents: {sorted(c.get_name() for c in _copies.values())}")
+
+# Leaves need more than this: run phase5_model_materials.py next (cut-out maps, higher-resolution maps, leaf and bark materials).
+
 log("DONE")

@@ -4,6 +4,7 @@
 #include "NagaraWorldTypes.h"
 #include "NagaraRunLayout.h"
 #include "NagaraMapLayout.h"
+#include "NagaraGreatTree.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -213,6 +214,46 @@ bool FNagaraMapLayoutTest::RunTest(const FString& Parameters)
 		else { Broken.At(Q).EdgeY = ENagaraEdge::Ridge; }
 	}
 	TestFalse(TEXT("a walled-off goal is rejected"), NagaraMap::Validate(Broken).IsEmpty());
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FNagaraGreatTreePlanTest, "Nagara.World.GreatTree.Plan", NagaraWorldTestFlags)
+bool FNagaraGreatTreePlanTest::RunTest(const FString& Parameters)
+{
+	// Asset 001: the plan must hit the blueprint's modelling targets whatever the seed
+	const FNagaraGreatTreeSpec Spec;
+	for (int32 Seed = 1; Seed <= 40; ++Seed)
+	{
+		TArray<FNagaraTreePiece> Pieces, Again;
+		NagaraGreatTree::Plan(Spec, Seed, Pieces);
+		NagaraGreatTree::Plan(Spec, Seed, Again);
+		bool bSame = Pieces.Num() == Again.Num();
+		int32 Counts[5] = { 0, 0, 0, 0, 0 };
+		bool bSizes = true;
+		for (int32 i = 0; i < Pieces.Num(); ++i)
+		{
+			bSame = bSame && Pieces[i].Anchor.Equals(Again[i].Anchor) && Pieces[i].Size == Again[i].Size;
+			const FNagaraTreePiece& P = Pieces[i];
+			++Counts[int32(P.Part)];
+			switch (P.Part)
+			{
+			case ENagaraTreePart::PrimaryRoot: bSizes &= P.Size >= Spec.PrimaryRootWidthMin && P.Size <= Spec.PrimaryRootWidthMax; break;
+			case ENagaraTreePart::SecondaryRoot: bSizes &= P.Size >= Spec.SecondaryRootWidthMin && P.Size <= Spec.SecondaryRootWidthMax; break;
+			case ENagaraTreePart::Limb: bSizes &= P.Size >= Spec.LimbLengthMin && P.Size <= Spec.LimbLengthMax; break;
+			case ENagaraTreePart::Stem: bSizes &= P.Size <= Spec.Height; break;
+			default: break;
+			}
+		}
+		float Height = 0.f, Canopy = 0.f;
+		NagaraGreatTree::PlannedExtent(Spec, Pieces, Height, Canopy);
+		if (!bSame || !bSizes || Counts[0] != Spec.Stems || Counts[1] != Spec.PrimaryRoots || Counts[2] != Spec.SecondaryRoots || Counts[3] != Spec.Limbs || Counts[4] != Spec.CanopyClusters
+			|| FMath::Abs(Height - Spec.Height) > Spec.Height * 0.06f || FMath::Abs(Canopy - Spec.CanopyDiameter) > Spec.CanopyDiameter * 0.08f)
+		{
+			AddError(FString::Printf(TEXT("seed %d: same %d, sizes in range %d, parts %d/%d/%d/%d/%d, height %.0f cm (target %.0f), canopy %.0f cm (target %.0f)"),
+				Seed, bSame, bSizes, Counts[0], Counts[1], Counts[2], Counts[3], Counts[4], Height, Spec.Height, Canopy, Spec.CanopyDiameter));
+			break;
+		}
+	}
 	return true;
 }
 

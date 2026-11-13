@@ -112,9 +112,28 @@ public:
 	/** Stumps, fallen trunks and roots */
 	UPROPERTY(EditAnywhere, Category="Models") TArray<TObjectPtr<UStaticMesh>> DeadwoodMeshes;
 
-	/** Plants per forest chunk (other chunks use a share of this) */
+	/** Roots that break the ground around the oldest trees */
+	UPROPERTY(EditAnywhere, Category="Models") TArray<TObjectPtr<UStaticMesh>> RootMeshes;
+	/** Fallen trunks, used as seats in camps */
+	UPROPERTY(EditAnywhere, Category="Models") TArray<TObjectPtr<UStaticMesh>> LogMeshes;
+	/** Hand-sized stones, enlarged into rubble and fire rings */
+	UPROPERTY(EditAnywhere, Category="Models") TArray<TObjectPtr<UStaticMesh>> PebbleMeshes;
+
+	/** Height of the rare giant trees that stand out above the forest */
+	UPROPERTY(EditAnywhere, Category="Models", meta=(ClampMin=1000, Units="cm"))
+	float ElderTreeHeight = 3000.f;
+
+	/** How much the smallest plant scans (under 45 cm) are enlarged */
+	UPROPERTY(EditAnywhere, Category="Models", meta=(ClampMin=1, ClampMax=5))
+	float SmallPlantScale = 2.2f;
+
+	/** Share of forest chunks that hold one giant tree */
+	UPROPERTY(EditAnywhere, Category="Models", meta=(ClampMin=0, ClampMax=1))
+	float ElderTreeChance = 0.12f;
+
+	/** Clumps of plants per forest chunk (other chunks use a share of this) */
 	UPROPERTY(EditAnywhere, Category="Models", meta=(ClampMin=0, ClampMax=400))
-	int32 UndergrowthPerChunk = 45;
+	int32 UndergrowthPerChunk = 26;
 
 	/** Small plants are not drawn beyond this distance */
 	UPROPERTY(EditAnywhere, Category="Models", meta=(ClampMin=1000, Units="cm"))
@@ -195,6 +214,16 @@ private:
 	void AddModelInBox(UStaticMesh* Mesh, const FVector& Min, const FVector& Max, float YawDeg = 0.f);
 	/** A rock face cladding a vertical rectangle that faces Outward; falls back to a flat slab */
 	void AddCliffFace(const FVector& A, const FVector& B, float ZBottom, float ZTop, const FVector& Outward, FRandomStream& Rng);
+	/** A scanned model turned any way, uniformly scaled, with its lowest point resting on Base */
+	void AddModelScaled(UStaticMesh* Mesh, const FVector& Base, const FRotator& Rot, float Scale, bool bShadow = true, float CullDistance = 0.f);
+	UStaticMesh* PickMesh(const TArray<TObjectPtr<UStaticMesh>>& List, FRandomStream& Rng) const;
+	// set pieces composed from several scanned models
+	void AddPlantCluster(const FVector& P, FRandomStream& Rng, int32 Count, float Radius);
+	void AddRubble(const FVector& P, FRandomStream& Rng, int32 Count, float Radius);
+	void AddOutcrop(int32 Index, const FVector& P, FRandomStream& Rng, float Size);
+	void AddCairn(const FVector& P, FRandomStream& Rng);
+	void AddStandingStone(int32 Index, const FVector& P, float Yaw, float Height, FRandomStream& Rng);
+	void AddElderTree(int32 Index, const FVector& P, FRandomStream& Rng);
 	void ScatterUndergrowth(int32 Index, FRandomStream& Rng, int32 Count, float CenterClear);
 	void ScatterDeadwood(int32 Index, FRandomStream& Rng, int32 Count, float CenterClear);
 	void AddBox(const FVector& Min, const FVector& Max, UMaterialInterface* Material, bool bCollide = true);

@@ -156,6 +156,30 @@ for prop, path in (("ground_mat", "/Game/World/Materials/MI_Forest_Moss"), ("pat
 gen.set_editor_property("water_mat", MAT_WATER)
 gen.set_editor_property("silhouette_mat", MAT_HORIZON)
 
+# scanned models (Poly Haven, CC0), imported by phase5_import_models.py; a missing folder leaves that list empty
+# and the generator falls back to simple shapes
+MODEL_LISTS = {
+    "tree_meshes": ["island_tree_01", "island_tree_02", "tree_small_02"],
+    "undergrowth_meshes": ["fern_02", "shrub_02", "shrub_03", "shrub_04", "grass_medium_02", "periwinkle_plant"],
+    "rock_meshes": ["boulder_01", "rock_moss_set_01", "rock_moss_set_02"],
+    "pebble_meshes": ["rock_07", "rock_09"],
+    "cliff_meshes": ["rock_face_01", "rock_face_02", "mountainside"],
+    "deadwood_meshes": ["tree_stump_01", "dead_tree_trunk_02", "root_cluster_01"],
+    "root_meshes": ["root_cluster_01"],
+    "log_meshes": ["dead_tree_trunk_02"],
+}
+_registry = unreal.AssetRegistryHelpers.get_asset_registry()
+for prop, folders in MODEL_LISTS.items():
+    found = []
+    for folder in folders:
+        for data in _registry.get_assets_by_path(f"/Game/World/Models/{folder}", recursive=True):
+            if str(data.asset_class_path.asset_name) == "StaticMesh":
+                found.append(data.get_asset())
+    found.sort(key=lambda m: m.get_path_name())
+    gen.set_editor_property(prop, found)
+    unreal.log(f"NAGARA: {prop}: {len(found)} models")
+
+
 world = unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem).get_editor_world()
 gm = unreal.load_asset("/Game/ThirdPerson/Blueprints/BP_ThirdPersonGameMode")
 world.get_world_settings().set_editor_property("default_game_mode", gm.generated_class())
