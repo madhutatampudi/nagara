@@ -21,6 +21,22 @@ public:
 	/** Ends the run and reloads the level into the next loop after Delay seconds. Safe to call more than once. */
 	void EndRun(UObject* WorldContext, bool bVictory, float Delay = 4.f);
 
+	/** What the hero keeps from one level to the next within a loop */
+	struct FCarry
+	{
+		bool bValid = false;
+		float DamageMultiplier = 1.f;
+		float DamageTakenMultiplier = 1.f;
+		float SpeedMultiplier = 1.f;
+		float HP = 0.f;
+	};
+
+	/** Goal reached: go on to the next, harder level of this loop, keeping power-ups and health */
+	void AdvanceLevel(UObject* WorldContext, const FCarry& InCarry, float Delay = 6.f);
+
+	UFUNCTION(BlueprintPure, Category="Nagara|Run") int32 GetLevel() const { return Level; }
+	const FCarry& GetCarry() const { return Carry; }
+
 	/** Records a temporary run reward for the HUD ("Might", "Ward"...) */
 	void AddBuff(const FString& Name);
 
@@ -44,6 +60,9 @@ public:
 	TArray<FString> CheckRows;
 	int32 CheckPassed = 0;
 	int32 CheckFailed = 0;
+	/** Level number and buff count expected after the scripted goal, 0 = not waiting */
+	int32 CheckExpectLevel = 0;
+	float CheckExpectDamageMultiplier = 0.f;
 	/** Loop number expected after the scripted death, 0 = not waiting for one */
 	int32 CheckExpectLoopAfterDeath = 0;
 
@@ -52,6 +71,8 @@ private:
 	void Reload();
 
 	int32 Loop = 1;
+	int32 Level = 1;
+	FCarry Carry;
 	int32 Seed = 0;
 	int32 Deaths = 0;
 	int32 Completions = 0;

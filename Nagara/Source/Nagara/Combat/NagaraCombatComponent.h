@@ -238,6 +238,12 @@ public:
 	/** Scales movement speed outside attacks and blocks */
 	UPROPERTY(BlueprintReadWrite, Category="Combat|Run") float SpeedMultiplier = 1.f;
 
+	/** Terrain effect on movement (wading through a ford); set every frame by the level, 1 = none */
+	UPROPERTY(BlueprintReadWrite, Category="Combat|Run") float EnvironmentSpeedScale = 1.f;
+
+	/** Sets health directly, clamped to 1..MaxHP (carrying health from one level to the next) */
+	void SetHealth(float NewHP);
+
 	/** False = stay down after death; a run manager decides what happens (the loop) */
 	UPROPERTY(BlueprintReadWrite, Category="Combat|Run") bool bRespawnOnDeath = true;
 

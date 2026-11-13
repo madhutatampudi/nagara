@@ -3,6 +3,7 @@
 #include "Misc/AutomationTest.h"
 #include "NagaraWorldTypes.h"
 #include "NagaraRunLayout.h"
+#include "NagaraMapLayout.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -133,6 +134,85 @@ bool FNagaraRunLayoutTest::RunTest(const FString& Parameters)
 	// loop seeds: deterministic, never zero, and they move on
 	TestEqual(TEXT("next seed is deterministic"), NagaraRun::NextSeed(99), NagaraRun::NextSeed(99));
 	TestTrue(TEXT("next seed differs"), NagaraRun::NextSeed(99) != 99 && NagaraRun::NextSeed(99) > 0);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FNagaraMapLayoutTest, "Nagara.World.Map.Layout", NagaraWorldTestFlags)
+bool FNagaraMapLayoutTest::RunTest(const FString& Parameters)
+{
+	// the same seed always gives the same level
+	const FNagaraMapLayout A = NagaraMap::Generate(4242);
+	const FNagaraMapLayout B = NagaraMap::Generate(4242);
+	TestEqual(TEXT("same seed, same level"), NagaraMap::Draw(A), NagaraMap::Draw(B));
+	TestEqual(TEXT("default size is 32 x 20 chunks"), A.Chunks.Num(), 640);
+	UE_LOG(LogTemp, Display, TEXT("NAGARA_MAP seed 4242: %s"), *NagaraMap::Describe(A));
+	UE_LOG(LogTemp, Display, TEXT("NAGARA_MAPDRAW %s"), *NagaraMap::Draw(A).Replace(TEXT("\n"), TEXT("|")));
+
+	// every level is sound: all chunks reachable, two separate routes, content present
+	int32 Invalid = 0;
+	FString FirstProblem;
+	TSet<FString> Distinct;
+	int32 MinCamps = MAX_int32, MaxCamps = 0, MinRamps = MAX_int32;
+	for (int32 Seed = 1; Seed <= 300; ++Seed)
+	{
+		const FNagaraMapLayout L = NagaraMap::Generate(Seed);
+		const FString Problem = NagaraMap::Validate(L);
+		if (!Problem.IsEmpty())
+		{
+			++Invalid;
+			if (FirstProblem.IsEmpty()) { FirstProblem = FString::Printf(TEXT("seed %d: %s"), Seed, *Problem); }
+		}
+		Distinct.Add(NagaraMap::Draw(L));
+		const int32 Camps = NagaraMap::CountType(L, ENagaraChunkType::Camp);
+		MinCamps = FMath::Min(MinCamps, Camps);
+		MaxCamps = FMath::Max(MaxCamps, Camps);
+		int32 Ramps = 0;
+		for (int32 i = 0; i < L.Chunks.Num(); ++i)
+		{
+			Ramps += (L.Chunks[i].EdgeX == ENagaraEdge::Ramp ? 1 : 0) + (L.Chunks[i].EdgeY == ENagaraEdge::Ramp ? 1 : 0);
+		}
+		MinRamps = FMath::Min(MinRamps, Ramps);
+	}
+	TestEqual(FString::Printf(TEXT("300 full-size levels all valid (%s)"), *FirstProblem), Invalid, 0);
+	TestEqual(TEXT("every seed gives a different level"), Distinct.Num(), 300);
+	TestTrue(FString::Printf(TEXT("camps per level %d-%d (want 25-60)"), MinCamps, MaxCamps), MinCamps >= 25 && MaxCamps <= 60);
+	TestTrue(FString::Printf(TEXT("at least %d ramps per level (want 10+)"), MinRamps), MinRamps >= 10);
+
+	// other sizes and later levels
+	Invalid = 0;
+	FirstProblem.Reset();
+	for (int32 Seed = 1; Seed <= 150; ++Seed)
+	{
+		for (const FIntPoint& Size : { FIntPoint(16, 10), FIntPoint(40, 24) })
+		{
+			const FNagaraMapLayout L = NagaraMap::Generate(Seed, Size.X, Size.Y, 3);
+			const FString Problem = NagaraMap::Validate(L);
+			if (!Problem.IsEmpty())
+			{
+				++Invalid;
+				if (FirstProblem.IsEmpty()) { FirstProblem = FString::Printf(TEXT("seed %d %dx%d: %s"), Seed, Size.X, Size.Y, *Problem); }
+			}
+		}
+	}
+	TestEqual(FString::Printf(TEXT("300 levels at other sizes all valid (%s)"), *FirstProblem), Invalid, 0);
+	TestTrue(TEXT("later levels are harder"), NagaraMap::Generate(9, 32, 20, 3).At(A.Start + FIntPoint(1, 0)).Difficulty
+		> NagaraMap::Generate(9, 32, 20, 1).At(A.Start + FIntPoint(1, 0)).Difficulty);
+
+	// the validator catches broken levels
+	FNagaraMapLayout Broken = NagaraMap::Generate(7);
+	for (FNagaraChunk& C : Broken.Chunks) { if (C.EdgeX == ENagaraEdge::Cliff) { C.EdgeX = ENagaraEdge::Open; break; } }
+	TestFalse(TEXT("an open edge across a cliff is rejected"), NagaraMap::Validate(Broken).IsEmpty());
+	Broken = NagaraMap::Generate(7);
+	for (int32 Dir = 0; Dir < 4; ++Dir)
+	{
+		const FIntPoint Q = Broken.Goal + NagaraMap::DirOffset(Dir);
+		if (!Broken.IsInside(Q)) { continue; }
+		if (Dir == 0) { Broken.At(Broken.Goal).EdgeX = ENagaraEdge::Ridge; }
+		else if (Dir == 1) { Broken.At(Broken.Goal).EdgeY = ENagaraEdge::Ridge; }
+		else if (Dir == 2) { Broken.At(Q).EdgeX = ENagaraEdge::Ridge; }
+		else { Broken.At(Q).EdgeY = ENagaraEdge::Ridge; }
+	}
+	TestFalse(TEXT("a walled-off goal is rejected"), NagaraMap::Validate(Broken).IsEmpty());
 	return true;
 }
 

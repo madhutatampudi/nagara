@@ -1,0 +1,1628 @@
+// NAGARA - open level generator.
+
+#include "NagaraMapGenerator.h"
+#include "NagaraBreakableActor.h"
+#include "NagaraCharacter.h"
+#include "NagaraCombatComponent.h"
+#include "NagaraEnemy.h"
+#include "NagaraGate.h"
+#include "NagaraPressurePlate.h"
+#include "NagaraPushableBlock.h"
+#include "NagaraRouteGoal.h"
+#include "NagaraRouteSubsystem.h"
+#include "NagaraRunSubsystem.h"
+#include "NagaraTraps.h"
+#include "Camera/CameraActor.h"
+#include "Components/HierarchicalInstancedStaticMeshComponent.h"
+#include "Components/PointLightComponent.h"
+#include "Components/StaticMeshComponent.h"
+#include "Engine/GameInstance.h"
+#include "Engine/StaticMesh.h"
+#include "Engine/World.h"
+#include "EngineUtils.h"
+#include "GameFramework/CharacterMovementComponent.h"
+#include "GameFramework/PlayerController.h"
+#include "Kismet/GameplayStatics.h"
+#include "Misc/CommandLine.h"
+#include "Misc/DateTime.h"
+#include "Misc/FileHelper.h"
+#include "Misc/Paths.h"
+#include "NavigationPath.h"
+#include "NavigationSystem.h"
+#include "NavMesh/RecastNavMesh.h"
+#include "NavFilters/NavigationQueryFilter.h"
+#include "TimerManager.h"
+#include "UObject/ConstructorHelpers.h"
+#include "UnrealClient.h"
+
+DEFINE_LOG_CATEGORY_STATIC(LogNagaraMap, Log, All);
+
+namespace
+{
+	void DisableNavOn(AActor* Actor)
+	{
+		if (!Actor)
+		{
+			return;
+		}
+		TInlineComponentArray<UPrimitiveComponent*> Prims(Actor);
+		for (UPrimitiveComponent* Prim : Prims)
+		{
+			Prim->SetCanEverAffectNavigation(false);
+		}
+	}
+
+	struct FCheckRamp
+	{
+		FVector Base = FVector::ZeroVector;
+		FVector Dir = FVector::ForwardVector;
+		float TopZ = 0.f;
+		int32 LowDistance = 0;
+	};
+	// ramps of the level being checked (one generator per world)
+	TArray<FCheckRamp> GRamps;
+}
+
+ANagaraMapGenerator::ANagaraMapGenerator()
+{
+	PrimaryActorTick.bCanEverTick = true;
+
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> Cube(TEXT("/Engine/BasicShapes/Cube.Cube"));
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> Cylinder(TEXT("/Engine/BasicShapes/Cylinder.Cylinder"));
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> Sphere(TEXT("/Engine/BasicShapes/Sphere.Sphere"));
+	CubeMesh = Cube.Object;
+	CylinderMesh = Cylinder.Object;
+	SphereMesh = Sphere.Object;
+
+	USceneComponent* Root = CreateDefaultSubobject<USceneComponent>(TEXT("Root"));
+	Root->SetMobility(EComponentMobility::Static);
+	RootComponent = Root;
+}
+
+// ------------------------------------------------------------------ building blocks
+
+void ANagaraMapGenerator::AddShape(UStaticMesh* Mesh, UMaterialInterface* Material, const FTransform& T, bool bCollide, bool bVisible, bool bShadow)
+{
+	++NumInstances;
+	for (FBatch& B : Batches)
+	{
+		if (B.Mesh == Mesh && B.Material == Material && B.bCollide == bCollide && B.bVisible == bVisible && B.bShadow == bShadow)
+		{
+			B.Instances.Add(T);
+			return;
+		}
+	}
+	FBatch& B = Batches.AddDefaulted_GetRef();
+	B.Mesh = Mesh;
+	B.Material = Material;
+	B.bCollide = bCollide;
+	B.bVisible = bVisible;
+	B.bShadow = bShadow;
+	B.Instances.Add(T);
+}
+
+void ANagaraMapGenerator::AddBox(const FVector& Min, const FVector& Max, UMaterialInterface* Material, bool bCollide)
+{
+	AddShape(CubeMesh, Material, FTransform(FQuat::Identity, (Min + Max) * 0.5f, (Max - Min) / 100.f), bCollide);
+}
+
+void ANagaraMapGenerator::AddCylinder(const FVector& Base, float Radius, float Height, UMaterialInterface* Material, bool bCollide)
+{
+	AddShape(CylinderMesh, Material,
+		FTransform(FQuat::Identity, Base + FVector(0.f, 0.f, Height * 0.5f), FVector(Radius / 50.f, Radius / 50.f, Height / 100.f)), bCollide);
+}
+
+void ANagaraMapGenerator::AddLight(const FVector& Location, float Intensity, const FLinearColor& Color, float Radius)
+{
+	UPointLightComponent* Light = NewObject<UPointLightComponent>(this);
+	Light->SetMobility(EComponentMobility::Movable);
+	Light->SetupAttachment(RootComponent);
+	Light->RegisterComponent();
+	Light->SetWorldLocation(Location);
+	Light->SetIntensity(Intensity);
+	Light->SetLightColor(Color);
+	Light->SetAttenuationRadius(Radius);
+	Light->SetCastShadows(false);
+	Light->SetVolumetricScatteringIntensity(0.15f);
+}
+
+void ANagaraMapGenerator::FlushBatches()
+{
+	for (const FBatch& B : Batches)
+	{
+		UHierarchicalInstancedStaticMeshComponent* Comp = NewObject<UHierarchicalInstancedStaticMeshComponent>(this);
+		Comp->SetMobility(EComponentMobility::Static);
+		Comp->SetStaticMesh(B.Mesh);
+		if (B.Material)
+		{
+			Comp->SetMaterial(0, B.Material);
+		}
+		Comp->SetCollisionProfileName(B.bCollide ? TEXT("BlockAll") : TEXT("NoCollision"));
+		Comp->SetCanEverAffectNavigation(B.bCollide);
+		Comp->SetCastShadow(B.bShadow);
+		if (!B.bVisible)
+		{
+			// invisible barriers (deep water) must not push the camera around
+			Comp->SetCollisionResponseToChannel(ECC_Camera, ECR_Ignore);
+			Comp->SetCollisionResponseToChannel(ECC_Visibility, ECR_Ignore);
+			Comp->SetVisibility(false);
+		}
+		Comp->SetupAttachment(RootComponent);
+		Comp->RegisterComponent();
+		Comp->AddInstances(B.Instances, false, true);
+		BatchComponents.Add(Comp);
+	}
+	Batches.Reset();
+}
+
+FVector ANagaraMapGenerator::DirVector(int32 Dir) const
+{
+	const FIntPoint O = NagaraMap::DirOffset(Dir);
+	return FVector(O.X, O.Y, 0.f);
+}
+
+float ANagaraMapGenerator::GroundZ(const FNagaraChunk& Chunk) const
+{
+	return GetActorLocation().Z + Chunk.Tier * TierHeight;
+}
+
+float ANagaraMapGenerator::SurfaceZ(const FNagaraChunk& Chunk) const
+{
+	switch (Chunk.Type)
+	{
+	case ENagaraChunkType::DeepWater: return GroundZ(Chunk) - 300.f;
+	case ENagaraChunkType::Ford: return GroundZ(Chunk) - 30.f;
+	case ENagaraChunkType::Blocked: return GroundZ(Chunk) + 700.f;
+	default: return GroundZ(Chunk);
+	}
+}
+
+FVector ANagaraMapGenerator::ChunkCenter(const FIntPoint& Cell) const
+{
+	const FVector Origin = GetActorLocation();
+	const float Z = Layout.IsInside(Cell) ? GroundZ(Layout.At(Cell)) : Origin.Z;
+	return FVector(Origin.X + (Cell.X - Layout.Start.X) * ChunkSize, Origin.Y + (Cell.Y - Layout.Start.Y) * ChunkSize, Z);
+}
+
+FIntPoint ANagaraMapGenerator::WorldToCell(const FVector& WorldLocation) const
+{
+	const FVector Local = WorldLocation - GetActorLocation();
+	return FIntPoint(FMath::RoundToInt(Local.X / ChunkSize) + Layout.Start.X, FMath::RoundToInt(Local.Y / ChunkSize) + Layout.Start.Y);
+}
+
+// ------------------------------------------------------------------ lifecycle
+
+void ANagaraMapGenerator::BeginPlay()
+{
+	Super::BeginPlay();
+
+	UNagaraRunSubsystem* Run = GetGameInstance()->GetSubsystem<UNagaraRunSubsystem>();
+	bCheck = FParse::Param(FCommandLine::Get(), TEXT("NagaraMapCheck"));
+	bShots = FParse::Param(FCommandLine::Get(), TEXT("NagaraShot"));
+
+	const double Start = FPlatformTime::Seconds();
+	const int32 Seed = Run->BeginRun(FixedSeed);
+	const int32 Level = Run->GetLevel();
+	Layout = NagaraMap::Generate(Seed, Length + LengthPerLevel * (Level - 1), Width, Level);
+	Runtime.SetNum(Layout.Chunks.Num());
+	DropRng.Initialize(Seed ^ 0x5F3759DF);
+	GRamps.Reset();
+	BuildLevel();
+	BuildMs = (FPlatformTime::Seconds() - Start) * 1000.0;
+
+	const FString Problem = NagaraMap::Validate(Layout);
+	UE_LOG(LogNagaraMap, Display, TEXT("NAGARA_RUN built level %d seed %d in %.0f ms: %d instances, %d spawn specs. %s  [%s]"),
+		Level, Seed, BuildMs, NumInstances, NumSpecs, *NagaraMap::Describe(Layout), Problem.IsEmpty() ? TEXT("layout valid") : *Problem);
+
+	// A level this size needs longer path searches than the engine's default 2048 nodes, which gives up after a
+	// few hundred metres. The setting is not exposed to editor scripts, so it is raised here for this world only.
+	for (TActorIterator<ARecastNavMesh> It(GetWorld()); It; ++It)
+	{
+		if (const FSharedConstNavQueryFilter Filter = It->GetDefaultQueryFilter())
+		{
+			const_cast<FNavigationQueryFilter&>(*Filter).SetMaxSearchNodes(65536);
+		}
+	}
+
+	GetWorldTimerManager().SetTimerForNextTick(this, &ANagaraMapGenerator::SetUpPlayer);
+	CheckStageTime = GetWorld()->GetTimeSeconds();
+}
+
+void ANagaraMapGenerator::SetUpPlayer()
+{
+	Player = Cast<ANagaraCharacter>(UGameplayStatics::GetPlayerCharacter(this, 0));
+	ANagaraCharacter* P = Player.Get();
+	if (!P)
+	{
+		return;
+	}
+	const FVector Spawn = ChunkCenter(Layout.Start) + FVector(-300.f, 0.f, 100.f);
+	P->GetCharacterMovement()->StopMovementImmediately();
+	P->SetActorLocationAndRotation(Spawn, FRotator::ZeroRotator, false, nullptr, ETeleportType::TeleportPhysics);
+	if (APlayerController* PC = Cast<APlayerController>(P->GetController()))
+	{
+		PC->SetControlRotation(FRotator(-10.f, 0.f, 0.f));
+	}
+	const UNagaraRunSubsystem* Run = GetGameInstance()->GetSubsystem<UNagaraRunSubsystem>();
+	if (UNagaraCombatComponent* Combat = P->GetCombat())
+	{
+		Combat->bRespawnOnDeath = false; // death ends the loop
+		Combat->OnDied.AddUObject(this, &ANagaraMapGenerator::OnPlayerDied);
+		const UNagaraRunSubsystem::FCarry& Carry = Run->GetCarry();
+		if (Carry.bValid)
+		{
+			Combat->DamageMultiplier = Carry.DamageMultiplier;
+			Combat->DamageTakenMultiplier = Carry.DamageTakenMultiplier;
+			Combat->SpeedMultiplier = Carry.SpeedMultiplier;
+			Combat->SetHealth(Carry.HP);
+		}
+	}
+	if (UNagaraRouteSubsystem* Route = GetWorld()->GetSubsystem<UNagaraRouteSubsystem>())
+	{
+		Route->ShowBanner(FText::FromString(FString::Printf(TEXT("LEVEL %d"), Run->GetLevel())),
+			FText::FromString(FString::Printf(TEXT("Loop %d   Seed %d"), Run->GetLoop(), Run->GetSeed())), 4.5f);
+		Route->SetObjective(NSLOCTEXT("Nagara", "MapObjective", "Cross the forest to the flame on the high ground"));
+	}
+	UpdateStreaming();
+}
+
+void ANagaraMapGenerator::OnPlayerDied()
+{
+	if (UNagaraRouteSubsystem* Route = GetWorld()->GetSubsystem<UNagaraRouteSubsystem>())
+	{
+		Route->ShowBanner(NSLOCTEXT("Nagara", "Fell", "YOU FELL"), NSLOCTEXT("Nagara", "TimeTurns", "Time turns back..."), 10.f);
+		Route->SetObjective(FText::GetEmpty());
+	}
+	GetGameInstance()->GetSubsystem<UNagaraRunSubsystem>()->EndRun(this, false, 4.f);
+}
+
+void ANagaraMapGenerator::Tick(float DeltaSeconds)
+{
+	Super::Tick(DeltaSeconds);
+
+	const double Now = GetWorld()->GetTimeSeconds();
+	if (Now >= NextStreamTime)
+	{
+		NextStreamTime = Now + 0.25;
+		UpdateStreaming();
+	}
+
+	ANagaraCharacter* P = Player.Get();
+	if (P && P->GetCombat() && Layout.IsInside(PlayerCell))
+	{
+		// wading through a ford is slow
+		P->GetCombat()->EnvironmentSpeedScale = Layout.At(PlayerCell).Type == ENagaraChunkType::Ford ? WadeSpeedScale : 1.f;
+	}
+
+	if (bCheck)
+	{
+		TickCheck(DeltaSeconds);
+	}
+	const UNagaraRouteSubsystem* Route = GetWorld()->GetSubsystem<UNagaraRouteSubsystem>();
+	if (!bVictoryHandled && Route && Route->IsRouteComplete() && P && P->GetCombat())
+	{
+		bVictoryHandled = true;
+		UNagaraRunSubsystem::FCarry Carry;
+		Carry.DamageMultiplier = P->GetCombat()->DamageMultiplier;
+		Carry.DamageTakenMultiplier = P->GetCombat()->DamageTakenMultiplier;
+		Carry.SpeedMultiplier = P->GetCombat()->SpeedMultiplier;
+		Carry.HP = P->GetCombat()->GetHP();
+		GetGameInstance()->GetSubsystem<UNagaraRunSubsystem>()->AdvanceLevel(this, Carry, bCheck ? 2.f : 7.f);
+	}
+}
+
+// ------------------------------------------------------------------ level
+
+void ANagaraMapGenerator::BuildLevel()
+{
+	for (int32 i = 0; i < Layout.Chunks.Num(); ++i)
+	{
+		BuildGround(i);
+	}
+	for (int32 i = 0; i < Layout.Chunks.Num(); ++i)
+	{
+		BuildEdges(i); // before content: ramps reserve space that scenery must stay out of
+	}
+	for (int32 i = 0; i < Layout.Chunks.Num(); ++i)
+	{
+		BuildContent(i);
+	}
+	BuildBorder();
+	BuildHorizon();
+	FlushBatches();
+
+	// the goal exists for the whole level so its flame can be seen from afar
+	const FVector GoalAt = ChunkCenter(Layout.Goal) + FVector(520.f, 0.f, 160.f);
+	if (ANagaraRouteGoal* GoalActor = GetWorld()->SpawnActor<ANagaraRouteGoal>(ANagaraRouteGoal::StaticClass(), GoalAt, FRotator::ZeroRotator))
+	{
+		if (GoldMat)
+		{
+			GoalActor->GetRelic()->SetMaterial(0, GoldMat);
+		}
+		Goal = GoalActor;
+	}
+}
+
+void ANagaraMapGenerator::BuildGround(int32 Index)
+{
+	const FNagaraChunk& Chunk = Layout.Chunks[Index];
+	const FIntPoint Cell = Layout.Cell(Index);
+	const FVector C = ChunkCenter(Cell);
+	const float Half = ChunkSize * 0.5f;
+	const float Z = C.Z;
+	const float Bottom = GetActorLocation().Z - 800.f;
+	const float Top = SurfaceZ(Chunk);
+	const FVector2D Lo(C.X - Half, C.Y - Half);
+	const FVector2D Hi(C.X + Half, C.Y + Half);
+
+	switch (Chunk.Type)
+	{
+	case ENagaraChunkType::Blocked:
+		AddBox(FVector(Lo.X, Lo.Y, Bottom), FVector(Hi.X, Hi.Y, Top), RockMat);
+		break;
+	case ENagaraChunkType::DeepWater:
+		AddBox(FVector(Lo.X, Lo.Y, Bottom), FVector(Hi.X, Hi.Y, Top), GroundMat);
+		AddShape(CubeMesh, WaterMat, FTransform(FQuat::Identity, FVector(C.X, C.Y, Z - 16.f), FVector(ChunkSize / 100.f, ChunkSize / 100.f, 0.04f)), false, true, false);
+		// too deep to cross: an unseen wall, tall enough that nothing can be walked onto from higher ground
+		AddShape(CubeMesh, nullptr, FTransform(FQuat::Identity, FVector(C.X, C.Y, Z + 500.f), FVector(ChunkSize / 100.f, ChunkSize / 100.f, 16.f)), true, false, false);
+		break;
+	case ENagaraChunkType::Ford:
+		AddBox(FVector(Lo.X, Lo.Y, Bottom), FVector(Hi.X, Hi.Y, Top), PathMat);
+		AddShape(CubeMesh, WaterMat, FTransform(FQuat::Identity, FVector(C.X, C.Y, Z - 10.f), FVector(ChunkSize / 100.f, ChunkSize / 100.f, 0.04f)), false, true, false);
+		break;
+	default:
+		AddBox(FVector(Lo.X, Lo.Y, Bottom), FVector(Hi.X, Hi.Y, Top), GroundMat);
+		break;
+	}
+
+	// rock faces wherever this chunk stands above its neighbour
+	if (Chunk.Type != ENagaraChunkType::Blocked)
+	{
+		for (int32 Dir = 0; Dir < 4; ++Dir)
+		{
+			const FIntPoint Q = Cell + NagaraMap::DirOffset(Dir);
+			if (!Layout.IsInside(Q))
+			{
+				continue;
+			}
+			const float Below = SurfaceZ(Layout.At(Q));
+			if (Below < Top - 20.f)
+			{
+				const FVector D = DirVector(Dir);
+				const FVector S(FMath::Abs(D.Y), FMath::Abs(D.X), 0.f);
+				const FVector A = C + D * Half - S * Half;
+				const FVector B = C + D * (Half + 30.f) + S * Half;
+				AddBox(FVector(FMath::Min(A.X, B.X), FMath::Min(A.Y, B.Y), Below), FVector(FMath::Max(A.X, B.X), FMath::Max(A.Y, B.Y), Top - 2.f), RockMat, false);
+			}
+		}
+	}
+}
+
+void ANagaraMapGenerator::BuildEdges(int32 Index)
+{
+	const FIntPoint Cell = Layout.Cell(Index);
+	const FNagaraChunk& Chunk = Layout.Chunks[Index];
+	FRandomStream Rng(Layout.Seed * 31 + Index * 977 + 5);
+	const float Half = ChunkSize * 0.5f;
+
+	for (int32 Dir = 0; Dir < 2; ++Dir)
+	{
+		const FIntPoint Q = Cell + NagaraMap::DirOffset(Dir);
+		if (!Layout.IsInside(Q))
+		{
+			continue;
+		}
+		const ENagaraEdge Edge = Layout.GetEdge(Cell, Dir);
+		const FVector D = DirVector(Dir);
+		const FVector S(FMath::Abs(D.Y), FMath::Abs(D.X), 0.f);
+
+		if (Edge == ENagaraEdge::Ridge)
+		{
+			// a broken line of rock, too tall to jump
+			const FVector Mid = ChunkCenter(Cell) + D * Half;
+			for (int32 k = 0; k < 6; ++k)
+			{
+				const float Along = -Half + k * (ChunkSize / 6.f);
+				const float Thick = Rng.FRandRange(160.f, 340.f);
+				const float Height = Rng.FRandRange(230.f, 430.f);
+				const float Off = Rng.FRandRange(-50.f, 50.f);
+				const FVector A = Mid + S * (Along - 30.f) + D * (Off - Thick * 0.5f);
+				const FVector B = Mid + S * (Along + ChunkSize / 6.f + 30.f) + D * (Off + Thick * 0.5f);
+				AddBox(FVector(FMath::Min(A.X, B.X), FMath::Min(A.Y, B.Y), Mid.Z - 20.f), FVector(FMath::Max(A.X, B.X), FMath::Max(A.Y, B.Y), Mid.Z + Height), RockMat);
+			}
+		}
+		else if (Edge == ENagaraEdge::Ramp)
+		{
+			// a slope from the lower chunk up to the lip of the higher one
+			const bool bUp = Layout.At(Q).Tier > Chunk.Tier;
+			const FIntPoint LowCell = bUp ? Cell : Q;
+			const FIntPoint HighCell = bUp ? Q : Cell;
+			const FVector Up = bUp ? D : -D;
+			const float LowZ = GroundZ(Layout.At(LowCell));
+			const float HighZ = GroundZ(Layout.At(HighCell));
+			// Short enough to stay within 8 m of the edge (chunk contents keep inside 6.5 m of the centre), and
+			// near the middle of the edge so ramps on neighbouring edges can never cut through each other.
+			const float Run = 800.f;
+			const float Rise = HighZ - LowZ;
+			const float Lateral = Rng.FRandRange(-300.f, 300.f);
+			FVector Lip = ChunkCenter(LowCell) + Up * Half + S * Lateral;
+			Lip.Z = HighZ;
+			const float Angle = FMath::Atan2(Rise, Run);
+			const FVector Slope = Up * FMath::Cos(Angle) + FVector::UpVector * FMath::Sin(Angle);
+			const FVector Normal = -Up * FMath::Sin(Angle) + FVector::UpVector * FMath::Cos(Angle);
+			const float SlabLength = FMath::Sqrt(Run * Run + Rise * Rise);
+			const float Thickness = 320.f;
+			const FVector TopMid = Lip - Up * (Run * 0.5f) - FVector(0.f, 0.f, Rise * 0.5f);
+			AddShape(CubeMesh, PathMat, FTransform(FRotationMatrix::MakeFromXZ(Slope, Normal).ToQuat(), TopMid - Normal * (Thickness * 0.5f),
+				FVector(SlabLength / 100.f, 8.f, Thickness / 100.f)));
+
+			const FVector Foot = Lip - Up * Run;
+			Runtime[Layout.Index(LowCell)].KeepOut.Add(FVector(Foot.X + Up.X * 400.f, Foot.Y + Up.Y * 400.f, 680.f));
+			Runtime[Layout.Index(LowCell)].KeepOut.Add(FVector(Foot.X - Up.X * 200.f, Foot.Y - Up.Y * 200.f, 480.f));
+			Runtime[Layout.Index(HighCell)].KeepOut.Add(FVector(Lip.X + Up.X * 300.f, Lip.Y + Up.Y * 300.f, 560.f));
+
+			FCheckRamp& Ramp = GRamps.AddDefaulted_GetRef();
+			Ramp.Base = FVector(Foot.X, Foot.Y, LowZ);
+			Ramp.Dir = Up;
+			Ramp.TopZ = HighZ;
+			Ramp.LowDistance = Layout.At(LowCell).Distance;
+		}
+	}
+}
+
+bool ANagaraMapGenerator::IsKeptOut(int32 Index, const FVector& Location, float CenterClear) const
+{
+	const FVector C = ChunkCenter(Layout.Cell(Index));
+	if (FVector::DistSquared2D(C, Location) < FMath::Square(CenterClear))
+	{
+		return true;
+	}
+	for (const FVector& Circle : Runtime[Index].KeepOut)
+	{
+		if (FMath::Square(Location.X - Circle.X) + FMath::Square(Location.Y - Circle.Y) < FMath::Square(Circle.Z))
+		{
+			return true;
+		}
+	}
+	return false;
+}
+
+void ANagaraMapGenerator::ScatterTrees(int32 Index, FRandomStream& Rng, int32 Count, float CenterClear, bool bCollide)
+{
+	const FVector C = ChunkCenter(Layout.Cell(Index));
+	const float Range = ChunkSize * 0.5f - 220.f;
+	for (int32 i = 0; i < Count; ++i)
+	{
+		FVector P = C;
+		bool bOk = false;
+		for (int32 Try = 0; Try < 8 && !bOk; ++Try)
+		{
+			P = C + FVector(Rng.FRandRange(-Range, Range), Rng.FRandRange(-Range, Range), 0.f);
+			bOk = !IsKeptOut(Index, P, CenterClear);
+		}
+		if (!bOk)
+		{
+			continue;
+		}
+		const float Height = Rng.FRandRange(1100.f, 1900.f);
+		AddCylinder(P - FVector(0.f, 0.f, 20.f), Rng.FRandRange(36.f, 64.f), Height + 20.f, BarkMat, bCollide);
+		UMaterialInterface* Leaf = Rng.FRand() < 0.6f ? LeafMat : LeafDarkMat;
+		for (int32 k = 0; k < 2; ++k)
+		{
+			const float Size = Rng.FRandRange(5.f, 8.f) * (1.f - 0.3f * k);
+			AddShape(SphereMesh, Leaf, FTransform(FQuat::Identity,
+				P + FVector(Rng.FRandRange(-80.f, 80.f), Rng.FRandRange(-80.f, 80.f), Height - 100.f + k * 350.f), FVector(Size, Size, Size * 0.7f)), false);
+		}
+		Runtime[Index].KeepOut.Add(FVector(P.X, P.Y, 170.f)); // nothing spawns inside a trunk
+	}
+}
+
+void ANagaraMapGenerator::ScatterRocks(int32 Index, FRandomStream& Rng, int32 Count, float CenterClear)
+{
+	const FVector C = ChunkCenter(Layout.Cell(Index));
+	const float Range = ChunkSize * 0.5f - 300.f;
+	for (int32 i = 0; i < Count; ++i)
+	{
+		const FVector P = C + FVector(Rng.FRandRange(-Range, Range), Rng.FRandRange(-Range, Range), 0.f);
+		if (IsKeptOut(Index, P, CenterClear))
+		{
+			continue;
+		}
+		const FVector Size(Rng.FRandRange(120.f, 260.f), Rng.FRandRange(110.f, 240.f), Rng.FRandRange(90.f, 220.f));
+		AddShape(CubeMesh, RockMat, FTransform(FRotator(0.f, Rng.FRandRange(0.f, 90.f), 0.f).Quaternion(), P + FVector(0.f, 0.f, Size.Z * 0.5f - 15.f), Size / 100.f));
+		Runtime[Index].KeepOut.Add(FVector(P.X, P.Y, 260.f));
+	}
+}
+
+ANagaraMapGenerator::FSpawnSpec& ANagaraMapGenerator::AddSpec(int32 Index, ESpawn Kind, const FVector& Location, float Yaw, int32 Param, bool bFlag, float Offset)
+{
+	FSpawnSpec& Spec = Runtime[Index].Specs.AddDefaulted_GetRef();
+	Spec.Kind = Kind;
+	Spec.Location = Location;
+	Spec.LastLocation = Location;
+	Spec.Yaw = Yaw;
+	Spec.Param = Param;
+	Spec.bFlag = bFlag;
+	Spec.Offset = Offset;
+	Runtime[Index].NumEnemySpecs += Kind == ESpawn::Enemy ? 1 : 0;
+	++NumSpecs;
+	return Spec;
+}
+
+void ANagaraMapGenerator::BuildCell(int32 Index, const FVector& C, bool bGate)
+{
+	// a small walled cell, open only on its +X side, where a cracked wall or a gate goes
+	const float In = 300.f;
+	const float Out = 380.f;
+	const float H = 300.f;
+	AddBox(C + FVector(-Out, -Out, 0.f), C + FVector(-In, Out, H), RuinMat);
+	AddBox(C + FVector(-In, In, 0.f), C + FVector(Out, Out, H), RuinMat);
+	AddBox(C + FVector(-In, -Out, 0.f), C + FVector(Out, -In, H), RuinMat);
+	Runtime[Index].KeepOut.Add(FVector(C.X, C.Y, 700.f));
+	AddSpec(Index, ESpawn::Pickup, C + FVector(0.f, 0.f, 90.f), 0.f, int32(ANagaraPickup::RollType(DropRng, true)), true);
+	AddLight(C + FVector(0.f, 0.f, 220.f), 900.f, FLinearColor(1.f, 0.7f, 0.3f), 600.f);
+	if (bGate)
+	{
+		AddBox(C + FVector(In, -In, 0.f), C + FVector(Out, -210.f, H), RuinMat);
+		AddBox(C + FVector(In, 210.f, 0.f), C + FVector(Out, In, H), RuinMat);
+		AddSpec(Index, ESpawn::Gate, C + FVector(340.f, 0.f, 0.f)).bPersistent = true;
+		AddSpec(Index, ESpawn::Plate, C + FVector(180.f, 540.f, 0.f)).bPersistent = true;
+		AddSpec(Index, ESpawn::Block, C + FVector(-380.f, 540.f, 76.f)).bPersistent = true;
+		Runtime[Index].KeepOut.Add(FVector(C.X - 150.f, C.Y + 560.f, 520.f));
+	}
+	else
+	{
+		AddSpec(Index, ESpawn::Breakable, C + FVector(320.f, 0.f, 150.f));
+	}
+}
+
+void ANagaraMapGenerator::BuildContent(int32 Index)
+{
+	const FNagaraChunk& Chunk = Layout.Chunks[Index];
+	const FIntPoint Cell = Layout.Cell(Index);
+	const FVector C = ChunkCenter(Cell);
+	const float Half = ChunkSize * 0.5f;
+	FRandomStream Rng(Layout.Seed * 7919 + Chunk.Variant * 31 + Index * 131);
+	FChunkRuntime& RT = Runtime[Index];
+
+	// worn path along the hinted route, on level ground
+	if (Chunk.bOnPath && Chunk.Type != ENagaraChunkType::Ford)
+	{
+		for (int32 Dir = 0; Dir < 4; ++Dir)
+		{
+			const FIntPoint Q = Cell + NagaraMap::DirOffset(Dir);
+			if (Layout.IsInside(Q) && Layout.GetEdge(Cell, Dir) == ENagaraEdge::Open && Layout.At(Q).bOnPath
+				&& FMath::Abs(Layout.At(Q).Distance - Chunk.Distance) == 1)
+			{
+				const FVector D = DirVector(Dir);
+				const FVector S(FMath::Abs(D.Y), FMath::Abs(D.X), 0.f);
+				const FVector A = C - S * 130.f - D * 130.f;
+				const FVector B = C + D * Half + S * 130.f;
+				AddBox(FVector(FMath::Min(A.X, B.X), FMath::Min(A.Y, B.Y), C.Z + 0.5f), FVector(FMath::Max(A.X, B.X), FMath::Max(A.Y, B.Y), C.Z + 2.f), PathMat, false);
+				for (float Along : { 400.f, 900.f, 1400.f })
+				{
+					RT.KeepOut.Add(FVector(C.X + D.X * Along, C.Y + D.Y * Along, 330.f));
+				}
+			}
+		}
+	}
+
+	auto RingPoint = [&](float Radius, float AngleDeg) { return C + FVector(FMath::Cos(FMath::DegreesToRadians(AngleDeg)), FMath::Sin(FMath::DegreesToRadians(AngleDeg)), 0.f) * Radius; };
+	auto RandomPickup = [&](bool bRare) { return int32(ANagaraPickup::RollType(Rng, bRare)); };
+
+	switch (Chunk.Type)
+	{
+	case ENagaraChunkType::Blocked:
+	{
+		// break up the top of the rock mass
+		const float Top = SurfaceZ(Chunk);
+		for (int32 k = 0; k < 3; ++k)
+		{
+			const FVector P = C + FVector(Rng.FRandRange(-900.f, 900.f), Rng.FRandRange(-900.f, 900.f), Top);
+			const FVector Size(Rng.FRandRange(500.f, 1100.f), Rng.FRandRange(500.f, 1100.f), Rng.FRandRange(150.f, 450.f));
+			AddBox(P - FVector(Size.X * 0.5f, Size.Y * 0.5f, 10.f), P + FVector(Size.X * 0.5f, Size.Y * 0.5f, Size.Z), RockMat, false);
+		}
+		break;
+	}
+	case ENagaraChunkType::DeepWater:
+		break;
+	case ENagaraChunkType::Ford:
+		// stepping stones that mark the crossing
+		for (int32 k = 0; k < 5; ++k)
+		{
+			const FVector P = C + FVector(Rng.FRandRange(-1200.f, 1200.f), Rng.FRandRange(-1200.f, 1200.f), -30.f);
+			AddShape(CubeMesh, RockMat, FTransform(FRotator(0.f, Rng.FRandRange(0.f, 90.f), 0.f).Quaternion(), P + FVector(0.f, 0.f, 12.f), FVector(Rng.FRandRange(0.8f, 1.6f), Rng.FRandRange(0.8f, 1.4f), 0.3f)), false);
+		}
+		break;
+
+	case ENagaraChunkType::Clearing:
+		ScatterTrees(Index, Rng, 4, 800.f);
+		if (Rng.FRand() < 0.5f)
+		{
+			AddSpec(Index, ESpawn::Pickup, C + FVector(Rng.FRandRange(-300.f, 300.f), Rng.FRandRange(-300.f, 300.f), 90.f), 0.f, RandomPickup(false));
+		}
+		break;
+
+	case ENagaraChunkType::Ruin:
+	{
+		AddBox(C + FVector(-350.f, -350.f, 0.f), C + FVector(350.f, 350.f, 12.f), RuinMat);
+		const int32 Walls = Rng.RandRange(3, 5);
+		for (int32 k = 0; k < Walls; ++k)
+		{
+			const float Angle = k * (360.f / Walls) + Rng.FRandRange(-20.f, 20.f);
+			const FVector P = RingPoint(Rng.FRandRange(400.f, 520.f), Angle);
+			const FVector Size(90.f, Rng.FRandRange(300.f, 580.f), Rng.FRandRange(140.f, 330.f));
+			AddShape(CubeMesh, RuinMat, FTransform(FRotator(0.f, Angle, 0.f).Quaternion(), P + FVector(0.f, 0.f, Size.Z * 0.5f), Size / 100.f));
+			RT.KeepOut.Add(FVector(P.X, P.Y, 380.f));
+		}
+		for (int32 k = 0; k < Rng.RandRange(2, 4); ++k)
+		{
+			const FVector P = RingPoint(Rng.FRandRange(560.f, 640.f), Rng.FRandRange(0.f, 360.f));
+			AddCylinder(P, 35.f, Rng.FRandRange(180.f, 520.f), RuinMat);
+			RT.KeepOut.Add(FVector(P.X, P.Y, 150.f));
+		}
+		ScatterTrees(Index, Rng, 5, 750.f);
+		if (Rng.FRand() < 0.35f)
+		{
+			AddSpec(Index, ESpawn::Pickup, C + FVector(0.f, 0.f, 102.f), 0.f, RandomPickup(false));
+		}
+		break;
+	}
+
+	case ENagaraChunkType::Camp:
+	case ENagaraChunkType::Elite:
+	{
+		const bool bElite = Chunk.Type == ENagaraChunkType::Elite;
+		if (bElite)
+		{
+			for (int32 k = 0; k < 6; ++k)
+			{
+				const FVector P = RingPoint(640.f, k * 60.f + 30.f);
+				AddCylinder(P, 45.f, Rng.FRandRange(380.f, 560.f), RuinMat);
+				RT.KeepOut.Add(FVector(P.X, P.Y, 160.f));
+			}
+		}
+		else
+		{
+			// fire ring and bedrolls
+			for (int32 k = 0; k < 5; ++k)
+			{
+				AddCylinder(RingPoint(55.f, k * 72.f), 16.f, 26.f, RockMat, false);
+			}
+			AddLight(C + FVector(0.f, 0.f, 70.f), 1600.f, FLinearColor(1.f, 0.45f, 0.12f), 900.f);
+			for (int32 k = 0; k < 2; ++k)
+			{
+				const FVector P = RingPoint(260.f, 40.f + k * 150.f);
+				AddShape(CubeMesh, RopeMat, FTransform(FRotator(0.f, Rng.FRandRange(0.f, 180.f), 0.f).Quaternion(), P + FVector(0.f, 0.f, 6.f), FVector(1.9f, 0.7f, 0.12f)), false);
+			}
+		}
+		ScatterTrees(Index, Rng, bElite ? 3 : 4, bElite ? 800.f : 800.f);
+		const int32 Raiders = bElite ? 1 + (Chunk.Difficulty >= 5 ? 1 : 0) : FMath::Clamp(2 + (Chunk.Difficulty >= 3 ? 1 : 0) + (Chunk.Difficulty >= 6 ? 1 : 0), 2, 4);
+		const int32 Total = Raiders + (bElite ? 1 : 0);
+		const float StartAngle = Rng.FRandRange(0.f, 360.f);
+		for (int32 k = 0; k < Total; ++k)
+		{
+			const bool bWarden = bElite && k == 0;
+			const FVector P = bWarden ? C : RingPoint(Rng.FRandRange(330.f, 470.f), StartAngle + k * (360.f / Total));
+			AddSpec(Index, ESpawn::Enemy, P, StartAngle + k * (360.f / Total), Chunk.Difficulty, bWarden);
+		}
+		break;
+	}
+
+	case ENagaraChunkType::TrapGround:
+	{
+		ScatterTrees(Index, Rng, 4, 800.f);
+		TArray<FVector> Plates;
+		Plates.Add(C); // the reward sits on a plate
+		for (int32 k = 0; k < 60 && Plates.Num() < 7; ++k)
+		{
+			const FVector P = RingPoint(Rng.FRandRange(340.f, 480.f), Rng.FRandRange(0.f, 360.f));
+			bool bFree = true;
+			for (const FVector& Other : Plates)
+			{
+				bFree &= FVector::Dist2D(Other, P) > 320.f;
+			}
+			if (bFree)
+			{
+				Plates.Add(P);
+			}
+		}
+		for (const FVector& P : Plates)
+		{
+			AddSpec(Index, ESpawn::Spikes, P, 0.f, 0, false, Rng.FRandRange(0.f, 3.4f));
+		}
+		const float SwingAngle = Rng.FRandRange(0.f, 180.f);
+		AddSpec(Index, ESpawn::Swing, RingPoint(250.f, SwingAngle), SwingAngle + 90.f, 0, false, Rng.FRand());
+		AddSpec(Index, ESpawn::Swing, RingPoint(250.f, SwingAngle + 180.f), SwingAngle + 90.f, 0, false, Rng.FRand());
+		AddSpec(Index, ESpawn::Pickup, C + FVector(0.f, 0.f, 90.f), 0.f, RandomPickup(false));
+		break;
+	}
+
+	case ENagaraChunkType::Cache:
+	{
+		ScatterTrees(Index, Rng, 5, 900.f);
+		AddBox(C + FVector(-80.f, -80.f, 0.f), C + FVector(80.f, 80.f, 55.f), RuinMat);
+		const bool bRare = Rng.FRand() < 0.4f;
+		AddSpec(Index, ESpawn::Pickup, C + FVector(0.f, 0.f, 150.f), 0.f, RandomPickup(bRare), bRare);
+		for (int32 k = 0; k < 6; ++k)
+		{
+			AddSpec(Index, ESpawn::Spikes, RingPoint(330.f, k * 60.f), 0.f, 0, false, Rng.FRandRange(0.f, 3.4f));
+		}
+		break;
+	}
+
+	case ENagaraChunkType::Secret:
+		BuildCell(Index, C, false);
+		ScatterTrees(Index, Rng, 7, 800.f);
+		break;
+
+	case ENagaraChunkType::Puzzle:
+		BuildCell(Index, C, true);
+		ScatterTrees(Index, Rng, 5, 800.f);
+		break;
+
+	case ENagaraChunkType::Start:
+	{
+		const FVector Base = C + FVector(-650.f, 500.f, 0.f);
+		AddBox(Base + FVector(-200.f, -200.f, 0.f), Base + FVector(200.f, 200.f, 80.f), RuinMat);
+		AddCylinder(Base + FVector(0.f, 0.f, 80.f), 30.f, 360.f, RuinMat);
+		AddShape(SphereMesh, GoldMat, FTransform(FQuat::Identity, Base + FVector(0.f, 0.f, 470.f), FVector(0.45f)), false);
+		AddLight(Base + FVector(120.f, 0.f, 480.f), 2500.f, FLinearColor(1.f, 0.62f, 0.25f), 1600.f);
+		RT.KeepOut.Add(FVector(Base.X, Base.Y, 420.f));
+		ScatterTrees(Index, Rng, 5, 850.f);
+		break;
+	}
+
+	case ENagaraChunkType::Goal:
+	{
+		AddBox(C + FVector(-600.f, -600.f, 0.f), C + FVector(600.f, 600.f, 40.f), RuinMat);
+		for (const FVector2D& Corner : { FVector2D(-500.f, -500.f), FVector2D(-500.f, 500.f), FVector2D(500.f, -500.f), FVector2D(500.f, 500.f) })
+		{
+			AddCylinder(C + FVector(Corner.X, Corner.Y, 40.f), 40.f, 700.f, RuinMat);
+		}
+		AddCylinder(C + FVector(0.f, 0.f, 40.f), 45.f, 600.f, GoldMat);
+		AddShape(SphereMesh, GoldMat, FTransform(FQuat::Identity, C + FVector(0.f, 0.f, 720.f), FVector(1.2f)), false);
+		// a column of light so the goal can be found from across the level
+		AddShape(CylinderMesh, GoldMat, FTransform(FQuat::Identity, C + FVector(0.f, 0.f, 780.f + 6000.f), FVector(0.5f, 0.5f, 120.f)), false, true, false);
+		AddLight(C + FVector(0.f, 0.f, 760.f), 6000.f, FLinearColor(1.f, 0.5f, 0.15f), 3500.f);
+		ScatterTrees(Index, Rng, 4, 850.f);
+		break;
+	}
+
+	default: // forest, in three densities
+	{
+		const int32 Density = Chunk.Variant % 3;
+		ScatterTrees(Index, Rng, Density == 0 ? Rng.RandRange(6, 9) : (Density == 1 ? Rng.RandRange(10, 13) : Rng.RandRange(14, 18)), 0.f);
+		ScatterRocks(Index, Rng, Rng.RandRange(0, 2), 0.f);
+		if (Rng.FRand() < 0.06f)
+		{
+			AddSpec(Index, ESpawn::Pickup, C + FVector(Rng.FRandRange(-900.f, 900.f), Rng.FRandRange(-900.f, 900.f), 90.f), 0.f, RandomPickup(false));
+		}
+		break;
+	}
+	}
+}
+
+void ANagaraMapGenerator::BuildBorder()
+{
+	// a wall of rock around the level, with tall trees behind it
+	FRandomStream Rng(Layout.Seed * 13 + 99);
+	const float Half = ChunkSize * 0.5f;
+	const float Bottom = GetActorLocation().Z - 800.f;
+	auto Side = [&](const FIntPoint& Cell, int32 Dir)
+	{
+		const FVector C = ChunkCenter(Cell);
+		const FVector D = DirVector(Dir);
+		const FVector S(FMath::Abs(D.Y), FMath::Abs(D.X), 0.f);
+		const FVector A = C + D * Half - S * (Half + 400.f);
+		const FVector B = C + D * (Half + 400.f) + S * (Half + 400.f);
+		const float Top = FMath::Max(SurfaceZ(Layout.At(Cell)), C.Z) + Rng.FRandRange(900.f, 1300.f);
+		AddBox(FVector(FMath::Min(A.X, B.X), FMath::Min(A.Y, B.Y), Bottom), FVector(FMath::Max(A.X, B.X), FMath::Max(A.Y, B.Y), Top), RockMat);
+		for (int32 k = 0; k < 2; ++k)
+		{
+			const FVector P = C + D * (Half + Rng.FRandRange(150.f, 330.f)) + S * Rng.FRandRange(-Half, Half) + FVector(0.f, 0.f, Top - C.Z);
+			const float Height = Rng.FRandRange(900.f, 1600.f);
+			AddCylinder(P, Rng.FRandRange(40.f, 60.f), Height, BarkMat, false);
+			const float Size = Rng.FRandRange(6.f, 9.f);
+			AddShape(SphereMesh, Rng.FRand() < 0.5f ? LeafMat : LeafDarkMat, FTransform(FQuat::Identity, P + FVector(0.f, 0.f, Height), FVector(Size, Size, Size * 0.7f)), false);
+		}
+	};
+	for (int32 X = 0; X < Layout.Length; ++X)
+	{
+		Side(FIntPoint(X, 0), 3);
+		Side(FIntPoint(X, Layout.Width - 1), 1);
+	}
+	for (int32 Y = 0; Y < Layout.Width; ++Y)
+	{
+		Side(FIntPoint(0, Y), 2);
+		Side(FIntPoint(Layout.Length - 1, Y), 0);
+	}
+}
+
+void ANagaraMapGenerator::BuildHorizon()
+{
+	// The Great Tree, far beyond the goal and always in the same direction. Scenery only, and kept hazy:
+	// what has become of it is open canon, so nothing about its condition may be readable.
+	const FVector Origin = GetActorLocation();
+	const FVector Base(Origin.X + (Layout.Length - Layout.Start.X) * ChunkSize + 230000.f, Origin.Y + (Layout.Width * 0.5f - Layout.Start.Y) * ChunkSize, Origin.Z - 2000.f);
+	AddShape(CylinderMesh, SilhouetteMat, FTransform(FQuat::Identity, Base + FVector(0.f, 0.f, 42000.f), FVector(160.f, 160.f, 840.f)), false, true, false);
+	AddShape(CylinderMesh, SilhouetteMat, FTransform(FQuat::Identity, Base + FVector(0.f, 0.f, 6000.f), FVector(260.f, 260.f, 120.f)), false, true, false);
+	const FVector Crowns[] = { FVector(0.f, 0.f, 96000.f), FVector(-6000.f, 34000.f, 84000.f), FVector(4000.f, -36000.f, 86000.f),
+		FVector(0.f, 16000.f, 112000.f), FVector(0.f, -15000.f, 108000.f), FVector(-3000.f, 58000.f, 72000.f), FVector(2000.f, -60000.f, 74000.f) };
+	const float Sizes[] = { 560.f, 460.f, 480.f, 420.f, 400.f, 330.f, 340.f };
+	for (int32 i = 0; i < int32(UE_ARRAY_COUNT(Crowns)); ++i)
+	{
+		AddShape(SphereMesh, SilhouetteMat, FTransform(FQuat::Identity, Base + Crowns[i], FVector(Sizes[i], Sizes[i], Sizes[i] * 0.55f)), false, true, false);
+	}
+}
+
+// ------------------------------------------------------------------ streaming
+
+AActor* ANagaraMapGenerator::SpawnSpec(int32 Index, FSpawnSpec& Spec)
+{
+	UWorld* World = GetWorld();
+	const FRotator Rot(0.f, Spec.Yaw, 0.f);
+	AActor* Out = nullptr;
+	switch (Spec.Kind)
+	{
+	case ESpawn::Pickup:
+	{
+		const FTransform T(FRotator::ZeroRotator, Spec.Location);
+		if (ANagaraPickup* Pickup = World->SpawnActorDeferred<ANagaraPickup>(ANagaraPickup::StaticClass(), T, nullptr, nullptr, ESpawnActorCollisionHandlingMethod::AlwaysSpawn))
+		{
+			Pickup->Type = ENagaraPickupType(Spec.Param);
+			Pickup->bRare = Spec.bFlag;
+			Pickup->FinishSpawning(T);
+			Out = Pickup;
+		}
+		break;
+	}
+	case ESpawn::Spikes:
+	{
+		const FTransform T(FRotator::ZeroRotator, Spec.Location + FVector(0.f, 0.f, 80.f));
+		if (ANagaraSpikeTrap* Trap = World->SpawnActorDeferred<ANagaraSpikeTrap>(ANagaraSpikeTrap::StaticClass(), T, nullptr, nullptr, ESpawnActorCollisionHandlingMethod::AlwaysSpawn))
+		{
+			Trap->CycleOffset = Spec.Offset;
+			Trap->FinishSpawning(T);
+			Trap->SetTrapMaterials(RuinMat, DangerMat);
+			Out = Trap;
+		}
+		break;
+	}
+	case ESpawn::Swing:
+	{
+		const FTransform T(Rot, Spec.Location);
+		if (ANagaraSwingTrap* Trap = World->SpawnActorDeferred<ANagaraSwingTrap>(ANagaraSwingTrap::StaticClass(), T, nullptr, nullptr, ESpawnActorCollisionHandlingMethod::AlwaysSpawn))
+		{
+			Trap->PhaseOffset = Spec.Offset;
+			Trap->FinishSpawning(T);
+			Trap->SetTrapMaterials(BarkMat, RopeMat);
+			Out = Trap;
+		}
+		break;
+	}
+	case ESpawn::Enemy:
+	{
+		if (!RaiderClass)
+		{
+			break;
+		}
+		const float Scale = Spec.bFlag ? 1.25f : 1.f;
+		const FTransform T(Rot, Spec.Location + FVector(0.f, 0.f, 100.f * Scale + 5.f), FVector(Scale));
+		if (ANagaraEnemy* E = World->SpawnActorDeferred<ANagaraEnemy>(RaiderClass, T, nullptr, nullptr, ESpawnActorCollisionHandlingMethod::AlwaysSpawn))
+		{
+			E->bPassive = true; // asleep until the hero comes close
+			const int32 D = FMath::Max(Spec.Param, 1);
+			if (Spec.bFlag)
+			{
+				E->ConfigureStats(220.f + 20.f * (D - 1), 18.f + D, 28.f + D);
+				E->MaxPoise = 60.f;
+				E->GuardChance = 0.4f;
+			}
+			else
+			{
+				E->ConfigureStats(90.f + 15.f * (D - 1), 12.f + (D - 1), 20.f + 2.f * (D - 1));
+			}
+			E->FinishSpawning(T);
+			Out = E;
+		}
+		break;
+	}
+	case ESpawn::Breakable:
+		if (BreakableClass)
+		{
+			Out = World->SpawnActor<ANagaraBreakableActor>(BreakableClass, Spec.Location, Rot);
+			DisableNavOn(Out);
+		}
+		break;
+	case ESpawn::Gate:
+		if (GateClass)
+		{
+			Out = World->SpawnActor<ANagaraGate>(GateClass, Spec.Location, Rot);
+			DisableNavOn(Out);
+		}
+		break;
+	case ESpawn::Plate:
+		if (PlateClass)
+		{
+			Out = World->SpawnActor<ANagaraPressurePlate>(PlateClass, Spec.Location, Rot);
+		}
+		break;
+	case ESpawn::Block:
+		if (BlockClass)
+		{
+			Out = World->SpawnActor<ANagaraPushableBlock>(BlockClass, Spec.Location, Rot);
+			DisableNavOn(Out);
+		}
+		break;
+	}
+	Spec.Actor = Out;
+	Spec.bSpawned = Out != nullptr;
+	return Out;
+}
+
+void ANagaraMapGenerator::ActivateChunk(int32 Index)
+{
+	FChunkRuntime& RT = Runtime[Index];
+	RT.bActive = true;
+	ANagaraGate* Gate = nullptr;
+	ANagaraPressurePlate* Plate = nullptr;
+	bool bNewPlate = false;
+	for (FSpawnSpec& Spec : RT.Specs)
+	{
+		if (!Spec.bConsumed && !Spec.Actor.IsValid())
+		{
+			AActor* A = SpawnSpec(Index, Spec);
+			bNewPlate |= Spec.Kind == ESpawn::Plate && A != nullptr;
+		}
+		if (Spec.Kind == ESpawn::Gate) { Gate = Cast<ANagaraGate>(Spec.Actor.Get()); }
+		if (Spec.Kind == ESpawn::Plate) { Plate = Cast<ANagaraPressurePlate>(Spec.Actor.Get()); }
+	}
+	if (bNewPlate && Plate && Gate)
+	{
+		Plate->AddTarget(Gate, true);
+	}
+}
+
+void ANagaraMapGenerator::DeactivateChunk(int32 Index)
+{
+	FChunkRuntime& RT = Runtime[Index];
+	UpdateChunk(Index, FVector(1.0e9f)); // record what was collected or defeated before anything is removed
+	for (FSpawnSpec& Spec : RT.Specs)
+	{
+		if (Spec.bPersistent)
+		{
+			continue;
+		}
+		if (AActor* A = Spec.Actor.Get())
+		{
+			A->Destroy();
+		}
+		Spec.Actor = nullptr;
+		Spec.bSpawned = false;
+	}
+	if (RT.CampState == 1)
+	{
+		RT.CampState = 0;
+	}
+	RT.bActive = false;
+}
+
+void ANagaraMapGenerator::UpdateChunk(int32 Index, const FVector& PlayerLocation)
+{
+	FChunkRuntime& RT = Runtime[Index];
+	const FNagaraChunk& Chunk = Layout.Chunks[Index];
+	const FVector C = ChunkCenter(Layout.Cell(Index));
+	TArray<FVector> Drops;
+	int32 Alive = 0;
+	bool bHurt = false;
+
+	for (FSpawnSpec& Spec : RT.Specs)
+	{
+		if (!Spec.bSpawned || Spec.bConsumed)
+		{
+			continue;
+		}
+		switch (Spec.Kind)
+		{
+		case ESpawn::Pickup:
+			Spec.bConsumed = !Spec.Actor.IsValid(); // collected
+			break;
+		case ESpawn::Enemy:
+		{
+			ANagaraEnemy* E = Cast<ANagaraEnemy>(Spec.Actor.Get());
+			if (E && E->IsCombatAlive())
+			{
+				Spec.LastLocation = E->GetActorLocation();
+				bHurt |= E->CurrentHP < E->GetMaxHP() - 0.5f;
+				++Alive;
+			}
+			else
+			{
+				Spec.bConsumed = true;
+				if (DropRng.FRand() < EnemyDropChance)
+				{
+					Drops.Add(FVector(Spec.LastLocation.X, Spec.LastLocation.Y, C.Z + 90.f));
+				}
+			}
+			break;
+		}
+		case ESpawn::Breakable:
+		{
+			const ANagaraBreakableActor* B = Cast<ANagaraBreakableActor>(Spec.Actor.Get());
+			Spec.bConsumed = !B || B->IsBroken();
+			break;
+		}
+		default:
+			break;
+		}
+	}
+	for (const FVector& At : Drops)
+	{
+		SpawnSpec(Index, AddSpec(Index, ESpawn::Pickup, At, 0.f, int32(ANagaraPickup::RollType(DropRng, false))));
+	}
+
+	if (RT.NumEnemySpecs == 0 || RT.CampState == 2)
+	{
+		return;
+	}
+	const bool bElite = Chunk.Type == ENagaraChunkType::Elite;
+	UNagaraRouteSubsystem* Route = GetWorld()->GetSubsystem<UNagaraRouteSubsystem>();
+	bool bAnySpawned = false;
+	for (const FSpawnSpec& Spec : RT.Specs)
+	{
+		bAnySpawned |= Spec.Kind == ESpawn::Enemy && (Spec.bSpawned || Spec.bConsumed);
+	}
+	if (Alive == 0 && bAnySpawned)
+	{
+		// camp cleared: its reward appears where the fire was
+		RT.CampState = 2;
+		SpawnSpec(Index, AddSpec(Index, ESpawn::Pickup, C + FVector(0.f, 0.f, 90.f), 0.f, int32(ANagaraPickup::RollType(DropRng, bElite)), bElite));
+		if (Route)
+		{
+			Route->ShowBanner(bElite ? NSLOCTEXT("Nagara", "EliteDown", "WARDEN DEFEATED") : NSLOCTEXT("Nagara", "CampDown", "CAMP CLEARED"), FText::GetEmpty(), 2.f);
+		}
+		UE_LOG(LogNagaraMap, Display, TEXT("NAGARA_RUN %s at chunk %d cleared"), bElite ? TEXT("elite ground") : TEXT("camp"), Index);
+		return;
+	}
+	const float Dist = float(FVector::Dist2D(PlayerLocation, C));
+	const bool bWake = RT.CampState == 0 && (Dist < WakeDistance || bHurt);
+	const bool bSleep = RT.CampState == 1 && Dist > LeashDistance;
+	if (bWake || bSleep)
+	{
+		RT.CampState = bWake ? 1 : 0;
+		for (FSpawnSpec& Spec : RT.Specs)
+		{
+			if (ANagaraEnemy* E = Spec.Kind == ESpawn::Enemy ? Cast<ANagaraEnemy>(Spec.Actor.Get()) : nullptr)
+			{
+				E->SetPassive(!bWake);
+			}
+		}
+		if (bWake && Route)
+		{
+			Route->ShowBanner(bElite ? NSLOCTEXT("Nagara", "EliteWake", "A STRONGER FOE") : NSLOCTEXT("Nagara", "CampWake", "RAIDERS"), FText::GetEmpty(), 1.8f);
+		}
+	}
+}
+
+void ANagaraMapGenerator::UpdateStreaming()
+{
+	const ANagaraCharacter* P = Player.Get();
+	if (!P)
+	{
+		return;
+	}
+	const FVector PlayerLocation = P->GetActorLocation();
+	PlayerCell = WorldToCell(PlayerLocation);
+
+	for (int32 DY = -ActiveRadius; DY <= ActiveRadius; ++DY)
+	{
+		for (int32 DX = -ActiveRadius; DX <= ActiveRadius; ++DX)
+		{
+			const FIntPoint Q = PlayerCell + FIntPoint(DX, DY);
+			if (!Layout.IsInside(Q))
+			{
+				continue;
+			}
+			const int32 Index = Layout.Index(Q);
+			if (FMath::Abs(DX) <= 1 && FMath::Abs(DY) <= 1)
+			{
+				Runtime[Index].bRevealed = true;
+			}
+			if (!Runtime[Index].bActive)
+			{
+				ActivateChunk(Index);
+				ActiveChunks.Add(Index);
+			}
+		}
+	}
+	for (auto It = ActiveChunks.CreateIterator(); It; ++It)
+	{
+		const FIntPoint Q = Layout.Cell(*It);
+		if (FMath::Max(FMath::Abs(Q.X - PlayerCell.X), FMath::Abs(Q.Y - PlayerCell.Y)) > ActiveRadius + 1)
+		{
+			DeactivateChunk(*It);
+			It.RemoveCurrent();
+		}
+		else
+		{
+			UpdateChunk(*It, PlayerLocation);
+		}
+	}
+
+	// name a place the first time the hero walks into it
+	if (Layout.IsInside(PlayerCell) && !Runtime[Layout.Index(PlayerCell)].bAnnounced)
+	{
+		Runtime[Layout.Index(PlayerCell)].bAnnounced = true;
+		const TCHAR* Name = nullptr;
+		const TCHAR* Objective = nullptr;
+		switch (Layout.At(PlayerCell).Type) // descriptive placeholders, not lore
+		{
+		case ENagaraChunkType::Ruin: Name = TEXT("OLD RUIN"); break;
+		case ENagaraChunkType::TrapGround: Name = TEXT("OLD TRAPS"); break;
+		case ENagaraChunkType::Puzzle: Name = TEXT("SEALED CACHE"); Objective = TEXT("Push the stone onto the plate to open the cache"); break;
+		case ENagaraChunkType::Ford: Name = TEXT("RIVER FORD"); break;
+		case ENagaraChunkType::Goal: Name = TEXT("THE SHRINE"); Objective = TEXT("Reach the relic beyond the flame"); break;
+		default: break;
+		}
+		if (UNagaraRouteSubsystem* Route = GetWorld()->GetSubsystem<UNagaraRouteSubsystem>())
+		{
+			if (Name) { Route->ShowBanner(FText::FromString(Name), FText::GetEmpty(), 2.f); }
+			if (Objective) { Route->SetObjective(FText::FromString(Objective)); }
+		}
+	}
+}
+
+int32 ANagaraMapGenerator::CountLiveActors() const
+{
+	int32 Live = 0;
+	for (const FChunkRuntime& RT : Runtime)
+	{
+		for (const FSpawnSpec& Spec : RT.Specs)
+		{
+			Live += Spec.Actor.IsValid() ? 1 : 0;
+		}
+	}
+	return Live;
+}
+
+// ------------------------------------------------------------------ scripted check
+
+void ANagaraMapGenerator::CheckRecord(const FString& Name, bool bPass, const FString& Detail)
+{
+	UNagaraRunSubsystem* Run = GetGameInstance()->GetSubsystem<UNagaraRunSubsystem>();
+	(bPass ? Run->CheckPassed : Run->CheckFailed)++;
+	Run->CheckRows.Add(FString::Printf(TEXT("%d,%d,%d,%s,%s,\"%s\""), Run->GetLoop(), Run->GetLevel(), Layout.Seed, *Name, bPass ? TEXT("PASS") : TEXT("FAIL"), *Detail.Replace(TEXT("\""), TEXT("'"))));
+	UE_LOG(LogNagaraMap, Display, TEXT("NAGARA_CHECK L%d seed %-11d %-10s %s  %s"), Run->GetLevel(), Layout.Seed, *Name, bPass ? TEXT("PASS") : TEXT("FAIL"), *Detail);
+}
+
+void ANagaraMapGenerator::CheckTeleport(const FVector& Location)
+{
+	if (ANagaraCharacter* P = Player.Get())
+	{
+		P->GetCombat()->ResetCombat();
+		P->GetCharacterMovement()->StopMovementImmediately();
+		P->SetActorLocation(Location, false, nullptr, ETeleportType::TeleportPhysics);
+		NextStreamTime = 0.0; // stream around the new place at once
+	}
+}
+
+void ANagaraMapGenerator::TickCheck(float DeltaSeconds)
+{
+	UWorld* World = GetWorld();
+	UNagaraRunSubsystem* Run = GetGameInstance()->GetSubsystem<UNagaraRunSubsystem>();
+	const double Now = World->GetTimeSeconds();
+	const double T = Now - CheckStageTime;
+	ANagaraCharacter* P = Player.Get();
+	UNagaraCombatComponent* Combat = P ? P->GetCombat() : nullptr;
+	UNavigationSystemV1* Nav = FNavigationSystem::GetCurrent<UNavigationSystemV1>(World);
+	APlayerController* PC = P ? Cast<APlayerController>(P->GetController()) : nullptr;
+	auto Next = [&](int32 Stage) { CheckStage = Stage; CheckStep = 0; CheckStageTime = Now; };
+	auto Shot = [&](const FString& Name) { FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / TEXT("Screenshots") / (TEXT("NagaraMap_") + Name + TEXT(".png")), true, false); };
+	auto Finish = [&]()
+	{
+		FString Csv = TEXT("Loop,Level,Seed,Check,Result,Detail\n");
+		for (const FString& Row : Run->CheckRows) { Csv += Row + TEXT("\n"); }
+		const FString Path = FPaths::ProjectSavedDir() / TEXT("Profiling") / FString::Printf(TEXT("NagaraMapCheck_%s.csv"), *FDateTime::Now().ToString(TEXT("%Y%m%d_%H%M%S")));
+		FFileHelper::SaveStringToFile(Csv, *Path);
+		UE_LOG(LogNagaraMap, Display, TEXT("NAGARA_CHECK SUMMARY %d/%d passed -> %s"), Run->CheckPassed, Run->CheckPassed + Run->CheckFailed, *Path);
+		Next(100);
+	};
+	if (!P || !Combat)
+	{
+		return;
+	}
+	const float FeetUp = P->GetSimpleCollisionHalfHeight() + 10.f;
+
+	switch (CheckStage)
+	{
+	case 0: // wait for the navmesh to settle around the new level
+	{
+		if (T < 3.0 || (Nav && Nav->IsNavigationBuildInProgress() && T < 240.0))
+		{
+			return;
+		}
+		CheckValue = float(T);
+		if (Run->CheckExpectLoopAfterDeath != 0)
+		{
+			CheckRecord(TEXT("DeathLoop"), Run->GetLoop() == Run->CheckExpectLoopAfterDeath && Run->GetLevel() == 1 && FMath::IsNearlyEqual(Combat->DamageMultiplier, 1.f),
+				FString::Printf(TEXT("after death: loop %d (expected %d), level %d, damage x%.2f, new seed %d"), Run->GetLoop(), Run->CheckExpectLoopAfterDeath, Run->GetLevel(), Combat->DamageMultiplier, Run->GetSeed()));
+			Finish();
+			return;
+		}
+		if (Run->CheckExpectLevel != 0)
+		{
+			CheckRecord(TEXT("NextLevel"), Run->GetLevel() == Run->CheckExpectLevel && FMath::IsNearlyEqual(Combat->DamageMultiplier, Run->CheckExpectDamageMultiplier, 0.01f),
+				FString::Printf(TEXT("after the goal: level %d (expected %d), %d chunks long, damage x%.2f carried (expected x%.2f), buffs [%s]"),
+					Run->GetLevel(), Run->CheckExpectLevel, Layout.Length, Combat->DamageMultiplier, Run->CheckExpectDamageMultiplier, *Run->GetBuffSummary()));
+		}
+		Next(1);
+		return;
+	}
+
+	case 1: // the level as built
+	{
+		const FString Problem = NagaraMap::Validate(Layout);
+		CheckRecord(TEXT("Layout"), Problem.IsEmpty() && BuildMs < 2000.0, FString::Printf(TEXT("%s; built in %.0f ms, %d instances, navmesh settled after %.0f s. %s"),
+			Problem.IsEmpty() ? TEXT("valid") : *Problem, BuildMs, NumInstances, CheckValue, *NagaraMap::Describe(Layout)));
+
+		const FVector From = ChunkCenter(Layout.Start) + FVector(-300.f, 0.f, 50.f);
+		// test points are snapped onto the navmesh first: a point inside a trunk or a rock is not a broken route
+		auto OnNav = [&](const FVector& Point, FVector& Out)
+		{
+			FNavLocation Loc;
+			// a thin search box: only the ground, never the top of a boulder or ruin wall just above it
+			if (Nav && Nav->ProjectPointToNavigation(Point, Loc, FVector(450.f, 450.f, 70.f)))
+			{
+				Out = Loc.Location;
+				return true;
+			}
+			return false;
+		};
+		auto PathBetween = [&](const FVector& A, const FVector& B, float* OutLength = nullptr)
+		{
+			FVector NA, NB;
+			if (OutLength) { *OutLength = 0.f; }
+			if (!OnNav(A, NA) || !OnNav(B, NB))
+			{
+				return false;
+			}
+			UNavigationPath* Path = UNavigationSystemV1::FindPathToLocationSynchronously(World, NA, NB, P);
+			if (OutLength) { *OutLength = Path ? float(Path->GetPathLength()) : 0.f; }
+			return Path && Path->IsValid() && !Path->IsPartial();
+		};
+		auto PathTo = [&](const FVector& To, float* OutLength = nullptr) { return PathBetween(From, To, OutLength); };
+		float GoalLength = 0.f;
+		const bool bGoal = PathTo(ChunkCenter(Layout.Goal) + FVector(-900.f, 0.f, 50.f), &GoalLength);
+		FRandomStream Rng(Layout.Seed + 17);
+		int32 Sampled = 0, Reached = 0;
+		FString Missed;
+		for (int32 Try = 0; Try < 400 && Sampled < 40; ++Try)
+		{
+			const int32 Index = Rng.RandRange(0, Layout.Chunks.Num() - 1);
+			const ENagaraChunkType Type = Layout.Chunks[Index].Type;
+			if (!NagaraMap::IsWalkable(Type) || Type == ENagaraChunkType::Secret || Type == ENagaraChunkType::Puzzle)
+			{
+				continue;
+			}
+			++Sampled;
+			// off-centre: the middle of a chunk can hold a pedestal or a pillar
+			if (PathTo(ChunkCenter(Layout.Cell(Index)) + FVector(-1150.f, -1150.f, 50.f))) { ++Reached; }
+			else { Missed += FString::Printf(TEXT("(%d,%d) "), Layout.Cell(Index).X, Layout.Cell(Index).Y); }
+		}
+		CheckRecord(TEXT("Paths"), bGoal && Reached == Sampled, FString::Printf(TEXT("start to goal on foot %s (%.0f m); %d/%d sampled chunks reachable %s"),
+			bGoal ? TEXT("complete") : TEXT("BROKEN"), GoalLength / 100.f, Reached, Sampled, *Missed));
+
+		// which kind of crossing does the navmesh fail on? (short paths between neighbouring chunks)
+		{
+			int32 Tried[2] = { 0, 0 }, Ok[2] = { 0, 0 }, FordTried = 0, FordOk = 0;
+			for (int32 Try = 0; Try < 4000 && (Tried[0] < 40 || Tried[1] < 40); ++Try)
+			{
+				const int32 Index = Rng.RandRange(0, Layout.Chunks.Num() - 1);
+				const int32 Dir = Rng.RandRange(0, 1);
+				const FIntPoint A = Layout.Cell(Index);
+				const FIntPoint B = A + NagaraMap::DirOffset(Dir);
+				const ENagaraEdge Edge = Layout.GetEdge(A, Dir);
+				if (!Layout.IsInside(B) || (Edge != ENagaraEdge::Open && Edge != ENagaraEdge::Ramp))
+				{
+					continue;
+				}
+				const int32 Kind = Edge == ENagaraEdge::Ramp ? 1 : 0;
+				if (Tried[Kind] >= 40)
+				{
+					continue;
+				}
+				const FVector PA = ChunkCenter(A) + FVector(-1150.f, -1150.f, 50.f);
+				const FVector PB = ChunkCenter(B) + FVector(-1150.f, -1150.f, 50.f);
+				const bool bOk = PathBetween(PA, PB);
+				if (!bOk)
+				{
+					FVector NA, NB;
+					UE_LOG(LogNagaraMap, Display, TEXT("NAGARA_TRACE crossing failed (%d,%d) type %d tier %d -> (%d,%d) type %d tier %d, edge %d; on navmesh: %d / %d"),
+						A.X, A.Y, int32(Layout.At(A).Type), int32(Layout.At(A).Tier), B.X, B.Y, int32(Layout.At(B).Type), int32(Layout.At(B).Tier), int32(Edge), OnNav(PA, NA), OnNav(PB, NB));
+				}
+				const bool bFord = Layout.At(A).Type == ENagaraChunkType::Ford || Layout.At(B).Type == ENagaraChunkType::Ford;
+				if (bFord) { ++FordTried; FordOk += bOk ? 1 : 0; continue; }
+				++Tried[Kind];
+				Ok[Kind] += bOk ? 1 : 0;
+			}
+			CheckRecord(TEXT("Crossings"), Ok[0] == Tried[0] && Ok[1] == Tried[1] && FordOk == FordTried,
+				FString::Printf(TEXT("navmesh joins neighbours across: open ground %d/%d, ramps %d/%d, fords %d/%d"), Ok[0], Tried[0], Ok[1], Tried[1], FordOk, FordTried));
+		}
+
+		const int32 Live = CountLiveActors();
+		CheckRecord(TEXT("Streaming"), Live > 0 && Live < NumSpecs / 4, FString::Printf(TEXT("%d of %d enemies, traps and pickups exist at the start (%d chunks active)"), Live, NumSpecs, ActiveChunks.Num()));
+
+		if (Run->CheckRunsDone >= 1)
+		{
+			// second level: layout and paths only, then die on purpose to test the loop
+			Run->CheckExpectLevel = 0;
+			Run->CheckExpectLoopAfterDeath = Run->GetLoop() + 1;
+			FNagaraHit Hit;
+			Hit.Damage = 100000.f;
+			Hit.bGuardBreak = true;
+			Hit.Instigator = this;
+			Hit.Origin = P->GetActorLocation() + P->GetActorForwardVector() * 100.f;
+			Hit.ImpactPoint = P->GetActorLocation();
+			P->ReceiveCombatHit(Hit);
+			Next(99);
+			return;
+		}
+		Next(2);
+		return;
+	}
+
+	case 2: // a look at the whole level from above
+	{
+		if (CheckStep == 0)
+		{
+			FActorSpawnParameters Params;
+			const FVector Mid = (ChunkCenter(Layout.Start) + ChunkCenter(Layout.Goal)) * 0.5f;
+			ACameraActor* Cam = World->SpawnActor<ACameraActor>(FVector(Mid.X, GetActorLocation().Y + (Layout.Width * 0.5f - Layout.Start.Y) * ChunkSize, 62000.f), FRotator(-90.f, 0.f, 0.f), Params);
+			if (PC && Cam) { PC->SetViewTarget(Cam); }
+			CheckStep = 1;
+		}
+		else if (CheckStep == 1 && T > 2.5) { Shot(TEXT("Overview")); CheckStep = 2; }
+		else if (CheckStep == 2 && T > 3.5)
+		{
+			if (PC) { PC->SetViewTarget(P); }
+			// frame-rate spots: the start, halfway along the hinted route, and beside the goal
+			CheckSpots.Reset();
+			CheckSpots.Add(ChunkCenter(Layout.Start) + FVector(-300.f, 0.f, FeetUp));
+			const int32 HalfDist = Layout.At(Layout.Goal).Distance / 2;
+			for (int32 i = 0; i < Layout.Chunks.Num(); ++i)
+			{
+				if (Layout.Chunks[i].bOnPath && Layout.Chunks[i].Distance == HalfDist && Layout.Chunks[i].Type != ENagaraChunkType::Ford)
+				{
+					CheckSpots.Add(ChunkCenter(Layout.Cell(i)) + FVector(-1150.f, -1150.f, FeetUp));
+					break;
+				}
+			}
+			CheckSpots.Add(ChunkCenter(Layout.Goal) + FVector(-1000.f, 0.f, FeetUp));
+			CheckIndex = 0;
+			CheckText.Reset();
+			CheckValue = 1000.f;
+			Next(3);
+		}
+		return;
+	}
+
+	case 3: // frame rate
+	{
+		if (CheckIndex >= CheckSpots.Num())
+		{
+			CheckRecord(TEXT("Perf"), CheckValue >= 60.f, CheckText + TEXT("(need 60)"));
+			Next(4);
+			return;
+		}
+		if (CheckStep == 0) { CheckTeleport(CheckSpots[CheckIndex]); if (PC) { PC->SetControlRotation(FRotator(-8.f, 0.f, 0.f)); } CheckStep = 1; CheckStageTime = Now; }
+		else if (CheckStep == 1 && T > 3.0) { CheckStep = 2; CheckFrames = 0; CheckClock = FPlatformTime::Seconds(); }
+		else if (CheckStep == 2)
+		{
+			++CheckFrames;
+			const double Elapsed = FPlatformTime::Seconds() - CheckClock;
+			if (Elapsed >= 2.5)
+			{
+				const float Fps = float(CheckFrames / Elapsed);
+				CheckValue = FMath::Min(CheckValue, Fps);
+				static const TCHAR* Names[] = { TEXT("start"), TEXT("middle"), TEXT("goal") };
+				CheckText += FString::Printf(TEXT("%s %.0f fps, %d live actors; "), Names[FMath::Min(CheckIndex, 2)], Fps, CountLiveActors());
+				Shot(FString::Printf(TEXT("Loop%d_%s"), Run->GetLoop(), Names[FMath::Min(CheckIndex, 2)]));
+				++CheckIndex;
+				CheckStep = 0;
+			}
+		}
+		return;
+	}
+
+	case 4: // a camp, for real: asleep, woken, defeated, rewarded, and remembered after walking away
+	{
+		if (CheckStep == 0)
+		{
+			CheckCamp = INDEX_NONE;
+			for (int32 i = 0; i < Layout.Chunks.Num(); ++i)
+			{
+				if (Layout.Chunks[i].Type == ENagaraChunkType::Camp && (CheckCamp == INDEX_NONE || Layout.Chunks[i].Distance < Layout.Chunks[CheckCamp].Distance))
+				{
+					CheckCamp = i;
+				}
+			}
+			if (CheckCamp == INDEX_NONE) { CheckRecord(TEXT("Camp"), false, TEXT("no camp in this level")); Next(5); return; }
+			CheckMark = ChunkCenter(Layout.Cell(CheckCamp));
+			CheckTeleport(CheckMark + FVector(-1080.f, -1080.f, FeetUp)); // inside the chunk, outside the wake distance
+			CheckStep = 1; CheckStageTime = Now;
+			return;
+		}
+		FChunkRuntime& RT = Runtime[CheckCamp];
+		int32 Alive = 0, Awake = 0;
+		for (const FSpawnSpec& Spec : RT.Specs)
+		{
+			if (const ANagaraEnemy* E = Spec.Kind == ESpawn::Enemy ? Cast<ANagaraEnemy>(Spec.Actor.Get()) : nullptr)
+			{
+				Alive += E->IsCombatAlive() ? 1 : 0;
+				Awake += E->IsCombatAlive() && !E->bPassive ? 1 : 0;
+			}
+		}
+		if (CheckStep == 1 && T > 1.5)
+		{
+			CheckText = FString::Printf(TEXT("%d raiders asleep at 15 m (awake %d)"), Alive, Awake);
+			if (Alive < 2 || Awake != 0) { CheckRecord(TEXT("Camp"), false, CheckText); Next(5); return; }
+			CheckTeleport(CheckMark + FVector(-750.f, 0.f, FeetUp));
+			CheckStep = 2; CheckStageTime = Now;
+		}
+		else if (CheckStep == 2 && T > 1.5)
+		{
+			CheckText += FString::Printf(TEXT("; at 7.5 m awake %d/%d"), Awake, Alive);
+			if (Awake != Alive || RT.CampState != 1) { CheckRecord(TEXT("Camp"), false, CheckText); Next(5); return; }
+			Shot(FString::Printf(TEXT("Loop%d_Camp"), Run->GetLoop()));
+			for (FSpawnSpec& Spec : RT.Specs)
+			{
+				if (ANagaraEnemy* E = Spec.Kind == ESpawn::Enemy ? Cast<ANagaraEnemy>(Spec.Actor.Get()) : nullptr)
+				{
+					FNagaraHit Hit;
+					Hit.Damage = 100000.f;
+					Hit.PoiseDamage = 1000.f;
+					Hit.bGuardBreak = true;
+					Hit.Instigator = P;
+					Hit.Origin = P->GetActorLocation();
+					Hit.ImpactPoint = E->GetActorLocation();
+					E->ReceiveCombatHit(Hit);
+				}
+			}
+			CheckStep = 3; CheckStageTime = Now;
+		}
+		else if (CheckStep == 3 && (RT.CampState == 2 ? T > 1.5 : T > 6.0))
+		{
+			AActor* Reward = nullptr;
+			for (const FSpawnSpec& Spec : RT.Specs)
+			{
+				if (Spec.Kind == ESpawn::Pickup && Spec.Actor.IsValid() && FVector::Dist2D(Spec.Location, CheckMark) < 50.f) { Reward = Spec.Actor.Get(); }
+			}
+			CheckText += FString::Printf(TEXT("; cleared %d, reward %s"), RT.CampState == 2, Reward ? TEXT("spawned") : TEXT("MISSING"));
+			if (RT.CampState != 2 || !Reward) { CheckRecord(TEXT("Camp"), false, CheckText); Next(5); return; }
+			CheckTeleport(Reward->GetActorLocation() + FVector(0.f, 0.f, 20.f));
+			CheckStep = 4; CheckStageTime = Now;
+		}
+		else if (CheckStep == 4 && T > 1.2)
+		{
+			bool bLeft = false;
+			for (const FSpawnSpec& Spec : RT.Specs)
+			{
+				bLeft |= Spec.Kind == ESpawn::Pickup && Spec.Actor.IsValid() && FVector::Dist2D(Spec.Location, CheckMark) < 50.f;
+			}
+			CheckRecord(TEXT("Camp"), !bLeft, CheckText + (bLeft ? TEXT("; reward NOT collected") : TEXT("; reward collected")));
+			CheckTeleport(ChunkCenter(Layout.Start) + FVector(-300.f, 0.f, FeetUp)); // walk far away
+			CheckStep = 5; CheckStageTime = Now;
+		}
+		else if (CheckStep == 5 && T > 2.0)
+		{
+			int32 Left = 0;
+			for (const FSpawnSpec& Spec : RT.Specs) { Left += Spec.Actor.IsValid() ? 1 : 0; }
+			CheckText = FString::Printf(TEXT("far away: chunk active %d, %d of its actors left"), RT.bActive, Left);
+			CheckValue = float(Left);
+			CheckTeleport(CheckMark + FVector(-1080.f, -1080.f, FeetUp));
+			CheckStep = 6; CheckStageTime = Now;
+		}
+		else if (CheckStep == 6 && T > 2.0)
+		{
+			CheckRecord(TEXT("Remember"), CheckValue == 0.f && Alive == 0 && RT.CampState == 2,
+				CheckText + FString::Printf(TEXT("; back again: %d raiders, camp still cleared %d"), Alive, RT.CampState == 2));
+			Next(5);
+		}
+		return;
+	}
+
+	case 5: // walk up a ramp
+	{
+		if (CheckStep == 0)
+		{
+			CheckIndex = INDEX_NONE;
+			for (int32 i = 0; i < GRamps.Num(); ++i)
+			{
+				if (CheckIndex == INDEX_NONE || GRamps[i].LowDistance < GRamps[CheckIndex].LowDistance) { CheckIndex = i; }
+			}
+			if (CheckIndex == INDEX_NONE) { CheckRecord(TEXT("Ramp"), false, TEXT("no ramp in this level")); Next(6); return; }
+			CheckTeleport(GRamps[CheckIndex].Base - GRamps[CheckIndex].Dir * 150.f + FVector(0.f, 0.f, FeetUp));
+			CheckStep = 1; CheckStageTime = Now;
+		}
+		else if (CheckStep == 1 && T > 0.6)
+		{
+			CheckValue = float(P->GetActorLocation().Z);
+			CheckStep = 2; CheckStageTime = Now;
+		}
+		else if (CheckStep == 2)
+		{
+			P->AddMovementInput(GRamps[CheckIndex].Dir, 1.f);
+			const float Climbed = float(P->GetActorLocation().Z) - CheckValue;
+			if (Climbed > TierHeight - 30.f || T > 7.0)
+			{
+				CheckRecord(TEXT("Ramp"), Climbed > TierHeight - 30.f, FString::Printf(TEXT("walked up %.0f cm of %.0f in %.1f s"), Climbed, TierHeight, T));
+				Shot(FString::Printf(TEXT("Loop%d_Ramp"), Run->GetLoop()));
+				Next(6);
+			}
+		}
+		return;
+	}
+
+	case 6: // wade through a ford
+	{
+		if (CheckStep == 0)
+		{
+			CheckIndex = INDEX_NONE;
+			for (int32 i = 0; i < Layout.Chunks.Num(); ++i)
+			{
+				if (Layout.Chunks[i].Type == ENagaraChunkType::Ford) { CheckIndex = i; break; }
+			}
+			if (CheckIndex == INDEX_NONE) { CheckRecord(TEXT("Ford"), true, TEXT("this level has no river")); Next(7); return; }
+			CheckTeleport(ChunkCenter(Layout.Cell(CheckIndex)) + FVector(0.f, 0.f, FeetUp));
+			CheckStep = 1; CheckStageTime = Now;
+		}
+		else if (CheckStep == 1 && T > 1.2)
+		{
+			const float Depth = float(ChunkCenter(Layout.Cell(CheckIndex)).Z + P->GetSimpleCollisionHalfHeight() - P->GetActorLocation().Z);
+			CheckRecord(TEXT("Ford"), Combat->EnvironmentSpeedScale < 1.f && Depth > 10.f && Depth < 60.f,
+				FString::Printf(TEXT("standing %.0f cm below the bank, speed x%.2f"), Depth, Combat->EnvironmentSpeedScale));
+			Shot(FString::Printf(TEXT("Loop%d_Ford"), Run->GetLoop()));
+			Next(7);
+		}
+		return;
+	}
+
+	case 7: // reach the goal with a power-up: the next level must be harder and keep it
+	{
+		if (CheckStep == 0)
+		{
+			CheckTeleport(ChunkCenter(Layout.Goal) + FVector(-1000.f, 0.f, FeetUp));
+			CheckStep = 1; CheckStageTime = Now;
+		}
+		else if (CheckStep == 1 && T > 1.5)
+		{
+			Combat->DamageMultiplier = 1.3f;
+			Run->AddBuff(TEXT("Might"));
+			Run->AddBuff(TEXT("Might"));
+			Run->CheckRunsDone = 1;
+			Run->CheckExpectLevel = Run->GetLevel() + 1;
+			Run->CheckExpectDamageMultiplier = 1.3f;
+			if (Goal.IsValid()) { CheckTeleport(Goal->GetActorLocation()); Combat->DamageMultiplier = 1.3f; }
+			CheckStep = 2; CheckStageTime = Now;
+		}
+		else if (CheckStep == 2 && T > 6.0)
+		{
+			CheckRecord(TEXT("Goal"), false, TEXT("touching the goal did not start the next level"));
+			Finish();
+		}
+		return;
+	}
+
+	case 100:
+		if (T > 2.0)
+		{
+			CheckStage = 101;
+			FPlatformMisc::RequestExit(false, TEXT("NagaraMapCheck"));
+		}
+		return;
+
+	default:
+		return;
+	}
+}

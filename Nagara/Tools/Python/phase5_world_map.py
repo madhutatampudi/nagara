@@ -1,0 +1,165 @@
+"""NAGARA Phase 5 - create the open level map /Game/Maps/Lvl_ForestWorld.
+
+The map holds only atmosphere, a nav bounds volume and an ANagaraMapGenerator. The whole level (tiered ground,
+cliffs, ramps, rivers, ridges and chunk contents) is built at runtime from the run seed. Also creates the water
+and horizon materials. Bake the navmesh afterwards (dynamic, this map only):
+  NAGARA_NAV_MAP=/Game/Maps/Lvl_ForestWorld NAGARA_NAV_DYNAMIC=1  build_navmesh.py
+
+Run headless:
+  UnrealEditor-Cmd.exe Nagara.uproject -run=pythonscript -script="<abs path>" -unattended -nullrhi
+"""
+import unreal
+
+assets = unreal.get_editor_subsystem(unreal.EditorAssetSubsystem)
+actors = unreal.get_editor_subsystem(unreal.EditorActorSubsystem)
+levels = unreal.get_editor_subsystem(unreal.LevelEditorSubsystem)
+tools = unreal.AssetToolsHelpers.get_asset_tools()
+mel = unreal.MaterialEditingLibrary
+
+MAP_PATH = "/Game/Maps/Lvl_ForestWorld"
+MAT_DIR = "/Game/World/Materials"
+
+
+def log(msg):
+    unreal.log("NAGARA: " + str(msg))
+
+
+def V(x, y, z):
+    return unreal.Vector(x, y, z)
+
+
+def R(yaw=0.0, pitch=0.0, roll=0.0):
+    return unreal.Rotator(roll=roll, pitch=pitch, yaw=yaw)
+
+
+def mat(path):
+    m = assets.load_asset(path)
+    if not m:
+        raise RuntimeError("missing material " + path + " (run phase4_forest_route.py and phase5_textures.py first)")
+    return m
+
+
+# ------------------------------------------------------------------ materials
+
+def water_material():
+    path = MAT_DIR + "/M_NagaraWater"
+    if assets.does_asset_exist(path):
+        m = assets.load_asset(path)
+        mel.delete_all_material_expressions(m)
+    else:
+        m = tools.create_asset("M_NagaraWater", MAT_DIR, unreal.Material, unreal.MaterialFactoryNew())
+    m.set_editor_property("blend_mode", unreal.BlendMode.BLEND_TRANSLUCENT)
+    m.set_editor_property("translucency_lighting_mode", unreal.TranslucencyLightingMode.TLM_SURFACE)
+    m.set_editor_property("used_with_instanced_static_meshes", True)
+
+    def const(value, y):
+        e = mel.create_material_expression(m, unreal.MaterialExpressionConstant, -300, y)
+        e.set_editor_property("r", value)
+        return e
+
+    color = mel.create_material_expression(m, unreal.MaterialExpressionConstant3Vector, -300, 0)
+    color.set_editor_property("constant", unreal.LinearColor(0.02, 0.10, 0.11, 1.0))
+    mel.connect_material_property(color, "", unreal.MaterialProperty.MP_BASE_COLOR)
+    mel.connect_material_property(const(0.78, 150), "", unreal.MaterialProperty.MP_OPACITY)
+    mel.connect_material_property(const(0.06, 250), "", unreal.MaterialProperty.MP_ROUGHNESS)
+    mel.connect_material_property(const(0.6, 350), "", unreal.MaterialProperty.MP_SPECULAR)
+    mel.recompile_material(m)
+    assets.save_loaded_asset(m, False)
+    return m
+
+
+def flat_instance(name, rgb):
+    path = f"{MAT_DIR}/{name}"
+    parent = unreal.load_asset("/Game/LevelPrototyping/Materials/M_FlatCol")
+    mi = assets.load_asset(path) if assets.does_asset_exist(path) else tools.create_asset(
+        name, MAT_DIR, unreal.MaterialInstanceConstant, unreal.MaterialInstanceConstantFactoryNew())
+    mel.set_material_instance_parent(mi, parent)
+    params = mel.get_vector_parameter_names(parent)
+    mel.set_material_instance_vector_parameter_value(mi, params[0], unreal.LinearColor(rgb[0], rgb[1], rgb[2], 1.0))
+    mel.update_material_instance(mi)
+    assets.save_loaded_asset(mi, False)
+    return mi
+
+
+MAT_WATER = water_material()
+# the far Great Tree: a dark, cool tone that the haze turns into a silhouette
+MAT_HORIZON = flat_instance("MI_Nagara_Horizon", (0.045, 0.07, 0.075))
+log("water and horizon materials ready")
+
+# ------------------------------------------------------------------ map
+
+if assets.does_asset_exist(MAP_PATH):
+    if not levels.load_level(MAP_PATH):
+        raise RuntimeError("could not open " + MAP_PATH)
+    old = [a for a in actors.get_all_level_actors() if not isinstance(a, (unreal.WorldSettings, unreal.Brush))]
+    actors.destroy_actors(old)
+    log(f"cleared {len(old)} actors")
+elif not levels.new_level(MAP_PATH, False):
+    raise RuntimeError("could not create " + MAP_PATH)
+
+
+def spawn(cls, loc, rot=None, label=None):
+    a = actors.spawn_actor_from_class(cls, loc, rot or R())
+    if label:
+        a.set_actor_label(label)
+    return a
+
+
+def movable(a):
+    a.root_component.set_mobility(unreal.ComponentMobility.MOVABLE)
+    return a
+
+
+sun = movable(spawn(unreal.DirectionalLight, V(0, 0, 3000), R(yaw=-35, pitch=-34), "Sun"))
+sun.light_component.set_editor_property("atmosphere_sun_light", True)
+sun.light_component.set_editor_property("intensity", 5.0)
+sun.light_component.set_editor_property("volumetric_scattering_intensity", 0.4)
+sun.light_component.set_light_color(unreal.LinearColor(1.0, 0.89, 0.71, 1.0))
+spawn(unreal.SkyAtmosphere, V(0, 0, 0), None, "SkyAtmosphere")
+sky = movable(spawn(unreal.SkyLight, V(0, 0, 1500), None, "SkyLight"))
+sky.light_component.set_editor_property("real_time_capture", True)
+sky.light_component.set_editor_property("intensity", 0.8)
+fog = spawn(unreal.ExponentialHeightFog, V(0, 0, -200), None, "ForestFog")
+fc = fog.component
+fc.set_editor_property("fog_density", 0.010)
+fc.set_editor_property("fog_height_falloff", 0.12)   # thinner falloff than the small maps: haze has to reach the horizon tree
+fc.set_editor_property("fog_inscattering_luminance", unreal.LinearColor(0.05, 0.07, 0.06, 1.0))
+fc.set_volumetric_fog(True)
+
+ppv = spawn(unreal.PostProcessVolume, V(0, 0, 0), None, "Exposure")
+ppv.set_editor_property("unbound", True)
+pp = ppv.get_editor_property("settings")
+pp.set_editor_property("override_auto_exposure_bias", True)
+pp.set_editor_property("auto_exposure_bias", -0.9)
+ppv.set_editor_property("settings", pp)
+
+spawn(unreal.PlayerStart, V(-300, 0, 150), R(), "PlayerStart")
+pad = spawn(unreal.StaticMeshActor, V(0, 0, -60), None, "SpawnPad")
+pad.static_mesh_component.set_static_mesh(unreal.load_asset("/Engine/BasicShapes/Cube"))
+pad.static_mesh_component.set_material(0, mat("/Game/World/Materials/MI_Forest_Moss"))
+pad.set_actor_scale3d(V(20, 20, 1))
+
+# the level starts at the origin and runs along +X; later levels are a little longer (room for 48 chunks)
+nav = spawn(unreal.NavMeshBoundsVolume, V(70500, -1500, 600), None, "NavBounds")
+nav.set_actor_scale3d(V(735, 330, 14))
+
+gen = spawn(unreal.NagaraMapGenerator, V(0, 0, 0), None, "MapGenerator")
+gen.set_editor_property("raider_class", unreal.load_asset("/Game/Combat/Blueprints/BP_ForestRaider").generated_class())
+for prop, bp in (("gate_class", "BP_Gate"), ("plate_class", "BP_PressurePlate"), ("block_class", "BP_PushableBlock"), ("breakable_class", "BP_BreakableWall")):
+    gen.set_editor_property(prop, unreal.load_asset(f"/Game/Physics/Blueprints/{bp}").generated_class())
+for prop, path in (("ground_mat", "/Game/World/Materials/MI_Forest_Moss"), ("path_mat", "/Game/World/Materials/MI_Forest_Path"),
+                   ("rock_mat", "/Game/World/Materials/MI_Forest_Rock"), ("ruin_mat", "/Game/World/Materials/MI_Forest_RuinStone"),
+                   ("bark_mat", "/Game/World/Materials/MI_Forest_Bark"), ("leaf_mat", "/Game/World/Materials/MI_Forest_Leaves"),
+                   ("leaf_dark_mat", "/Game/World/Materials/MI_Forest_LeavesDark"), ("rope_mat", "/Game/World/Materials/MI_Forest_Rope"),
+                   ("gold_mat", "/Game/Physics/Materials/MI_Nagara_Gold"), ("danger_mat", "/Game/Physics/Materials/MI_Nagara_Danger")):
+    gen.set_editor_property(prop, mat(path))
+gen.set_editor_property("water_mat", MAT_WATER)
+gen.set_editor_property("silhouette_mat", MAT_HORIZON)
+
+world = unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem).get_editor_world()
+gm = unreal.load_asset("/Game/ThirdPerson/Blueprints/BP_ThirdPersonGameMode")
+world.get_world_settings().set_editor_property("default_game_mode", gm.generated_class())
+
+levels.save_current_level()
+log(f"world map saved: {MAP_PATH}. Bake its navmesh next (dynamic).")
+log("DONE")

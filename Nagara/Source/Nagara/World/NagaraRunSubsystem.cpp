@@ -32,9 +32,13 @@ int32 UNagaraRunSubsystem::BeginRun(int32 FixedSeed)
 	}
 	bRunActive = true;
 	bEnding = false;
-	Buffs.Reset();
-	BuffOrder.Reset();
-	UE_LOG(LogNagaraRun, Display, TEXT("NAGARA_RUN loop %d begins, seed %d (deaths %d, completions %d)"), Loop, Seed, Deaths, Completions);
+	if (!Carry.bValid)
+	{
+		// a new loop starts with nothing; a new level within a loop keeps its power-ups
+		Buffs.Reset();
+		BuffOrder.Reset();
+	}
+	UE_LOG(LogNagaraRun, Display, TEXT("NAGARA_RUN loop %d level %d begins, seed %d (deaths %d, completions %d)"), Loop, Level, Seed, Deaths, Completions);
 	return Seed;
 }
 
@@ -50,9 +54,33 @@ void UNagaraRunSubsystem::EndRun(UObject* WorldContext, bool bVictory, float Del
 		return;
 	}
 	bEnding = true;
+	Level = 1;
+	Carry = FCarry();
 	(bVictory ? Completions : Deaths)++;
 	UE_LOG(LogNagaraRun, Display, TEXT("NAGARA_RUN loop %d ended (%s), seed %d"), Loop, bVictory ? TEXT("completed") : TEXT("death"), Seed);
 	++Loop;
+	Seed = NagaraRun::NextSeed(Seed);
+	ReloadLevel = FName(*UGameplayStatics::GetCurrentLevelName(World, true));
+	World->GetTimerManager().SetTimer(ReloadTimer, this, &UNagaraRunSubsystem::Reload, FMath::Max(Delay, 0.1f), false);
+}
+
+void UNagaraRunSubsystem::AdvanceLevel(UObject* WorldContext, const FCarry& InCarry, float Delay)
+{
+	if (bEnding || !bRunActive)
+	{
+		return;
+	}
+	UWorld* World = WorldContext ? WorldContext->GetWorld() : nullptr;
+	if (!World)
+	{
+		return;
+	}
+	bEnding = true;
+	++Completions;
+	Carry = InCarry;
+	Carry.bValid = true;
+	UE_LOG(LogNagaraRun, Display, TEXT("NAGARA_RUN level %d of loop %d completed, seed %d"), Level, Loop, Seed);
+	++Level;
 	Seed = NagaraRun::NextSeed(Seed);
 	ReloadLevel = FName(*UGameplayStatics::GetCurrentLevelName(World, true));
 	World->GetTimerManager().SetTimer(ReloadTimer, this, &UNagaraRunSubsystem::Reload, FMath::Max(Delay, 0.1f), false);

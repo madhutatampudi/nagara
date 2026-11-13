@@ -1,0 +1,241 @@
+// NAGARA - builds one large open level from a seed (Phase 5, open chunk map): tiered ground with cliffs and
+// ramps, rivers with fords, rock ridges, and a type of content per chunk. Enemies, traps and pickups only
+// exist near the hero and are removed again when far away; what was defeated or collected is remembered.
+// Design: Docs/Design/2026-11-13-open-chunk-map-design.md
+
+#pragma once
+
+#include "CoreMinimal.h"
+#include "GameFramework/Actor.h"
+#include "Math/RandomStream.h"
+#include "NagaraMapLayout.h"
+#include "NagaraPickup.h"
+#include "NagaraMapGenerator.generated.h"
+
+class ANagaraBreakableActor;
+class ANagaraCharacter;
+class ANagaraEnemy;
+class ANagaraGate;
+class ANagaraPressurePlate;
+class ANagaraPushableBlock;
+class ANagaraRouteGoal;
+class UHierarchicalInstancedStaticMeshComponent;
+class UMaterialInterface;
+class UStaticMesh;
+
+UCLASS()
+class ANagaraMapGenerator : public AActor
+{
+	GENERATED_BODY()
+
+public:
+
+	ANagaraMapGenerator();
+
+	virtual void Tick(float DeltaSeconds) override;
+
+	// ---------------- level shape ----------------
+
+	/** Chunks from start to goal */
+	UPROPERTY(EditAnywhere, Category="Level", meta=(ClampMin=6, ClampMax=96))
+	int32 Length = 32;
+
+	/** Chunks across */
+	UPROPERTY(EditAnywhere, Category="Level", meta=(ClampMin=5, ClampMax=64))
+	int32 Width = 20;
+
+	/** Extra chunks of length added per level within a loop */
+	UPROPERTY(EditAnywhere, Category="Level", meta=(ClampMin=0, ClampMax=8))
+	int32 LengthPerLevel = 2;
+
+	/** 0 = a new seed each session (or -NagaraSeed=N); anything else always builds that level */
+	UPROPERTY(EditAnywhere, Category="Level")
+	int32 FixedSeed = 0;
+
+	UPROPERTY(EditAnywhere, Category="Level", meta=(ClampMin=2000, Units="cm"))
+	float ChunkSize = 3000.f;
+
+	/** Height between low, mid and high ground */
+	UPROPERTY(EditAnywhere, Category="Level", meta=(ClampMin=200, Units="cm"))
+	float TierHeight = 400.f;
+
+	// ---------------- streaming and camps ----------------
+
+	/** Enemies, traps and pickups exist within this many chunks of the hero */
+	UPROPERTY(EditAnywhere, Category="Streaming", meta=(ClampMin=1, ClampMax=6))
+	int32 ActiveRadius = 2;
+
+	/** A camp wakes when the hero comes this close to its centre */
+	UPROPERTY(EditAnywhere, Category="Streaming", meta=(ClampMin=300, Units="cm"))
+	float WakeDistance = 1300.f;
+
+	/** Awake raiders give up beyond this distance from their camp */
+	UPROPERTY(EditAnywhere, Category="Streaming", meta=(ClampMin=1000, Units="cm"))
+	float LeashDistance = 5500.f;
+
+	/** Movement speed while wading through a ford */
+	UPROPERTY(EditAnywhere, Category="Level", meta=(ClampMin=0.2, ClampMax=1))
+	float WadeSpeedScale = 0.6f;
+
+	/** Chance (0-1) that a defeated enemy drops a pickup */
+	UPROPERTY(EditAnywhere, Category="Content", meta=(ClampMin=0, ClampMax=1))
+	float EnemyDropChance = 0.35f;
+
+	UPROPERTY(EditAnywhere, Category="Content") TSubclassOf<ANagaraEnemy> RaiderClass;
+	UPROPERTY(EditAnywhere, Category="Content") TSubclassOf<ANagaraGate> GateClass;
+	UPROPERTY(EditAnywhere, Category="Content") TSubclassOf<ANagaraPressurePlate> PlateClass;
+	UPROPERTY(EditAnywhere, Category="Content") TSubclassOf<ANagaraPushableBlock> BlockClass;
+	UPROPERTY(EditAnywhere, Category="Content") TSubclassOf<ANagaraBreakableActor> BreakableClass;
+
+	UPROPERTY(EditAnywhere, Category="Materials") TObjectPtr<UMaterialInterface> GroundMat;
+	UPROPERTY(EditAnywhere, Category="Materials") TObjectPtr<UMaterialInterface> PathMat;
+	UPROPERTY(EditAnywhere, Category="Materials") TObjectPtr<UMaterialInterface> RockMat;
+	UPROPERTY(EditAnywhere, Category="Materials") TObjectPtr<UMaterialInterface> RuinMat;
+	UPROPERTY(EditAnywhere, Category="Materials") TObjectPtr<UMaterialInterface> BarkMat;
+	UPROPERTY(EditAnywhere, Category="Materials") TObjectPtr<UMaterialInterface> LeafMat;
+	UPROPERTY(EditAnywhere, Category="Materials") TObjectPtr<UMaterialInterface> LeafDarkMat;
+	UPROPERTY(EditAnywhere, Category="Materials") TObjectPtr<UMaterialInterface> GoldMat;
+	UPROPERTY(EditAnywhere, Category="Materials") TObjectPtr<UMaterialInterface> DangerMat;
+	UPROPERTY(EditAnywhere, Category="Materials") TObjectPtr<UMaterialInterface> RopeMat;
+	UPROPERTY(EditAnywhere, Category="Materials") TObjectPtr<UMaterialInterface> WaterMat;
+	/** The Great Tree on the horizon: far, hazy, and deliberately unreadable (its fate is open canon) */
+	UPROPERTY(EditAnywhere, Category="Materials") TObjectPtr<UMaterialInterface> SilhouetteMat;
+
+	// ---------------- queries (HUD, checks) ----------------
+
+	const FNagaraMapLayout& GetLayout() const { return Layout; }
+	/** World location of the middle of a chunk, on its ground */
+	FVector ChunkCenter(const FIntPoint& Cell) const;
+	FIntPoint WorldToCell(const FVector& WorldLocation) const;
+	bool IsRevealed(int32 ChunkIndex) const { return Runtime.IsValidIndex(ChunkIndex) && Runtime[ChunkIndex].bRevealed; }
+	bool IsCampCleared(int32 ChunkIndex) const { return Runtime.IsValidIndex(ChunkIndex) && Runtime[ChunkIndex].CampState == 2; }
+	FIntPoint GetPlayerCell() const { return PlayerCell; }
+	FVector GetGoalLocation() const { return ChunkCenter(Layout.Goal); }
+
+protected:
+
+	virtual void BeginPlay() override;
+
+private:
+
+	enum class ESpawn : uint8 { Pickup, Spikes, Swing, Enemy, Breakable, Gate, Plate, Block };
+
+	struct FSpawnSpec
+	{
+		ESpawn Kind = ESpawn::Pickup;
+		FVector Location = FVector::ZeroVector;
+		float Yaw = 0.f;
+		/** Pickup type, or enemy difficulty */
+		int32 Param = 0;
+		/** Rare pickup, or warden */
+		bool bFlag = false;
+		/** Trap timing offset */
+		float Offset = 0.f;
+		/** Kept once spawned (puzzle pieces keep their state) */
+		bool bPersistent = false;
+		bool bSpawned = false;
+		/** Collected, defeated or broken: never comes back this level */
+		bool bConsumed = false;
+		TWeakObjectPtr<AActor> Actor;
+		FVector LastLocation = FVector::ZeroVector;
+	};
+
+	struct FChunkRuntime
+	{
+		TArray<FSpawnSpec> Specs;
+		/** Circles (x, y, radius) that scenery must stay out of */
+		TArray<FVector> KeepOut;
+		bool bActive = false;
+		bool bRevealed = false;
+		bool bAnnounced = false;
+		/** 0 dormant, 1 awake, 2 cleared; only for chunks with enemies */
+		uint8 CampState = 0;
+		int32 NumEnemySpecs = 0;
+	};
+
+	struct FBatch
+	{
+		UStaticMesh* Mesh = nullptr;
+		UMaterialInterface* Material = nullptr;
+		bool bCollide = true;
+		bool bVisible = true;
+		bool bShadow = true;
+		TArray<FTransform> Instances;
+	};
+
+	// ---- building blocks
+	void AddShape(UStaticMesh* Mesh, UMaterialInterface* Material, const FTransform& T, bool bCollide = true, bool bVisible = true, bool bShadow = true);
+	void AddBox(const FVector& Min, const FVector& Max, UMaterialInterface* Material, bool bCollide = true);
+	void AddCylinder(const FVector& Base, float Radius, float Height, UMaterialInterface* Material, bool bCollide = true);
+	void AddLight(const FVector& Location, float Intensity, const FLinearColor& Color, float Radius);
+	void FlushBatches();
+
+	FVector DirVector(int32 Dir) const;
+	float GroundZ(const FNagaraChunk& Chunk) const;
+	/** Top of whatever fills a chunk as seen from a neighbour (ground, water bed, rock mass) */
+	float SurfaceZ(const FNagaraChunk& Chunk) const;
+
+	// ---- level
+	void BuildLevel();
+	void BuildGround(int32 Index);
+	void BuildEdges(int32 Index);
+	void BuildContent(int32 Index);
+	void BuildBorder();
+	void BuildHorizon();
+	void ScatterTrees(int32 Index, FRandomStream& Rng, int32 Count, float CenterClear, bool bCollide = true);
+	void ScatterRocks(int32 Index, FRandomStream& Rng, int32 Count, float CenterClear);
+	bool IsKeptOut(int32 Index, const FVector& Location, float CenterClear) const;
+	void BuildCell(int32 Index, const FVector& Center, bool bGate);
+	FSpawnSpec& AddSpec(int32 Index, ESpawn Kind, const FVector& Location, float Yaw = 0.f, int32 Param = 0, bool bFlag = false, float Offset = 0.f);
+
+	// ---- streaming
+	void UpdateStreaming();
+	void ActivateChunk(int32 Index);
+	void DeactivateChunk(int32 Index);
+	void UpdateChunk(int32 Index, const FVector& PlayerLocation);
+	AActor* SpawnSpec(int32 Index, FSpawnSpec& Spec);
+
+	void SetUpPlayer();
+	void OnPlayerDied();
+
+	// ---- scripted check (-NagaraMapCheck)
+	void TickCheck(float DeltaSeconds);
+	void CheckRecord(const FString& Name, bool bPass, const FString& Detail);
+	void CheckTeleport(const FVector& Location);
+	int32 CountLiveActors() const;
+
+	UPROPERTY() TObjectPtr<UStaticMesh> CubeMesh;
+	UPROPERTY() TObjectPtr<UStaticMesh> CylinderMesh;
+	UPROPERTY() TObjectPtr<UStaticMesh> SphereMesh;
+	UPROPERTY() TArray<TObjectPtr<UHierarchicalInstancedStaticMeshComponent>> BatchComponents;
+
+	TArray<FBatch> Batches;
+	FNagaraMapLayout Layout;
+	TArray<FChunkRuntime> Runtime;
+	TSet<int32> ActiveChunks;
+	FRandomStream DropRng;
+	FIntPoint PlayerCell = FIntPoint(-1, -1);
+	double BuildMs = 0.0;
+	double NextStreamTime = 0.0;
+	int32 NumInstances = 0;
+	int32 NumSpecs = 0;
+	bool bVictoryHandled = false;
+
+	TWeakObjectPtr<ANagaraRouteGoal> Goal;
+	TWeakObjectPtr<ANagaraCharacter> Player;
+
+	// check state
+	bool bCheck = false;
+	bool bShots = false;
+	int32 CheckStage = 0;
+	int32 CheckStep = 0;
+	double CheckStageTime = 0.0;
+	double CheckClock = 0.0;
+	int32 CheckFrames = 0;
+	int32 CheckCamp = INDEX_NONE;
+	int32 CheckIndex = INDEX_NONE;
+	float CheckValue = 0.f;
+	FString CheckText;
+	FVector CheckMark = FVector::ZeroVector;
+	TArray<FVector> CheckSpots;
+};

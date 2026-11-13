@@ -130,7 +130,7 @@ float UNagaraCombatComponent::GetMoveSpeedScale() const
 	case ENagaraCombatState::Staggered:
 	case ENagaraCombatState::CastingAstra:
 	case ENagaraCombatState::Dead: return 0.f;
-	default: return SpeedMultiplier;
+	default: return SpeedMultiplier * EnvironmentSpeedScale;
 	}
 }
 
@@ -1012,6 +1012,15 @@ void UNagaraCombatComponent::Die()
 	}
 	UE_LOG(LogNagaraCombat, Log, TEXT("%s died; respawning in %.1fs"), *GetNameSafe(GetOwner()), RespawnDelay);
 	OnDied.Broadcast();
+}
+
+void UNagaraCombatComponent::SetHealth(float NewHP)
+{
+	if (IsAlive())
+	{
+		HP = FMath::Clamp(NewHP, 1.f, MaxHP);
+		OnHealthChanged.Broadcast(HP, MaxHP);
+	}
 }
 
 void UNagaraCombatComponent::ReduceAstraCooldown(float Seconds)
