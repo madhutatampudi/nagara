@@ -1,0 +1,93 @@
+# Open chunk map — design
+
+**Date:** 2026-11-13 · **Status:** awaiting owner approval · **Phase:** 5 (procedural generation), second pass
+
+## Intent
+
+The owner does not want a straight map made of boxed rooms. Each level should be **one large, continuous map** that feels big, is divided into chunks, and is procedurally generated, so no two loops look the same and there is more than one way through.
+
+## What the owner decided
+
+- One continuous map per level, not a chain of rooms.
+- Built from chunks, procedurally generated.
+- Not straight: paths wind and fork.
+- It must feel **pretty big**, not small.
+- Approach A (open chunk grid) over winding paths between clearings (B) or true generated terrain (C).
+
+## Approaches considered
+
+| | Approach | Trade-off |
+|---|---|---|
+| **A (chosen)** | Open grid of chunks with no walls between them; natural barriers on some edges make routes wind and fork. | Flat ground for now. Reuses the existing generator, pickups, fights and loop. |
+| B | Irregular clearings joined by curving trails. | More organic than rooms, but still funnels the player along paths. |
+| C | Hills and valleys generated from noise. | Most open, but Unreal cannot build its landscape at runtime; needs custom terrain meshes; highest frame-rate risk; the project brief postpones fully procedural terrain. |
+
+## Design (my calls unless marked as the owner's)
+
+### Size
+- Chunk: 30 m × 30 m (unchanged).
+- Level 1: **12 chunks wide × 20 long = 360 m × 600 m, 240 chunks**. The current run is 7 rooms, about 210 m end to end.
+- The hero sprints at 7 m/s, so a straight dash end to end is about 90 seconds; a real run with fights and detours should take 15 to 25 minutes.
+- Width, length and chunk size are settings on the generator.
+
+### Shape
+- The player starts in the middle of one short edge. The goal landmark is near the far short edge.
+- No walls between chunks. The outer edge is a dense wall of tall trees and rock.
+- **Barriers** (rock ridges, thick tree lines, fallen trunks, ruined walls) close about 35% of the edges between chunks. They are placed so every chunk stays reachable and there are always at least two separate routes from start to goal. Gaps and loops are deliberate.
+- A worn path wanders from the start to the goal as a hint, not a corridor. It is never the only way.
+
+### Chunk types (chosen by the seed)
+| Type | Share | Contents |
+|---|---|---|
+| Forest | ~45% | Trees, undergrowth rocks; three densities so it does not look uniform |
+| Clearing | ~12% | Open ground, sometimes a pickup |
+| Ruin | ~9% | Broken walls, pillars, floor slabs; cover and climbing-free |
+| Raider camp | ~8% | 2 to 3 raiders asleep until the hero comes close; reward when cleared |
+| Trap ground | ~6% | Spike plates and swinging logs across the natural gaps |
+| Cache | ~3% | Reward guarded by spikes |
+| Secret | 2 per level | Rare reward sealed behind a cracked wall inside a ruin |
+| Puzzle | 2 per level | Push-block and pressure plate opening a walled cache |
+| Elite ground | 2 per level | A warden; one always stands between the last chunks and the goal |
+| Start, Goal landmark | 1 each | As now; the goal's flame is tall enough to see from far away |
+
+Difficulty rises with distance from the start. Fights are **open-field**: no gates lock the hero in (gates made sense for rooms, not for open ground). Enemies give up the chase beyond about two chunks.
+
+### Finding your way
+- The goal's flame and a light beam are visible across the map.
+- The HUD map becomes a window of the chunks around the hero, revealing as you explore, with a marker pointing toward the goal.
+
+### Levels and the loop
+- Reaching the goal starts **level 2**: a new seed, slightly larger and harder. Power-ups carry over between levels.
+- Dying returns to level 1 as the next loop, with power-ups lost (unchanged; the story reason stays undecided).
+
+### Performance plan
+- Geometry stays instanced; trees get collision only near paths and fights.
+- Enemies and traps exist only within about three chunks of the hero and are removed again when far away; their defeated or collected state is remembered.
+- The navmesh rebuilds only around the hero (navigation invokers), not for the whole 360 m × 600 m at once.
+- Target: 60 FPS or better on High at 1080p anywhere in the level, generation under 2 seconds.
+
+## Goals
+- A level that feels large and explorable, different every loop.
+- Every chunk and reward reachable; at least two routes to the goal.
+- Same seed, same level.
+
+## Non-goals (this pass)
+- Hills, cliffs, water or caves.
+- New enemy types, new art beyond the current textures, the Nagara or the Great Tree.
+- Saved progression.
+
+## Anti-goals
+- A corridor with scenery: if one route is obviously the only one, it has failed.
+- Empty space: a big map with nothing to find in most chunks.
+- A frame-rate drop from size.
+
+## Verification
+- Unit tests: 1,000+ generated layouts all connected with two or more routes; same seed gives the same level; type shares within range.
+- Run check over several seeds: generation time, reachability of goal and rewards from the start, a real fight and reward, enemy spawn and removal by distance, frame rate at start, middle and goal, death into the next loop, goal into level 2.
+- Screenshots looked at, including one from above.
+
+## What stays
+The pickups, power-ups, loop subsystem, HUD, traps, puzzle pieces, enemies and their attack behaviour, the textures and materials, and `-NagaraSeed`. The seven-room layout code is replaced; the handcrafted `Lvl_ForgottenForest` is untouched.
+
+## Left to the builder
+Exact barrier meshes and tree counts, the path-wandering algorithm, enemy spawn and removal distances, and how the HUD map window scrolls.
