@@ -18,7 +18,7 @@ The owner does not want a straight map made of boxed rooms. Each level should be
 
 | | Approach | Trade-off |
 |---|---|---|
-| **A (chosen)** | Open grid of chunks with no walls between them; natural barriers on some edges make routes wind and fork. | Flat ground for now. Reuses the existing generator, pickups, fights and loop. |
+| **A (chosen)** | Open grid of chunks with no walls between them; natural barriers on some edges make routes wind and fork. | Reuses the existing generator, pickups, fights and loop. Terrain was added later the same day: see Terrain. |
 | B | Irregular clearings joined by curving trails. | More organic than rooms, but still funnels the player along paths. |
 | C | Hills and valleys generated from noise. | Most open, but Unreal cannot build its landscape at runtime; needs custom terrain meshes; highest frame-rate risk; the project brief postpones fully procedural terrain. |
 
@@ -66,13 +66,28 @@ Difficulty rises with distance from the start. Fights are **open-field**: no gat
 - The navmesh rebuilds only around the hero (navigation invokers), not for the whole 600 m × 960 m at once.
 - Target: 60 FPS or better on High at 1080p anywhere in the level, generation under 2 seconds.
 
+## Terrain: tiered highlands (APPROVED by the owner on 2026-11-13, option A)
+
+Chosen over smooth noise hills (slopes everywhere make fights, traps and pathfinding unreliable) and flat ground with scenery (terrain would add nothing to play). This supersedes "the ground stays flat" and replaces most rock-ridge barriers with real terrain.
+
+My calls within option A:
+- **Three height levels:** low, mid and high ground, 4 m apart. Regions of one level span several chunks, so the map reads as valleys and plateaus rather than a staircase.
+- **Cliffs and ramps:** where neighbouring chunks differ in level there is a cliff face, unless a ramp or worn slope joins them. Ramps are placed so every chunk stays reachable and there are still at least two routes to the goal.
+- **Gentle roll:** the ground within a chunk undulates by about half a metre. Fights, traps and puzzles sit on levelled pads.
+- **Water:** one or two rivers wander across the low ground, with pools. Shallow water is waded slowly; deep water blocks like a cliff. No swimming. Crossings are fords, fallen trunks and old stone bridges. (Wading-only was proposed with option A and not objected to; treat as accepted unless the owner says otherwise.)
+- **Enemies** do not enter deep water; they path around or wait.
+- **Lookouts:** the start is on low ground and the goal on high ground, so its flame is visible from far off; high chunks give views over the map.
+- **Build method:** terrain is generated as meshes with collision at runtime, because Unreal's landscape cannot be created during play. If this needs the engine's Procedural Mesh plugin enabled, that is a plugin change and I will ask first.
+
+Extra verification: no chunk cut off by cliffs or deep water in 1,000+ layouts; ramps walkable by the hero and by enemies; nothing spawned inside a cliff or under water; frame rate with terrain at start, middle and goal.
+
 ## Goals
 - A level that feels large and explorable, different every loop.
 - Every chunk and reward reachable; at least two routes to the goal.
 - Same seed, same level.
 
 ## Non-goals (this pass)
-- Hills, cliffs, water or caves. The owner confirmed the ground stays flat for now; these are the next topic of discussion.
+- Caves, swimming, and terrain beyond three levels. (Hills, cliffs and water moved into this pass: see Terrain.)
 - New enemy types, new art beyond the current textures, the Nagara or the Great Tree.
 - Saved progression.
 
