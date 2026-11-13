@@ -8,6 +8,7 @@ PC first; Android and iOS later.
 - `NAGARA_Claude_Code_Project_Brief.md`: the owner's rules and the phase plan. It is the authority on process.
 - `CHANGELOG.md`: what was built, verified and found broken, newest first. Add an entry for every change.
 - `Nagara/Narrative/NAGARA_Master_Story_Bible_Claude_Code.md` and `PHASE_A_KINGDOM_DECISIONS.md`: story canon. Only APPROVED CANON is fact.
+- `Docs/Design/`: approved designs (open chunk map, enemy roster). Build to these; changes to them need the owner.
 - `Docs/`: art direction, character blueprint, decisions, performance results.
 - `Docs/EngineReference/unreal/`: Unreal 5.8 notes (breaking changes, deprecated APIs, per-module guides). Check here before relying on memory for engine APIs.
 
@@ -28,11 +29,11 @@ PC first; Android and iOS later.
 |---|---|
 | `Nagara/Nagara.uproject` | The Unreal project |
 | `Nagara/Source/Nagara/Combat/` | Combat component, combo data, enemy, HUD, combat check |
-| `Nagara/Source/Nagara/World/` | Rooms, encounters, traps, pickups, route goal, run layout, run generator, loop subsystem |
+| `Nagara/Source/Nagara/World/` | Open level: `NagaraMapLayout` (pure rules) and `NagaraMapGenerator` (terrain, streaming, camps). Also rooms, encounters, traps, pickups, route goal, the older run generator, loop subsystem |
 | `Nagara/Source/Nagara/Physics/` | Gates, pressure plates, pushable blocks, breakables, physics budget |
 | `Nagara/Source/Nagara/Tests/` | Automation tests |
 | `Nagara/Tools/Python/` | Editor scripts that build maps, materials and navmeshes |
-| `Nagara/Content/Maps/` | `Lvl_ForestRun` (procedural), `Lvl_ForgottenForest` (handcrafted), `Test/` arenas |
+| `Nagara/Content/Maps/` | `Lvl_ForestWorld` (the open procedural level: the main game map), `Lvl_ForestRun` (older seven-room runs), `Lvl_ForgottenForest` (handcrafted), `Test/` arenas |
 | `Downloads/` | Third-party source files; git-ignored |
 
 ## Commands (Windows, engine at `D:\UE\UE_5.8`)
@@ -43,6 +44,7 @@ The editor or game must be closed before building.
 Build:      D:\UE\UE_5.8\Engine\Build\BatchFiles\Build.bat NagaraEditor Win64 Development -Project="D:\AI\Game\Nagara\Nagara.uproject" -WaitMutex
 Unit tests: UnrealEditor-Cmd.exe Nagara.uproject "-ExecCmds=Automation RunTests Nagara" "-TestExit=Automation Test Queue Empty" -nullrhi -unattended
 Blueprints: UnrealEditor-Cmd.exe Nagara.uproject -run=CompileAllBlueprints -unattended -nullrhi
+Map check:  UnrealEditor.exe Nagara.uproject /Game/Maps/Lvl_ForestWorld -game -NagaraMapCheck -windowed   (two levels, a death, about 2.5 min)
 Run check:  UnrealEditor.exe Nagara.uproject /Game/Maps/Lvl_ForestRun -game -NagaraRunCheck=6 -windowed
 Route check:UnrealEditor.exe Nagara.uproject /Game/Maps/Lvl_ForgottenForest -game -NagaraRouteCheck -windowed
 Combat check:UnrealEditor.exe Nagara.uproject /Game/Maps/Test/Lvl_CombatArena -game -NagaraCombatCheck -windowed
@@ -50,6 +52,9 @@ HUD shots:  UnrealEditor.exe Nagara.uproject /Game/Maps/Lvl_ForestRun -game -Nag
 Map script: UnrealEditor-Cmd.exe Nagara.uproject -run=pythonscript -script="<abs path>" -unattended -nullrhi
 Navmesh:    UnrealEditor.exe Nagara.uproject "-ExecCmds=py D:/AI/Game/Nagara/Tools/Python/build_navmesh.py" -unattended   (env NAGARA_NAV_MAP, NAGARA_NAV_DYNAMIC)
 ```
+
+Shortcuts (run from PowerShell, not Git Bash, which rewrites `/Game/...` paths): `Nagara/Tools/build_and_test.ps1 [-Tests Nagara]` and `Nagara/Tools/run_game.ps1 -Script|-Nav|-Check ...`.
+un_game.ps1 -Script|-Nav|-Check ...`.
 
 Checks print `NAGARA_CHECK` lines and write CSVs to `Nagara/Saved/Profiling/`. Re-running a map script wipes that map's navmesh: rebake it. `-NagaraSeed=N` reproduces a procedural run.
 

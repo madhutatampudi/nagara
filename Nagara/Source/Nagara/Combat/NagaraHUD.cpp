@@ -3,6 +3,7 @@
 #include "NagaraHUD.h"
 #include "NagaraCombatComponent.h"
 #include "NagaraRouteSubsystem.h"
+#include "NagaraMapGenerator.h"
 #include "NagaraRunGenerator.h"
 #include "NagaraRunSubsystem.h"
 #include "CanvasItem.h"
@@ -370,6 +371,15 @@ void ANagaraHUD::DrawRunPanel(const UNagaraCombatComponent* Combat)
 		{
 			Generator = *It;
 		}
+		for (TActorIterator<ANagaraMapGenerator> It(GetWorld()); It; ++It)
+		{
+			MapGenerator = *It;
+		}
+	}
+	if (const ANagaraMapGenerator* Map = MapGenerator.Get())
+	{
+		DrawMapPanel(Map, Run);
+		return;
 	}
 	const ANagaraRunGenerator* Gen = Generator.Get();
 	if (!Gen || Gen->GetNumRooms() == 0)
@@ -469,6 +479,112 @@ void ANagaraHUD::DrawRunPanel(const UNagaraCombatComponent* Combat)
 		}
 	}
 	Label(FString::Printf(TEXT("seed %d"), Run->GetSeed()), RX, MY + MapH + 18.f, Font(9.f), A(Parchment, 0.4f), EAlign::Right);
+}
+
+// ------------------------------------------------------------------ open level map (top right)
+
+void ANagaraHUD::DrawMapPanel(const ANagaraMapGenerator* Map, const UNagaraRunSubsystem* Run)
+{
+	const FNagaraMapLayout& Layout = Map->GetLayout();
+	const FIntPoint Here = Map->GetPlayerCell();
+	if (Layout.Chunks.Num() == 0 || !Layout.IsInside(Here))
+	{
+		return;
+	}
+	const float RX = W - 56.f;
+	Label(FString::Printf(TEXT("LEVEL %d"), Run->GetLevel()), RX, 40.f, Font(22.f, true), Gold, EAlign::Right);
+	Label(FString::Printf(TEXT("LOOP %d"), Run->GetLoop()), RX, 74.f, Font(12.f, true), A(Parchment, 0.85f), EAlign::Right);
+
+	// a window of the chunks around the hero: forward (toward the goal) is to the right
+	const int32 HalfX = 6;
+	const int32 HalfY = 4;
+	const float Cell = 17.f;
+	const float MapW = (HalfX * 2 + 1) * Cell;
+	const float MapH = (HalfY * 2 + 1) * Cell;
+	const float MX = RX - MapW;
+	const float MY = 108.f;
+	Box(MX - 8.f, MY - 8.f, MapW + 16.f, MapH + 16.f, A(Obsidian, 0.6f));
+	Box(MX - 8.f, MY - 8.f, MapW + 16.f, 2.f, A(Gold, 0.8f));
+
+	auto ScreenOf = [&](const FIntPoint& P) { return FVector2D(MX + (P.X - Here.X + HalfX) * Cell, MY + (HalfY - (P.Y - Here.Y)) * Cell); };
+	auto Colour = [&](int32 Index)
+	{
+		const FNagaraChunk& C = Layout.Chunks[Index];
+		const float Lift = 0.75f + 0.25f * C.Tier; // higher ground is brighter
+		switch (C.Type)
+		{
+		case ENagaraChunkType::Blocked: return FLinearColor(0.30f, 0.30f, 0.30f, 0.95f);
+		case ENagaraChunkType::DeepWater: return FLinearColor(0.04f, 0.16f, 0.32f, 0.95f);
+		case ENagaraChunkType::Ford: return FLinearColor(0.15f, 0.42f, 0.60f, 0.95f);
+		case ENagaraChunkType::Clearing: return FLinearColor(0.30f * Lift, 0.48f * Lift, 0.22f * Lift, 0.95f);
+		case ENagaraChunkType::Ruin:
+		case ENagaraChunkType::Secret: return A(Parchment, 0.75f); // a secret looks like any ruin until it is found
+		case ENagaraChunkType::Camp: return Map->IsCampCleared(Index) ? FLinearColor(0.32f, 0.22f, 0.18f, 0.95f) : FLinearColor(0.75f, 0.22f, 0.16f, 0.95f);
+		case ENagaraChunkType::Elite: return Map->IsCampCleared(Index) ? FLinearColor(0.32f, 0.22f, 0.18f, 0.95f) : FLinearColor(1.f, 0.25f, 0.12f, 1.f);
+		case ENagaraChunkType::TrapGround: return FLinearColor(0.52f, 0.46f, 0.70f, 0.95f);
+		case ENagaraChunkType::Cache:
+		case ENagaraChunkType::Puzzle:
+		case ENagaraChunkType::Start:
+		case ENagaraChunkType::Goal: return A(Gold, 0.95f);
+		default: return FLinearColor(0.09f * Lift, 0.27f * Lift, 0.11f * Lift, 0.95f);
+		}
+	};
+
+	for (int32 DY = -HalfY; DY <= HalfY; ++DY)
+	{
+		for (int32 DX = -HalfX; DX <= HalfX; ++DX)
+		{
+			const FIntPoint P = Here + FIntPoint(DX, DY);
+			if (!Layout.IsInside(P) || !Map->IsRevealed(Layout.Index(P)))
+			{
+				continue;
+			}
+			const FVector2D S0 = ScreenOf(P);
+			Box(S0.X, S0.Y, Cell, Cell, Colour(Layout.Index(P)));
+			// what cannot be walked across: ridges, cliffs, deep water and the edge of the level
+			for (int32 Dir = 0; Dir < 4; ++Dir)
+			{
+				const ENagaraEdge Edge = Layout.GetEdge(P, Dir);
+				if (Edge == ENagaraEdge::Open)
+				{
+					continue;
+				}
+				const bool bRamp = Edge == ENagaraEdge::Ramp;
+				const FLinearColor Line = bRamp ? A(Gold, 0.9f) : A(Obsidian, 0.95f);
+				const float T = bRamp ? 2.f : 2.5f;
+				const float Inset = bRamp ? Cell * 0.3f : 0.f; // a ramp shows as a short gold step in the middle of the edge
+				switch (Dir)
+				{
+				case 0: Box(S0.X + Cell - T, S0.Y + Inset, T, Cell - 2.f * Inset, Line); break;
+				case 1: Box(S0.X + Inset, S0.Y, Cell - 2.f * Inset, T, Line); break;
+				case 2: Box(S0.X, S0.Y + Inset, T, Cell - 2.f * Inset, Line); break;
+				default: Box(S0.X + Inset, S0.Y + Cell - T, Cell - 2.f * Inset, T, Line); break;
+				}
+			}
+		}
+	}
+	// the hero
+	const FVector2D Me = ScreenOf(Here);
+	Diamond(Me.X + Cell * 0.5f, Me.Y + Cell * 0.5f, 7.f, Obsidian);
+	Diamond(Me.X + Cell * 0.5f, Me.Y + Cell * 0.5f, 5.f, Emerald);
+
+	// the goal: marked on the map when in view, otherwise an arrow on the frame pointing toward it
+	const FIntPoint ToGoal = Layout.Goal - Here;
+	const float Metres = FMath::Sqrt(float(ToGoal.X * ToGoal.X + ToGoal.Y * ToGoal.Y)) * Map->ChunkSize / 100.f;
+	if (FMath::Abs(ToGoal.X) > HalfX || FMath::Abs(ToGoal.Y) > HalfY)
+	{
+		const float Scale = FMath::Min(float(HalfX) / FMath::Max(FMath::Abs(float(ToGoal.X)), 0.01f), float(HalfY) / FMath::Max(FMath::Abs(float(ToGoal.Y)), 0.01f));
+		const FVector2D Edge(MX + (ToGoal.X * Scale + HalfX + 0.5f) * Cell, MY + (HalfY - ToGoal.Y * Scale + 0.5f) * Cell);
+		Diamond(Edge.X, Edge.Y, 8.f, Obsidian);
+		Diamond(Edge.X, Edge.Y, 6.f, Gold);
+	}
+	else
+	{
+		const FVector2D G = ScreenOf(Layout.Goal);
+		Frame(G.X - 2.f, G.Y - 2.f, Cell + 4.f, Cell + 4.f, Gold, 2.f);
+	}
+	Label(FString::Printf(TEXT("GOAL  %.0f m"), Metres), RX, MY + MapH + 14.f, Font(11.f, true), A(Gold, 0.95f), EAlign::Right);
+	Label(FString::Printf(TEXT("seed %d"), Run->GetSeed()), RX, MY + MapH + 36.f, Font(9.f), A(Parchment, 0.4f), EAlign::Right);
 }
 
 // ------------------------------------------------------------------ combat text

@@ -113,3 +113,12 @@ The pickups, power-ups, loop subsystem, HUD, traps, puzzle pieces, enemies and t
 
 ## Left to the builder
 Exact barrier meshes and tree counts, the path-wandering algorithm, enemy spawn and removal distances, and how the HUD map window scrolls.
+
+## Built on 2026-11-13: what differs from this design
+
+- **Not done:** the gentle roll of the ground within a chunk. The ground is flat within each tier. It needs runtime terrain meshes.
+- **Different:** the whole navmesh builds in about 6 seconds after the level appears, so navigation invokers were not needed. Enemies and traps are still streamed around the hero.
+- **Different:** all tree trunks have collision, not only those near paths. Frame rate allowed it.
+- **Added:** cliffs can be dropped down (never climbed), giving one-way shortcuts.
+- **Kept:** the seven-room generator and its map were left in place rather than replaced.
+- **Open:** frame rate must be re-measured on a quiet machine (see `CHANGELOG.md`).

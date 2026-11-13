@@ -11,6 +11,7 @@
 #include "GameFramework/HUD.h"
 #include "NagaraHUD.generated.h"
 
+class ANagaraMapGenerator;
 class ANagaraRunGenerator;
 class UNagaraCombatComponent;
 class UNagaraRouteSubsystem;
@@ -45,6 +46,7 @@ private:
 	void DrawObjective(const UNagaraRouteSubsystem* Route);
 	void DrawBanner(const UNagaraRouteSubsystem* Route);
 	void DrawRunPanel(const UNagaraCombatComponent* Combat);
+	void DrawMapPanel(const ANagaraMapGenerator* Map, const UNagaraRunSubsystem* Run);
 	void DrawCombatText(const UNagaraCombatComponent* Combat);
 	void DrawMoves(const UNagaraCombatComponent* Combat, float Dt);
 	void DrawWarnings(const UNagaraCombatComponent* Combat, float Dt);
@@ -71,6 +73,7 @@ private:
 
 	// run minimap
 	TWeakObjectPtr<ANagaraRunGenerator> Generator;
+	TWeakObjectPtr<ANagaraMapGenerator> MapGenerator;
 	bool bLookedForGenerator = false;
 	TSet<int32> VisitedRooms;
 	int32 CurrentRoom = INDEX_NONE;

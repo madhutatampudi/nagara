@@ -298,6 +298,32 @@ void ANagaraMapGenerator::Tick(float DeltaSeconds)
 	{
 		TickCheck(DeltaSeconds);
 	}
+	else if (bShots && P)
+	{
+		// -NagaraShot: capture the start, a high point looking toward the horizon, and the goal, then quit
+		const double T = Now - CheckStageTime;
+		auto Shot = [](const TCHAR* Name) { FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / TEXT("Screenshots") / Name, true, false); };
+		auto Look = [&](float Pitch) { if (APlayerController* PC = Cast<APlayerController>(P->GetController())) { PC->SetControlRotation(FRotator(Pitch, 0.f, 0.f)); } };
+		if (CheckStage == 0 && T > 6.0) { Shot(TEXT("NagaraWorld_Start.png")); CheckStage = 1; }
+		else if (CheckStage == 1 && T > 7.0)
+		{
+			// the highest chunk on the hinted route, about two thirds of the way along
+			FIntPoint Best = Layout.Start;
+			for (int32 i = 0; i < Layout.Chunks.Num(); ++i)
+			{
+				const FNagaraChunk& C = Layout.Chunks[i];
+				// a clearing: its middle is free of trees, so the camera has room
+				if (C.Tier == 2 && C.Type == ENagaraChunkType::Clearing && Layout.Cell(i).X > Best.X && Layout.Cell(i).X < Layout.Length * 3 / 4) { Best = Layout.Cell(i); }
+			}
+			CheckTeleport(ChunkCenter(Best) + FVector(0.f, 0.f, 110.f));
+			Look(4.f);
+			CheckStage = 2;
+		}
+		else if (CheckStage == 2 && T > 11.0) { Shot(TEXT("NagaraWorld_Highland.png")); CheckStage = 3; }
+		else if (CheckStage == 3 && T > 12.0) { CheckTeleport(ChunkCenter(Layout.Goal) + FVector(-1250.f, -300.f, 110.f)); Look(2.f); CheckStage = 4; }
+		else if (CheckStage == 4 && T > 16.0) { Shot(TEXT("NagaraWorld_Goal.png")); CheckStage = 5; }
+		else if (CheckStage == 5 && T > 17.5) { CheckStage = 6; FPlatformMisc::RequestExit(false, TEXT("NagaraShot")); }
+	}
 	const UNagaraRouteSubsystem* Route = GetWorld()->GetSubsystem<UNagaraRouteSubsystem>();
 	if (!bVictoryHandled && Route && Route->IsRouteComplete() && P && P->GetCombat())
 	{
@@ -1272,7 +1298,8 @@ void ANagaraMapGenerator::TickCheck(float DeltaSeconds)
 		{
 			FNavLocation Loc;
 			// a thin search box: only the ground, never the top of a boulder or ruin wall just above it
-			if (Nav && Nav->ProjectPointToNavigation(Point, Loc, FVector(450.f, 450.f, 70.f)))
+			// (test points are 50 cm above the ground; boulders are at least 75 cm tall)
+			if (Nav && Nav->ProjectPointToNavigation(Point - FVector(0.f, 0.f, 40.f), Loc, FVector(450.f, 450.f, 42.f)))
 			{
 				Out = Loc.Location;
 				return true;
@@ -1308,7 +1335,23 @@ void ANagaraMapGenerator::TickCheck(float DeltaSeconds)
 			++Sampled;
 			// off-centre: the middle of a chunk can hold a pedestal or a pillar
 			if (PathTo(ChunkCenter(Layout.Cell(Index)) + FVector(-1150.f, -1150.f, 50.f))) { ++Reached; }
-			else { Missed += FString::Printf(TEXT("(%d,%d) "), Layout.Cell(Index).X, Layout.Cell(Index).Y); }
+			else
+			{
+				const FIntPoint Cell = Layout.Cell(Index);
+				Missed += FString::Printf(TEXT("(%d,%d) "), Cell.X, Cell.Y);
+				// which parts of the chunk are cut off, and what surrounds it
+				FString Info;
+				for (const FVector2D& Off : { FVector2D(0, 0), FVector2D(1150, 1150), FVector2D(-1150, 1150), FVector2D(1150, -1150), FVector2D(-1150, -1150), FVector2D(-700, -700) })
+				{
+					Info += FString::Printf(TEXT("(%.0f,%.0f)=%d "), Off.X, Off.Y, PathTo(ChunkCenter(Cell) + FVector(Off.X, Off.Y, 50.f)));
+				}
+				for (int32 Dir = 0; Dir < 4; ++Dir)
+				{
+					const FIntPoint Q = Cell + NagaraMap::DirOffset(Dir);
+					Info += FString::Printf(TEXT("| dir%d edge %d type %d tier %d "), Dir, int32(Layout.GetEdge(Cell, Dir)), Layout.IsInside(Q) ? int32(Layout.At(Q).Type) : -1, Layout.IsInside(Q) ? int32(Layout.At(Q).Tier) : -1);
+				}
+				UE_LOG(LogNagaraMap, Display, TEXT("NAGARA_TRACE unreachable chunk (%d,%d) type %d tier %d: %s"), Cell.X, Cell.Y, int32(Type), int32(Layout.Chunks[Index].Tier), *Info);
+			}
 		}
 		CheckRecord(TEXT("Paths"), bGoal && Reached == Sampled, FString::Printf(TEXT("start to goal on foot %s (%.0f m); %d/%d sampled chunks reachable %s"),
 			bGoal ? TEXT("complete") : TEXT("BROKEN"), GoalLength / 100.f, Reached, Sampled, *Missed));
@@ -1511,7 +1554,10 @@ void ANagaraMapGenerator::TickCheck(float DeltaSeconds)
 				bLeft |= Spec.Kind == ESpawn::Pickup && Spec.Actor.IsValid() && FVector::Dist2D(Spec.Location, CheckMark) < 50.f;
 			}
 			CheckRecord(TEXT("Camp"), !bLeft, CheckText + (bLeft ? TEXT("; reward NOT collected") : TEXT("; reward collected")));
-			CheckTeleport(ChunkCenter(Layout.Start) + FVector(-300.f, 0.f, FeetUp)); // walk far away
+			// walk far away: to the start, or to the goal if the camp is too near the start to go out of range
+			const FIntPoint CampCell = Layout.Cell(CheckCamp);
+			const bool bStartIsFar = FMath::Max(FMath::Abs(CampCell.X - Layout.Start.X), FMath::Abs(CampCell.Y - Layout.Start.Y)) > ActiveRadius + 2;
+			CheckTeleport(bStartIsFar ? ChunkCenter(Layout.Start) + FVector(-300.f, 0.f, FeetUp) : ChunkCenter(Layout.Goal) + FVector(-1000.f, 0.f, FeetUp));
 			CheckStep = 5; CheckStageTime = Now;
 		}
 		else if (CheckStep == 5 && T > 2.0)
