@@ -81,6 +81,13 @@ My calls within option A:
 
 Extra verification: no chunk cut off by cliffs or deep water in 1,000+ layouts; ramps walkable by the hero and by enemies; nothing spawned inside a cliff or under water; frame rate with terrain at start, middle and goal.
 
+## The Nagara on the horizon (APPROVED by the owner on 2026-11-13, option A)
+
+- In every forest level the Great Tree's enormous silhouette stands far off in the mist, always in the same compass direction, and the goal lies toward it. The player does not reach it yet.
+- It is deliberately distant and hazy: the tree's fate (survives, wounded, changed) is OPEN canon, so nothing about its condition may be readable.
+- It is scenery only: no collision, no gameplay, no claim about what the tree is.
+- Later, once the owner decides the tree's fate: the last level of a run reaches the Nagara's outer edge as a handcrafted area (option B). The full ruined city as a level (option C) waits for the story of the fall.
+
 ## Goals
 - A level that feels large and explorable, different every loop.
 - Every chunk and reward reachable; at least two routes to the goal.
@@ -88,7 +95,7 @@ Extra verification: no chunk cut off by cliffs or deep water in 1,000+ layouts; 
 
 ## Non-goals (this pass)
 - Caves, swimming, and terrain beyond three levels. (Hills, cliffs and water moved into this pass: see Terrain.)
-- New enemy types, new art beyond the current textures, the Nagara or the Great Tree.
+- The Nagara as a playable place (only its distant silhouette is in this pass). New enemies have their own design: `2026-11-13-enemy-roster-design.md`.
 - Saved progression.
 
 ## Anti-goals
