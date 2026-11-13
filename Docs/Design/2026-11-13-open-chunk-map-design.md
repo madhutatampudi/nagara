@@ -1,6 +1,6 @@
 # Open chunk map — design
 
-**Date:** 2026-11-13 · **Status:** awaiting owner approval · **Phase:** 5 (procedural generation), second pass
+**Date:** 2026-11-13 · **Status:** APPROVED by the owner on 2026-11-13, with the size increased ("yes, bigger") · **Phase:** 5 (procedural generation), second pass
 
 ## Intent
 
@@ -26,8 +26,8 @@ The owner does not want a straight map made of boxed rooms. Each level should be
 
 ### Size
 - Chunk: 30 m × 30 m (unchanged).
-- Level 1: **12 chunks wide × 20 long = 360 m × 600 m, 240 chunks**. The current run is 7 rooms, about 210 m end to end.
-- The hero sprints at 7 m/s, so a straight dash end to end is about 90 seconds; a real run with fights and detours should take 15 to 25 minutes.
+- Level 1: **20 chunks wide × 32 long = 600 m × 960 m, 640 chunks** (raised from 12 × 20 at the owner's request). The current run is 7 rooms, about 210 m end to end.
+- The hero sprints at 7 m/s, so a straight dash end to end is about 2 minutes 20 seconds; a real run with fights and detours should take 30 to 45 minutes. If that proves too long for one loop, the size is a setting.
 - Width, length and chunk size are settings on the generator.
 
 ### Shape
@@ -45,9 +45,9 @@ The owner does not want a straight map made of boxed rooms. Each level should be
 | Raider camp | ~8% | 2 to 3 raiders asleep until the hero comes close; reward when cleared |
 | Trap ground | ~6% | Spike plates and swinging logs across the natural gaps |
 | Cache | ~3% | Reward guarded by spikes |
-| Secret | 2 per level | Rare reward sealed behind a cracked wall inside a ruin |
-| Puzzle | 2 per level | Push-block and pressure plate opening a walled cache |
-| Elite ground | 2 per level | A warden; one always stands between the last chunks and the goal |
+| Secret | 4 per level | Rare reward sealed behind a cracked wall inside a ruin |
+| Puzzle | 4 per level | Push-block and pressure plate opening a walled cache |
+| Elite ground | 4 per level | A warden; one always stands between the last chunks and the goal |
 | Start, Goal landmark | 1 each | As now; the goal's flame is tall enough to see from far away |
 
 Difficulty rises with distance from the start. Fights are **open-field**: no gates lock the hero in (gates made sense for rooms, not for open ground). Enemies give up the chase beyond about two chunks.
@@ -63,7 +63,7 @@ Difficulty rises with distance from the start. Fights are **open-field**: no gat
 ### Performance plan
 - Geometry stays instanced; trees get collision only near paths and fights.
 - Enemies and traps exist only within about three chunks of the hero and are removed again when far away; their defeated or collected state is remembered.
-- The navmesh rebuilds only around the hero (navigation invokers), not for the whole 360 m × 600 m at once.
+- The navmesh rebuilds only around the hero (navigation invokers), not for the whole 600 m × 960 m at once.
 - Target: 60 FPS or better on High at 1080p anywhere in the level, generation under 2 seconds.
 
 ## Goals
@@ -72,7 +72,7 @@ Difficulty rises with distance from the start. Fights are **open-field**: no gat
 - Same seed, same level.
 
 ## Non-goals (this pass)
-- Hills, cliffs, water or caves.
+- Hills, cliffs, water or caves. The owner confirmed the ground stays flat for now; these are the next topic of discussion.
 - New enemy types, new art beyond the current textures, the Nagara or the Great Tree.
 - Saved progression.
 
