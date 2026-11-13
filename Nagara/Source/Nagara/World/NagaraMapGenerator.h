@@ -101,6 +101,29 @@ public:
 	/** The Great Tree on the horizon: far, hazy, and deliberately unreadable (its fate is open canon) */
 	UPROPERTY(EditAnywhere, Category="Materials") TObjectPtr<UMaterialInterface> SilhouetteMat;
 
+	// ---------------- scanned models (optional: simple shapes are used where a list is empty) ----------------
+
+	UPROPERTY(EditAnywhere, Category="Models") TArray<TObjectPtr<UStaticMesh>> TreeMeshes;
+	/** Ferns, shrubs, grass and flowers scattered over the ground; no collision */
+	UPROPERTY(EditAnywhere, Category="Models") TArray<TObjectPtr<UStaticMesh>> UndergrowthMeshes;
+	UPROPERTY(EditAnywhere, Category="Models") TArray<TObjectPtr<UStaticMesh>> RockMeshes;
+	/** Rock faces that clad cliffs and the wall around the level */
+	UPROPERTY(EditAnywhere, Category="Models") TArray<TObjectPtr<UStaticMesh>> CliffMeshes;
+	/** Stumps, fallen trunks and roots */
+	UPROPERTY(EditAnywhere, Category="Models") TArray<TObjectPtr<UStaticMesh>> DeadwoodMeshes;
+
+	/** Plants per forest chunk (other chunks use a share of this) */
+	UPROPERTY(EditAnywhere, Category="Models", meta=(ClampMin=0, ClampMax=400))
+	int32 UndergrowthPerChunk = 45;
+
+	/** Small plants are not drawn beyond this distance */
+	UPROPERTY(EditAnywhere, Category="Models", meta=(ClampMin=1000, Units="cm"))
+	float UndergrowthCullDistance = 6500.f;
+
+	/** Multiplies tree height (1 = 11 to 19 m) */
+	UPROPERTY(EditAnywhere, Category="Models", meta=(ClampMin=0.2, ClampMax=3))
+	float TreeHeightScale = 1.f;
+
 	// ---------------- queries (HUD, checks) ----------------
 
 	const FNagaraMapLayout& GetLayout() const { return Layout; }
@@ -160,11 +183,20 @@ private:
 		bool bCollide = true;
 		bool bVisible = true;
 		bool bShadow = true;
+		float CullDistance = 0.f;
 		TArray<FTransform> Instances;
 	};
 
 	// ---- building blocks
-	void AddShape(UStaticMesh* Mesh, UMaterialInterface* Material, const FTransform& T, bool bCollide = true, bool bVisible = true, bool bShadow = true);
+	void AddShape(UStaticMesh* Mesh, UMaterialInterface* Material, const FTransform& T, bool bCollide = true, bool bVisible = true, bool bShadow = true, float CullDistance = 0.f);
+	/** A scanned model standing on Base, scaled so it is Height tall (keeps its own materials, no collision) */
+	void AddModelByHeight(UStaticMesh* Mesh, const FVector& Base, float YawDeg, float Height, bool bShadow = true, float CullDistance = 0.f);
+	/** A scanned model stretched to fill the box Min..Max (rocks and rock faces) */
+	void AddModelInBox(UStaticMesh* Mesh, const FVector& Min, const FVector& Max, float YawDeg = 0.f);
+	/** A rock face cladding a vertical rectangle that faces Outward; falls back to a flat slab */
+	void AddCliffFace(const FVector& A, const FVector& B, float ZBottom, float ZTop, const FVector& Outward, FRandomStream& Rng);
+	void ScatterUndergrowth(int32 Index, FRandomStream& Rng, int32 Count, float CenterClear);
+	void ScatterDeadwood(int32 Index, FRandomStream& Rng, int32 Count, float CenterClear);
 	void AddBox(const FVector& Min, const FVector& Max, UMaterialInterface* Material, bool bCollide = true);
 	void AddCylinder(const FVector& Base, float Radius, float Height, UMaterialInterface* Material, bool bCollide = true);
 	void AddLight(const FVector& Location, float Intensity, const FLinearColor& Color, float Radius);
@@ -180,6 +212,7 @@ private:
 	void BuildGround(int32 Index);
 	void BuildEdges(int32 Index);
 	void BuildContent(int32 Index);
+	void BuildUndergrowth();
 	void BuildBorder();
 	void BuildHorizon();
 	void ScatterTrees(int32 Index, FRandomStream& Rng, int32 Count, float CenterClear, bool bCollide = true);
