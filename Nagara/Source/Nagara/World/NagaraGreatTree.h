@@ -19,7 +19,9 @@ class UStaticMesh;
 UENUM()
 enum class ENagaraTreePart : uint8
 {
-	Stem,           // the fused trunk: several great stems grown together
+	Stem,           // great stems grown against the core: the folds of the trunk
+	Core,           // the solid heart of the trunk, so no daylight shows between the stems
+	Bough,          // huge leaning arms that carry the canopy far out from the trunk
 	PrimaryRoot,
 	SecondaryRoot,
 	Limb,           // main visible branches low on the trunk
@@ -33,8 +35,8 @@ struct FNagaraGreatTreeSpec
 	GENERATED_BODY()
 
 	UPROPERTY(EditAnywhere, meta=(Units="cm")) float Height = 12000.f;
-	UPROPERTY(EditAnywhere, meta=(Units="cm")) float CanopyDiameter = 18000.f;
-	UPROPERTY(EditAnywhere, meta=(Units="cm")) float TrunkDiameter = 2400.f;
+	UPROPERTY(EditAnywhere, meta=(Units="cm")) float CanopyDiameter = 30000.f;
+	UPROPERTY(EditAnywhere, meta=(Units="cm")) float TrunkDiameter = 3200.f;
 	/** Width of the largest exposed roots */
 	UPROPERTY(EditAnywhere, meta=(Units="cm")) float PrimaryRootWidthMin = 800.f;
 	UPROPERTY(EditAnywhere, meta=(Units="cm")) float PrimaryRootWidthMax = 1200.f;
@@ -44,18 +46,24 @@ struct FNagaraGreatTreeSpec
 	UPROPERTY(EditAnywhere, meta=(Units="cm")) float LimbLengthMin = 1200.f;
 	UPROPERTY(EditAnywhere, meta=(Units="cm")) float LimbLengthMax = 2000.f;
 	/** Height of one foliage cluster (a whole small tree used as a bough) */
-	UPROPERTY(EditAnywhere, meta=(Units="cm")) float ClusterSizeMin = 2200.f;
-	UPROPERTY(EditAnywhere, meta=(Units="cm")) float ClusterSizeMax = 3600.f;
+	UPROPERTY(EditAnywhere, meta=(Units="cm")) float ClusterSizeMin = 2800.f;
+	UPROPERTY(EditAnywhere, meta=(Units="cm")) float ClusterSizeMax = 4400.f;
 
-	/** Stems fused into the trunk, the middle one included */
-	UPROPERTY(EditAnywhere, meta=(ClampMin=1, ClampMax=12)) int32 Stems = 9;
+	/** Where the crown begins, as a share of the tree's height */
+	UPROPERTY(EditAnywhere, meta=(ClampMin=0.2, ClampMax=0.8)) float CrownStart = 0.42f;
+	/** How far up the trunk the solid core reaches, as a share of the tree's height */
+	UPROPERTY(EditAnywhere, meta=(ClampMin=0.1, ClampMax=0.9)) float CoreHeight = 0.5f;
+
+	/** Stems around the core, plus one in the middle that reaches full height */
+	UPROPERTY(EditAnywhere, meta=(ClampMin=1, ClampMax=24)) int32 Stems = 13;
+	UPROPERTY(EditAnywhere, meta=(ClampMin=0, ClampMax=30)) int32 Boughs = 14;
 	UPROPERTY(EditAnywhere, meta=(ClampMin=0, ClampMax=24)) int32 PrimaryRoots = 9;
 	UPROPERTY(EditAnywhere, meta=(ClampMin=0, ClampMax=60)) int32 SecondaryRoots = 20;
 	UPROPERTY(EditAnywhere, meta=(ClampMin=0, ClampMax=40)) int32 Limbs = 10;
-	UPROPERTY(EditAnywhere, meta=(ClampMin=0, ClampMax=400)) int32 CanopyClusters = 110;
+	UPROPERTY(EditAnywhere, meta=(ClampMin=0, ClampMax=800)) int32 CanopyClusters = 300;
 };
 
-/** One part to place. Size is the target for that part: height (stem, canopy), width (roots) or length (limb). */
+/** One part to place. Size is the target for that part: height (stem, bough, canopy), width (roots, core) or length (limb). */
 struct FNagaraTreePiece
 {
 	ENagaraTreePart Part = ENagaraTreePart::Stem;

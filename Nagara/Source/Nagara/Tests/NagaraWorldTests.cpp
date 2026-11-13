@@ -228,7 +228,7 @@ bool FNagaraGreatTreePlanTest::RunTest(const FString& Parameters)
 		NagaraGreatTree::Plan(Spec, Seed, Pieces);
 		NagaraGreatTree::Plan(Spec, Seed, Again);
 		bool bSame = Pieces.Num() == Again.Num();
-		int32 Counts[5] = { 0, 0, 0, 0, 0 };
+		int32 Counts[7] = { 0, 0, 0, 0, 0, 0, 0 };
 		bool bSizes = true;
 		for (int32 i = 0; i < Pieces.Num(); ++i)
 		{
@@ -241,16 +241,18 @@ bool FNagaraGreatTreePlanTest::RunTest(const FString& Parameters)
 			case ENagaraTreePart::SecondaryRoot: bSizes &= P.Size >= Spec.SecondaryRootWidthMin && P.Size <= Spec.SecondaryRootWidthMax; break;
 			case ENagaraTreePart::Limb: bSizes &= P.Size >= Spec.LimbLengthMin && P.Size <= Spec.LimbLengthMax; break;
 			case ENagaraTreePart::Stem: bSizes &= P.Size <= Spec.Height; break;
+			case ENagaraTreePart::Core: bSizes &= P.Size <= Spec.TrunkDiameter; break;
+			case ENagaraTreePart::Bough: bSizes &= (P.Anchor + P.Rotation.RotateVector(FVector(0.f, 0.f, P.Size))).Z + P.Size * 0.48f * FMath::Sqrt(FMath::Max(0.f, 1.f - FMath::Square(float(P.Rotation.GetUpVector().Z)))) <= Spec.Height; break; // crown included
 			default: break;
 			}
 		}
 		float Height = 0.f, Canopy = 0.f;
 		NagaraGreatTree::PlannedExtent(Spec, Pieces, Height, Canopy);
-		if (!bSame || !bSizes || Counts[0] != Spec.Stems || Counts[1] != Spec.PrimaryRoots || Counts[2] != Spec.SecondaryRoots || Counts[3] != Spec.Limbs || Counts[4] != Spec.CanopyClusters
+		if (!bSame || !bSizes || Counts[int32(ENagaraTreePart::Stem)] != Spec.Stems || Counts[int32(ENagaraTreePart::Core)] != 1 || Counts[int32(ENagaraTreePart::Bough)] != Spec.Boughs || Counts[int32(ENagaraTreePart::PrimaryRoot)] != Spec.PrimaryRoots || Counts[int32(ENagaraTreePart::SecondaryRoot)] != Spec.SecondaryRoots || Counts[int32(ENagaraTreePart::Limb)] != Spec.Limbs || Counts[int32(ENagaraTreePart::Canopy)] != Spec.CanopyClusters
 			|| FMath::Abs(Height - Spec.Height) > Spec.Height * 0.06f || FMath::Abs(Canopy - Spec.CanopyDiameter) > Spec.CanopyDiameter * 0.08f)
 		{
-			AddError(FString::Printf(TEXT("seed %d: same %d, sizes in range %d, parts %d/%d/%d/%d/%d, height %.0f cm (target %.0f), canopy %.0f cm (target %.0f)"),
-				Seed, bSame, bSizes, Counts[0], Counts[1], Counts[2], Counts[3], Counts[4], Height, Spec.Height, Canopy, Spec.CanopyDiameter));
+			AddError(FString::Printf(TEXT("seed %d: same %d, sizes in range %d, parts %d/%d/%d/%d/%d/%d/%d, height %.0f cm (target %.0f), canopy %.0f cm (target %.0f)"),
+				Seed, bSame, bSizes, Counts[0], Counts[1], Counts[2], Counts[3], Counts[4], Counts[5], Counts[6], Height, Spec.Height, Canopy, Spec.CanopyDiameter));
 			break;
 		}
 	}

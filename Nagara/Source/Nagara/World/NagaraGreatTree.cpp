@@ -48,19 +48,34 @@ void NagaraGreatTree::Plan(const FNagaraGreatTreeSpec& Spec, int32 Seed, TArray<
 		return P;
 	};
 
-	// ---- trunk: one stem at full height, the others grown against it and leaning away as they rise.
-	// A stem's own trunk is about a tenth of its height across, so stems this far apart fuse into one mass
-	// of roughly the trunk diameter asked for.
+	// ---- trunk: a solid core, one stem through its middle to the full height, and a ring of stems pressed
+	// against it. A stem's own trunk is several metres across at this size, so the ring closes around the core.
+	Add(ENagaraTreePart::Core, FVector(0.f, 0.f, -300.f), FQuat(FVector::UpVector, Rng.FRandRange(0.f, 2.f * PI)), Spec.TrunkDiameter * 0.62f);
 	Add(ENagaraTreePart::Stem, FVector(0.f, 0.f, -150.f), FQuat(FVector::UpVector, Rng.FRandRange(0.f, 2.f * PI)), Spec.Height);
 	const int32 Outer = FMath::Max(Spec.Stems - 1, 0);
-	const float StemRing = Spec.TrunkDiameter * 0.19f;
+	const float StemRing = Spec.TrunkDiameter * 0.36f;
 	const float Turn = Rng.FRandRange(0.f, 360.f);
 	for (int32 k = 0; k < Outer; ++k)
 	{
-		const float Angle = Turn + k * (360.f / Outer) + Rng.FRandRange(-12.f, 12.f);
+		const float Angle = Turn + k * (360.f / Outer) + Rng.FRandRange(-6.f, 6.f);
 		const FVector Dir = Radial(Angle);
-		Add(ENagaraTreePart::Stem, Dir * StemRing * Rng.FRandRange(0.85f, 1.1f) - FVector(0.f, 0.f, 150.f),
-			Leaning(Dir, Rng.FRandRange(7.f, 13.f), Rng.FRandRange(0.f, 360.f)), Spec.Height * Rng.FRandRange(0.66f, 0.84f));
+		Add(ENagaraTreePart::Stem, Dir * StemRing * Rng.FRandRange(0.92f, 1.06f) - FVector(0.f, 0.f, 150.f),
+			Leaning(Dir, Rng.FRandRange(3.f, 8.f), Rng.FRandRange(0.f, 360.f)), Spec.Height * Rng.FRandRange(0.62f, 0.80f));
+	}
+	// ---- boughs: arms leaving the trunk below the crown and leaning far out, to carry the canopy to its rim
+	const float BoughTurn = Rng.FRandRange(0.f, 360.f);
+	for (int32 k = 0; k < Spec.Boughs; ++k)
+	{
+		const float Angle = BoughTurn + k * (360.f / Spec.Boughs) + Rng.FRandRange(-9.f, 9.f);
+		const FVector Dir = Radial(Angle);
+		const float Lean = Rng.FRandRange(62.f, 72.f);
+		const float LeanRad = FMath::DegreesToRadians(Lean);
+		const float FootZ = Spec.Height * Spec.CrownStart * Rng.FRandRange(0.62f, 0.8f);
+		// a bough is a whole tree lying outward: its crown spreads about half its length to every side, so its
+		// length is held to what keeps that crown below the top of the Great Tree
+		const float Length = FMath::Min(Spec.CanopyDiameter * 0.4f, (Spec.Height * 0.84f - FootZ) / (FMath::Cos(LeanRad) + 0.48f * FMath::Sin(LeanRad)));
+		Add(ENagaraTreePart::Bough, Dir * Spec.TrunkDiameter * 0.3f + FVector(0.f, 0.f, FootZ),
+			Leaning(Dir, Lean, Rng.FRandRange(0.f, 360.f)), Length);
 	}
 
 	// ---- primary roots: the largest, spreading from the foot of the trunk
@@ -88,31 +103,31 @@ void NagaraGreatTree::Plan(const FNagaraGreatTreeSpec& Spec, int32 Seed, TArray<
 	{
 		const float Angle = Rng.FRandRange(0.f, 360.f);
 		const FVector Dir = Radial(Angle);
-		const float Z = Spec.Height * Rng.FRandRange(0.20f, 0.42f);
+		const float Z = Spec.Height * Rng.FRandRange(0.16f, 0.32f);
 		const float Rise = Rng.FRandRange(18.f, 42.f);
 		// the limb model lies along its X axis: point X outward and upward
 		const FQuat Rot = FQuat(FVector::UpVector, FMath::DegreesToRadians(Angle)) * FQuat(FVector::RightVector, FMath::DegreesToRadians(-Rise));
-		Add(ENagaraTreePart::Limb, Dir * Spec.TrunkDiameter * 0.36f + FVector(0.f, 0.f, Z), Rot, Rng.FRandRange(Spec.LimbLengthMin, Spec.LimbLengthMax));
+		Add(ENagaraTreePart::Limb, Dir * Spec.TrunkDiameter * 0.44f + FVector(0.f, 0.f, Z), Rot, Rng.FRandRange(Spec.LimbLengthMin, Spec.LimbLengthMax));
 	}
 
-	// ---- canopy: clusters over a broad dome, with a second layer inside so it is not a hollow shell.
-	// Each cluster is a small tree whose crown faces outward, so the outline is lobed, never one ball.
-	const float DomeZ = Spec.Height * 0.60f;
+	// ---- canopy: clusters in three layers (rim, middle, heart) of a dome that begins at CrownStart, so the
+	// crown is full all the way through. Each cluster is a small tree whose crown faces outward: a lobed outline.
+	const float DomeZ = Spec.Height * Spec.CrownStart + Spec.ClusterSizeMax * 0.3f;
 	for (int32 k = 0; k < Spec.CanopyClusters; ++k)
 	{
-		const bool bInner = k % 3 == 2;
+		const int32 Layer = k % 5 < 3 ? 0 : (k % 5 == 3 ? 1 : 2);
 		const float Size = Rng.FRandRange(Spec.ClusterSizeMin, Spec.ClusterSizeMax);
 		const float Azimuth = Rng.FRandRange(0.f, 360.f);
-		// more clusters low and wide than at the top: the canopy is broader than it is tall
-		const float Elevation = FMath::Lerp(-12.f, 86.f, FMath::Pow(Rng.FRand(), 1.35f));
-		const float Shell = bInner ? Rng.FRandRange(0.45f, 0.72f) : Rng.FRandRange(0.9f, 1.0f);
+		// spread evenly over the dome's surface, which puts more clusters low and wide than at the top
+		const float Elevation = FMath::RadiansToDegrees(FMath::Asin(Rng.FRandRange(0.02f, 1.f)));
+		const float Shell = Layer == 0 ? Rng.FRandRange(0.9f, 1.0f) : (Layer == 1 ? Rng.FRandRange(0.6f, 0.8f) : Rng.FRandRange(0.3f, 0.5f));
 		const float A = (Spec.CanopyDiameter * 0.5f - Size * 0.35f) * Shell;
 		const float B = (Spec.Height - DomeZ - Size * 0.30f) * Shell;
 		const float CosE = FMath::Cos(FMath::DegreesToRadians(Elevation));
 		const float SinE = FMath::Sin(FMath::DegreesToRadians(Elevation));
 		const FVector Crown = FVector(0.f, 0.f, DomeZ) + Radial(Azimuth) * (A * CosE) + FVector(0.f, 0.f, B * SinE);
 		// lean the cluster outward, more near the rim than at the top
-		const float Lean = FMath::Lerp(62.f, 8.f, FMath::Clamp(SinE, 0.f, 1.f)) * Rng.FRandRange(0.8f, 1.1f);
+		const float Lean = FMath::Lerp(55.f, 6.f, FMath::Clamp(SinE, 0.f, 1.f)) * Rng.FRandRange(0.8f, 1.1f);
 		const FQuat Rot = Leaning(Radial(Azimuth), Lean, Rng.FRandRange(0.f, 360.f));
 		// anchored at its foot: the crown of a small tree sits about three quarters of the way up it
 		Add(ENagaraTreePart::Canopy, Crown - Rot.RotateVector(FVector(0.f, 0.f, Size * 0.72f)), Rot, Size);
@@ -181,7 +196,7 @@ UHierarchicalInstancedStaticMeshComponent* ANagaraGreatTree::PartComponent(ENaga
 		for (int32 i = 0; i < Slots.Num(); ++i)
 		{
 			UMaterialInterface* Own = Slots[i].MaterialInterface;
-			if (Part == ENagaraTreePart::Stem && HiddenLeafMaterial && Slots[i].MaterialSlotName.ToString().Contains(TEXT("leaves")))
+			if ((Part == ENagaraTreePart::Stem || Part == ENagaraTreePart::Bough) && HiddenLeafMaterial && Slots[i].MaterialSlotName.ToString().Contains(TEXT("leaves")))
 			{
 				Comp->SetMaterial(i, HiddenLeafMaterial);
 			}
@@ -203,11 +218,12 @@ void ANagaraGreatTree::Build()
 	TArray<FNagaraTreePiece> Pieces;
 	NagaraGreatTree::Plan(Spec, Seed, Pieces);
 	const FVector Origin = GetActorLocation();
-	int32 Counts[5] = { 0, 0, 0, 0, 0 };
+	int32 Counts[7] = { 0, 0, 0, 0, 0, 0, 0 };
 	for (const FNagaraTreePiece& P : Pieces)
 	{
 		const bool bRoot = P.Part == ENagaraTreePart::PrimaryRoot || P.Part == ENagaraTreePart::SecondaryRoot;
-		const TArray<TObjectPtr<UStaticMesh>>& List = bRoot ? RootMeshes : (P.Part == ENagaraTreePart::Limb ? LimbMeshes : TreeMeshes);
+		const bool bCore = P.Part == ENagaraTreePart::Core;
+		const TArray<TObjectPtr<UStaticMesh>>& List = bRoot ? RootMeshes : (P.Part == ENagaraTreePart::Limb || bCore ? LimbMeshes : TreeMeshes);
 		if (List.Num() == 0)
 		{
 			continue;
@@ -235,8 +251,18 @@ void ANagaraGreatTree::Build()
 			Scale = P.Size / float(Size.Z);
 			Pivot = FVector(Box.GetCenter().X, Box.GetCenter().Y, Box.Min.Z);
 		}
-		const FVector Location = Origin + P.Anchor - P.Rotation.RotateVector(Pivot * Scale);
-		PartComponent(P.Part, Mesh)->AddInstance(FTransform(P.Rotation, Location, FVector(Scale)), true);
+		FQuat Rotation = P.Rotation;
+		FVector Scale3(Scale);
+		if (bCore)
+		{
+			// the trunk model lies along its X axis: stood on end, Size across, CoreHeight of the tree tall
+			Rotation = P.Rotation * FQuat(FVector::RightVector, FMath::DegreesToRadians(-90.f));
+			const float Across = P.Size / float(FMath::Max(Size.Y, Size.Z));
+			Scale3 = FVector(Spec.Height * Spec.CoreHeight / float(Size.X), Across, Across);
+			Pivot = FVector(Box.Min.X, Box.GetCenter().Y, Box.GetCenter().Z);
+		}
+		const FVector Location = Origin + P.Anchor - Rotation.RotateVector(Pivot * Scale3);
+		PartComponent(P.Part, Mesh)->AddInstance(FTransform(Rotation, Location, Scale3), true);
 		++Counts[int32(P.Part)];
 	}
 
@@ -265,8 +291,8 @@ void ANagaraGreatTree::Build()
 			Blocks->AddInstance(FTransform(P.Rotation, Origin + FVector(P.Anchor.X, P.Anchor.Y, P.Size * 0.12f), FVector(P.Size * 1.0f, P.Size * 0.55f, P.Size * 0.24f) / 100.f), true);
 		}
 	}
-	UE_LOG(LogNagaraTree, Display, TEXT("NAGARA_TREE built: %d stems, %d primary roots, %d secondary roots, %d limbs, %d canopy clusters, in %d separate components"),
-		Counts[0], Counts[1], Counts[2], Counts[3], Counts[4], Parts.Num());
+	UE_LOG(LogNagaraTree, Display, TEXT("NAGARA_TREE built: %d stems, %d core, %d boughs, %d primary roots, %d secondary roots, %d limbs, %d canopy clusters, in %d separate components"),
+		Counts[0], Counts[1], Counts[2], Counts[3], Counts[4], Counts[5], Counts[6], Parts.Num());
 }
 
 void ANagaraGreatTree::MeasureAndLog()

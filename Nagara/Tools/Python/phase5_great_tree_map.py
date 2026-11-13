@@ -20,7 +20,7 @@ MAP_PATH = "/Game/Maps/Test/Lvl_GreatTree"
 MODELS = "/Game/World/Models"
 OUT = "/Game/World/Models/_GreatTree"
 # model folder -> how many times its maps repeat across a part (about how much larger the part is than the scan)
-TILING = {"island_tree_01": 11.0, "island_tree_02": 11.0, "tree_small_02": 11.0, "root_cluster_01": 3.0, "dead_tree_trunk_02": 4.0}
+TILING = {"island_tree_01": 11.0, "island_tree_02": 11.0, "tree_small_02": 11.0, "root_cluster_01": 3.0, "dead_tree_trunk_02": 9.0}
 DETAIL_AMOUNT = 0.55
 MOSS_AMOUNT = 0.9      # the old tree carries more moss than the forest around it
 MOSS_THRESHOLD = 0.85
@@ -118,7 +118,7 @@ ppv.set_editor_property("settings", pp)
 ground = spawn(unreal.StaticMeshActor, V(0, 0, -50), None, "Ground")
 ground.static_mesh_component.set_static_mesh(unreal.load_asset("/Engine/BasicShapes/Cube"))
 ground.static_mesh_component.set_material(0, unreal.load_asset("/Game/World/Materials/MI_Forest_Moss"))
-ground.set_actor_scale3d(V(1200, 1200, 1))   # 1.2 km square
+ground.set_actor_scale3d(V(2000, 2000, 1))   # 2 km square
 spawn(unreal.PlayerStart, V(-5200, 0, 150), R(), "PlayerStart")
 
 tree = spawn(unreal.NagaraGreatTree, V(0, 0, 0), None, "GreatTree")

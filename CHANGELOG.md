@@ -1,5 +1,12 @@
 # NAGARA — Change Log
 
+## 2026-11-14 — Great Tree blockout, second pass
+The owner reviewed the first blockout and asked for a thicker solid trunk, a wider canopy and a fuller crown that starts higher.
+- **Trunk:** 32 m target. A solid core (a scanned trunk stood on end) with 13 stems pressed around it, in place of nine loose stems.
+- **Canopy:** 300 m wide (the figure on the blueprint sheet; the written table said 180 m). 300 clusters in three layers; 14 great boughs lean out from below the crown to carry it.
+- **Verified:** build clean; 29/29 tests (plan checked for 40 seeds, boughs included); nine views recaptured and looked at. Measured in game: top 128.7 m (target 120, about 9 m over), spread 314 m to the branch tips.
+- **Not done:** still a blockout, not the sculpt. Gaps show between the feet of the outer stems; the outermost leaf clusters have no visible branch under them; frame rate not measured.
+
 ## 2026-11-14 — Scanned forest models, bark and leaf materials, Great Tree blockout
 User request: the map looked basic and the textures bad; use free scanned libraries; do not copy models one to one but develop new ones from them; follow the texture blueprint (4K bark, 2K leaves, aged dark-brown bark, deep-brown grooves, dark green moss, rich forest-green leaves); build Asset 001, the Great Tree, to its blueprint.
 - **Downloads (Poly Haven, CC0, all checksums verified, in `Downloads/PolyHaven/models`, git-ignored):** 20 models as glTF (about 350 MB); 9 leaf cut-out maps (1.6 MB); 39 higher-resolution maps, 4K bark colour and normal, 2K roughness/AO and leaves (234 MB). The cut-out maps and the 4K maps were fetched without asking first, on the strength of the approval for these models and the texture blueprint.
