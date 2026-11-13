@@ -81,6 +81,20 @@ void ANagaraEnemy::Tick(float DeltaSeconds)
 		LifeBarComp->SetHiddenInGame(!bNear || bAsleepAndUnhurt);
 	}
 
+	// state trace for diagnosing idle enemies (LogNagaraEnemy Verbose)
+	if (!bPassive && IsCombatAlive() && UE_LOG_ACTIVE(LogNagaraEnemy, Verbose))
+	{
+		StateTraceTime += DeltaSeconds;
+		if (StateTraceTime > 2.f)
+		{
+			StateTraceTime = 0.f;
+			const UAnimInstance* TraceAnim = GetMesh()->GetAnimInstance();
+			const UAnimMontage* Montage = TraceAnim ? TraceAnim->GetCurrentActiveMontage() : nullptr;
+			UE_LOG(LogNagaraEnemy, Verbose, TEXT("NAGARA_STATE %s locked %d staggered %d guarding %d attacking %d montage %s engaged %.1fs walk %.0f"),
+				*GetName(), bAILocked, bStaggered, bGuarding, bIsAttacking, *GetNameSafe(Montage), TimeInReach, GetCharacterMovement()->MaxWalkSpeed);
+		}
+	}
+
 	// Attack pressure. The template StateTree sometimes walks up to the player and then stands there for
 	// 10-20 s (measured by the route check), so an awake enemy that has had the player in reach long enough
 	// swings on its own. The watchdog also frees an attack that never started playing.
@@ -100,7 +114,16 @@ void ANagaraEnemy::Tick(float DeltaSeconds)
 		const float Reach = GetSimpleCollisionRadius() + 34.f + AttackReach;
 		const bool bInReach = TargetCombat && TargetCombat->IsCombatAlive()
 			&& FVector::DistSquared2D(Target->GetActorLocation(), GetActorLocation()) < FMath::Square(Reach);
-		TimeInReach = bInReach ? TimeInReach + DeltaSeconds : 0.f;
+		// The timer runs while the player is nearby, not only while touching: the template AI circles just
+		// outside striking distance and only brushes past, so waiting for time spent in reach rarely paid off.
+		const bool bEngaged = TargetCombat && TargetCombat->IsCombatAlive()
+			&& FVector::DistSquared2D(Target->GetActorLocation(), GetActorLocation()) < FMath::Square(EngageDistance);
+		TimeInReach = bEngaged ? TimeInReach + DeltaSeconds : 0.f;
+		if (bEngaged && !bInReach && !bIsAttacking && TimeInReach >= NextAttackDelay + 0.5f)
+		{
+			// overdue and still hovering: step in
+			AddMovementInput((Target->GetActorLocation() - GetActorLocation()).GetSafeNormal2D(), 1.f);
+		}
 		if (bInReach && !bIsAttacking && TimeInReach >= NextAttackDelay)
 		{
 			FRotator Facing = (Target->GetActorLocation() - GetActorLocation()).GetSafeNormal2D().Rotation();

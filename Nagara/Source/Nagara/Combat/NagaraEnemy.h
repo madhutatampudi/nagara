@@ -69,12 +69,16 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Nagara|Attack", meta=(ClampMin=0, Units="cm"))
 	float AttackReach = 80.f;
 
-	/** In reach this long (random between the two) without attacking: swing */
+	/** Engaged this long (random between the two) since the last swing: strike as soon as the player is in reach */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Nagara|Attack", meta=(ClampMin=0.1, Units="s"))
-	float MinAttackDelay = 0.9f;
+	float MinAttackDelay = 1.6f;
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Nagara|Attack", meta=(ClampMin=0.1, Units="s"))
-	float MaxAttackDelay = 2.2f;
+	float MaxAttackDelay = 3.2f;
+
+	/** The attack timer runs while the player is within this distance */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Nagara|Attack", meta=(ClampMin=100, Units="cm"))
+	float EngageDistance = 650.f;
 
 	/** Share of those swings that are the charged, guard-breaking one */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Nagara|Attack", meta=(ClampMin=0, ClampMax=1))
@@ -171,4 +175,5 @@ private:
 	float TimeInReach = 0.f;
 	float NextAttackDelay = 1.2f;
 	float AttackStuckTime = 0.f;
+	float StateTraceTime = 0.f;
 };

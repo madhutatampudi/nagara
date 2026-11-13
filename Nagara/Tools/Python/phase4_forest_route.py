@@ -228,6 +228,14 @@ fc.set_editor_property("fog_height_falloff", 0.35)
 fc.set_editor_property("fog_inscattering_luminance", unreal.LinearColor(0.05, 0.07, 0.06, 1.0))
 fc.set_volumetric_fog(True)
 
+# exposure: the eye adaptation over-brightens sunlit stone and the shrine flame; pull the whole image down a little
+ppv = spawn(unreal.PostProcessVolume, V(0, 0, 0), None, "Exposure", "Lights")
+ppv.set_editor_property("unbound", True)
+pp = ppv.get_editor_property("settings")
+pp.set_editor_property("override_auto_exposure_bias", True)
+pp.set_editor_property("auto_exposure_bias", -0.9)
+ppv.set_editor_property("settings", pp)
+
 # ---------------------------------------------------------------- ground and walls
 
 box("Ground", -1700, 18400, -2300, 2300, -100, 0, MAT_GROUND, folder="Blockout")

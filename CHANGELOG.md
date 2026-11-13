@@ -1,5 +1,14 @@
 # NAGARA — Change Log
 
+## 2026-11-13 — Detailed surface textures and enemy aggression
+User approved downloading free CC0 texture sets from Poly Haven.
+- **Textures:** six 2K sets (colour, normal, occlusion/roughness; 18 files, 64.7 MB, checksums verified) imported to `Content/World/Textures`: forest_floor (ground), stony_dirt_path (paths), mossy_rock (walls, boulders), rabdentse_ruins_wall (ruins, shrine), bark_brown_02 (trunks, logs), forest_leaves_02 (canopies, recoloured green). Source files live in `Downloads/PolyHaven` (git-ignored).
+- **Material:** `M_NagaraSurface` projects textures in world space, so they do not stretch on the scaled cubes and cylinders the levels are built from. The existing `MI_Forest_*` instances were re-parented onto it, so both the handcrafted route and the generated runs changed without edits to level code (`Tools/Python/phase5_textures.py`).
+- **Exposure:** both maps get a -0.9 exposure bias; the Shrine no longer washes out.
+- **Enemy aggression, second fix:** a state trace showed nothing was stuck: the template AI circles just outside striking distance and only brushes past the hero. The attack timer now runs whenever the hero is within `EngageDistance` (650 cm), the enemy strikes as soon as it is in reach, and steps in if overdue. Delays are 1.6-3.2 s. Warden first hit: 2.7-5.3 s in five consecutive route checks (previously up to 20 s or never).
+- **Verified:** build clean; 27/27 tests; Blueprints 0 errors; run check 31/31 over 6 seeds at 114-123 FPS; route check 17/17 five times running; combat check 13/13.
+- **Still gray-box:** the hero and enemies are mannequins, pickups are coloured shapes, gates and traps are flat-coloured, and rooms are plain walled boxes. No sword animations yet.
+
 ## 2026-11-13 — HUD redesign
 User request: the HUD looked basic; research similar games and make it better and friendlier. Guidance followed: keep vitals in one corner cluster, show situational information only when it is relevant, make the health bar itself warn the player, keep everything readable at a glance. The design is original (obsidian, gold, emerald), not a copy of any game's HUD.
 - **Vitals (bottom left):** framed health bar with a pale trail showing damage just taken, quarter marks, large number, and a red pulse below 30%. Astra emblem (a diamond that fills as it recharges, with the key on it when ready) and a recharge line. Power-up chips with counts.

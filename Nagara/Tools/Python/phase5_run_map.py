@@ -84,6 +84,14 @@ fc.set_editor_property("fog_height_falloff", 0.35)
 fc.set_editor_property("fog_inscattering_luminance", unreal.LinearColor(0.05, 0.07, 0.06, 1.0))
 fc.set_volumetric_fog(True)
 
+# exposure: the eye adaptation over-brightens sunlit stone and the shrine flame; pull the whole image down a little
+ppv = spawn(unreal.PostProcessVolume, V(0, 0, 0), None, "Exposure")
+ppv.set_editor_property("unbound", True)
+pp = ppv.get_editor_property("settings")
+pp.set_editor_property("override_auto_exposure_bias", True)
+pp.set_editor_property("auto_exposure_bias", -0.9)
+ppv.set_editor_property("settings", pp)
+
 # the player starts in room 0; the generator moves the hero to the right spot once the room exists
 spawn(unreal.PlayerStart, V(-600, 0, 150), R(), "PlayerStart")
 # a small floor under the start so the pawn never falls before the generator runs
