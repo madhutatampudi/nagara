@@ -1,5 +1,18 @@
 # NAGARA — Change Log
 
+## 2026-11-14 — Buildings and the modular kit, modelled in Blender and placed in the open level
+User request: build the buildings and the kit from the asset sheet. All names are placeholder labels, not lore; the only emblem on any of them is the stylised tree.
+- **Blender (`Tools/Blender/nagara_arch.py`, `build_buildings.py`):** shared parts (columns, windows, portals, buttresses, tiled roofs, steps, lamps, the emblem) and 14 models:
+  - `SM_GreatHall` (45,576 triangles, 10 x 12 m, 18 m tall): the sheet's "Royal Hall". The kingdom has no royal line (approved canon), so the model takes the existing placeholder "Great Assembly Hall".
+  - `SM_Marketplace` (52,370; open hall with five stalls, awnings, crates, barrels, pots), `SM_Watchtower` (46,940; 21 m), `SM_Bridge` (10,648; 21 m long, one pointed arch).
+  - Kit: column, broken column, arch, broken arch, wall with window, broken wall, stairs, pavilion, two banners.
+- **Unreal:** `phase5_blender_assets.py` now imports every FBX in `Downloads/Blender`; new cloth and clay materials.
+- **Placement (`World/NagaraMapGenerator`):** ruins are assembled from the kit's walls, arches and columns in place of plain blocks; the watchtower stands over each warden's ground; a cache's reward waits under a pavilion; a quarter of the clearings hold the hall or the marketplace with banners; banners flank the temple forecourt.
+- **Verified:** build clean; 29/29 tests; hall, ruin, watchtower and pavilion seen in the running level (`Docs/Assets/Buildings/`); map check 15/15 on seed 1234 at 62-75 FPS (720p), measured after the machine quietened. That is the first frame-rate reading with all of today's models in the level: before the Blender models the same seed read 71-86.
+- **Not verified:** the marketplace has not been seen in the running level (the screenshot stop landed on a hall); seed 7 was not re-run after this change; Blueprint compile, run, combat and route checks were not re-run.
+- **Not placed:** the bridge and the stairs. A walkable bridge over a ford changes how rivers are crossed, which is a design decision for the owner.
+- **Not done:** buildings cannot be entered, and their steps are scenery behind unseen blockers; the marketplace is blocked as one box, so the hero cannot walk among the stalls.
+
 ## 2026-11-14 — Grand Temple and Sacred Tree, modelled in Blender and placed in the open level
 User request: use Blender, make the models very detailed, and place them on the map. Both names are placeholder labels from the owner's asset sheet, not lore; neither model carries a deity, icon or script (the temple's only emblem is a stylised tree).
 - **Blender scripts (`Tools/Blender/`):** `nagara_kit.py` (lathes with fluting, pointed arches and frames, leaf rings, bevels, FBX export), `build_grand_temple.py`, `build_sacred_tree.py`. Run inside Blender 5.2 through its connection; the FBX files go to `Downloads/Blender` (git-ignored, rebuilt by the scripts).

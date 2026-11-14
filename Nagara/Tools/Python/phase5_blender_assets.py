@@ -21,7 +21,7 @@ SRC = "D:/AI/Game/Downloads/Blender"
 DST = "/Game/World/Buildings"
 MATS = DST + "/Materials"
 REIMPORT = os.environ.get("NAGARA_REIMPORT") == "1"
-MODELS = ("SM_GrandTemple", "SM_SacredTree")
+MODELS = sorted(os.path.splitext(f)[0] for f in os.listdir(SRC) if f.lower().endswith(".fbx"))
 MP = unreal.MaterialProperty
 
 
@@ -133,6 +133,10 @@ SLOTS = {
     # the scan's leaves drained of green and tinted: a violet blossom that varies a little from spray to spray
     "Blossom": instance("MI_Build_Blossom", leaves, {"Greyness": 1.0, "LightThrough": 0.7}, {"LeafTintA": lin(2.3, 1.15, 3.1), "LeafTintB": lin(3.0, 1.5, 3.0)}),
     "Leaf": leaves,
+    # dyed cloth for banners and awnings, and fired clay for pots
+    "Cloth": instance("MI_Build_Cloth", plain, {"Roughness": 0.85}, {"ColorA": lin(0.035, 0.16, 0.075), "ColorB": lin(0.05, 0.22, 0.10)}),
+    "ClothRed": instance("MI_Build_ClothRed", plain, {"Roughness": 0.85}, {"ColorA": lin(0.30, 0.035, 0.025), "ColorB": lin(0.40, 0.06, 0.04)}),
+    "Clay": instance("MI_Build_Clay", plain, {"Roughness": 0.7}, {"ColorA": lin(0.36, 0.15, 0.07), "ColorB": lin(0.28, 0.11, 0.05)}),
 }
 
 # ---------------------------------------------------------------- import and dress each model

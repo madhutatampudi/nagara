@@ -467,8 +467,8 @@ void ANagaraMapGenerator::Tick(float DeltaSeconds)
 		else if (CheckStage >= 5)
 		{
 			// then one of each kind of place, the nearest to the start, seen from its western side
-			static const ENagaraChunkType Tour[] = { ENagaraChunkType::Clearing, ENagaraChunkType::Forest, ENagaraChunkType::Ruin, ENagaraChunkType::Camp, ENagaraChunkType::Elite, ENagaraChunkType::Ford, ENagaraChunkType::Cache };
-			static const TCHAR* TourNames[] = { TEXT("NagaraWorld_Clearing.png"), TEXT("NagaraWorld_Forest.png"), TEXT("NagaraWorld_Ruin.png"), TEXT("NagaraWorld_Camp.png"), TEXT("NagaraWorld_Elite.png"), TEXT("NagaraWorld_Ford.png"), TEXT("NagaraWorld_Cache.png") };
+			static const ENagaraChunkType Tour[] = { ENagaraChunkType::Clearing, ENagaraChunkType::Forest, ENagaraChunkType::Ruin, ENagaraChunkType::Camp, ENagaraChunkType::Elite, ENagaraChunkType::Ford, ENagaraChunkType::Cache, ENagaraChunkType::Clearing };
+			static const TCHAR* TourNames[] = { TEXT("NagaraWorld_Clearing.png"), TEXT("NagaraWorld_Forest.png"), TEXT("NagaraWorld_Ruin.png"), TEXT("NagaraWorld_Camp.png"), TEXT("NagaraWorld_Elite.png"), TEXT("NagaraWorld_Ford.png"), TEXT("NagaraWorld_Cache.png"), TEXT("NagaraWorld_House.png") };
 			const int32 Stop = (CheckStage - 5) / 2;
 			const double Base = 17.0 + Stop * 5.0;
 			if (Stop >= int32(UE_ARRAY_COUNT(Tour)))
@@ -481,7 +481,7 @@ void ANagaraMapGenerator::Tick(float DeltaSeconds)
 				for (int32 i = 0; i < Layout.Chunks.Num(); ++i)
 				{
 					const FNagaraChunk& C = Layout.Chunks[i];
-					const bool bWanted = C.Type == Tour[Stop] && (C.Type != ENagaraChunkType::Clearing || C.Variant % 2 == 0);
+					const bool bWanted = C.Type == Tour[Stop] && (C.Type != ENagaraChunkType::Clearing || (Stop == 0 ? C.Variant % 2 == 0 : C.Variant % 4 == 3));
 					if (bWanted && (Best == INDEX_NONE || C.Distance < Layout.Chunks[Best].Distance)) { Best = i; }
 				}
 				if (Best != INDEX_NONE)
@@ -509,6 +509,11 @@ void ANagaraMapGenerator::Tick(float DeltaSeconds)
 								Stand = Try;
 							}
 						}
+					}
+					if (Tour[Stop] == ENagaraChunkType::Ruin)
+					{
+						// a ruin is seen best from its own floor, looking out at the walls around it
+						Stand = Middle + FVector(-200.f, 0.f, 0.f);
 					}
 					CheckTeleport(Stand + FVector(0.f, 0.f, 110.f));
 					Look(-4.f);
@@ -907,7 +912,25 @@ void ANagaraMapGenerator::BuildContent(int32 Index)
 		break;
 
 	case ENagaraChunkType::Clearing:
-		if (Chunk.Variant % 4 == 1 && SacredTreeMesh)
+	{
+		UStaticMesh* House = Chunk.Variant % 4 == 3 ? ((Chunk.Variant / 4) % 2 == 0 && HallMesh ? HallMesh.Get() : (MarketMesh ? MarketMesh.Get() : HallMesh.Get())) : nullptr;
+		if (House)
+		{
+			// a building of the old kingdom in the clearing, its doors toward the start, banners before it
+			const FVector At = C + FVector(260.f, 0.f, 0.f);
+			AddBuilding(House, At, 0.f, true);
+			for (float Side : { -1.f, 1.f })
+			{
+				if (UStaticMesh* Banner = PickMesh(BannerMeshes, Rng))
+				{
+					AddBuilding(Banner, C + FVector(-380.f, Side * 330.f, 0.f), 0.f, false);
+				}
+			}
+			AddLight(C + FVector(-360.f, 0.f, 320.f), 2400.f, FLinearColor(1.f, 0.68f, 0.34f), 1500.f);
+			RT.KeepOut.Add(FVector(At.X, At.Y, 950.f));
+			RT.KeepOut.Add(FVector(C.X - 380.f, C.Y, 420.f));
+		}
+		else if (Chunk.Variant % 4 == 1 && SacredTreeMesh)
 		{
 			AddSacredTree(Index, C, Rng);
 		}
@@ -918,9 +941,11 @@ void ANagaraMapGenerator::BuildContent(int32 Index)
 		ScatterTrees(Index, Rng, 4, 800.f);
 		if (Rng.FRand() < 0.5f)
 		{
-			AddSpec(Index, ESpawn::Pickup, RingPoint(Rng.FRandRange(520.f, 640.f), Rng.FRandRange(0.f, 360.f)) + FVector(0.f, 0.f, 90.f), 0.f, RandomPickup(false));
+			// before the doors of a building, otherwise anywhere around the middle
+			AddSpec(Index, ESpawn::Pickup, (House ? C + FVector(-620.f, 0.f, 0.f) : RingPoint(Rng.FRandRange(520.f, 640.f), Rng.FRandRange(0.f, 360.f))) + FVector(0.f, 0.f, 90.f), 0.f, RandomPickup(false));
 		}
 		break;
+	}
 
 	case ENagaraChunkType::Ruin:
 	{
@@ -931,7 +956,10 @@ void ANagaraMapGenerator::BuildContent(int32 Index)
 			const float Angle = k * (360.f / Walls) + Rng.FRandRange(-20.f, 20.f);
 			const FVector P = RingPoint(Rng.FRandRange(400.f, 520.f), Angle);
 			const FVector Size(90.f, Rng.FRandRange(300.f, 580.f), Rng.FRandRange(140.f, 330.f));
-			AddShape(CubeMesh, RuinMat, FTransform(FRotator(0.f, Angle, 0.f).Quaternion(), P + FVector(0.f, 0.f, Size.Z * 0.5f), Size / 100.f));
+			if (!AddRuinPiece(P, Angle, Rng))
+			{
+				AddShape(CubeMesh, RuinMat, FTransform(FRotator(0.f, Angle, 0.f).Quaternion(), P + FVector(0.f, 0.f, Size.Z * 0.5f), Size / 100.f));
+			}
 			RT.KeepOut.Add(FVector(P.X, P.Y, 380.f));
 			AddRubble(P, Rng, 6, 260.f);
 			AddPlantCluster(P + FVector(Rng.FRandRange(-120.f, 120.f), Rng.FRandRange(-120.f, 120.f), 0.f), Rng, 6, 150.f);
@@ -947,7 +975,15 @@ void ANagaraMapGenerator::BuildContent(int32 Index)
 		for (int32 k = 0; k < Rng.RandRange(2, 4); ++k)
 		{
 			const FVector P = RingPoint(Rng.FRandRange(560.f, 640.f), Rng.FRandRange(0.f, 360.f));
-			AddCylinder(P, 35.f, Rng.FRandRange(180.f, 520.f), RuinMat);
+			if (UStaticMesh* Column = PickMesh(RuinColumnMeshes, Rng))
+			{
+				AddBuilding(Column, P, Rng.FRandRange(0.f, 360.f), false);
+				AddPost(P, 34.f, FMath::Min(float(Column->GetBoundingBox().Max.Z), 300.f));
+			}
+			else
+			{
+				AddCylinder(P, 35.f, Rng.FRandRange(180.f, 520.f), RuinMat);
+			}
 			RT.KeepOut.Add(FVector(P.X, P.Y, 150.f));
 		}
 		ScatterTrees(Index, Rng, 5, 750.f);
@@ -968,6 +1004,13 @@ void ANagaraMapGenerator::BuildContent(int32 Index)
 			{
 				const FVector P = RingPoint(640.f, k * 60.f + 30.f);
 				AddStandingStone(Index, P, k * 60.f + 30.f, Rng.FRandRange(380.f, 560.f), Rng);
+			}
+			if (WatchtowerMesh)
+			{
+				// a lookout over the warden's ground, its door toward the ring
+				const FVector At = C + FVector(800.f, 0.f, 0.f);
+				AddBuilding(WatchtowerMesh, At, 0.f, true);
+				RT.KeepOut.Add(FVector(At.X, At.Y, 430.f));
 			}
 		}
 		else
@@ -1041,7 +1084,20 @@ void ANagaraMapGenerator::BuildContent(int32 Index)
 	case ENagaraChunkType::Cache:
 	{
 		ScatterTrees(Index, Rng, 5, 900.f);
-		AddBox(C + FVector(-80.f, -80.f, 0.f), C + FVector(80.f, 80.f, 55.f), RuinMat);
+		if (PavilionMesh)
+		{
+			// the reward waits under a small pavilion; its four columns block, its arches do not
+			AddBuilding(PavilionMesh, C, 0.f, false);
+			for (const FVector2D& Corner : { FVector2D(-145.f, -145.f), FVector2D(-145.f, 145.f), FVector2D(145.f, -145.f), FVector2D(145.f, 145.f) })
+			{
+				AddPost(C + FVector(Corner.X, Corner.Y, 0.f), 30.f, 300.f);
+			}
+			AddPost(C, 70.f, 95.f);
+		}
+		else
+		{
+			AddBox(C + FVector(-80.f, -80.f, 0.f), C + FVector(80.f, 80.f, 55.f), RuinMat);
+		}
 		AddRubble(C, Rng, 8, 240.f);
 		const bool bRare = Rng.FRand() < 0.4f;
 		AddSpec(Index, ESpawn::Pickup, C + FVector(0.f, 0.f, 150.f), 0.f, RandomPickup(bRare), bRare);
@@ -2183,10 +2239,65 @@ void ANagaraMapGenerator::BuildTempleGoal(int32 Index, const FVector& C, FRandom
 		AddLight(At + FVector(-560.f, Side * 205.f, 340.f), 1500.f, FLinearColor(1.f, 0.66f, 0.3f), 900.f);
 		AddStandingStone(Index, C + FVector(-600.f, Side * 560.f, 0.f), Side * 30.f, 320.f, Rng);
 	}
+	for (float Side : { -1.f, 1.f })
+	{
+		if (UStaticMesh* Banner = PickMesh(BannerMeshes, Rng))
+		{
+			AddBuilding(Banner, C + FVector(-120.f, Side * 430.f, 40.f), 0.f, false);
+		}
+	}
 	// a column of light above the spire so the goal can be found from across the level
 	AddShape(CylinderMesh, GoldMat, FTransform(FQuat::Identity, At + FVector(0.f, 0.f, 2150.f + 6000.f), FVector(0.5f, 0.5f, 120.f)), false, true, false);
 	AddLight(C + FVector(-300.f, 0.f, 520.f), 5000.f, FLinearColor(1.f, 0.55f, 0.2f), 3000.f);
 	Runtime[Index].KeepOut.Add(FVector(At.X, At.Y, 950.f));
 	Runtime[Index].KeepOut.Add(FVector(C.X - 300.f, C.Y, 560.f));
 	ScatterTrees(Index, Rng, 4, 850.f);
+}
+
+void ANagaraMapGenerator::AddBuilding(UStaticMesh* Mesh, const FVector& P, float YawDeg, bool bBlock)
+{
+	if (!Mesh)
+	{
+		return;
+	}
+	const FQuat Rot = FRotator(0.f, YawDeg, 0.f).Quaternion();
+	AddShape(Mesh, nullptr, FTransform(Rot, P, FVector(1.f)), false);
+	if (bBlock)
+	{
+		// steps and eaves reach past the walls: the block is a little smaller than the model, and not so tall
+		const FBox Box = Mesh->GetBoundingBox();
+		const FVector Size = Box.GetSize();
+		const float Tall = FMath::Min(float(Size.Z), 900.f);
+		AddShape(CubeMesh, nullptr, FTransform(Rot, P + Rot.RotateVector(FVector(Box.GetCenter().X, Box.GetCenter().Y, Tall * 0.5f)), FVector(Size.X * 0.86f, Size.Y * 0.9f, Tall) / 100.f), true, false, false);
+	}
+}
+
+void ANagaraMapGenerator::AddPost(const FVector& P, float Radius, float Height)
+{
+	AddShape(CylinderMesh, nullptr, FTransform(FQuat::Identity, P + FVector(0.f, 0.f, Height * 0.5f), FVector(Radius / 50.f, Radius / 50.f, Height / 100.f)), true, false, false);
+}
+
+bool ANagaraMapGenerator::AddRuinPiece(const FVector& P, float YawDeg, FRandomStream& Rng)
+{
+	const bool bArch = RuinArchMeshes.Num() > 0 && (RuinWallMeshes.Num() == 0 || Rng.FRand() < 0.4f);
+	UStaticMesh* Mesh = bArch ? PickMesh(RuinArchMeshes, Rng) : PickMesh(RuinWallMeshes, Rng);
+	if (!Mesh)
+	{
+		return false;
+	}
+	// kit pieces run along their Y axis: turned so they stand across the line from the middle of the ruin
+	if (bArch)
+	{
+		AddBuilding(Mesh, P, YawDeg, false);
+		const FQuat Rot = FRotator(0.f, YawDeg, 0.f).Quaternion();
+		for (float Side : { -150.f, 150.f })
+		{
+			AddPost(P + Rot.RotateVector(FVector(0.f, Side, 0.f)), 34.f, 300.f);
+		}
+	}
+	else
+	{
+		AddBuilding(Mesh, P, YawDeg, true);
+	}
+	return true;
 }

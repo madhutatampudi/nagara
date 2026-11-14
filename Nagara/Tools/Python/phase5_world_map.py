@@ -185,6 +185,20 @@ for prop, path in (("grand_temple_mesh", "/Game/World/Buildings/SM_GrandTemple/S
     unreal.log(f"NAGARA: {prop}: {'set' if mesh else 'MISSING'}")
 
 
+def built(name):
+    path = f"/Game/World/Buildings/{name}/{name}"
+    return unreal.load_asset(path) if unreal.EditorAssetLibrary.does_asset_exist(path) else None
+
+
+for prop, name in (("hall_mesh", "SM_GreatHall"), ("market_mesh", "SM_Marketplace"), ("watchtower_mesh", "SM_Watchtower"), ("pavilion_mesh", "SM_Kit_Pavilion")):
+    gen.set_editor_property(prop, built(name))
+for prop, names in (("ruin_wall_meshes", ("SM_Kit_Wall", "SM_Kit_WallBroken", "SM_Kit_WallBroken")), ("ruin_arch_meshes", ("SM_Kit_Arch", "SM_Kit_ArchBroken")),
+                    ("ruin_column_meshes", ("SM_Kit_Column", "SM_Kit_ColumnBroken", "SM_Kit_ColumnBroken")), ("banner_meshes", ("SM_Kit_Banner", "SM_Kit_BannerRed"))):
+    found = [m for m in (built(n) for n in names) if m]
+    gen.set_editor_property(prop, found)
+    unreal.log(f"NAGARA: {prop}: {len(found)} models")
+
+
 world = unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem).get_editor_world()
 gm = unreal.load_asset("/Game/ThirdPerson/Blueprints/BP_ThirdPersonGameMode")
 world.get_world_settings().set_editor_property("default_game_mode", gm.generated_class())

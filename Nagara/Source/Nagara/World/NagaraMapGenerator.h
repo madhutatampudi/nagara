@@ -126,6 +126,21 @@ public:
 	 *  a few clearings. "Sacred Tree" is a placeholder label from the asset sheet, not lore. */
 	UPROPERTY(EditAnywhere, Category="Models") TObjectPtr<UStaticMesh> SacredTreeMesh;
 
+	// More models built in Blender (Tools/Blender/build_buildings.py). All names are placeholder labels, not lore.
+	/** A hall in some clearings (the sheet's "Royal Hall"; the kingdom has no royal line, so it is not called that) */
+	UPROPERTY(EditAnywhere, Category="Models") TObjectPtr<UStaticMesh> HallMesh;
+	/** An open market hall in some clearings */
+	UPROPERTY(EditAnywhere, Category="Models") TObjectPtr<UStaticMesh> MarketMesh;
+	/** Stands over the warden's ground */
+	UPROPERTY(EditAnywhere, Category="Models") TObjectPtr<UStaticMesh> WatchtowerMesh;
+	/** Shelters the reward of a cache */
+	UPROPERTY(EditAnywhere, Category="Models") TObjectPtr<UStaticMesh> PavilionMesh;
+	/** Ruins are assembled from these: walls block, arches can be walked through, columns stand around them */
+	UPROPERTY(EditAnywhere, Category="Models") TArray<TObjectPtr<UStaticMesh>> RuinWallMeshes;
+	UPROPERTY(EditAnywhere, Category="Models") TArray<TObjectPtr<UStaticMesh>> RuinArchMeshes;
+	UPROPERTY(EditAnywhere, Category="Models") TArray<TObjectPtr<UStaticMesh>> RuinColumnMeshes;
+	UPROPERTY(EditAnywhere, Category="Models") TArray<TObjectPtr<UStaticMesh>> BannerMeshes;
+
 	/** How far east of the goal chunk's centre the temple stands: its steps then end at the centre */
 	UPROPERTY(EditAnywhere, Category="Models", meta=(Units="cm"))
 	float TempleOffset = 520.f;
@@ -236,6 +251,12 @@ private:
 	void AddStandingStone(int32 Index, const FVector& P, float Yaw, float Height, FRandomStream& Rng);
 	void AddElderTree(int32 Index, const FVector& P, FRandomStream& Rng);
 	void AddSacredTree(int32 Index, const FVector& P, FRandomStream& Rng);
+	/** A model at P turned by YawDeg; bBlock adds an unseen box the size of its bounds */
+	void AddBuilding(UStaticMesh* Mesh, const FVector& P, float YawDeg, bool bBlock);
+	/** An unseen post that blocks movement (columns, arch feet) */
+	void AddPost(const FVector& P, float Radius, float Height);
+	/** One wall or arch of a ruin from the kit; false when the kit is not set */
+	bool AddRuinPiece(const FVector& P, float YawDeg, FRandomStream& Rng);
 	void BuildTempleGoal(int32 Index, const FVector& C, FRandomStream& Rng);
 	void ScatterUndergrowth(int32 Index, FRandomStream& Rng, int32 Count, float CenterClear);
 	void ScatterDeadwood(int32 Index, FRandomStream& Rng, int32 Count, float CenterClear);
