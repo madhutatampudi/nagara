@@ -87,3 +87,114 @@ void NagaraTerrain::ApplyHighland(FNagaraTerrain& T, FRandomStream& Rng)
 		}
 	}
 }
+
+void NagaraTerrain::ApplyWetlands(FNagaraTerrain& T, FRandomStream& Rng)
+{
+	// Picture 5: low, nearly flat land where the ground sits around one water level, so shallow pools lie between
+	// low banks and raised islands, with a few deeper channels. Almost all of it can be waded.
+	const FVector2D ReliefOff(Rng.FRandRange(-100.f, 100.f), Rng.FRandRange(-100.f, 100.f));
+	const FVector2D FineOff(Rng.FRandRange(-100.f, 100.f), Rng.FRandRange(-100.f, 100.f));
+	for (int32 Y = 0; Y < T.NumY; ++Y)
+	{
+		for (int32 X = 0; X < T.NumX; ++X)
+		{
+			const FVector2D L = T.SampleLocal(X, Y);
+			// gentle relief of about 1.5 m: hollows become pools, rises become banks
+			T.Height[T.Index(X, Y)] += 160.f * FMath::PerlinNoise2D(L / 9000.f + ReliefOff) + 60.f * FMath::PerlinNoise2D(L / 2600.f + FineOff);
+		}
+	}
+
+	// the water table: set so about 40% of the inner land lies below it
+	TArray<float> Inner;
+	for (int32 Y = 0; Y < T.NumY; Y += 4)
+	{
+		for (int32 X = 0; X < T.NumX; X += 4)
+		{
+			if (FMath::Abs(T.BiomeBlend[T.Index(X, Y)]) < 0.2f) { Inner.Add(T.Height[T.Index(X, Y)]); }
+		}
+	}
+	Inner.Sort();
+	const float Table = Inner.Num() > 0 ? Inner[Inner.Num() * 40 / 100] : 0.f;
+	T.WaterTable = Table;
+
+	const FVector2D StartAt = T.Regions[T.StartRegion].Seed;
+	const FVector2D GoalAt = T.Regions[T.GoalRegion].Seed;
+	// raised islands, 40-70 m across, standing 1-2.5 m out of the water
+	const int32 NumIslands = Rng.RandRange(4, 8);
+	TArray<TPair<FVector2D, float>> Islands;
+	for (int32 Tries = 0; Islands.Num() < NumIslands && Tries < 400; ++Tries)
+	{
+		const FVector2D C(Rng.FRandRange(0.15f, 0.85f) * T.SizeX, Rng.FRandRange(-0.35f, 0.35f) * T.SizeY);
+		bool bRoom = FVector2D::Distance(C, StartAt) > 15000.f && FVector2D::Distance(C, GoalAt) > 15000.f;
+		for (const TPair<FVector2D, float>& I : Islands) { bRoom &= FVector2D::Distance(C, I.Key) > 15000.f; }
+		if (bRoom) { Islands.Add({ C, float(Rng.FRandRange(2000.f, 3500.f)) }); }
+	}
+	// short deep channels (deeper than wading, blocked until swimming), never long enough to close a route
+	struct FChannel { FVector2D A, B; float Half; };
+	TArray<FChannel> Channels;
+	for (int32 k = 0, Tries = 0; k < 2 && Tries < 100; ++Tries)
+	{
+		const FVector2D A(Rng.FRandRange(0.25f, 0.75f) * T.SizeX, Rng.FRandRange(-0.3f, 0.3f) * T.SizeY);
+		const float Angle = Rng.FRandRange(0.f, 2.f * PI);
+		const FVector2D B = A + FVector2D(FMath::Cos(Angle), FMath::Sin(Angle)) * Rng.FRandRange(10000.f, 18000.f);
+		if (FMath::Min(FVector2D::Distance(A, StartAt), FVector2D::Distance(B, StartAt)) < 15000.f || FMath::Min(FVector2D::Distance(A, GoalAt), FVector2D::Distance(B, GoalAt)) < 15000.f)
+		{
+			continue;
+		}
+		Channels.Add({ A, B, float(Rng.FRandRange(300.f, 500.f)) });
+		++k;
+	}
+
+	for (int32 Y = 0; Y < T.NumY; ++Y)
+	{
+		for (int32 X = 0; X < T.NumX; ++X)
+		{
+			const FVector2D L = T.SampleLocal(X, Y);
+			const int32 I = T.Index(X, Y);
+			float H = T.Height[I];
+			// pools stay wadeable: no hollow more than 55 cm below the table
+			H = FMath::Max(H, Table - 55.f);
+			// raise toward a target only near it (a plain "at least" lifted all the land to the water level, leaving none)
+			auto RaiseNear = [&H](float Target, float Weight)
+			{
+				if (Weight > 0.f)
+				{
+					H = FMath::Lerp(H, FMath::Max(H, Target), Weight);
+				}
+			};
+			for (const TPair<FVector2D, float>& Island : Islands)
+			{
+				const float D = FVector2D::Distance(L, Island.Key);
+				RaiseNear(Table + 180.f, 1.f - LandSmooth01((D - Island.Value * 0.55f) / (Island.Value * 0.45f)));
+			}
+			// dry ground around the start and the goal
+			for (const FVector2D& End : { StartAt, GoalAt })
+			{
+				const float D = FVector2D::Distance(L, End);
+				RaiseNear(Table + 120.f, 1.f - LandSmooth01((D - 7000.f) / 3000.f));
+			}
+			// the land dries out toward the neighbouring biomes
+			H += FMath::Abs(T.BiomeBlend[I]) * 350.f;
+			for (const FChannel& C : Channels)
+			{
+				const FVector2D AB = C.B - C.A;
+				const float U = FMath::Clamp(FVector2D::DotProduct(L - C.A, AB) / FMath::Max(AB.SizeSquared(), 1.f), 0.f, 1.f);
+				const float D = FVector2D::Distance(L, C.A + AB * U);
+				if (D < C.Half)
+				{
+					H = FMath::Min(H, Table - 60.f - 70.f * (1.f - LandSmooth01(D / C.Half)));
+				}
+			}
+			T.Height[I] = H;
+			if (H < Table)
+			{
+				T.WaterSurface[I] = Table;
+			}
+		}
+	}
+	FNagaraWaterBody& Marsh = T.Water.AddDefaulted_GetRef();
+	Marsh.bLake = true;
+	Marsh.Course = { FVector2D(T.SizeX * 0.5f, 0.f) };
+	Marsh.Width = { T.SizeY };
+	Marsh.Surface = { Table };
+}

@@ -228,6 +228,98 @@ bool FNagaraBiomeTrapsTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FNagaraBiomeWetlandsTest, "Nagara.World.Biome.Wetlands", NagaraBiomeTestFlags)
+bool FNagaraBiomeWetlandsTest::RunTest(const FString& Parameters)
+{
+	int32 Invalid = 0;
+	FString Failures;
+	for (int32 Seed = 1; Seed <= 20; ++Seed)
+	{
+		const FNagaraTerrain T = NagaraTerrain::Generate(Seed, 2);
+		// inside the biome (away from the bands where it dries toward its neighbours)
+		int32 Land = 0, Wet = 0, Wadeable = 0;
+		float WorstStep = 0.f;
+		for (int32 Y = 0; Y < T.NumY; Y += 2)
+		{
+			for (int32 X = 0; X + 2 < T.NumX; X += 2)
+			{
+				const int32 I = T.Index(X, Y);
+				const float D = NagaraTerrain::SampleWaterDepth(T, T.SampleLocal(X, Y));
+				WorstStep = FMath::Max(WorstStep, FMath::Abs(D - NagaraTerrain::SampleWaterDepth(T, T.SampleLocal(X + 1, Y))));
+				if (FMath::Abs(T.BiomeBlend[I]) > 0.2f)
+				{
+					continue;
+				}
+				++Land;
+				if (D > 0.f)
+				{
+					++Wet;
+					Wadeable += D <= T.Spec.WadeDepth ? 1 : 0;
+				}
+			}
+		}
+		const float WetShare = float(Wet) / FMath::Max(Land, 1);
+		if (Seed == 1)
+		{
+			int32 Surf = 0, Below = 0;
+			for (int32 i = 0; i < T.Height.Num(); ++i)
+			{
+				Surf += T.WaterSurface[i] > -BIG_NUMBER * 0.5f ? 1 : 0;
+				Below += T.Height[i] < T.WaterTable ? 1 : 0;
+			}
+			AddInfo(FString::Printf(TEXT("DEBUG table %.0f, samples with a surface %d, below the table %d of %d, inner land %d, inner wet %d"), T.WaterTable, Surf, Below, T.Height.Num(), Land, Wet));
+		}
+		TestTrue(FString::Printf(TEXT("seed %d: 30-50%% of the inner land is water (got %.0f%%)"), Seed, WetShare * 100.f), WetShare >= 0.3f && WetShare <= 0.5f);
+		TestTrue(FString::Printf(TEXT("seed %d: over 80%% of the water can be waded (got %.0f%%)"), Seed, 100.f * Wadeable / FMath::Max(Wet, 1)), Wadeable * 10 > Wet * 8);
+		TestTrue(FString::Printf(TEXT("seed %d: depth changes gently (worst %.0f cm between samples)"), Seed, WorstStep), WorstStep <= 80.f);
+		int32 WetSites = 0;
+		for (const FNagaraSite& S : T.Sites) { WetSites += NagaraTerrain::SampleWaterDepth(T, S.Local) > 0.f ? 1 : 0; }
+		TestEqual(FString::Printf(TEXT("seed %d: every site on dry ground"), Seed), WetSites, 0);
+		TestTrue(FString::Printf(TEXT("seed %d: about 60%% of the standard sites (%d)"), Seed, T.Sites.Num()), T.Sites.Num() >= 90 && T.Sites.Num() <= 115);
+		const FString Problem = NagaraTerrain::Validate(T);
+		if (!Problem.IsEmpty()) { ++Invalid; Failures += FString::Printf(TEXT("[seed %d: %s] "), Seed, *Problem); }
+	}
+	TestTrue(FString::Printf(TEXT("at least 18 of 20 Wetlands worlds validate (%d rejected) %s"), Invalid, *Failures), Invalid <= 2);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FNagaraBiomeSeamTest, "Nagara.World.Biome.Seam", NagaraBiomeTestFlags)
+bool FNagaraBiomeSeamTest::RunTest(const FString& Parameters)
+{
+	// where a Highland turns into the Wetlands, the mountain walls have faded before any water begins
+	for (int32 Seed = 1; Seed <= 10; ++Seed)
+	{
+		const FNagaraTerrain T = NagaraTerrain::Generate(Seed, 1);
+		int32 Close = 0;
+		for (int32 Y = 0; Y < T.NumY; Y += 3)
+		{
+			for (int32 X = 0; X < T.NumX; X += 3)
+			{
+				const FVector2D L = T.SampleLocal(X, Y);
+				if (T.BiomeBlend[T.Index(X, Y)] <= 0.f || NagaraTerrain::SampleWaterDepth(T, L) <= 0.f)
+				{
+					continue;
+				}
+				for (float A = 0.f; A < 360.f; A += 45.f)
+				{
+					const FVector2D Q = L + FVector2D(FMath::Cos(FMath::DegreesToRadians(A)), FMath::Sin(FMath::DegreesToRadians(A))) * 3000.f;
+					Close += NagaraTerrain::ClassifyGround(T, Q) == NagaraTerrain::EGround::Wall ? 1 : 0;
+				}
+			}
+		}
+		TestEqual(FString::Printf(TEXT("seed %d: no mountain wall within 30 m of water in the Highland's far band"), Seed), Close, 0);
+		// and the Wetlands begin dry where the Highland is carried in
+		const FNagaraTerrain W = NagaraTerrain::Generate(Seed, 2);
+		int32 WetAtStart = 0;
+		for (int32 Y = 0; Y < W.NumY; Y += 4)
+		{
+			WetAtStart += NagaraTerrain::SampleWaterDepth(W, W.SampleLocal(2, Y)) > 0.f ? 1 : 0;
+		}
+		TestEqual(FString::Printf(TEXT("seed %d: the Wetlands' first metres are dry ground"), Seed), WetAtStart, 0);
+	}
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FNagaraBiomeLongerLevelsTest, "Nagara.World.Biome.LongerLevels", NagaraBiomeTestFlags)
 bool FNagaraBiomeLongerLevelsTest::RunTest(const FString& Parameters)
 {

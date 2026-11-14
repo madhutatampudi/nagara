@@ -45,6 +45,8 @@ struct FNagaraBiomeProfile
 	float SiteScale = 1.f;
 	/** Closest two site centres may be (cm) */
 	float MinSiteSpacing = 5500.f;
+	/** Water no closer than this to a site centre (cm); the Wetlands allow pools nearer, at the pad's edge */
+	float SiteWaterClear = 3200.f;
 
 	/** Trees and plant clumps per hectare in forest regions and in open ones */
 	float ForestTrees = 60.f;

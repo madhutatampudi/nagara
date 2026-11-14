@@ -87,6 +87,8 @@ struct FNagaraTerrainSpec
 	/** No site centre this close to an edge of the level: the band of dense forest and the unseen border wall
 	 *  (30 m in) stand there */
 	float SiteEdgeClear = 6000.f;
+	/** No water this close to a site centre (the biome sets it; the Wetlands let pools come to the pad's edge) */
+	float SiteWaterClear = 3200.f;
 	/** Old content was placed by distance in 30 m chunk steps; sites keep that unit for their Distance */
 	float SiteDistanceUnit = 3000.f;
 
@@ -160,6 +162,8 @@ struct FNagaraTerrain
 	/** Per sample: 0 in this biome, rising to 1 toward the next at the far end, -1..0 where the previous carries in */
 	TArray<float> BiomeBlend;
 
+	/** Wetlands: the one water level the pools share (cm); 0 elsewhere */
+	float WaterTable = 0.f;
 	/** Water surface height per sample; -BIG_NUMBER where there is no water */
 	TArray<float> WaterSurface;
 	TArray<FNagaraWaterBody> Water;
@@ -201,6 +205,9 @@ namespace NagaraTerrain
 	// ---- landform passes per biome (NagaraTerrainLandforms.cpp), run after the shared heights, before water
 	/** Highland: mountain walls along both long sides, fading at the far end's pass; low plateaus in the valley */
 	void ApplyHighland(FNagaraTerrain& T, FRandomStream& Rng);
+	/** Wetlands: low ground around one water table, about 40% shallow pools, raised islands, short deep channels,
+	 *  dry ground at the start, the goal and toward the neighbouring biomes. Sets WaterSurface. */
+	void ApplyWetlands(FNagaraTerrain& T, FRandomStream& Rng);
 
 	/** What a point of the land is to the player */
 	enum class EGround : uint8 { Walk, Wall, Water };

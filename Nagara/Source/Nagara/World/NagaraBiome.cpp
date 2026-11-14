@@ -45,11 +45,13 @@ namespace
 		W.HeightMin = 0.f;
 		W.HeightMax = 400.f;
 		W.HillAmplitude = 200.f;
-		W.NumRivers = 1;
+		W.NumRivers = 0; // the water table is the water (NagaraTerrain::ApplyWetlands)
 		W.RiverWidthMin = 900.f;
 		W.RiverWidthMax = 1800.f;
-		W.NumLakes = 2;
+		W.NumLakes = 0;
 		W.SiteScale = 0.6f;
+		W.MinSiteSpacing = 4500.f;
+		W.SiteWaterClear = 2000.f;
 		W.ForestTrees = 45.f;
 		W.OpenTrees = 18.f;
 		W.ForestPlants = 90.f;

@@ -714,7 +714,7 @@ namespace
 				{
 					bFree = j == i || FVector2D::DistSquared(T.Sites[j].Local, P) >= FMath::Square(S.MinSiteSpacing);
 				}
-				if (!bFree || RiseNear(T, P, Outer) > S.PadMaxRise || WaterNear(T, P, Outer + 300.f) || DropBeside(T, P, NagaraTerrain::SampleHeight(T, P) + S.PadMaxRise))
+				if (!bFree || RiseNear(T, P, Outer) > S.PadMaxRise || WaterNear(T, P, S.SiteWaterClear) || DropBeside(T, P, NagaraTerrain::SampleHeight(T, P) + S.PadMaxRise))
 				{
 					continue;
 				}
@@ -800,7 +800,7 @@ namespace
 		T.StartSite = Add(T.Regions[T.StartRegion].Seed, C::Start);
 		T.GoalSite = Add(T.Regions[T.GoalRegion].Seed, C::Goal);
 		const FVector2D GoalAt = T.Regions[T.GoalRegion].Seed;
-		const float Clear = S.PadRadius + S.PadBlend + 300.f;
+		const float Clear = S.SiteWaterClear;
 		const float Outer = S.PadRadius + S.PadBlend;
 		auto Fits = [&](const FVector2D& P)
 		{
@@ -931,6 +931,7 @@ namespace
 		S.RiverWidthMax = P.RiverWidthMax;
 		S.NumLakes = P.NumLakes;
 		S.MinSiteSpacing = P.MinSiteSpacing;
+		S.SiteWaterClear = P.SiteWaterClear;
 		auto Scale = [&](int32 N, int32 Floor) { return FMath::Max(Floor, FMath::RoundToInt(N * P.SiteScale)); };
 		S.NumElite = Scale(In.NumElite, 3);
 		S.NumSecret = Scale(In.NumSecret, 3);
@@ -1071,6 +1072,10 @@ FNagaraTerrain NagaraTerrain::Generate(int32 Seed, int32 Level, const FNagaraTer
 	if (T.Biome == ENagaraBiome::Highland)
 	{
 		ApplyHighland(T, LandRng);
+	}
+	else if (T.Biome == ENagaraBiome::Wetlands)
+	{
+		ApplyWetlands(T, LandRng);
 	}
 	if (NagaraBiome::Profile(T.Biome).Trend == ENagaraTrend::ClimbThenDrop)
 	{
