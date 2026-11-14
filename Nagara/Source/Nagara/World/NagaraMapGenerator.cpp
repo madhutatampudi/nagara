@@ -462,7 +462,7 @@ void ANagaraMapGenerator::Tick(float DeltaSeconds)
 			CheckStage = 2;
 		}
 		else if (CheckStage == 2 && T > 11.0) { Shot(TEXT("NagaraWorld_Highland.png")); CheckStage = 3; }
-		else if (CheckStage == 3 && T > 12.0) { CheckTeleport(ChunkCenter(Layout.Goal) + FVector(-1250.f, -300.f, 110.f)); Look(2.f); CheckStage = 4; }
+		else if (CheckStage == 3 && T > 12.0) { CheckTeleport(ChunkCenter(Layout.Goal) + FVector(-1400.f, -450.f, 110.f)); Look(12.f); CheckStage = 4; }
 		else if (CheckStage == 4 && T > 16.0) { Shot(TEXT("NagaraWorld_Goal.png")); CheckStage = 5; }
 		else if (CheckStage >= 5)
 		{
@@ -553,7 +553,8 @@ void ANagaraMapGenerator::BuildLevel()
 	FlushBatches();
 
 	// the goal exists for the whole level so its flame can be seen from afar
-	const FVector GoalAt = ChunkCenter(Layout.Goal) + FVector(520.f, 0.f, 160.f);
+	// with the temple the relic waits on its forecourt, before the steps
+	const FVector GoalAt = ChunkCenter(Layout.Goal) + (GrandTempleMesh ? FVector(-260.f, 0.f, 160.f) : FVector(520.f, 0.f, 160.f));
 	if (ANagaraRouteGoal* GoalActor = GetWorld()->SpawnActor<ANagaraRouteGoal>(ANagaraRouteGoal::StaticClass(), GoalAt, FRotator::ZeroRotator))
 	{
 		if (GoldMat)
@@ -906,7 +907,11 @@ void ANagaraMapGenerator::BuildContent(int32 Index)
 		break;
 
 	case ENagaraChunkType::Clearing:
-		if (Chunk.Variant % 2 == 0 && TreeMeshes.Num() > 0)
+		if (Chunk.Variant % 4 == 1 && SacredTreeMesh)
+		{
+			AddSacredTree(Index, C, Rng);
+		}
+		else if (Chunk.Variant % 2 == 0 && TreeMeshes.Num() > 0)
 		{
 			AddElderTree(Index, C + FVector(Rng.FRandRange(-250.f, 250.f), Rng.FRandRange(-250.f, 250.f), 0.f), Rng);
 		}
@@ -1071,12 +1076,21 @@ void ANagaraMapGenerator::BuildContent(int32 Index)
 			AddStandingStone(Index, Base + FVector(-60.f, 330.f, 0.f), 160.f, 240.f, Rng);
 			AddCairn(Base + FVector(330.f, 240.f, 0.f), Rng);
 		}
+		if (SacredTreeMesh)
+		{
+			AddSacredTree(Index, C + FVector(380.f, -640.f, 0.f), Rng);
+		}
 		ScatterTrees(Index, Rng, 5, 850.f);
 		break;
 	}
 
 	case ENagaraChunkType::Goal:
 	{
+		if (GrandTempleMesh)
+		{
+			BuildTempleGoal(Index, C, Rng);
+			break;
+		}
 		AddBox(C + FVector(-600.f, -600.f, 0.f), C + FVector(600.f, 600.f, 40.f), RuinMat);
 		for (const FVector2D& Corner : { FVector2D(-500.f, -500.f), FVector2D(-500.f, 500.f), FVector2D(500.f, -500.f), FVector2D(500.f, 500.f) })
 		{
@@ -2141,4 +2155,38 @@ void ANagaraMapGenerator::AddElderTree(int32 Index, const FVector& P, FRandomStr
 	}
 	AddRubble(P, Rng, 5, Trunk + 380.f);
 	Runtime[Index].KeepOut.Add(FVector(P.X, P.Y, Trunk + 330.f));
+}
+
+// ------------------------------------------------------------------ models built in Blender
+
+void ANagaraMapGenerator::AddSacredTree(int32 Index, const FVector& P, FRandomStream& Rng)
+{
+	// the terrace steps face a different way each time
+	AddShape(SacredTreeMesh, nullptr, FTransform(FRotator(0.f, Rng.RandRange(0, 3) * 90.f, 0.f).Quaternion(), P, FVector(1.f)), false);
+	// the terrace and the trunk block movement; the crown does not
+	AddShape(CylinderMesh, nullptr, FTransform(FQuat::Identity, P + FVector(0.f, 0.f, 60.f), FVector(8.6f, 8.6f, 1.4f)), true, false, false);
+	AddShape(CylinderMesh, nullptr, FTransform(FQuat::Identity, P + FVector(0.f, 0.f, 260.f), FVector(2.2f, 2.2f, 4.f)), true, false, false);
+	AddLight(P + FVector(0.f, 0.f, 330.f), 2200.f, FLinearColor(1.f, 0.72f, 0.42f), 1500.f);
+	Runtime[Index].KeepOut.Add(FVector(P.X, P.Y, 600.f));
+}
+
+void ANagaraMapGenerator::BuildTempleGoal(int32 Index, const FVector& C, FRandomStream& Rng)
+{
+	// the temple fills the eastern half of the chunk, doors toward the start; the relic waits on the forecourt
+	const FVector At = C + FVector(TempleOffset, 0.f, 0.f);
+	AddShape(GrandTempleMesh, nullptr, FTransform(FQuat::Identity, At, FVector(1.f)), false);
+	// one unseen block for the whole building, from the top of the steps back
+	AddShape(CubeMesh, nullptr, FTransform(FQuat::Identity, At + FVector(0.f, 0.f, 450.f), FVector(9.1f, 13.2f, 9.2f)), true, false, false);
+	AddBox(C + FVector(-640.f, -470.f, 0.f), C + FVector(TempleOffset - 455.f, 470.f, 40.f), RuinMat);
+	for (float Side : { -1.f, 1.f })
+	{
+		AddLight(At + FVector(-560.f, Side * 205.f, 340.f), 1500.f, FLinearColor(1.f, 0.66f, 0.3f), 900.f);
+		AddStandingStone(Index, C + FVector(-600.f, Side * 560.f, 0.f), Side * 30.f, 320.f, Rng);
+	}
+	// a column of light above the spire so the goal can be found from across the level
+	AddShape(CylinderMesh, GoldMat, FTransform(FQuat::Identity, At + FVector(0.f, 0.f, 2150.f + 6000.f), FVector(0.5f, 0.5f, 120.f)), false, true, false);
+	AddLight(C + FVector(-300.f, 0.f, 520.f), 5000.f, FLinearColor(1.f, 0.55f, 0.2f), 3000.f);
+	Runtime[Index].KeepOut.Add(FVector(At.X, At.Y, 950.f));
+	Runtime[Index].KeepOut.Add(FVector(C.X - 300.f, C.Y, 560.f));
+	ScatterTrees(Index, Rng, 4, 850.f);
 }

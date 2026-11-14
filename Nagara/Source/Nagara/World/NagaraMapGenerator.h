@@ -119,6 +119,17 @@ public:
 	/** Hand-sized stones, enlarged into rubble and fire rings */
 	UPROPERTY(EditAnywhere, Category="Models") TArray<TObjectPtr<UStaticMesh>> PebbleMeshes;
 
+	/** Built in Blender (Tools/Blender/build_grand_temple.py): stands at the goal, its doors toward the start.
+	 *  "Grand Temple" is a placeholder label from the asset sheet, not lore. */
+	UPROPERTY(EditAnywhere, Category="Models") TObjectPtr<UStaticMesh> GrandTempleMesh;
+	/** Built in Blender (Tools/Blender/build_sacred_tree.py): a blossom tree on a stone terrace, at the start and in
+	 *  a few clearings. "Sacred Tree" is a placeholder label from the asset sheet, not lore. */
+	UPROPERTY(EditAnywhere, Category="Models") TObjectPtr<UStaticMesh> SacredTreeMesh;
+
+	/** How far east of the goal chunk's centre the temple stands: its steps then end at the centre */
+	UPROPERTY(EditAnywhere, Category="Models", meta=(Units="cm"))
+	float TempleOffset = 520.f;
+
 	/** Height of the rare giant trees that stand out above the forest */
 	UPROPERTY(EditAnywhere, Category="Models", meta=(ClampMin=1000, Units="cm"))
 	float ElderTreeHeight = 3000.f;
@@ -224,6 +235,8 @@ private:
 	void AddCairn(const FVector& P, FRandomStream& Rng);
 	void AddStandingStone(int32 Index, const FVector& P, float Yaw, float Height, FRandomStream& Rng);
 	void AddElderTree(int32 Index, const FVector& P, FRandomStream& Rng);
+	void AddSacredTree(int32 Index, const FVector& P, FRandomStream& Rng);
+	void BuildTempleGoal(int32 Index, const FVector& C, FRandomStream& Rng);
 	void ScatterUndergrowth(int32 Index, FRandomStream& Rng, int32 Count, float CenterClear);
 	void ScatterDeadwood(int32 Index, FRandomStream& Rng, int32 Count, float CenterClear);
 	void AddBox(const FVector& Min, const FVector& Max, UMaterialInterface* Material, bool bCollide = true);

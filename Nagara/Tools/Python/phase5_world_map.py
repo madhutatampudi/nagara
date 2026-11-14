@@ -178,6 +178,11 @@ for prop, folders in MODEL_LISTS.items():
     found.sort(key=lambda m: m.get_path_name())
     gen.set_editor_property(prop, found)
     unreal.log(f"NAGARA: {prop}: {len(found)} models")
+# models built in Blender (Tools/Blender, imported by phase5_blender_assets.py); absent ones are simply not placed
+for prop, path in (("grand_temple_mesh", "/Game/World/Buildings/SM_GrandTemple/SM_GrandTemple"), ("sacred_tree_mesh", "/Game/World/Buildings/SM_SacredTree/SM_SacredTree")):
+    mesh = unreal.load_asset(path) if unreal.EditorAssetLibrary.does_asset_exist(path) else None
+    gen.set_editor_property(prop, mesh)
+    unreal.log(f"NAGARA: {prop}: {'set' if mesh else 'MISSING'}")
 
 
 world = unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem).get_editor_world()

@@ -1,5 +1,16 @@
 # NAGARA — Change Log
 
+## 2026-11-14 — Grand Temple and Sacred Tree, modelled in Blender and placed in the open level
+User request: use Blender, make the models very detailed, and place them on the map. Both names are placeholder labels from the owner's asset sheet, not lore; neither model carries a deity, icon or script (the temple's only emblem is a stylised tree).
+- **Blender scripts (`Tools/Blender/`):** `nagara_kit.py` (lathes with fluting, pointed arches and frames, leaf rings, bevels, FBX export), `build_grand_temple.py`, `build_sacred_tree.py`. Run inside Blender 5.2 through its connection; the FBX files go to `Downloads/Blender` (git-ignored, rebuilt by the scripts).
+- **Grand Temple:** 10.7 x 13.1 m, 21.1 m tall, 125,740 triangles. Stepped plinth with a carved band, front stairs, 20 fluted columns with leaf capitals, a hall with pilasters and 11 pointed-arch windows with gold lattices, a three-arch portal with a panelled double door and two hanging lamps, entablature with dentils and medallions, a gable with a tree emblem, tiled copper roofs, an eight-sided drum, a ribbed spire with a bud finial and four corner turrets.
+- **Sacred Tree:** 23.7 x 20.2 m, 16.8 m tall, 55,890 triangles. A twisted trunk with seven buttress roots, limbs forking four times (bark with real UVs), about 4,000 blossom and leaf sprays on cards, on a round stone terrace with four lamps.
+- **Unreal (`Tools/Python/phase5_blender_assets.py`):** imports both, assigns materials by slot name. New `M_NagaraPlain` (two colours mixed by noise, roughness, metal, glow) for copper, gold, wood, glass and lamps; stone uses the ruin-stone set projected in world space; the tree uses the scanned 4K bark and the scanned leaf sprays tinted violet (new `Greyness` control on `M_NagaraFoliage`).
+- **Placement (`World/NagaraMapGenerator`):** the temple stands at the goal of every level, doors toward the start, with the relic on its forecourt; the Sacred Tree stands in the start chunk and in a quarter of the clearings. Both have simple unseen blockers; the temple cannot be entered.
+- **Verified:** build clean; 29/29 tests; both seen in the running level (`Docs/Assets/Buildings/`); map check on seed 1234: 14 of 15, every stage but frame rate passes with the relic in its new place (goal reached, next level, paths, crossings, camp). Seed 7: 13 of 15 (frame rate and the ramp walk, which timed out at 270 of 400 cm).
+- **Frame rate could not be measured:** the open level read 19-31 FPS, but the unchanged seven-room map read 29-30 FPS in the same minutes (78-123 earlier), with other programs using 40-50% of the CPU while the game was closed. Whether the new models cost anything is unknown until the machine is quiet. The seed 7 ramp failure is probably the same cause, not confirmed.
+- **Not done:** no walkable interior or steps (the stairs are scenery behind a blocker); no LODs beyond Nanite; no wind in the blossom; the other assets on the sheet (hall, marketplace, watchtower, bridge, modular kit, props, tree variants) are not built.
+
 ## 2026-11-14 — Great Tree blockout, second pass
 The owner reviewed the first blockout and asked for a thicker solid trunk, a wider canopy and a fuller crown that starts higher.
 - **Trunk:** 32 m target. A solid core (a scanned trunk stood on end) with 13 stems pressed around it, in place of nine loose stems.

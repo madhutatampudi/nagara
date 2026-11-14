@@ -232,7 +232,11 @@ cut = tex("Alpha", sample["Alpha"], 600)
 # every plant draws its own shade between two tints, so a stand of trees is never one flat green
 shade = lerp(colour("LeafTintA", TREE_LEAF_TINTS[0], -1100, -700), "", colour("LeafTintB", TREE_LEAF_TINTS[1], -1100, -500), "",
              expr(unreal.MaterialExpressionPerInstanceRandom, -1100, -300), "", -800, -600)
-leaf_colour = binary(MUL, base, "RGB", shade, "", -500, -450)
+# Greyness drains the scan's own green before the tint, so the same leaf maps can carry blossom colours
+leaf_grey = expr(unreal.MaterialExpressionDesaturation, -800, -350)
+link(base, "RGB", leaf_grey, "")
+link(scalar("Greyness", 0.0, -1100, -150), "", leaf_grey, "Fraction")
+leaf_colour = binary(MUL, leaf_grey, "", shade, "", -500, -450)
 out(leaf_colour, "", MP.MP_BASE_COLOR)
 out(normal, "RGB", MP.MP_NORMAL)
 out(arm, "G", MP.MP_ROUGHNESS)
