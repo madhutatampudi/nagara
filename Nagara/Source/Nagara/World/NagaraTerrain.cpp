@@ -2,6 +2,7 @@
 
 #include "NagaraTerrain.h"
 #include "Math/RandomStream.h"
+#include "Algo/Reverse.h"
 
 namespace
 {
@@ -230,6 +231,354 @@ namespace
 	}
 }
 
+namespace
+{
+	float Smooth01(float X)
+	{
+		X = FMath::Clamp(X, 0.f, 1.f);
+		return X * X * (3.f - 2.f * X);
+	}
+
+	FIntPoint NearestSample(const FNagaraTerrain& T, const FVector2D& P)
+	{
+		return FIntPoint(FMath::Clamp(FMath::RoundToInt(P.X / T.Spec.CellSize), 0, T.NumX - 1),
+			FMath::Clamp(FMath::RoundToInt((P.Y + T.SizeY * 0.5f) / T.Spec.CellSize), 0, T.NumY - 1));
+	}
+
+	/** Lowest ground across a river at P, out to Reach on both sides of its heading */
+	float LowestAcross(const FNagaraTerrain& T, const FVector2D& P, const FVector2D& Dir, float Reach)
+	{
+		const FVector2D Side(-Dir.Y, Dir.X);
+		float Low = NagaraTerrain::SampleHeight(T, P);
+		for (float S : { -1.f, -0.75f, -0.5f, -0.25f, 0.25f, 0.5f, 0.75f, 1.f })
+		{
+			Low = FMath::Min(Low, NagaraTerrain::SampleHeight(T, P + Side * (S * Reach)));
+		}
+		return Low;
+	}
+
+	/** Spacing of points along a river course */
+	constexpr float CourseStep = 400.f;
+
+	/** Rebuilds a polyline with points CourseStep apart */
+	TArray<FVector2D> Resample(const TArray<FVector2D>& In)
+	{
+		TArray<FVector2D> Out;
+		if (In.Num() < 2)
+		{
+			return In;
+		}
+		Out.Add(In[0]);
+		float Carry = 0.f;
+		for (int32 i = 1; i < In.Num(); ++i)
+		{
+			const FVector2D A = In[i - 1], B = In[i];
+			const float Len = FVector2D::Distance(A, B);
+			float At = CourseStep - Carry;
+			while (At <= Len)
+			{
+				Out.Add(A + (B - A) * (At / Len));
+				At += CourseStep;
+			}
+			Carry = Len - (At - CourseStep);
+		}
+		return Out;
+	}
+
+	/** A river from one long side of the level to the other: drawn toward the far side, pulled downhill, meandering */
+	void TraceRiver(FNagaraTerrain& T, FRandomStream& Rng, float XLo, float XHi, FNagaraWaterBody& River)
+	{
+		const float Half = T.SizeY * 0.5f;
+		const bool bFromLeft = Rng.FRand() < 0.5f;
+		FVector2D P(Rng.FRandRange(XLo, XHi) * T.SizeX, bFromLeft ? -Half : Half);
+		const FVector2D Target(Rng.FRandRange(XLo, XHi) * T.SizeX, bFromLeft ? Half : -Half);
+		const FVector2D MeanderOffset(Rng.FRandRange(-100.f, 100.f), Rng.FRandRange(-100.f, 100.f));
+		TArray<FVector2D> Raw = { P };
+		FVector2D Heading = (Target - P).GetSafeNormal();
+		for (int32 Step = 0; Step < 2000 && FMath::Abs(P.Y) <= Half; ++Step)
+		{
+			const FVector2D ToTarget = (Target - P).GetSafeNormal();
+			const float C = T.Spec.CellSize * 2.f;
+			const FVector2D Down(-(NagaraTerrain::SampleHeight(T, P + FVector2D(C, 0.f)) - NagaraTerrain::SampleHeight(T, P - FVector2D(C, 0.f))),
+				-(NagaraTerrain::SampleHeight(T, P + FVector2D(0.f, C)) - NagaraTerrain::SampleHeight(T, P - FVector2D(0.f, C))));
+			const FVector2D Side(-ToTarget.Y, ToTarget.X);
+			const float Meander = FMath::PerlinNoise2D(FVector2D(Step * 0.035f, 0.5f) + MeanderOffset);
+			const FVector2D Want = (ToTarget * 1.f + Down.GetSafeNormal() * 0.5f + Side * (Meander * 1.6f)).GetSafeNormal();
+			Heading = (Heading * 0.8f + Want * 0.2f).GetSafeNormal();
+			// never turn back toward the side it came from
+			if (FVector2D::DotProduct(Heading, ToTarget) < 0.2f)
+			{
+				Heading = (Heading + ToTarget).GetSafeNormal();
+			}
+			P += Heading * CourseStep;
+			P.X = FMath::Clamp(P.X, (XLo - 0.06f) * T.SizeX, (XHi + 0.06f) * T.SizeX);
+			Raw.Add(P);
+		}
+		// three passes of corner cutting, so the course bends smoothly
+		for (int32 Pass = 0; Pass < 3; ++Pass)
+		{
+			TArray<FVector2D> Next = { Raw[0] };
+			for (int32 i = 0; i + 1 < Raw.Num(); ++i)
+			{
+				Next.Add(FMath::Lerp(Raw[i], Raw[i + 1], 0.25f));
+				Next.Add(FMath::Lerp(Raw[i], Raw[i + 1], 0.75f));
+			}
+			Next.Add(Raw.Last());
+			Raw = MoveTemp(Next);
+		}
+		// Rivers swing from side to side. Noise alone sometimes leaves a reach dead straight for 100 m, so a sinuous
+		// bend (wavelength and swing varied by noise) is laid over the traced course.
+		const TArray<FVector2D> Traced = Resample(Raw);
+		TArray<FVector2D> Bent;
+		Bent.Reserve(Traced.Num());
+		const FVector2D BendOffset(Rng.FRandRange(-100.f, 100.f), Rng.FRandRange(-100.f, 100.f));
+		float Phase = Rng.FRandRange(0.f, 2.f * PI);
+		for (int32 i = 0; i < Traced.Num(); ++i)
+		{
+			const FVector2D Dir = (Traced[FMath::Min(i + 1, Traced.Num() - 1)] - Traced[FMath::Max(i - 1, 0)]).GetSafeNormal();
+			const float Wavelength = 22000.f * (1.f + 0.6f * FMath::PerlinNoise2D(FVector2D(i * 0.01f, 1.1f) + BendOffset));
+			const float Swing = 1800.f * (1.f + 0.6f * FMath::PerlinNoise2D(FVector2D(i * 0.013f, 5.9f) + BendOffset));
+			Phase += 2.f * PI * CourseStep / FMath::Max(Wavelength, 8000.f);
+			// the bend fades in from the level's edge, so the river still starts and ends there
+			const float Fade = Smooth01(FMath::Min(i, Traced.Num() - 1 - i) * CourseStep / 6000.f);
+			Bent.Add(Traced[i] + FVector2D(-Dir.Y, Dir.X) * (Swing * Fade * FMath::Sin(Phase)));
+		}
+		River.Course = Resample(Bent);
+		// it runs downhill from its higher end
+		if (NagaraTerrain::SampleHeight(T, River.Course[0]) < NagaraTerrain::SampleHeight(T, River.Course.Last()))
+		{
+			Algo::Reverse(River.Course);
+		}
+	}
+
+	/** Cuts every river into the ground: a smooth bed under a surface that only ever falls, banks cut back at BankSlope */
+	void CarveRivers(FNagaraTerrain& T, FRandomStream& Rng)
+	{
+		const FNagaraTerrainSpec& S = T.Spec;
+		for (int32 r = 0; r < S.NumRivers; ++r)
+		{
+			FNagaraWaterBody& River = T.Water.AddDefaulted_GetRef();
+			// rivers spread along the level so they are crossed one after another
+			const float Lo = 0.24f + 0.56f * r / FMath::Max(S.NumRivers, 1);
+			const float Hi = Lo + 0.56f / FMath::Max(S.NumRivers, 1) - 0.06f;
+			TraceRiver(T, Rng, Lo, Hi, River);
+
+			const int32 N = River.Course.Num();
+			const FVector2D WidthOffset(Rng.FRandRange(-100.f, 100.f), Rng.FRandRange(-100.f, 100.f));
+			const float WobblePhaseA = Rng.FRandRange(0.f, 2.f * PI);
+			const float WobblePhaseB = Rng.FRandRange(0.f, 2.f * PI);
+			River.Width.SetNum(N);
+			River.Surface.SetNum(N);
+			TArray<float> Depth;
+			Depth.SetNum(N);
+			const float MaxBank = 3000.f;
+			for (int32 i = 0; i < N; ++i)
+			{
+				// Slow swelling and narrowing over a few hundred metres, plus a fine wobble of each bank by about 3 m.
+				// The wobble is two sine waves with unrelated periods (about 35 m and 76 m): noise has long flat
+				// stretches and left banks running dead straight for 70 m.
+				const float Wide = FMath::Clamp(0.5f + 1.4f * FMath::PerlinNoise2D(FVector2D(i * 0.012f, 3.3f) + WidthOffset), 0.f, 1.f);
+				const float Wobble = 2.f * (180.f * FMath::Sin(i * 0.72f + WobblePhaseA) + 120.f * FMath::Sin(i * 0.33f + WobblePhaseB));
+				River.Width[i] = FMath::Max(FMath::Lerp(S.RiverWidthMin, S.RiverWidthMax, Wide) + Wobble, S.RiverWidthMin * 0.6f);
+				Depth[i] = FMath::Min(S.RiverDepth, River.Width[i] * S.RiverDepthPerWidth);
+				const FVector2D Dir = (River.Course[FMath::Min(i + 1, N - 1)] - River.Course[FMath::Max(i - 1, 0)]).GetSafeNormal();
+				// the surface stays below all ground across the cut banks, so water never spills past them on a hillside
+				const float Low = LowestAcross(T, River.Course[i], Dir, River.Width[i] * 0.5f + MaxBank) - 40.f;
+				River.Surface[i] = i == 0 ? Low : FMath::Min(River.Surface[i - 1], Low);
+			}
+
+			// a ford at the narrowest point of every stretch, so no stretch is longer than CrossingEvery
+			// (two fords can sit at the far ends of neighbouring stretches, so a stretch is under half the limit)
+			const float Stretch = S.CrossingEvery * 0.45f;
+			const int32 PerStretch = FMath::Max(1, FMath::FloorToInt(Stretch / CourseStep));
+			const int32 Margin = FMath::CeilToInt(3000.f / CourseStep); // not right at the level's edge
+			TArray<float> FordWeight;
+			FordWeight.SetNumZeroed(N);
+			for (int32 Start = 0; Start < N; Start += PerStretch)
+			{
+				int32 Best = INDEX_NONE;
+				for (int32 i = FMath::Max(Start, Margin); i < FMath::Min(Start + PerStretch, N - Margin); ++i)
+				{
+					if (Best == INDEX_NONE || River.Width[i] < River.Width[Best]) { Best = i; }
+				}
+				if (Best == INDEX_NONE)
+				{
+					continue;
+				}
+				T.Crossings.Add(River.Course[Best]);
+				const float HalfLen = Rng.FRandRange(S.FordLengthMin, S.FordLengthMax) * 0.5f;
+				for (int32 i = 0; i < N; ++i)
+				{
+					const float Along = FMath::Abs(i - Best) * CourseStep;
+					// full ford over its length, easing back to the river's depth over the next 8 m
+					FordWeight[i] = FMath::Max(FordWeight[i], 1.f - Smooth01((Along - HalfLen) / 800.f));
+				}
+			}
+			for (int32 i = 0; i < N; ++i)
+			{
+				Depth[i] = FMath::Lerp(Depth[i], FMath::Min(S.FordDepth, Depth[i]), FordWeight[i]);
+			}
+
+			// nearest course segment per sample, then the bed and the banks
+			TArray<float> Best;
+			TArray<int32> BestSeg;
+			TArray<float> BestT;
+			Best.Init(BIG_NUMBER, T.NumX * T.NumY);
+			BestSeg.Init(INDEX_NONE, T.NumX * T.NumY);
+			BestT.Init(0.f, T.NumX * T.NumY);
+			for (int32 i = 0; i + 1 < N; ++i)
+			{
+				const FVector2D A = River.Course[i], B = River.Course[i + 1];
+				const float Reach = FMath::Max(River.Width[i], River.Width[i + 1]) * 0.5f + MaxBank;
+				const FIntPoint Lo2 = NearestSample(T, FVector2D(FMath::Min(A.X, B.X) - Reach, FMath::Min(A.Y, B.Y) - Reach));
+				const FIntPoint Hi2 = NearestSample(T, FVector2D(FMath::Max(A.X, B.X) + Reach, FMath::Max(A.Y, B.Y) + Reach));
+				const FVector2D AB = B - A;
+				const float Len2 = FMath::Max(AB.SizeSquared(), 1.f);
+				for (int32 Y = Lo2.Y; Y <= Hi2.Y; ++Y)
+				{
+					for (int32 X = Lo2.X; X <= Hi2.X; ++X)
+					{
+						const FVector2D P = T.SampleLocal(X, Y);
+						const float U = FMath::Clamp(FVector2D::DotProduct(P - A, AB) / Len2, 0.f, 1.f);
+						const float D = FVector2D::Distance(P, A + AB * U);
+						const int32 Index = T.Index(X, Y);
+						if (D < Best[Index]) { Best[Index] = D; BestSeg[Index] = i; BestT[Index] = U; }
+					}
+				}
+			}
+			for (int32 Index = 0; Index < Best.Num(); ++Index)
+			{
+				const int32 i = BestSeg[Index];
+				if (i == INDEX_NONE)
+				{
+					continue;
+				}
+				const float U = BestT[Index];
+				const float Half = FMath::Lerp(River.Width[i], River.Width[i + 1], U) * 0.5f;
+				const float Surface = FMath::Lerp(River.Surface[i], River.Surface[i + 1], U);
+				const float Deep = FMath::Lerp(Depth[i], Depth[i + 1], U);
+				const float Dist = Best[Index];
+				if (Dist < Half)
+				{
+					// the bed: deepest in the middle, rising smoothly to the edge
+					T.Height[Index] = Surface - Deep * (1.f - Smooth01(Dist / Half));
+				}
+				else if (Dist < Half + MaxBank)
+				{
+					T.Height[Index] = FMath::Min(T.Height[Index], Surface + (Dist - Half) * S.BankSlope);
+				}
+				if (Dist < Half + MaxBank && T.Height[Index] < Surface)
+				{
+					T.WaterSurface[Index] = Surface;
+				}
+			}
+		}
+	}
+
+	/** Lakes fill low regions away from the rivers; their shores follow the ground, so no edge is straight */
+	void AddLakes(FNagaraTerrain& T, FRandomStream& Rng)
+	{
+		const FNagaraTerrainSpec& S = T.Spec;
+		TArray<int32> Order;
+		for (int32 r = 0; r < T.Regions.Num(); ++r)
+		{
+			if (r != T.StartRegion && r != T.GoalRegion)
+			{
+				Order.Add(r);
+			}
+		}
+		Order.Sort([&](int32 A, int32 B) { return T.Regions[A].BaseHeight < T.Regions[B].BaseHeight; });
+		int32 Made = 0;
+		for (const int32 r : Order)
+		{
+			if (Made >= S.NumLakes)
+			{
+				break;
+			}
+			const FVector2D C = T.Regions[r].Seed;
+			const float Radius = Rng.FRandRange(S.LakeRadiusMin, S.LakeRadiusMax);
+			const float Reach = Radius * 1.4f;
+			// clear of the start, the goal, the level's edge and every river
+			bool bRoom = FVector2D::Distance(C, T.Regions[T.StartRegion].Seed) > Reach + S.WaterClearOfEnds
+				&& FVector2D::Distance(C, T.Regions[T.GoalRegion].Seed) > Reach + S.WaterClearOfEnds
+				&& C.X > Reach && C.X < T.SizeX - Reach && FMath::Abs(C.Y) < T.SizeY * 0.5f - Reach;
+			for (const FNagaraWaterBody& W : T.Water)
+			{
+				for (const FVector2D& P : W.Course)
+				{
+					bRoom &= FVector2D::Distance(P, C) > Reach + S.RiverWidthMax + 3000.f;
+				}
+			}
+			if (!bRoom)
+			{
+				continue;
+			}
+			const FVector2D Off(Rng.FRandRange(-100.f, 100.f), Rng.FRandRange(-100.f, 100.f));
+			auto Shape = [&](const FVector2D& P)
+			{
+				// distance from the centre measured against a wobbling radius
+				const FVector2D D = P - C;
+				const float Angle = FMath::Atan2(D.Y, D.X);
+				const float R = Radius * (1.f + 0.28f * FMath::PerlinNoise2D(FVector2D(FMath::Cos(Angle), FMath::Sin(Angle)) * 1.8f + Off));
+				return D.Size() / R;
+			};
+			// the surface sits just below the lowest point of a ring outside the shore, so the water cannot spill
+			float Surface = BIG_NUMBER;
+			for (float A = 0.f; A < 360.f; A += 5.f)
+			{
+				const FVector2D Dir(FMath::Cos(FMath::DegreesToRadians(A)), FMath::Sin(FMath::DegreesToRadians(A)));
+				for (float Dist = Radius * 0.8f; Dist < Reach * 1.3f; Dist += 100.f)
+				{
+					if (Shape(C + Dir * Dist) >= 1.3f)
+					{
+						Surface = FMath::Min(Surface, NagaraTerrain::SampleHeight(T, C + Dir * Dist));
+						break;
+					}
+				}
+			}
+			Surface -= 20.f;
+			const FIntPoint Lo = NearestSample(T, C - FVector2D(Reach * 1.4f, Reach * 1.4f));
+			const FIntPoint Hi = NearestSample(T, C + FVector2D(Reach * 1.4f, Reach * 1.4f));
+			for (int32 Y = Lo.Y; Y <= Hi.Y; ++Y)
+			{
+				for (int32 X = Lo.X; X <= Hi.X; ++X)
+				{
+					const float D = Shape(T.SampleLocal(X, Y));
+					if (D < 1.f)
+					{
+						const int32 Index = T.Index(X, Y);
+						T.Height[Index] = FMath::Min(T.Height[Index], Surface - S.LakeDepth * (1.f - Smooth01(D)));
+					}
+				}
+			}
+			// the water is what can be reached from the middle below the surface, inside the ring
+			TArray<FIntPoint> Stack = { NearestSample(T, C) };
+			int32 Filled = 0;
+			while (Stack.Num() > 0)
+			{
+				const FIntPoint P = Stack.Pop(EAllowShrinking::No);
+				const int32 Index = T.Index(P.X, P.Y);
+				if (T.WaterSurface[Index] > -BIG_NUMBER * 0.5f || T.Height[Index] >= Surface || Shape(T.SampleLocal(P.X, P.Y)) >= 1.3f)
+				{
+					continue;
+				}
+				T.WaterSurface[Index] = Surface;
+				++Filled;
+				for (const FIntPoint& Dd : { FIntPoint(1, 0), FIntPoint(-1, 0), FIntPoint(0, 1), FIntPoint(0, -1) })
+				{
+					if (T.IsInside(P.X + Dd.X, P.Y + Dd.Y)) { Stack.Add(P + Dd); }
+				}
+			}
+			FNagaraWaterBody& Lake = T.Water.AddDefaulted_GetRef();
+			Lake.bLake = true;
+			Lake.Course = { C };
+			Lake.Width = { Radius * 2.f };
+			Lake.Surface = { Surface };
+			++Made;
+		}
+	}
+}
+
 FNagaraTerrain NagaraTerrain::Generate(int32 Seed, int32 Level, const FNagaraTerrainSpec& Spec)
 {
 	FNagaraTerrain T;
@@ -266,6 +615,37 @@ FNagaraTerrain NagaraTerrain::Generate(int32 Seed, int32 Level, const FNagaraTer
 		{
 			const int32 Index = T.Index(X, Y);
 			T.Height[Index] = RegionHeight[Index] + Spec.HillAmplitude * Fbm(T.SampleLocal(X, Y) / 30000.f, O.Hills, 4);
+		}
+	}
+
+	CarveRivers(T, Rng);
+	AddLakes(T, Rng);
+
+	// Two passes of softening under the water only. Where two cuts meet (a bank over a bed, the level's edge) the
+	// bed can step; this keeps every bed slope gentle without moving any shore.
+	for (int32 Pass = 0; Pass < 2; ++Pass)
+	{
+		const TArray<float> Before = T.Height;
+		for (int32 Y = 1; Y + 1 < T.NumY; ++Y)
+		{
+			for (int32 X = 1; X + 1 < T.NumX; ++X)
+			{
+				const int32 Index = T.Index(X, Y);
+				if (T.WaterSurface[Index] <= -BIG_NUMBER * 0.5f)
+				{
+					continue;
+				}
+				float Sum = 0.f;
+				for (int32 DY = -1; DY <= 1; ++DY)
+				{
+					for (int32 DX = -1; DX <= 1; ++DX)
+					{
+						Sum += Before[T.Index(X + DX, Y + DY)];
+					}
+				}
+				// never raised to or above the surface, so wet stays wet
+				T.Height[Index] = FMath::Min(Sum / 9.f, T.WaterSurface[Index] - 2.f);
+			}
 		}
 	}
 	return T;

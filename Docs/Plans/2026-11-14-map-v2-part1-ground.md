@@ -111,7 +111,8 @@ All of today's content code works in **chunk indices** (`Runtime[Index]`, `KeepO
 - Spec fields: `int32 NumRivers = 2; float RiverWidthMin = 900.f, RiverWidthMax = 2200.f; float RiverDepth = 220.f; float WadeDepth = 60.f; int32 NumLakes = 2; float LakeRadiusMin = 4000.f, LakeRadiusMax = 9000.f; float CrossingEvery = 40000.f;`
 
 - [ ] **Step 1: Write the failing tests.**
-  - `Nagara.World.Terrain.WaterSmooth`: for 10 seeds, the depth between neighbouring samples never changes by more than 40 cm. The water edge is not straight: same 40 m rule as the region borders.
+  - `Nagara.World.Terrain.WaterSmooth`: for 10 seeds, the depth between neighbouring samples never changes by more than 80 cm (a bed slope of about 22°). No water edge runs along one row or column for over 50 m.
+  - *Changed while building:* the first numbers, 40 cm and 40 m, could not be met. A smooth bed 2 m deep in a 9 m river is steeper than 40 cm per sample. Any bend of radius over about 100 m runs 40 m along one row at its apex.
   - `Nagara.World.Terrain.RiverCrossings`: every river has a crossing (a stretch of 6 m or more at depth ≤ `WadeDepth`) at least every `CrossingEvery`. A flood fill over dry and wadeable samples reaches more than 95% of land samples from the start.
   - `Nagara.World.Terrain.WaterFlowsDown`: along each river course, the surface height never rises by more than 10 cm going downstream.
 

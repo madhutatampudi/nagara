@@ -1,5 +1,25 @@
 # NAGARA — Change Log
 
+## 2026-11-14 — Map v2, task 2: rivers, lakes and fords
+In `World/NagaraTerrain` (nothing in the game uses it yet).
+- **Rivers:** two rivers cross the level from one long side to the other, so the hero meets each one in turn.
+  - The course is drawn toward the far side, pulled downhill, and given sinuous bends (about 18 m of swing every 220 m, varied by noise).
+  - Width is 9 to 22 m, swelling slowly, and each bank wobbles by about 3 m.
+  - The surface only ever falls downstream and stays below all ground across the cut banks, so water never spills on a hillside. Banks are cut back at about 22°.
+  - Narrow rivers are shallower: depth is 12% of width, up to 2.2 m.
+- **Fords:** one at the narrowest point of every 180 m stretch, with the bed raised to 40 cm for 8 to 14 m. Their middles are kept for the bridge in part 2.
+- **Lakes:** two, in the lowest regions, clear of rivers, the start and the goal. The shore wobbles and follows the ground; the water is flood-filled from the middle, so it cannot spill.
+- **Tests:**
+  - `WaterSmooth`: depth steps of 80 cm or less, no water edge straight for over 50 m, no water within 60 m of the start or goal.
+  - `RiverCrossings`: a ford at least every 400 m, and over 95% of land reached on foot from the start.
+  - `WaterFlowsDown`: no river runs uphill, and each course is over 1 km.
+- **Verified:** build clean; 36/36 tests; level 1 generates in about 0.42 s.
+- **Changed thresholds, said openly:** the plan first said 40 cm and 40 m. A smooth 2 m-deep bed in a 9 m river cannot meet 40 cm per sample, and any bend of radius over about 100 m runs 40 m along one row at its apex. The test explains both numbers.
+- **Fixed on the way:**
+  - Fords 280 m apart could leave 560 m between crossings.
+  - Water flooded past cut banks on hillsides.
+  - Noise-only width wobble left banks dead straight for 70 m; the wobble is now two sine waves.
+
 ## 2026-11-14 — Map v2, task 1: regions and height field
 New pure-data module `World/NagaraTerrain` (no actors; nothing in the game uses it yet).
 - **Regions:** about 24 organic regions from scattered centres. Their borders are warped by six layers of noise, so none runs straight. The start region sits on the near end and the goal region on the far end, highest of all. Difficulty rises with regions crossed, as before.

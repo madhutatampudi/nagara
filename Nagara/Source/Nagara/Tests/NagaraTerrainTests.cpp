@@ -125,4 +125,162 @@ bool FNagaraTerrainTimingTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FNagaraTerrainWaterSmoothTest, "Nagara.World.Terrain.WaterSmooth", NagaraTerrainTestFlags)
+bool FNagaraTerrainWaterSmoothTest::RunTest(const FString& Parameters)
+{
+	for (int32 Seed = 1; Seed <= 10; ++Seed)
+	{
+		const FNagaraTerrain T = NagaraTerrain::Generate(Seed);
+		TArray<float> Depth;
+		TArray<uint8> Wet;
+		Depth.SetNumZeroed(T.NumX * T.NumY);
+		Wet.SetNumZeroed(T.NumX * T.NumY);
+		int32 NumWet = 0;
+		for (int32 Y = 0; Y < T.NumY; ++Y)
+		{
+			for (int32 X = 0; X < T.NumX; ++X)
+			{
+				Depth[T.Index(X, Y)] = NagaraTerrain::SampleWaterDepth(T, T.SampleLocal(X, Y));
+				Wet[T.Index(X, Y)] = Depth[T.Index(X, Y)] > 0.f ? 1 : 0;
+				NumWet += Wet[T.Index(X, Y)];
+			}
+		}
+		// a bed slope of about 22 degrees at most: no wall of water and no sudden hole
+		float Worst = 0.f;
+		FIntPoint Where(0, 0);
+		for (int32 Y = 0; Y + 1 < T.NumY; ++Y)
+		{
+			for (int32 X = 0; X + 1 < T.NumX; ++X)
+			{
+				const float D = Depth[T.Index(X, Y)];
+				const float Step = FMath::Max(FMath::Abs(D - Depth[T.Index(X + 1, Y)]), FMath::Abs(D - Depth[T.Index(X, Y + 1)]));
+				if (Step > Worst) { Worst = Step; Where = FIntPoint(X, Y); }
+			}
+		}
+		TestTrue(FString::Printf(TEXT("seed %d: has water (%d wet samples)"), Seed, NumWet), NumWet > 2000);
+		TestTrue(FString::Printf(TEXT("seed %d: depth changes by 80 cm or less between samples (worst %.0f cm at %d,%d)"), Seed, Worst, Where.X, Where.Y), Worst <= 80.f);
+		// Any smooth curve runs along one row or column for a while where it turns: a run of N samples is a bend of
+		// radius about N*N*2m/8. 25 samples (50 m) is a bend of about 150 m radius, still plainly curved; a straight
+		// bank goes on far longer. (A 40 m limit failed on banks at the apex of clear 110 m bends.)
+		FIntPoint Straight(0, 0);
+		const int32 Run = LongestStraightRun(T, Wet, &Straight);
+		TestTrue(FString::Printf(TEXT("seed %d: no water edge runs straight for over 50 m (longest %d samples at %d,%d)"), Seed, Run, Straight.X, Straight.Y), Run <= 25);
+		// nothing wet near the start or the goal
+		for (const int32 R : { T.StartRegion, T.GoalRegion })
+		{
+			const FVector2D C = T.Regions[R].Seed;
+			bool bDry = true;
+			for (float A = 0.f; A < 360.f; A += 15.f)
+			{
+				for (float Dist = 0.f; Dist <= T.Spec.WaterClearOfEnds; Dist += 1000.f)
+				{
+					bDry &= NagaraTerrain::SampleWaterDepth(T, C + FVector2D(FMath::Cos(FMath::DegreesToRadians(A)), FMath::Sin(FMath::DegreesToRadians(A))) * Dist) <= 0.f;
+				}
+			}
+			TestTrue(FString::Printf(TEXT("seed %d: no water within 60 m of region %d (start or goal)"), Seed, R), bDry);
+		}
+	}
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FNagaraTerrainRiverCrossingsTest, "Nagara.World.Terrain.RiverCrossings", NagaraTerrainTestFlags)
+bool FNagaraTerrainRiverCrossingsTest::RunTest(const FString& Parameters)
+{
+	for (int32 Seed = 1; Seed <= 10; ++Seed)
+	{
+		const FNagaraTerrain T = NagaraTerrain::Generate(Seed);
+		int32 Rivers = 0;
+		for (const FNagaraWaterBody& W : T.Water)
+		{
+			if (W.bLake)
+			{
+				continue;
+			}
+			++Rivers;
+			// walk the course: a crossing is 6 m or more of wadeable water along the middle
+			float Along = 0.f, LastCrossing = 0.f, WorstGap = 0.f, WadeRun = 0.f;
+			for (int32 i = 1; i < W.Course.Num(); ++i)
+			{
+				const float Step = FVector2D::Distance(W.Course[i - 1], W.Course[i]);
+				Along += Step;
+				WadeRun = NagaraTerrain::SampleWaterDepth(T, W.Course[i]) <= T.Spec.WadeDepth ? WadeRun + Step : 0.f;
+				if (WadeRun >= 600.f)
+				{
+					WorstGap = FMath::Max(WorstGap, Along - LastCrossing);
+					LastCrossing = Along;
+				}
+			}
+			WorstGap = FMath::Max(WorstGap, Along - LastCrossing);
+			TestTrue(FString::Printf(TEXT("seed %d: river %d has a crossing at least every %.0f m (worst gap %.0f m of %.0f m)"), Seed, Rivers, T.Spec.CrossingEvery / 100.f, WorstGap / 100.f, Along / 100.f),
+				WorstGap <= T.Spec.CrossingEvery);
+		}
+		TestEqual(FString::Printf(TEXT("seed %d: number of rivers"), Seed), Rivers, T.Spec.NumRivers);
+
+		// flood fill over dry and wadeable ground of walkable slope from the start: nearly all land is reached
+		TArray<uint8> Seen;
+		Seen.SetNumZeroed(T.NumX * T.NumY);
+		auto Passable = [&](int32 X, int32 Y)
+		{
+			const FVector2D P = T.SampleLocal(X, Y);
+			return NagaraTerrain::SampleWaterDepth(T, P) <= T.Spec.WadeDepth && NagaraTerrain::SlopeDegAt(T, P) < T.Spec.MaxWalkSlopeDeg;
+		};
+		const FVector2D S = T.Regions[T.StartRegion].Seed;
+		TArray<FIntPoint> Stack = { FIntPoint(FMath::RoundToInt(S.X / T.Spec.CellSize), FMath::RoundToInt((S.Y + T.SizeY * 0.5f) / T.Spec.CellSize)) };
+		Seen[T.Index(Stack[0].X, Stack[0].Y)] = 1;
+		while (Stack.Num() > 0)
+		{
+			const FIntPoint C = Stack.Pop(EAllowShrinking::No);
+			for (const FIntPoint& D : { FIntPoint(1, 0), FIntPoint(-1, 0), FIntPoint(0, 1), FIntPoint(0, -1) })
+			{
+				const FIntPoint N = C + D;
+				if (T.IsInside(N.X, N.Y) && !Seen[T.Index(N.X, N.Y)] && Passable(N.X, N.Y))
+				{
+					Seen[T.Index(N.X, N.Y)] = 1;
+					Stack.Add(N);
+				}
+			}
+		}
+		int32 Land = 0, Reached = 0;
+		for (int32 Y = 0; Y < T.NumY; ++Y)
+		{
+			for (int32 X = 0; X < T.NumX; ++X)
+			{
+				if (NagaraTerrain::SampleWaterDepth(T, T.SampleLocal(X, Y)) <= 0.f)
+				{
+					++Land;
+					Reached += Seen[T.Index(X, Y)];
+				}
+			}
+		}
+		const float Share = Land > 0 ? float(Reached) / Land : 0.f;
+		TestTrue(FString::Printf(TEXT("seed %d: over 95%% of land reached from the start on foot (got %.1f%%)"), Seed, Share * 100.f), Share > 0.95f);
+	}
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FNagaraTerrainWaterFlowsDownTest, "Nagara.World.Terrain.WaterFlowsDown", NagaraTerrainTestFlags)
+bool FNagaraTerrainWaterFlowsDownTest::RunTest(const FString& Parameters)
+{
+	for (int32 Seed = 1; Seed <= 10; ++Seed)
+	{
+		const FNagaraTerrain T = NagaraTerrain::Generate(Seed);
+		for (int32 w = 0; w < T.Water.Num(); ++w)
+		{
+			const FNagaraWaterBody& W = T.Water[w];
+			if (W.bLake)
+			{
+				continue;
+			}
+			float WorstRise = 0.f;
+			for (int32 i = 1; i < W.Surface.Num(); ++i)
+			{
+				WorstRise = FMath::Max(WorstRise, W.Surface[i] - W.Surface[i - 1]);
+			}
+			TestTrue(FString::Printf(TEXT("seed %d: river %d never runs uphill (worst rise %.0f cm)"), Seed, w, WorstRise), WorstRise <= 10.f);
+			TestTrue(FString::Printf(TEXT("seed %d: river %d has a course of over 1 km (%d points)"), Seed, w, W.Course.Num()), W.Course.Num() * 4.f > 1000.f);
+		}
+	}
+	return true;
+}
+
 #endif

@@ -36,6 +36,41 @@ struct FNagaraTerrainSpec
 
 	/** Steepest slope the hero and enemies can walk up, in degrees */
 	float MaxWalkSlopeDeg = 35.f;
+
+	// ---- water
+	/** Rivers cross the level from one long side to the other, so the hero meets each one */
+	int32 NumRivers = 2;
+	float RiverWidthMin = 900.f;
+	float RiverWidthMax = 2200.f;
+	/** Deepest a river gets; narrow rivers are shallower (RiverDepthPerWidth of their width) so their beds stay smooth */
+	float RiverDepth = 220.f;
+	float RiverDepthPerWidth = 0.12f;
+	/** Rise of the ground per cm away from the water's edge, where banks are cut */
+	float BankSlope = 0.4f;
+	/** Water no deeper than this is waded; deeper is swum (blocked until swimming lands) */
+	float WadeDepth = 60.f;
+	/** A ford: the bed raised to this depth for FordLength along the river */
+	float FordDepth = 40.f;
+	float FordLengthMin = 800.f;
+	float FordLengthMax = 1400.f;
+	/** Longest stretch of river without a ford */
+	float CrossingEvery = 40000.f;
+	int32 NumLakes = 2;
+	float LakeRadiusMin = 4000.f;
+	float LakeRadiusMax = 9000.f;
+	float LakeDepth = 300.f;
+	/** No water this close to the start or the goal */
+	float WaterClearOfEnds = 6000.f;
+};
+
+/** A river (its course runs downstream) or a lake (its course is the centre alone) */
+struct FNagaraWaterBody
+{
+	bool bLake = false;
+	TArray<FVector2D> Course;
+	/** Per course point for rivers; one value for lakes */
+	TArray<float> Width;
+	TArray<float> Surface;
 };
 
 struct FNagaraRegion
@@ -74,6 +109,9 @@ struct FNagaraTerrain
 
 	/** Water surface height per sample; -BIG_NUMBER where there is no water */
 	TArray<float> WaterSurface;
+	TArray<FNagaraWaterBody> Water;
+	/** Middle of every ford: where a bridge or a fallen trunk can go later */
+	TArray<FVector2D> Crossings;
 
 	int32 Index(int32 X, int32 Y) const { return Y * NumX + X; }
 	bool IsInside(int32 X, int32 Y) const { return X >= 0 && Y >= 0 && X < NumX && Y < NumY; }
