@@ -2671,17 +2671,28 @@ void ANagaraMapGenerator::ScatterForestV2()
 		}
 		return Sum / 5.f;
 	};
-	auto Clear = [&](const FVector2D& L, float FromPads, float FromWater)
+	auto Clear = [&](const FVector2D& L, float FromPads, float FromWater, bool bMayStandInWater = false)
 	{
 		if (NagaraTerrain::SlopeDegAt(T, L) > 30.f)
 		{
 			return false;
 		}
-		for (const FVector2D& O : { FVector2D(0, 0), FVector2D(FromWater, 0), FVector2D(-FromWater, 0), FVector2D(0, FromWater), FVector2D(0, -FromWater) })
+		if (bMayStandInWater)
 		{
-			if (NagaraTerrain::SampleWaterDepth(T, L + O) > 0.f)
+			// Wetlands (picture 5): big trees stand in the shallow pools, never in the deep channels
+			if (NagaraTerrain::SampleWaterDepth(T, L) > 40.f)
 			{
 				return false;
+			}
+		}
+		else
+		{
+			for (const FVector2D& O : { FVector2D(0, 0), FVector2D(FromWater, 0), FVector2D(-FromWater, 0), FVector2D(0, FromWater), FVector2D(0, -FromWater) })
+			{
+				if (NagaraTerrain::SampleWaterDepth(T, L + O) > 0.f)
+				{
+					return false;
+				}
 			}
 		}
 		for (const FNagaraSite& Site : T.Sites)
@@ -2765,7 +2776,8 @@ void ANagaraMapGenerator::ScatterForestV2()
 				const float LocalForest = Mix(L, &FNagaraBiomeProfile::ForestTrees);
 				const float Share = HighlandShare(L);
 				const float Density = FMath::Lerp(FMath::Lerp(Mix(L, &FNagaraBiomeProfile::OpenTrees), LocalForest, Wooded(L)), LocalForest * 1.4f, Band) * Share;
-				if (Rng.FRand() * MaxTrees > Density || !Clear(L, S.PadRadius + 400.f, 400.f))
+				const bool bWetlandTree = T.Biome == ENagaraBiome::Wetlands && FMath::Abs(NagaraTerrain::SampleBiomeBlend(T, L)) < 0.5f;
+				if (Rng.FRand() * MaxTrees > Density || !Clear(L, S.PadRadius + 400.f, 400.f, bWetlandTree))
 				{
 					continue;
 				}
@@ -2776,6 +2788,11 @@ void ANagaraMapGenerator::ScatterForestV2()
 				const bool bPine = bHighland && NagaraTerrain::SampleBiomeBlend(T, L) < 0.5f;
 				Height *= bPine ? 1.4f : 1.f;
 				AddModelByHeight(TreeMeshes[Rng.RandRange(0, TreeMeshes.Num() - 1)], P - FVector(0.f, 0.f, 12.f), Rng.FRandRange(0.f, 360.f), Height, true, TreeCullDistance, bPine ? 0.55f : 1.f);
+				if (bWetlandTree && RootMeshes.Num() > 0 && Rng.FRand() < 0.45f)
+				{
+					// PLACEHOLDER big-root tree (picture 5): the scanned root cluster, enlarged, at the trunk's foot
+					AddModelScaled(PickMesh(RootMeshes, Rng), P - FVector(0.f, 0.f, 20.f), FRotator(0.f, Rng.FRandRange(0.f, 360.f), 0.f), Rng.FRandRange(1.6f, 2.2f), true, TreeCullDistance);
+				}
 				// the trunk blocks movement through an unseen post; the canopy does not
 				const float Trunk = Rng.FRandRange(36.f, 64.f);
 				AddShape(CylinderMesh, nullptr, FTransform(FQuat::Identity, P + FVector(0.f, 0.f, 150.f), FVector(Trunk / 50.f, Trunk / 50.f, 3.4f)), true, false, false);

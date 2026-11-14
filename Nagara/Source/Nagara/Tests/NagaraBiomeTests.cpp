@@ -259,16 +259,6 @@ bool FNagaraBiomeWetlandsTest::RunTest(const FString& Parameters)
 			}
 		}
 		const float WetShare = float(Wet) / FMath::Max(Land, 1);
-		if (Seed == 1)
-		{
-			int32 Surf = 0, Below = 0;
-			for (int32 i = 0; i < T.Height.Num(); ++i)
-			{
-				Surf += T.WaterSurface[i] > -BIG_NUMBER * 0.5f ? 1 : 0;
-				Below += T.Height[i] < T.WaterTable ? 1 : 0;
-			}
-			AddInfo(FString::Printf(TEXT("DEBUG table %.0f, samples with a surface %d, below the table %d of %d, inner land %d, inner wet %d"), T.WaterTable, Surf, Below, T.Height.Num(), Land, Wet));
-		}
 		TestTrue(FString::Printf(TEXT("seed %d: 30-50%% of the inner land is water (got %.0f%%)"), Seed, WetShare * 100.f), WetShare >= 0.3f && WetShare <= 0.5f);
 		TestTrue(FString::Printf(TEXT("seed %d: over 80%% of the water can be waded (got %.0f%%)"), Seed, 100.f * Wadeable / FMath::Max(Wet, 1)), Wadeable * 10 > Wet * 8);
 		TestTrue(FString::Printf(TEXT("seed %d: depth changes gently (worst %.0f cm between samples)"), Seed, WorstStep), WorstStep <= 80.f);
