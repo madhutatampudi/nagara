@@ -318,7 +318,61 @@ namespace
 				-(NagaraTerrain::SampleHeight(T, P + FVector2D(0.f, C)) - NagaraTerrain::SampleHeight(T, P - FVector2D(0.f, C))));
 			const FVector2D Side(-ToTarget.Y, ToTarget.X);
 			const float Meander = FMath::PerlinNoise2D(FVector2D(Step * 0.035f, 0.5f) + MeanderOffset);
-			const FVector2D Want = (ToTarget * 1.f + Down.GetSafeNormal() * 0.5f + Side * (Meander * 1.6f)).GetSafeNormal();
+			FVector2D Want = ToTarget * 1.f + Down.GetSafeNormal() * 0.5f + Side * (Meander * 1.6f);
+			// a stream that starts and ends inside the world's outline (the Highland's) is turned back from it, so it never
+			// runs out into a gorge through the bank
+			if (bEndAtXMin)
+			{
+				const float Edge = NagaraTerrain::SampleEdgeDistance(T, P);
+				if (Edge < 8000.f)
+				{
+					const FVector2D Inward(NagaraTerrain::SampleEdgeDistance(T, P + FVector2D(C, 0.f)) - NagaraTerrain::SampleEdgeDistance(T, P - FVector2D(C, 0.f)),
+						NagaraTerrain::SampleEdgeDistance(T, P + FVector2D(0.f, C)) - NagaraTerrain::SampleEdgeDistance(T, P - FVector2D(0.f, C)));
+					Want += Inward.GetSafeNormal() * (3.f * (1.f - FMath::Max(Edge, 0.f) / 8000.f));
+				}
+				// and kept apart from the streams before it: two Highland streams that met would stand at different
+				// levels side by side (the inward turn above brings their sources closer than the rectangle did)
+				FVector2D Away = FVector2D::ZeroVector;
+				for (const FNagaraWaterBody& Other : T.Water)
+				{
+					if (&Other == &River || Other.bLake)
+					{
+						continue;
+					}
+					for (const FVector2D& Q : Other.Course)
+					{
+						const float D = FVector2D::Distance(P, Q);
+						if (D < 9000.f)
+						{
+							Away += (P - Q).GetSafeNormal() * (1.f - D / 9000.f);
+						}
+					}
+				}
+				Want += Away.GetSafeNormal() * (3.f * FMath::Min(Away.Size(), 1.f));
+			}
+			// a Highland stream that still comes near an earlier one ends there in its own pool, short of it: where two
+			// met, their waters would stand side by side at different levels. The gap clears both banks' cuts.
+			bool bMeets = false;
+			if (bEndAtXMin)
+			{
+				const float Gap = T.Spec.RiverWidthMax + 6000.f;
+				for (const FNagaraWaterBody& Other : T.Water)
+				{
+					if (&Other == &River || Other.bLake)
+					{
+						continue;
+					}
+					for (const FVector2D& Q : Other.Course)
+					{
+						bMeets |= FVector2D::DistSquared(P, Q) < Gap * Gap;
+					}
+				}
+			}
+			if (bMeets && Raw.Num() > 1)
+			{
+				break;
+			}
+			Want = Want.GetSafeNormal();
 			Heading = (Heading * 0.8f + Want * 0.2f).GetSafeNormal();
 			// never turn back toward the side it came from
 			if (FVector2D::DotProduct(Heading, ToTarget) < 0.2f)
@@ -384,7 +438,12 @@ namespace
 				const float StartY = T.Regions[T.StartRegion].Seed.Y;
 				const float EndX = Rng.FRandRange(0.28f, 0.38f) * T.SizeX;
 				// the source sits clear of the mountains' rise (their feet start up to about 150 m in and climb over 90 m)
-				const FVector2D From(Rng.FRandRange(0.6f, 0.8f) * T.SizeX, Side * (HalfY - 28000.f));
+				FVector2D From(Rng.FRandRange(0.6f, 0.8f) * T.SizeX, Side * (HalfY - 28000.f));
+				// and inside the world's outline, clear of the bank beyond it
+				for (int32 Step = 0; Step < 200 && NagaraTerrain::SampleEdgeDistance(T, From) < 6000.f; ++Step)
+				{
+					From.Y -= Side * 500.f;
+				}
 				const FVector2D To(EndX - 20000.f, (StartY > 0.f ? -1.f : 1.f) * Rng.FRandRange(0.1f, 0.35f) * HalfY);
 				TraceRiver(T, Rng, From, To, EndX, T.SizeX, River, true);
 			}
@@ -418,9 +477,33 @@ namespace
 				River.Width[i] = FMath::Max(FMath::Lerp(S.RiverWidthMin, S.RiverWidthMax, Wide) + Wobble, S.RiverWidthMin * 0.6f);
 				Depth[i] = FMath::Min(S.RiverDepth, River.Width[i] * S.RiverDepthPerWidth);
 				const FVector2D Dir = (River.Course[FMath::Min(i + 1, N - 1)] - River.Course[FMath::Max(i - 1, 0)]).GetSafeNormal();
-				// the surface stays below all ground across the cut banks, so water never spills past them on a hillside
-				const float Low = LowestAcross(T, River.Course[i], Dir, River.Width[i] * 0.5f + MaxBank) - 40.f;
+				// the surface stays below all ground across the cut banks, so water never spills past them on a hillside.
+				// Beyond the world's outline the river keeps the level it has inside, in a gorge through the bank, so its
+				// water never runs down the bank's face.
+				const bool bOutside = NagaraTerrain::SampleEdgeDistance(T, River.Course[i]) <= 0.f;
+				const float Low = bOutside ? BIG_NUMBER : LowestAcross(T, River.Course[i], Dir, River.Width[i] * 0.5f + MaxBank) - 40.f;
 				River.Surface[i] = i == 0 ? Low : FMath::Min(River.Surface[i - 1], Low);
+			}
+			{
+				int32 FirstIn = INDEX_NONE;
+				for (int32 i = 0; i < N && FirstIn == INDEX_NONE; ++i)
+				{
+					FirstIn = River.Surface[i] < BIG_NUMBER * 0.5f ? i : INDEX_NONE;
+				}
+				for (int32 i = 0; i < N; ++i)
+				{
+					if (FirstIn == INDEX_NONE)
+					{
+						// wholly outside: it follows the ground
+						const FVector2D Dir = (River.Course[FMath::Min(i + 1, N - 1)] - River.Course[FMath::Max(i - 1, 0)]).GetSafeNormal();
+						const float Low = LowestAcross(T, River.Course[i], Dir, River.Width[i] * 0.5f + MaxBank) - 40.f;
+						River.Surface[i] = i == 0 ? Low : FMath::Min(River.Surface[i - 1], Low);
+					}
+					else if (i < FirstIn)
+					{
+						River.Surface[i] = River.Surface[FirstIn];
+					}
+				}
 			}
 
 			// a ford at the narrowest point of every stretch, so no stretch is longer than CrossingEvery
@@ -435,6 +518,11 @@ namespace
 				int32 Best = INDEX_NONE;
 				for (int32 i = FMath::Max(Start, Margin); i < FMath::Min(Start + PerStretch, N - Margin); ++i)
 				{
+					// fords stand inside the world's outline, not right against it
+					if (NagaraTerrain::SampleEdgeDistance(T, River.Course[i]) <= 3000.f)
+					{
+						continue;
+					}
 					if (Best == INDEX_NONE || River.Width[i] < River.Width[Best]) { Best = i; }
 				}
 				if (Best == INDEX_NONE)
@@ -494,14 +582,20 @@ namespace
 				const float Surface = FMath::Lerp(River.Surface[i], River.Surface[i + 1], U);
 				const float Deep = FMath::Lerp(Depth[i], Depth[i + 1], U);
 				const float Dist = Best[Index];
+				// Beyond the outline (blended in over 6 m) the river runs in a gorge: deeper than wading across nearly its
+				// whole width (at most 70 cm deeper per sample from its edge) between banks too steep to climb, so no
+				// one walks or wades out along it
+				const float Gorge = T.EdgeDistance.IsValidIndex(Index) ? Smooth01(-T.EdgeDistance[Index] / 600.f) : 0.f;
 				if (Dist < Half)
 				{
 					// the bed: deepest in the middle, rising smoothly to the edge
-					T.Height[Index] = Surface - Deep * (1.f - Smooth01(Dist / Half));
+					const float Open = Deep * (1.f - Smooth01(Dist / Half));
+					const float Gorged = FMath::Min(FMath::Max(Deep, S.WadeDepth + 60.f), (Half - Dist) * 0.35f);
+					T.Height[Index] = Surface - FMath::Lerp(Open, Gorged, Gorge);
 				}
 				else if (Dist < Half + MaxBank)
 				{
-					T.Height[Index] = FMath::Min(T.Height[Index], Surface + (Dist - Half) * S.BankSlope);
+					T.Height[Index] = FMath::Min(T.Height[Index], Surface + (Dist - Half) * FMath::Lerp(S.BankSlope, 5.f, Gorge));
 					// a Highland stream ends in a pool: around its end the ground rises to hold it (a tarn's lip), or the
 					// valley falling on toward the start would let the water spill over the land beyond
 					if (T.Biome == ENagaraBiome::Highland && i == N - 2 && U >= 1.f)
@@ -543,7 +637,8 @@ namespace
 			// clear of the start, the goal, the level's edge and every river
 			bool bRoom = FVector2D::Distance(C, T.Regions[T.StartRegion].Seed) > Reach + S.WaterClearOfEnds
 				&& FVector2D::Distance(C, T.Regions[T.GoalRegion].Seed) > Reach + S.WaterClearOfEnds
-				&& C.X > Reach && C.X < T.SizeX - Reach && FMath::Abs(C.Y) < T.SizeY * 0.5f - Reach;
+				&& C.X > Reach && C.X < T.SizeX - Reach && FMath::Abs(C.Y) < T.SizeY * 0.5f - Reach
+				&& NagaraTerrain::SampleEdgeDistance(T, C) > Reach + 3000.f; // and inside the world's outline
 			for (const FNagaraWaterBody& W : T.Water)
 			{
 				for (const FVector2D& P : W.Course)
@@ -714,7 +809,7 @@ namespace
 				{
 					bFree = j == i || FVector2D::DistSquared(T.Sites[j].Local, P) >= FMath::Square(S.MinSiteSpacing);
 				}
-				if (!bFree || RiseNear(T, P, Outer) > S.PadMaxRise || WaterNear(T, P, S.SiteWaterClear) || DropBeside(T, P, NagaraTerrain::SampleHeight(T, P) + S.PadMaxRise))
+				if (!bFree || NagaraTerrain::SampleEdgeDistance(T, P) < Edge || RiseNear(T, P, Outer) > S.PadMaxRise || WaterNear(T, P, S.SiteWaterClear) || DropBeside(T, P, NagaraTerrain::SampleHeight(T, P) + S.PadMaxRise))
 				{
 					continue;
 				}
@@ -804,8 +899,9 @@ namespace
 		const float Outer = S.PadRadius + S.PadBlend;
 		auto Fits = [&](const FVector2D& P)
 		{
-			const float Edge = FMath::Max(Outer, S.SiteEdgeClear); // clear of the edge forest and the border wall
-			if (P.X < Edge || P.X > T.SizeX - Edge || FMath::Abs(P.Y) > T.SizeY * 0.5f - Edge)
+			// inside the world's outline, clear of the edge forest and the border wall
+			const float Edge = FMath::Max(Outer, S.SiteEdgeClear);
+			if (NagaraTerrain::SampleEdgeDistance(T, P) < Edge)
 			{
 				return false;
 			}
@@ -853,7 +949,8 @@ namespace
 		// every other site: dart throwing, then kinds handed out
 		const int32 Wanted = S.NumElite - 1 + S.NumSecret + S.NumPuzzle + S.NumCamp + S.NumTrapGround + S.NumCache + S.NumRuin + S.NumClearing;
 		TArray<int32> Free;
-		for (int32 Try = 0; Try < 40000 && Free.Num() < Wanted; ++Try)
+		// about a third of the darts land beyond the outline, so half as many again are thrown as on the old rectangle
+		for (int32 Try = 0; Try < 60000 && Free.Num() < Wanted; ++Try)
 		{
 			const FVector2D P(Rng.FRandRange(0.f, T.SizeX), Rng.FRandRange(-0.5f, 0.5f) * T.SizeY);
 			if (Fits(P))
@@ -1068,6 +1165,10 @@ FNagaraTerrain NagaraTerrain::Generate(int32 Seed, int32 Level, const FNagaraTer
 	}
 	FRandomStream BlendRng(Seed * 31 + T.Level * 7 + 11);
 	BuildBlend(T, BlendRng);
+	// the world's outline: an irregular playable area in place of the rectangle. It needs only the start and the goal,
+	// and is drawn before the biome's landform so the Wetlands can set their water table from the playable land.
+	FRandomStream OutlineRng(Seed * 61 + T.Level * 19 + 23);
+	BuildOutline(T, OutlineRng);
 	FRandomStream LandRng(Seed * 97 + T.Level * 13 + 17);
 	if (T.Biome == ENagaraBiome::Highland)
 	{
@@ -1081,6 +1182,8 @@ FNagaraTerrain NagaraTerrain::Generate(int32 Seed, int32 Level, const FNagaraTer
 	{
 		DropPastGoal(T);
 	}
+	// the land beyond the world's outline closed off
+	ShapeOutside(T);
 
 	CarveRivers(T, Rng);
 	AddLakes(T, Rng);
@@ -1095,7 +1198,8 @@ FNagaraTerrain NagaraTerrain::Generate(int32 Seed, int32 Level, const FNagaraTer
 			for (int32 X = 1; X + 1 < T.NumX; ++X)
 			{
 				const int32 Index = T.Index(X, Y);
-				if (T.WaterSurface[Index] <= -BIG_NUMBER * 0.5f)
+				// beyond the outline the water is left as cut: a gorge's bed is meant to stay deeper than wading
+				if (T.WaterSurface[Index] <= -BIG_NUMBER * 0.5f || T.EdgeDistance[Index] < 0.f)
 				{
 					continue;
 				}

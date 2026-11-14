@@ -41,8 +41,9 @@ namespace
 				const FVector2D P = G.Local(X, Y);
 				const float Depth = NagaraTerrain::SampleWaterDepth(T, P);
 				const bool bGentle = NagaraTerrain::SlopeDegAt(T, P) < Limit;
-				// walls (mountain faces, gorge walls, lake lips) are neither walkable nor counted as land that is lost
-				G.Land[G.Index(X, Y)] = Depth <= 0.f && bGentle ? 1 : 0;
+				// walls (mountain faces, gorge walls, lake lips) are neither walkable nor counted as land that is lost, and
+				// neither is the scenery beyond the world's outline
+				G.Land[G.Index(X, Y)] = Depth <= 0.f && bGentle && T.IsPlayable(P) ? 1 : 0;
 				G.Walk[G.Index(X, Y)] = Depth <= T.Spec.WadeDepth && bGentle ? 1 : 0;
 			}
 		}

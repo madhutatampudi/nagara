@@ -3,40 +3,13 @@
 
 #include "Misc/AutomationTest.h"
 #include "NagaraTerrain.h"
+#include "NagaraTestHelpers.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
 
 namespace
 {
 	constexpr EAutomationTestFlags NagaraTerrainTestFlags = EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter;
-
-	/** Longest run of border samples that stays on one row or column: a straight border the player would see */
-	int32 LongestStraightRun(const FNagaraTerrain& T, const TArray<uint8>& Ids, FIntPoint* OutWhere = nullptr)
-	{
-		int32 Longest = 0;
-		auto Note = [&](int32 Run, int32 X, int32 Y) { if (Run > Longest) { Longest = Run; if (OutWhere) { *OutWhere = FIntPoint(X, Y); } } };
-		// a border between columns x and x+1, followed down the rows
-		for (int32 X = 0; X + 1 < T.NumX; ++X)
-		{
-			int32 Run = 0;
-			for (int32 Y = 0; Y < T.NumY; ++Y)
-			{
-				Run = Ids[Y * T.NumX + X] != Ids[Y * T.NumX + X + 1] ? Run + 1 : 0;
-				Note(Run, X, Y);
-			}
-		}
-		// a border between rows y and y+1, followed along the columns
-		for (int32 Y = 0; Y + 1 < T.NumY; ++Y)
-		{
-			int32 Run = 0;
-			for (int32 X = 0; X < T.NumX; ++X)
-			{
-				Run = Ids[Y * T.NumX + X] != Ids[(Y + 1) * T.NumX + X] ? Run + 1 : 0;
-				Note(Run, X, Y);
-			}
-		}
-		return Longest;
-	}
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FNagaraTerrainDeterminismTest, "Nagara.World.Terrain.Determinism", NagaraTerrainTestFlags)
@@ -65,7 +38,7 @@ bool FNagaraTerrainBordersTest::RunTest(const FString& Parameters)
 	{
 		const FNagaraTerrain T = NagaraTerrain::Generate(Seed);
 		FIntPoint Where(0, 0);
-		const int32 Run = LongestStraightRun(T, T.RegionId, &Where);
+		const int32 Run = NagaraTestHelpers::LongestStraightRun(T, T.RegionId, &Where);
 		TestTrue(FString::Printf(TEXT("seed %d: no region border runs straight for over 40 m (longest %d samples ending at sample %d,%d; want 20 or fewer)"), Seed, Run, Where.X, Where.Y), Run <= 20);
 		TestTrue(FString::Printf(TEXT("seed %d: 18 to 30 regions (got %d)"), Seed, T.Regions.Num()), T.Regions.Num() >= 18 && T.Regions.Num() <= 30);
 
@@ -96,7 +69,8 @@ bool FNagaraTerrainSlopeTest::RunTest(const FString& Parameters)
 			for (int32 X = 1; X + 1 < T.NumX; X += 3)
 			{
 				const FVector2D P = T.SampleLocal(X, Y);
-				if (NagaraTerrain::SampleWaterDepth(T, P) > 0.f)
+				// land is the playable land: the bank and scenery beyond the world's outline are not
+				if (NagaraTerrain::SampleWaterDepth(T, P) > 0.f || !T.IsPlayable(P))
 				{
 					continue;
 				}
@@ -163,7 +137,7 @@ bool FNagaraTerrainWaterSmoothTest::RunTest(const FString& Parameters)
 		// radius about N*N*2m/8. 25 samples (50 m) is a bend of about 150 m radius, still plainly curved; a straight
 		// bank goes on far longer. (A 40 m limit failed on banks at the apex of clear 110 m bends.)
 		FIntPoint Straight(0, 0);
-		const int32 Run = LongestStraightRun(T, Wet, &Straight);
+		const int32 Run = NagaraTestHelpers::LongestStraightRun(T, Wet, &Straight);
 		TestTrue(FString::Printf(TEXT("seed %d: no water edge runs straight for over 50 m (longest %d samples at %d,%d)"), Seed, Run, Straight.X, Straight.Y), Run <= 25);
 		// nothing wet near the start or the goal
 		for (const int32 R : { T.StartRegion, T.GoalRegion })
@@ -240,13 +214,14 @@ bool FNagaraTerrainRiverCrossingsTest::RunTest(const FString& Parameters)
 				}
 			}
 		}
-		// land is dry ground of walkable slope: mountain faces and other walls are not land to reach
+		// land is dry ground of walkable slope inside the world's outline: mountain faces and other walls are not land
+		// to reach, nor is the scenery beyond the outline
 		int32 Land = 0, Reached = 0;
 		for (int32 Y = 0; Y < T.NumY; ++Y)
 		{
 			for (int32 X = 0; X < T.NumX; ++X)
 			{
-				if (NagaraTerrain::SampleWaterDepth(T, T.SampleLocal(X, Y)) <= 0.f && NagaraTerrain::SlopeDegAt(T, T.SampleLocal(X, Y)) < T.Spec.MaxWalkSlopeDeg)
+				if (T.IsPlayable(T.SampleLocal(X, Y)) && NagaraTerrain::SampleWaterDepth(T, T.SampleLocal(X, Y)) <= 0.f && NagaraTerrain::SlopeDegAt(T, T.SampleLocal(X, Y)) < T.Spec.MaxWalkSlopeDeg)
 				{
 					++Land;
 					Reached += Seen[T.Index(X, Y)];

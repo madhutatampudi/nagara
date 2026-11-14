@@ -92,6 +92,17 @@ struct FNagaraTerrainSpec
 	/** Old content was placed by distance in 30 m chunk steps; sites keep that unit for their Distance */
 	float SiteDistanceUnit = 3000.f;
 
+	// ---- the world's outline (handmade-pieces design, section 5): an irregular playable area inside the rectangle
+	/** Share of the level's rectangle that is playable land */
+	float PlayableShareMin = 0.60f;
+	float PlayableShareMax = 0.75f;
+	/** The playable land is never narrower than this */
+	float MinPlayableWidth = 15000.f;
+	/** The start and the goal stand at least this far inside the outline */
+	float EndsInside = 6000.f;
+	/** How far the ground beyond the outline rises within 30 m: about 45 degrees, steeper than the hero can climb */
+	float EdgeRise = 3000.f;
+
 	// ---- validator
 	/** Spacing of the walking grid the validator checks */
 	float WalkCell = 400.f;
@@ -174,6 +185,12 @@ struct FNagaraTerrain
 	int32 StartSite = 0;
 	int32 GoalSite = 0;
 
+	/** Signed distance to the world's outline per sample (cm): positive inside the playable land. The ends of the
+	 *  rectangle count as outline too. */
+	TArray<float> EdgeDistance;
+	/** True where the point lies inside the outline (NagaraTerrain::SampleEdgeDistance > 0) */
+	bool IsPlayable(const FVector2D& Local) const;
+
 	int32 Index(int32 X, int32 Y) const { return Y * NumX + X; }
 	bool IsInside(int32 X, int32 Y) const { return X >= 0 && Y >= 0 && X < NumX && Y < NumY; }
 	FVector2D SampleLocal(int32 X, int32 Y) const { return FVector2D(X * Spec.CellSize, -SizeY * 0.5f + Y * Spec.CellSize); }
@@ -196,6 +213,9 @@ namespace NagaraTerrain
 	/** Width of the blend band at the far end, and of the carried-in band at the start (cm) */
 	constexpr float BlendFar = 25000.f;
 	constexpr float BlendNear = 12000.f;
+	/** Signed distance to the outline at a local point, interpolated between samples (cm, positive inside). Beyond the
+	 *  map it falls on with the distance past the map's edge. A world without an outline is inside everywhere. */
+	NAGARA_API float SampleEdgeDistance(const FNagaraTerrain& T, const FVector2D& Local);
 	/** Region of the nearest sample */
 	NAGARA_API int32 RegionAt(const FNagaraTerrain& T, const FVector2D& Local);
 
@@ -208,6 +228,16 @@ namespace NagaraTerrain
 	/** Wetlands: low ground around one water table, about 40% shallow pools, raised islands, short deep channels,
 	 *  dry ground at the start, the goal and toward the neighbouring biomes. Sets WaterSurface. */
 	void ApplyWetlands(FNagaraTerrain& T, FRandomStream& Rng);
+
+	// ---- the world's outline (NagaraTerrainShape.cpp). BuildOutline runs before the biome frame (it needs only the
+	// start and the goal, and the Wetlands set their water table from the playable land); ShapeOutside runs after the
+	// frame and DropPastGoal, before hills and water.
+	/** Draws the playable land (60-75% of the rectangle, an irregular band from the near end to the far end, never
+	 *  narrower than MinPlayableWidth, with room round the start and the goal) and fills EdgeDistance */
+	void BuildOutline(FNagaraTerrain& T, FRandomStream& Rng);
+	/** Beyond the outline the ground rises in a bank steeper than the hero can climb, then on as scenery; in the
+	 *  Wetlands it drops to deep water instead */
+	void ShapeOutside(FNagaraTerrain& T);
 
 	/** What a point of the land is to the player */
 	enum class EGround : uint8 { Walk, Wall, Water };

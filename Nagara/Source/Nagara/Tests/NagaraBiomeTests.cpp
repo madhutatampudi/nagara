@@ -246,7 +246,9 @@ bool FNagaraBiomeWetlandsTest::RunTest(const FString& Parameters)
 				const int32 I = T.Index(X, Y);
 				const float D = NagaraTerrain::SampleWaterDepth(T, T.SampleLocal(X, Y));
 				WorstStep = FMath::Max(WorstStep, FMath::Abs(D - NagaraTerrain::SampleWaterDepth(T, T.SampleLocal(X + 1, Y))));
-				if (FMath::Abs(T.BiomeBlend[I]) > 0.2f)
+				// inner land: inside the biome and inside the world's outline (beyond it lies the deep water that closes
+				// the Wetlands, not land)
+				if (FMath::Abs(T.BiomeBlend[I]) > 0.2f || !T.IsPlayable(T.SampleLocal(X, Y)))
 				{
 					continue;
 				}
@@ -303,7 +305,9 @@ bool FNagaraBiomeSeamTest::RunTest(const FString& Parameters)
 		int32 WetAtStart = 0;
 		for (int32 Y = 0; Y < W.NumY; Y += 4)
 		{
-			WetAtStart += NagaraTerrain::SampleWaterDepth(W, W.SampleLocal(2, Y)) > 0.f ? 1 : 0;
+			// the playable land's first metres (beyond the world's outline is the deep water that closes the Wetlands)
+			const FVector2D P = W.SampleLocal(2, Y);
+			WetAtStart += W.IsPlayable(P) && NagaraTerrain::SampleWaterDepth(W, P) > 0.f ? 1 : 0;
 		}
 		TestEqual(FString::Printf(TEXT("seed %d: the Wetlands' first metres are dry ground"), Seed), WetAtStart, 0);
 	}

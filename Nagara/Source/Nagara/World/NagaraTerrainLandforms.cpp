@@ -104,13 +104,15 @@ void NagaraTerrain::ApplyWetlands(FNagaraTerrain& T, FRandomStream& Rng)
 		}
 	}
 
-	// the water table: set so about 40% of the inner land lies below it
+	// the water table: set so about 40% of the inner land (inside the world's outline, where it is drawn) lies below it
 	TArray<float> Inner;
+	const bool bOutline = T.EdgeDistance.Num() == T.NumX * T.NumY;
 	for (int32 Y = 0; Y < T.NumY; Y += 4)
 	{
 		for (int32 X = 0; X < T.NumX; X += 4)
 		{
-			if (FMath::Abs(T.BiomeBlend[T.Index(X, Y)]) < 0.2f) { Inner.Add(T.Height[T.Index(X, Y)]); }
+			const int32 I = T.Index(X, Y);
+			if (FMath::Abs(T.BiomeBlend[I]) < 0.2f && (!bOutline || T.EdgeDistance[I] > 0.f)) { Inner.Add(T.Height[I]); }
 		}
 	}
 	Inner.Sort();
