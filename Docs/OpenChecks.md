@@ -10,23 +10,22 @@ Newest items first within each list.
 
 | # | Check | Why it is owed | Command / how |
 |---|---|---|---|
-| C1 | Map v2 task 7: the v2 map check (layout, reach, walk, tile borders, FPS, nav lag) | Not written yet | `Docs/Plans/2026-11-14-map-v2-part1-ground.md` task 7 |
-| C2 | Map v2 task 8: the 100-seed pool and previews | Not written yet | Plan task 8 |
-| C3 | v2 level frame rate with all content in | Only bare terrain was measured (99–107 FPS) | Part of C1 |
+| C2 | The seed pool and previews, now across levels 1–8 | Not written yet | Biome plan task 6 (replaces map v2 task 8) |
+| C14 | v2 map check has no tile-border stutter stage, and no walk from start to goal on foot | Tile borders are covered by the terrain check (C4 open); the route is checked on the walking grid, not walked | Add both to the v2 map check when the biome passes land |
 | C4 | Stutter: render-thread and GPU spikes of 60–120 ms while moving | Open failure; also present with streaming off. Varies from run to run | Re-measure on a quiet machine or in a cooked build; compare with the old level |
-| C5 | v2 navigation box lag (time from a box move until navigation settles) | Design risk, not measured | Part of C1 |
 | C6 | v2: plants on slopes float or sink a little; a strip of sky shows past the world's edge; sparse, savanna-like forest | Seen in screenshots | Map v2 part 2 |
 | C7 | The validator passes all 100 seeds, so the pool will reject nothing | It only checks the ground so far | Overlap and placement checks in part 2 |
 | C8 | Marketplace not yet seen in the running level | The screenshot stop landed on a hall | `-NagaraShot` on a seed whose house clearing holds the market |
 | C9 | Great Tree (Asset 001): frame rate, and the owner's approval | Still a blockout, about 9 m over its height target, gaps between stem feet | `Test/Lvl_GreatTree` with `-NagaraTreeShot`, plus an FPS reading |
 | C10 | Human play test of the open level (v1 and v2) | Only scripted checks so far | The owner, or a long manual session |
 | C11 | Hero walking over the v2 bridge or ford crossings | The bridge is not placed yet (part 2) | After part 2 |
-| C13 | Intermittent frame-rate dip on the old level: seed 7 once read 34 FPS at the start (72–73 on every other run) | Seen once, 2026-11-14, right after a build. Likely machine load, as with C4 | Keep an eye on it: re-run Perf whenever it fails once |
+| C13 | Intermittent frame-rate dips: old level seed 7 once read 34 FPS at the start; v2 seed 7 once read 51 FPS at the goal (68–83 on every other run) | Seen twice, 2026-11-14, each time once only. Likely machine load, as with C4 | Keep an eye on it: re-run Perf whenever it fails once |
 
 ## Done
 
 | Date | Check | Result |
 |---|---|---|
+| 2026-11-14 | **C1, C3 and C5 done**: the v2 map check on `Lvl_ForestWorldV2` | Seed 1234: 14/14. Seed 7: 13/14 (goal 51 FPS, C13), then 14/14 on the rerun. FPS with all content in: 68–83 (C3). Navigation settles 0.9–1.5 s after a teleport, inside its cover (C5). Local navmesh paths reach 6/6 sites; camp, reward and memory work on pads; ford wading slows the hero; next level and death loop work |
 | 2026-11-14 | **C12 fixed**: old level, seed 7, Ramp stage | Cause found by tracing. The start chunk's Sacred Tree terrace (8.6 m across) covered the foot of the start ramp, so the check began 1.3 m up on the terrace. The tree now takes the first corner clear of every ramp keep-out. Seed 7: 15/15 at 72/72/81 FPS (one earlier run read 34 FPS at the start, C13). Seed 1234: 15/15 |
 | 2026-11-14 | Old map check, seed 7 (rerun) | 14/15 again; Ramp FAIL repeats (C12) |
 | 2026-11-14 | Combat check | 13/13 passed |

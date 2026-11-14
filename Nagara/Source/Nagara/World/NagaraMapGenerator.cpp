@@ -467,9 +467,9 @@ void ANagaraMapGenerator::Tick(float DeltaSeconds)
 		P->GetCombat()->EnvironmentSpeedScale = Layout.At(PlayerCell).Type == ENagaraChunkType::Ford ? WadeSpeedScale : 1.f;
 	}
 
-	if (bCheck && !IsWorldV2())
+	if (bCheck)
 	{
-		TickCheck(DeltaSeconds); // the v2 map check is plan task 7
+		TickCheck(DeltaSeconds);
 	}
 	else if (bShots && P)
 	{
@@ -1713,6 +1713,20 @@ void ANagaraMapGenerator::TickCheck(float DeltaSeconds)
 
 	case 1: // the level as built
 	{
+		if (IsWorldV2())
+		{
+			// v2: the validator walks the whole world's walking grid (every site reachable, two separate routes,
+			// walkable share); local navmesh paths are tested near sites in stage 5, where the navigation box is
+			const FNagaraTerrain& TV = Terrain->GetTerrain();
+			const FString ProblemV2 = NagaraTerrain::Validate(TV);
+			CheckRecord(TEXT("Layout"), ProblemV2.IsEmpty() && BuildMs < 3000.0, FString::Printf(TEXT("%s; built in %.0f ms, %d instances, navmesh settled after %.0f s; score %.2f. %s"),
+				ProblemV2.IsEmpty() ? TEXT("valid") : *ProblemV2, BuildMs, NumInstances, CheckValue, NagaraTerrain::Score(TV), *NagaraTerrain::Describe(TV)));
+			const TArray<FVector2D> Route = NagaraTerrain::FindWalkPath(TV, TV.Sites[TV.StartSite].Local, TV.Sites[TV.GoalSite].Local);
+			CheckRecord(TEXT("Paths"), Route.Num() > 0 && NagaraTerrain::CountSeparateRoutes(TV) >= 2,
+				FString::Printf(TEXT("start to goal on foot over the walking grid: %.0f m; separate routes %d"), Route.Num() * TV.Spec.WalkCell / 100.f, NagaraTerrain::CountSeparateRoutes(TV)));
+		}
+		else
+		{
 		const FString Problem = NagaraMap::Validate(Layout);
 		CheckRecord(TEXT("Layout"), Problem.IsEmpty() && BuildMs < 2000.0, FString::Printf(TEXT("%s; built in %.0f ms, %d instances, navmesh settled after %.0f s. %s"),
 			Problem.IsEmpty() ? TEXT("valid") : *Problem, BuildMs, NumInstances, CheckValue, *NagaraMap::Describe(Layout)));
@@ -1818,7 +1832,28 @@ void ANagaraMapGenerator::TickCheck(float DeltaSeconds)
 				FString::Printf(TEXT("navmesh joins neighbours across: open ground %d/%d, ramps %d/%d, fords %d/%d"), Ok[0], Tried[0], Ok[1], Tried[1], FordOk, FordTried));
 		}
 
+		} // chunk-grid layout checks
 		const int32 Live = CountLiveActors();
+		if (IsWorldV2())
+		{
+			// v2 sites stand 55 m or more apart, so the start may rightly have nothing near it. Check the promise
+			// itself: everything at sites in range exists, nothing at sites out of range does.
+			int32 Missing = 0, Stray = 0, InRange = 0;
+			for (int32 i = 0; i < Runtime.Num(); ++i)
+			{
+				const float D = FVector::Dist2D(SiteCenters[i], P->GetActorLocation());
+				for (const FSpawnSpec& Spec : Runtime[i].Specs)
+				{
+					if (Spec.bConsumed) { continue; }
+					if (D < SiteActiveDistance) { ++InRange; Missing += Spec.Actor.IsValid() ? 0 : 1; }
+					else if (D > SiteActiveDistance + 2000.f && Spec.Actor.IsValid() && !Spec.bPersistent) { ++Stray; }
+				}
+			}
+			CheckRecord(TEXT("Streaming"), Missing == 0 && Stray == 0 && Live < NumSpecs / 4,
+				FString::Printf(TEXT("%d of %d enemies, traps and pickups exist (%d sites active): %d expected in range, %d missing, %d out of range"),
+					Live, NumSpecs, ActiveChunks.Num(), InRange, Missing, Stray));
+		}
+		else
 		CheckRecord(TEXT("Streaming"), Live > 0 && Live < NumSpecs / 4, FString::Printf(TEXT("%d of %d enemies, traps and pickups exist at the start (%d chunks active)"), Live, NumSpecs, ActiveChunks.Num()));
 
 		if (Run->CheckRunsDone >= 1)
@@ -1846,7 +1881,9 @@ void ANagaraMapGenerator::TickCheck(float DeltaSeconds)
 		{
 			FActorSpawnParameters Params;
 			const FVector Mid = (ChunkCenter(Layout.Start) + ChunkCenter(Layout.Goal)) * 0.5f;
-			ACameraActor* Cam = World->SpawnActor<ACameraActor>(FVector(Mid.X, GetActorLocation().Y + (Layout.Width * 0.5f - Layout.Start.Y) * ChunkSize, 62000.f), FRotator(-90.f, 0.f, 0.f), Params);
+			const FVector CamAt = IsWorldV2() ? Terrain->ToWorld(FVector2D(Terrain->GetTerrain().SizeX * 0.5f, 0.f), 110000.f)
+				: FVector(Mid.X, GetActorLocation().Y + (Layout.Width * 0.5f - Layout.Start.Y) * ChunkSize, 62000.f);
+			ACameraActor* Cam = World->SpawnActor<ACameraActor>(CamAt, FRotator(-90.f, 0.f, 0.f), Params);
 			if (PC && Cam) { PC->SetViewTarget(Cam); }
 			CheckStep = 1;
 		}
@@ -1857,13 +1894,22 @@ void ANagaraMapGenerator::TickCheck(float DeltaSeconds)
 			// frame-rate spots: the start, halfway along the hinted route, and beside the goal
 			CheckSpots.Reset();
 			CheckSpots.Add(ChunkCenter(Layout.Start) + FVector(-300.f, 0.f, FeetUp));
-			const int32 HalfDist = Layout.At(Layout.Goal).Distance / 2;
-			for (int32 i = 0; i < Layout.Chunks.Num(); ++i)
+			if (IsWorldV2())
 			{
-				if (Layout.Chunks[i].bOnPath && Layout.Chunks[i].Distance == HalfDist && Layout.Chunks[i].Type != ENagaraChunkType::Ford)
+				// the site nearest halfway between start and goal
+				const FVector Half = (ChunkCenter(Layout.Start) + ChunkCenter(Layout.Goal)) * 0.5f;
+				CheckSpots.Add(ChunkCenter(WorldToCell(Half)) + FVector(-1150.f, -1150.f, FeetUp));
+			}
+			else
+			{
+				const int32 HalfDist = Layout.At(Layout.Goal).Distance / 2;
+				for (int32 i = 0; i < Layout.Chunks.Num(); ++i)
 				{
-					CheckSpots.Add(ChunkCenter(Layout.Cell(i)) + FVector(-1150.f, -1150.f, FeetUp));
-					break;
+					if (Layout.Chunks[i].bOnPath && Layout.Chunks[i].Distance == HalfDist && Layout.Chunks[i].Type != ENagaraChunkType::Ford)
+					{
+						CheckSpots.Add(ChunkCenter(Layout.Cell(i)) + FVector(-1150.f, -1150.f, FeetUp));
+						break;
+					}
 				}
 			}
 			CheckSpots.Add(ChunkCenter(Layout.Goal) + FVector(-1000.f, 0.f, FeetUp));
@@ -1981,7 +2027,8 @@ void ANagaraMapGenerator::TickCheck(float DeltaSeconds)
 			CheckRecord(TEXT("Camp"), !bLeft, CheckText + (bLeft ? TEXT("; reward NOT collected") : TEXT("; reward collected")));
 			// walk far away: to the start, or to the goal if the camp is too near the start to go out of range
 			const FIntPoint CampCell = Layout.Cell(CheckCamp);
-			const bool bStartIsFar = FMath::Max(FMath::Abs(CampCell.X - Layout.Start.X), FMath::Abs(CampCell.Y - Layout.Start.Y)) > ActiveRadius + 2;
+			const bool bStartIsFar = IsWorldV2() ? FVector::Dist2D(CheckMark, ChunkCenter(Layout.Start)) > SiteActiveDistance + 4000.f
+				: FMath::Max(FMath::Abs(CampCell.X - Layout.Start.X), FMath::Abs(CampCell.Y - Layout.Start.Y)) > ActiveRadius + 2;
 			CheckTeleport(bStartIsFar ? ChunkCenter(Layout.Start) + FVector(-300.f, 0.f, FeetUp) : ChunkCenter(Layout.Goal) + FVector(-1000.f, 0.f, FeetUp));
 			CheckStep = 5; CheckStageTime = Now;
 		}
@@ -2003,8 +2050,80 @@ void ANagaraMapGenerator::TickCheck(float DeltaSeconds)
 		return;
 	}
 
-	case 5: // walk up a ramp
+	case 5: // walk up a ramp (v2: navigation near sites, and how fast it follows the hero)
 	{
+		if (IsWorldV2())
+		{
+			// six sites spread along the level: stand 30 m short of each on the route from the start, time how long the
+			// navigation box takes to settle there, then ask for a navmesh path onto the pad
+			const FNagaraTerrain& TV = Terrain->GetTerrain();
+			if (CheckStep == 0)
+			{
+				CheckSpots.Reset();
+				TArray<int32> Order;
+				for (int32 i = 0; i < TV.Sites.Num(); ++i)
+				{
+					const ENagaraChunkType Type = TV.Sites[i].Chunk.Type;
+					if (Type != ENagaraChunkType::Secret && Type != ENagaraChunkType::Puzzle && i != TV.StartSite) { Order.Add(i); }
+				}
+				Order.Sort([&](int32 A, int32 B) { return TV.Sites[A].Local.X < TV.Sites[B].Local.X; });
+				for (int32 k = 0; k < 6 && Order.Num() > 0; ++k)
+				{
+					CheckSpots.Add(FVector(float(Order[(Order.Num() - 1) * k / 5]), 0.f, 0.f)); // site index in X
+				}
+				CheckIndex = 0;
+				CheckFrames = 0;   // reached
+				CheckValue = 0.f;  // worst lag
+				CheckText.Reset();
+				CheckStep = 1;
+				return;
+			}
+			if (CheckIndex >= CheckSpots.Num())
+			{
+				CheckRecord(TEXT("NavReach"), CheckFrames == CheckSpots.Num(), FString::Printf(TEXT("%d of %d sites reached by a local navmesh path from 30 m out. %s"), CheckFrames, CheckSpots.Num(), *CheckText));
+				// the box's sure cover ahead of the hero is half its width less its step
+				const float Cover = (Terrain->NavBoxSize * 0.5f - Terrain->NavBoxStep) / 100.f;
+				CheckRecord(TEXT("NavLag"), CheckValue < 10.f && SiteActiveDistance / 100.f <= Cover && LeashDistance / 100.f <= Terrain->NavBoxSize * 0.5f / 100.f,
+					FString::Printf(TEXT("worst %.1f s for navigation to settle after a teleport (limit 10); site activation %.0f m and leash %.0f m against %.0f m of sure cover ahead and %.0f m half box"),
+						CheckValue, SiteActiveDistance / 100.f, LeashDistance / 100.f, Cover, Terrain->NavBoxSize * 0.5f / 100.f));
+				Next(6);
+				return;
+			}
+			const int32 Site = int32(CheckSpots[CheckIndex].X);
+			const FVector Pad = ChunkCenter(FIntPoint(Site, 0));
+			if (CheckStep == 1)
+			{
+				const TArray<FVector2D> Route = NagaraTerrain::FindWalkPath(TV, TV.Sites[TV.StartSite].Local, TV.Sites[Site].Local);
+				FVector2D Stand = TV.Sites[Site].Local + FVector2D(-3000.f, 0.f);
+				for (int32 i = Route.Num() - 1; i >= 0; --i)
+				{
+					if (FVector2D::Distance(Route[i], TV.Sites[Site].Local) >= 3000.f) { Stand = Route[i]; break; }
+				}
+				CheckMark = Terrain->ToWorld(Stand, NagaraTerrain::SampleHeight(TV, Stand));
+				CheckTeleport(CheckMark + FVector(0.f, 0.f, FeetUp));
+				CheckClock = FPlatformTime::Seconds();
+				CheckStep = 2; CheckStageTime = Now;
+				return;
+			}
+			if (CheckStep == 2 && T > 0.6 && (!Nav || !Nav->IsNavigationBuildInProgress() || T > 20.0))
+			{
+				const float Lag = float(FPlatformTime::Seconds() - CheckClock);
+				CheckValue = FMath::Max(CheckValue, Lag);
+				FNavLocation A, B;
+				const FVector Onto = Pad + (CheckMark - Pad).GetSafeNormal2D() * 900.f; // on the pad, toward the hero, clear of the middle
+				bool bOk = false;
+				if (Nav && Nav->ProjectPointToNavigation(P->GetActorLocation(), A, FVector(300.f, 300.f, 300.f)) && Nav->ProjectPointToNavigation(Onto, B, FVector(300.f, 300.f, 300.f)))
+				{
+					UNavigationPath* Path = UNavigationSystemV1::FindPathToLocationSynchronously(World, A.Location, B.Location, P);
+					bOk = Path && Path->IsValid() && !Path->IsPartial();
+				}
+				CheckFrames += bOk ? 1 : 0;
+				CheckText += FString::Printf(TEXT("[site %d type %d: %s, settled %.1f s] "), Site, int32(Layout.Chunks[Site].Type), bOk ? TEXT("ok") : TEXT("NO PATH"), Lag);
+				++CheckIndex;
+				CheckStep = 1;
+			}
+			return;
+		}
 		if (CheckStep == 0)
 		{
 			CheckIndex = INDEX_NONE;
@@ -2063,6 +2182,27 @@ void ANagaraMapGenerator::TickCheck(float DeltaSeconds)
 
 	case 6: // wade through a ford
 	{
+		if (IsWorldV2())
+		{
+			const FNagaraTerrain& TV = Terrain->GetTerrain();
+			if (CheckStep == 0)
+			{
+				if (TV.Crossings.Num() == 0) { CheckRecord(TEXT("Ford"), true, TEXT("this level has no river")); Next(7); return; }
+				CheckMark = Terrain->ToWorld(TV.Crossings[0], NagaraTerrain::SampleHeight(TV, TV.Crossings[0]));
+				CheckTeleport(CheckMark + FVector(0.f, 0.f, FeetUp));
+				CheckStep = 1; CheckStageTime = Now;
+			}
+			else if (CheckStep == 1 && T > 1.2)
+			{
+				const float Depth = Terrain->WaterDepthAt(P->GetActorLocation());
+				const float Feet = float(P->GetActorLocation().Z - P->GetSimpleCollisionHalfHeight() - Terrain->GroundZAt(P->GetActorLocation()));
+				CheckRecord(TEXT("Ford"), Combat->EnvironmentSpeedScale < 1.f && Depth > 10.f && Depth <= TV.Spec.WadeDepth && FMath::Abs(Feet) < 60.f,
+					FString::Printf(TEXT("standing in %.0f cm of water, feet %.0f cm from the bed, speed x%.2f"), Depth, Feet, Combat->EnvironmentSpeedScale));
+				Shot(FString::Printf(TEXT("Loop%d_Ford"), Run->GetLoop()));
+				Next(7);
+			}
+			return;
+		}
 		if (CheckStep == 0)
 		{
 			CheckIndex = INDEX_NONE;

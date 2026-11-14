@@ -1,5 +1,26 @@
 # NAGARA — Change Log
 
+## 2026-11-14 — Biome plan task 0b: the map check covers the v2 world
+`-NagaraMapCheck` now runs on `Lvl_ForestWorldV2`. Stages that relied on the chunk grid have v2 versions:
+- **Layout and Paths:** the terrain validator, the start-to-goal walking-grid route, separate routes and the score.
+- **Overview camera:** frames the whole world.
+- **Perf:** a real midpoint site.
+- **NavReach and NavLag** (replacing Ramp):
+  - six sites along the level, each approached from 30 m out;
+  - the time until navigation settles;
+  - a local navmesh path onto the pad;
+  - site activation and leash distances checked against the navigation box's sure cover.
+- **Ford:** stands in a real ford and checks the depth, the bed and the slowdown.
+- **Changed openly:** v2 sites stand 55 m or more apart, so "something exists at the start" no longer applies. Streaming now checks that everything at sites in range exists and nothing out of range does.
+  - That passes trivially when nothing is in range. The Camp stage covers the real effect: raiders appear on approach and are gone after leaving.
+- **Camp, Remember, NextLevel and DeathLoop** work unchanged on sites.
+- **Verified:**
+  - Seed 1234: 14/14.
+  - Seed 7: 13/14 (the goal read 51 FPS once), then 14/14 on the rerun.
+  - FPS with content: 68–83.
+  - Navigation settles 0.9–1.5 s after a teleport.
+- **Not yet in this check (C14):** a tile-border stutter stage, and an actual walk from start to goal.
+
 ## 2026-11-14 — Biome plan task 0a: seed 7 ramp regression fixed
 - **Cause, found by tracing:** the start chunk's Sacred Tree has a stone terrace 8.6 m across. On seed 7 it covered the foot of the start ramp, so the ramp check started 1.3 m up on the terrace and measured only 270 of 400 cm.
 - **Fix (`World/NagaraMapGenerator`):** the start chunk's Sacred Tree takes the first of its four corners whose terrace clears every ramp keep-out circle. When the Ramp stage fails, the map check now traces ahead and names what stopped the hero.
