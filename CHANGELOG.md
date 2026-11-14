@@ -6,11 +6,22 @@
   - Build clean; 47/47 tests; 99 of seeds 1–100 validate (seed 14 is the known C17).
   - Navmesh of `Lvl_ForestWorldV2` rebaked (Dynamic) before the checks. This re-saved `Lvl_ForestWorldV2.umap`; the map file is not committed here.
   - Map check, level 2, seed 1234: 14/14 passed. Perf 75 / 72 / 79 FPS.
-  - Map check, level 2, seed 7: 13/14. **Perf FAILED** at the middle spot: 71 / 35 / 73 FPS, and on a rerun 74 / 51 / 78 FPS (need 60). Every other stage passed. Logged as C20; no code changed.
-  - Screenshots (`-NagaraShot -NagaraLevel=2 -NagaraSeed=1234`): 11 images in `Docs/Phase5/Biomes/Wetlands_*.png`, looked at one by one. Standing water shows as a grey-blue flat sheet at the edge of the clearing and ford views and between trees on the ruin view. The ground is dry brown and drab in most views. Trees stand at the water's edge on mossy mounds. No reeds or lily pads.
+  - Map check, level 2, seed 7: 13/14. **Perf FAILED** at the middle spot: 71 / 35 / 73 FPS, and on a rerun 74 / 51 / 78 FPS (need 60). Every other stage passed. Logged as C20.
+  - **Regression test (nothing committed):** `NagaraMapGenerator.cpp` from d149ef1 (before the trees-in-water commit) was put in, built (8/8 Biome tests), and seed 7 level 2 run twice: 14/14 both times, 76 / 73 / 65 FPS and 71 / 68 / 75 FPS, with 53,208 instances (59,401 with the change). The current file was restored from HEAD, rebuilt (8/8 Biome tests) and `git status` shows no source change. Conclusion: probably a regression from a6be310; only two runs each, so the sample is small. The cause is not profiled yet (C20). Code is not changed here.
+  - Screenshots (`-NagaraShot -NagaraLevel=2 -NagaraSeed=1234`): 11 images in `Docs/Phase5/Biomes/Wetlands_*.png`. All 11 were viewed, but only 9 are different views:
+    - Start: shrine base with lamps, trees, distant grey mushroom-shaped structure. No water.
+    - Highland: dry flat ground, trap cones and a swinging log, trees. No water.
+    - Goal: the goal building behind two big trunks. No water.
+    - Clearing and Forest (the same view, files differ only in small details): a flat grey-blue water sheet at the left horizon between trees on mossy mounds; dry ground in front.
+    - Ford and Elite (the same view): a stone tower and standing stones, with trees; minimap shows blue pools. A little water may show behind the trees. The ground is dry.
+    - Ruin: stone ruin and a mossy fallen trunk; faint water behind it.
+    - Camp: trees on mossy mounds, raiders at the right, a little water at the left edge.
+    - Cache: a green-roofed pavilion ringed by orange trap cones, trees; no water in view.
+    - House: the side of a stone chapel, trees on mounds, a sliver of water at the far left of the trees. The ground is dry.
+    - The ground is dry and drab in most views. No reeds or lily pads.
 - **Not verified:**
-  - The screenshot tour picks the same site for the Clearing and Forest stops, so those two images are identical, and no stop shows a pool or an island up close or a tree standing in water. The look of the water table, islands and trees in water is therefore only partly seen.
-  - Seed 7 frame rate: not compared against the commit before the Wetlands. Cause unknown.
+  - The screenshot tour repeats a site (Clearing = Forest, Ford = Elite) and no stop shows a pool or an island up close or a tree standing in water. The look of the water table, islands and trees in water is only partly seen.
+  - The cause of the seed 7 frame-rate drop: no profile yet.
   - Reeds and lily pads do not exist yet; the trees in water are placeholders (C19).
 
 ## 2026-11-14 — Biome plan task 2: the Highland (picture 3)
