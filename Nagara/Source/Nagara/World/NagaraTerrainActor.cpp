@@ -29,7 +29,7 @@ using UE::Geometry::FIndex3i;
 
 namespace
 {
-	float Smooth01(float X)
+	float TileSmooth01(float X)
 	{
 		X = FMath::Clamp(X, 0.f, 1.f);
 		return X * X * (3.f - 2.f * X);
@@ -154,7 +154,7 @@ void ANagaraTerrain::PrepareMasks()
 			const float DY = (T.Height[T.Index(X, FMath::Min(Y + 1, T.NumY - 1))] - T.Height[T.Index(X, FMath::Max(Y - 1, 0))]) / (2.f * C);
 			const float Slope = FMath::RadiansToDegrees(FMath::Atan(FMath::Sqrt(DX * DX + DY * DY)));
 			// bare rock shows on slopes too steep to hold soil
-			RockMask[I] = uint8(255.f * Smooth01((Slope - 26.f) / 14.f));
+			RockMask[I] = uint8(255.f * TileSmooth01((Slope - 26.f) / 14.f));
 			WetMask[I] = T.WaterSurface[I] > NoWater ? 255 : 0;
 		}
 	}
@@ -209,7 +209,7 @@ void ANagaraTerrain::PrepareMasks()
 			for (int32 X = X0; X <= X1; ++X)
 			{
 				const float D = FVector2D::Distance(T.SampleLocal(X, Y), S.Local);
-				const uint8 W = uint8(255.f * (1.f - Smooth01((D - T.Spec.PadRadius + 300.f) / 700.f)));
+				const uint8 W = uint8(255.f * (1.f - TileSmooth01((D - T.Spec.PadRadius + 300.f) / 700.f)));
 				DirtMask[T.Index(X, Y)] = FMath::Max(DirtMask[T.Index(X, Y)], W);
 			}
 		}

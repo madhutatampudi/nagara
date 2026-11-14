@@ -1,5 +1,16 @@
 # NAGARA — Change Log
 
+## 2026-11-14 — Map v2, task 6: the HUD map shows the generated world
+- **`Combat/NagaraHUD`, new `DrawWorldMapV2`:** in the v2 world the top-right map shows a 210 x 145 m window of 16 m squares around the hero.
+  - Ground is greener in forest regions, brighter where higher; water is blue.
+  - Only ground the hero has come within 60 m of is shown. The generator keeps that record (`IsSeenV2`); the HUD only reads it.
+  - Sites seen so far are marked: fights as diamonds (grey once cleared), everything else as squares.
+  - The goal is framed when in view, otherwise marked on the frame's edge toward it; its distance is now in real metres.
+  - The chunk-grid map is unchanged.
+- **Verified:** build clean; 39/39 tests. A screenshot on seed 1234 shows seen ground, a camp diamond, the hero and the goal marker, with "GOAL 1712 m" (`Docs/Phase5/MapV2/V2_HudMap.png`).
+- **Not done:** the seen area's outline is stepped in 16 m squares; a fuller map screen is not built.
+- **Fixed on the way:** two private helpers named `Smooth01` clashed when the build merged the terrain files.
+
 ## 2026-11-14 — Map v2, task 5: the open level on the generated world (`Lvl_ForestWorldV2`)
 - **`World/NagaraMapGenerator`: new switch `bWorldV2`, off by default.**
   - When on, the generator spawns an `ANagaraTerrain`, placed so the start pad sits where the generator stands.

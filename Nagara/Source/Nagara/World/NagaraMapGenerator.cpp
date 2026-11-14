@@ -2382,6 +2382,10 @@ void ANagaraMapGenerator::BuildWorldV2(int32 Seed, int32 Level)
 	Layout.Goal = FIntPoint(T.GoalSite, 0);
 	Runtime.Reset();
 	Runtime.SetNum(Layout.Chunks.Num());
+	SeenNX = FMath::CeilToInt(T.SizeX / SeenCell) + 1;
+	SeenNY = FMath::CeilToInt(T.SizeY / SeenCell) + 1;
+	SeenHalfY = T.SizeY * 0.5f;
+	SeenV2.Init(0, SeenNX * SeenNY);
 }
 
 void ANagaraMapGenerator::ScatterForestV2()
@@ -2523,6 +2527,23 @@ void ANagaraMapGenerator::BuildBorderV2()
 void ANagaraMapGenerator::UpdateStreamingV2(const FVector& PlayerLocation)
 {
 	Terrain->UpdateAround(PlayerLocation);
+	// the ground within 60 m is now known to the map
+	{
+		const FVector2D L = Terrain->ToLocal(PlayerLocation);
+		const int32 R = FMath::CeilToInt(6000.f / SeenCell);
+		const int32 CX = FMath::FloorToInt(L.X / SeenCell), CY = FMath::FloorToInt((L.Y + SeenHalfY) / SeenCell);
+		for (int32 DY = -R; DY <= R; ++DY)
+		{
+			for (int32 DX = -R; DX <= R; ++DX)
+			{
+				const int32 X = CX + DX, Y = CY + DY;
+				if (X >= 0 && Y >= 0 && X < SeenNX && Y < SeenNY && FVector2D(DX, DY).Size() * SeenCell <= 6000.f + SeenCell)
+				{
+					SeenV2[Y * SeenNX + X] = 1;
+				}
+			}
+		}
+	}
 	for (int32 Index = 0; Index < SiteCenters.Num(); ++Index)
 	{
 		const float D = FVector::Dist2D(SiteCenters[Index], PlayerLocation);

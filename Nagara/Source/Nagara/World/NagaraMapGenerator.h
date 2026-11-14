@@ -218,6 +218,14 @@ public:
 	/** True when this level is the continuous v2 world; then each "chunk" of the layout is one site */
 	bool IsWorldV2() const { return bWorldV2 && Terrain != nullptr; }
 	ANagaraTerrain* GetTerrain() const { return Terrain; }
+	/** v2: has the hero been near this point (local to the terrain)? The HUD map shows only ground seen so far. */
+	bool IsSeenV2(const FVector2D& Local) const
+	{
+		const int32 X = FMath::FloorToInt(Local.X / SeenCell), Y = FMath::FloorToInt((Local.Y + SeenHalfY) / SeenCell);
+		return X >= 0 && Y >= 0 && X < SeenNX && Y < SeenNY && SeenV2[Y * SeenNX + X] != 0;
+	}
+	/** Size of one cell of the seen-ground record */
+	static constexpr float SeenCell = 1600.f;
 
 protected:
 
@@ -352,6 +360,11 @@ private:
 	UPROPERTY() TObjectPtr<ANagaraTerrain> Terrain;
 	/** v2: world location of each site's pad centre, indexed like Layout.Chunks */
 	TArray<FVector> SiteCenters;
+	/** v2: ground the hero has come within 60 m of, one byte per SeenCell square */
+	TArray<uint8> SeenV2;
+	int32 SeenNX = 0;
+	int32 SeenNY = 0;
+	float SeenHalfY = 0.f;
 
 	TArray<FBatch> Batches;
 	FNagaraMapLayout Layout;

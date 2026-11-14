@@ -47,6 +47,8 @@ private:
 	void DrawBanner(const UNagaraRouteSubsystem* Route);
 	void DrawRunPanel(const UNagaraCombatComponent* Combat);
 	void DrawMapPanel(const ANagaraMapGenerator* Map, const UNagaraRunSubsystem* Run);
+	/** The continuous v2 world: the land around the hero as seen so far, the sites, and the way to the goal */
+	void DrawWorldMapV2(const ANagaraMapGenerator* Map, const UNagaraRunSubsystem* Run, float RX);
 	void DrawCombatText(const UNagaraCombatComponent* Combat);
 	void DrawMoves(const UNagaraCombatComponent* Combat, float Dt);
 	void DrawWarnings(const UNagaraCombatComponent* Combat, float Dt);

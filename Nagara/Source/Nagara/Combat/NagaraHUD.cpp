@@ -6,6 +6,7 @@
 #include "NagaraMapGenerator.h"
 #include "NagaraRunGenerator.h"
 #include "NagaraRunSubsystem.h"
+#include "NagaraTerrainActor.h"
 #include "CanvasItem.h"
 #include "Engine/Canvas.h"
 #include "Engine/GameInstance.h"
@@ -494,6 +495,11 @@ void ANagaraHUD::DrawMapPanel(const ANagaraMapGenerator* Map, const UNagaraRunSu
 	const float RX = W - 56.f;
 	Label(FString::Printf(TEXT("LEVEL %d"), Run->GetLevel()), RX, 40.f, Font(22.f, true), Gold, EAlign::Right);
 	Label(FString::Printf(TEXT("LOOP %d"), Run->GetLoop()), RX, 74.f, Font(12.f, true), A(Parchment, 0.85f), EAlign::Right);
+	if (Map->IsWorldV2())
+	{
+		DrawWorldMapV2(Map, Run, RX);
+		return;
+	}
 
 	// a window of the chunks around the hero: forward (toward the goal) is to the right
 	const int32 HalfX = 6;
@@ -696,4 +702,103 @@ void ANagaraHUD::DrawWarnings(const UNagaraCombatComponent* Combat, float Dt)
 	{
 		Box(0.f, 0.f, W, H, A(Obsidian, 0.55f));
 	}
+}
+
+void ANagaraHUD::DrawWorldMapV2(const ANagaraMapGenerator* Map, const UNagaraRunSubsystem* Run, float RX)
+{
+	const ANagaraTerrain* TerrainActor = Map->GetTerrain();
+	const APawn* Pawn = GetOwningPawn();
+	if (!TerrainActor || !Pawn)
+	{
+		return;
+	}
+	const FNagaraTerrain& T = TerrainActor->GetTerrain();
+	const FVector2D Me = TerrainActor->ToLocal(Pawn->GetActorLocation());
+
+	// a window of 16 m squares around the hero (about 210 x 145 m): forward, toward the goal, is to the right
+	const int32 HalfX = 6;
+	const int32 HalfY = 4;
+	const float Cell = 17.f;
+	const float Metres = ANagaraMapGenerator::SeenCell;
+	const float MapW = (HalfX * 2 + 1) * Cell;
+	const float MapH = (HalfY * 2 + 1) * Cell;
+	const float MX = RX - MapW;
+	const float MY = 108.f;
+	Box(MX - 8.f, MY - 8.f, MapW + 16.f, MapH + 16.f, A(Obsidian, 0.6f));
+	Box(MX - 8.f, MY - 8.f, MapW + 16.f, 2.f, A(Gold, 0.8f));
+	const float Rise = FMath::Max(T.Spec.RegionHeightMax - T.Spec.RegionHeightMin, 1.f);
+	auto ScreenOf = [&](const FVector2D& L)
+	{
+		return FVector2D(MX + (L.X - Me.X) / Metres * Cell + (HalfX + 0.5f) * Cell, MY + (HalfY + 0.5f) * Cell - (L.Y - Me.Y) / Metres * Cell);
+	};
+	for (int32 DY = -HalfY; DY <= HalfY; ++DY)
+	{
+		for (int32 DX = -HalfX; DX <= HalfX; ++DX)
+		{
+			const FVector2D L = Me + FVector2D(DX, DY) * Metres;
+			if (L.X < 0.f || L.X > T.SizeX || FMath::Abs(L.Y) > T.SizeY * 0.5f || !Map->IsSeenV2(L))
+			{
+				continue;
+			}
+			FLinearColor C;
+			if (NagaraTerrain::SampleWaterDepth(T, L) > 0.f)
+			{
+				C = FLinearColor(0.08f, 0.28f, 0.48f, 0.95f);
+			}
+			else
+			{
+				// greener where the woods are thicker, brighter where the land is higher
+				const int32 R = NagaraTerrain::RegionAt(T, L);
+				const bool bWoods = T.Regions.IsValidIndex(R) && T.Regions[R].Type == ENagaraChunkType::Forest;
+				const float Lift = 0.7f + 0.5f * FMath::Clamp((NagaraTerrain::SampleHeight(T, L) - T.Spec.RegionHeightMin) / Rise, 0.f, 1.f);
+				C = bWoods ? FLinearColor(0.09f * Lift, 0.26f * Lift, 0.11f * Lift, 0.95f) : FLinearColor(0.26f * Lift, 0.34f * Lift, 0.16f * Lift, 0.95f);
+			}
+			Box(MX + (DX + HalfX) * Cell, MY + (HalfY - DY) * Cell, Cell, Cell, C);
+		}
+	}
+	// sites seen so far; fights are diamonds, everything else squares (not colour alone)
+	const FNagaraMapLayout& Layout = Map->GetLayout();
+	for (int32 i = 0; i < T.Sites.Num() && i < Layout.Chunks.Num(); ++i)
+	{
+		const FVector2D SitePos = ScreenOf(T.Sites[i].Local);
+		if (!Map->IsRevealed(i) || SitePos.X < MX || SitePos.Y < MY || SitePos.X > MX + MapW || SitePos.Y > MY + MapH)
+		{
+			continue;
+		}
+		const ENagaraChunkType Type = Layout.Chunks[i].Type;
+		const bool bFight = Type == ENagaraChunkType::Camp || Type == ENagaraChunkType::Elite;
+		if (bFight)
+		{
+			const FLinearColor Fill = Map->IsCampCleared(i) ? FLinearColor(0.32f, 0.22f, 0.18f, 0.95f) : FLinearColor(0.85f, 0.24f, 0.14f, 1.f);
+			Diamond(SitePos.X, SitePos.Y, Type == ENagaraChunkType::Elite ? 7.f : 5.f, Fill);
+		}
+		else
+		{
+			const FLinearColor Fill = Type == ENagaraChunkType::TrapGround ? FLinearColor(0.52f, 0.46f, 0.70f, 0.95f)
+				: (Type == ENagaraChunkType::Ruin || Type == ENagaraChunkType::Secret || Type == ENagaraChunkType::Clearing) ? A(Parchment, 0.8f) : A(Gold, 0.95f);
+			Box(SitePos.X - 4.f, SitePos.Y - 4.f, 8.f, 8.f, Fill);
+		}
+	}
+	// the hero
+	const FVector2D Hero = ScreenOf(Me);
+	Diamond(Hero.X, Hero.Y, 7.f, Obsidian);
+	Diamond(Hero.X, Hero.Y, 5.f, Emerald);
+
+	// the goal: on the map when in view, otherwise a marker on the frame pointing toward it
+	const FVector2D GoalL = T.Sites.IsValidIndex(T.GoalSite) ? T.Sites[T.GoalSite].Local : Me;
+	const FVector2D G = ScreenOf(GoalL);
+	if (G.X < MX || G.Y < MY || G.X > MX + MapW || G.Y > MY + MapH)
+	{
+		const FVector2D D = G - Hero;
+		const float Scale = FMath::Min((MapW * 0.5f) / FMath::Max(FMath::Abs(D.X), 0.01f), (MapH * 0.5f) / FMath::Max(FMath::Abs(D.Y), 0.01f));
+		const FVector2D Edge = Hero + D * FMath::Min(Scale, 1.f);
+		Diamond(Edge.X, Edge.Y, 8.f, Obsidian);
+		Diamond(Edge.X, Edge.Y, 6.f, Gold);
+	}
+	else
+	{
+		Frame(G.X - 8.f, G.Y - 8.f, 16.f, 16.f, Gold, 2.f);
+	}
+	Label(FString::Printf(TEXT("GOAL  %.0f m"), FVector2D::Distance(Me, GoalL) / 100.f), RX, MY + MapH + 14.f, Font(11.f, true), A(Gold, 0.95f), EAlign::Right);
+	Label(FString::Printf(TEXT("seed %d"), Run->GetSeed()), RX, MY + MapH + 36.f, Font(9.f), A(Parchment, 0.4f), EAlign::Right);
 }
