@@ -75,17 +75,12 @@ public:
 	UPROPERTY(EditAnywhere, Category="World V2", meta=(ClampMin=2000, Units="cm"))
 	float SiteActiveDistance = 5500.f;
 
-	/** Trees per hectare in forest regions and in open ones; borders between regions blend over about 40 m */
-	UPROPERTY(EditAnywhere, Category="World V2", meta=(ClampMin=0, ClampMax=300))
-	float ForestTreesPerHectare = 60.f;
-	UPROPERTY(EditAnywhere, Category="World V2", meta=(ClampMin=0, ClampMax=300))
-	float OpenTreesPerHectare = 12.f;
+	/** Multiplies every biome's tree and plant densities (each biome's own numbers live in NagaraBiome) */
+	UPROPERTY(EditAnywhere, Category="World V2", meta=(ClampMin=0, ClampMax=4))
+	float DensityScale = 1.f;
 
-	/** Clumps of plants per hectare in forest regions and in open ones */
-	UPROPERTY(EditAnywhere, Category="World V2", meta=(ClampMin=0, ClampMax=600))
-	float ForestUndergrowthPerHectare = 80.f;
-	UPROPERTY(EditAnywhere, Category="World V2", meta=(ClampMin=0, ClampMax=600))
-	float OpenUndergrowthPerHectare = 30.f;
+	/** Water material per biome, indexed Highland, Wetlands, Riverlands, Deepwood (MI_Water_*); WaterMat if unset */
+	UPROPERTY(EditAnywhere, Category="World V2") TArray<TObjectPtr<UMaterialInterface>> BiomeWaterMats;
 
 	/** Trees of the generated world are not drawn beyond this distance */
 	UPROPERTY(EditAnywhere, Category="World V2", meta=(ClampMin=5000, Units="cm"))
@@ -322,6 +317,8 @@ private:
 	void ScatterForestV2();
 	void BuildBorderV2();
 	void UpdateStreamingV2(const FVector& PlayerLocation);
+	/** Fog and sunlight for the biome at the hero, blended toward the next or previous one in the bands */
+	void ApplyAtmosphere(const FVector& At);
 
 	// ---- level
 	void BuildLevel();

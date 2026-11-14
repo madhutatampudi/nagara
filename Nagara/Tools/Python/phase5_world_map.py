@@ -63,10 +63,15 @@ def water_material():
         e.set_editor_property("r", value)
         return e
 
-    color = mel.create_material_expression(m, unreal.MaterialExpressionConstant3Vector, -300, 0)
-    color.set_editor_property("constant", unreal.LinearColor(0.02, 0.10, 0.11, 1.0))
+    # colour and opacity are parameters, so each biome has its own water (MI_Water_*); defaults are the old water
+    color = mel.create_material_expression(m, unreal.MaterialExpressionVectorParameter, -300, 0)
+    color.set_editor_property("parameter_name", "Color")
+    color.set_editor_property("default_value", unreal.LinearColor(0.02, 0.10, 0.11, 1.0))
     mel.connect_material_property(color, "", unreal.MaterialProperty.MP_BASE_COLOR)
-    mel.connect_material_property(const(0.78, 150), "", unreal.MaterialProperty.MP_OPACITY)
+    opacity = mel.create_material_expression(m, unreal.MaterialExpressionScalarParameter, -300, 150)
+    opacity.set_editor_property("parameter_name", "Opacity")
+    opacity.set_editor_property("default_value", 0.78)
+    mel.connect_material_property(opacity, "", unreal.MaterialProperty.MP_OPACITY)
     mel.connect_material_property(const(0.06, 250), "", unreal.MaterialProperty.MP_ROUGHNESS)
     mel.connect_material_property(const(0.6, 350), "", unreal.MaterialProperty.MP_SPECULAR)
     mel.recompile_material(m)
@@ -88,6 +93,23 @@ def flat_instance(name, rgb):
 
 
 MAT_WATER = water_material()
+
+# one water per biome of the journey (values match NagaraBiome.cpp): clear highland streams, dark swamp water,
+# turquoise lakes, grey-green forest water
+BIOME_WATER = [("Highland", (0.03, 0.09, 0.11), 0.7), ("Wetlands", (0.025, 0.03, 0.02), 0.9),
+               ("Riverlands", (0.02, 0.24, 0.21), 0.72), ("Deepwood", (0.04, 0.09, 0.10), 0.75)]
+MAT_BIOME_WATER = []
+for biome, rgb, alpha in BIOME_WATER:
+    name = f"MI_Water_{biome}"
+    path = f"{MAT_DIR}/{name}"
+    mi = assets.load_asset(path) if assets.does_asset_exist(path) else tools.create_asset(
+        name, MAT_DIR, unreal.MaterialInstanceConstant, unreal.MaterialInstanceConstantFactoryNew())
+    mel.set_material_instance_parent(mi, MAT_WATER)
+    mel.set_material_instance_vector_parameter_value(mi, "Color", unreal.LinearColor(rgb[0], rgb[1], rgb[2], 1.0))
+    mel.set_material_instance_scalar_parameter_value(mi, "Opacity", alpha)
+    mel.update_material_instance(mi)
+    assets.save_loaded_asset(mi, False)
+    MAT_BIOME_WATER.append(mi)
 # the far Great Tree: a dark, cool tone that the haze turns into a silhouette
 MAT_HORIZON = flat_instance("MI_Nagara_Horizon", (0.045, 0.07, 0.075))
 log("water and horizon materials ready")
@@ -172,6 +194,7 @@ if WORLD_V2:
     if not unreal.EditorAssetLibrary.does_asset_exist(ground):
         raise RuntimeError("M_NagaraGround is missing: run phase5_terrain.py first")
     gen.set_editor_property("terrain_mat", unreal.load_asset(ground))
+    gen.set_editor_property("biome_water_mats", MAT_BIOME_WATER)
 gen.set_editor_property("silhouette_mat", MAT_HORIZON)
 
 # scanned models (Poly Haven, CC0), imported by phase5_import_models.py; a missing folder leaves that list empty

@@ -183,18 +183,32 @@ namespace
 			MaxDistance = FMath::Max(MaxDistance, R.Distance);
 		}
 
-		// height climbs from the start toward the goal, with spread for valleys and plateaus; the goal stands highest
+		// height follows the biome's trend from the start toward the goal, with spread for valleys and plateaus
 		const FNagaraTerrainSpec& S = T.Spec;
+		const ENagaraTrend Trend = NagaraBiome::Profile(T.Biome).Trend;
+		auto Along = [Trend](float C)
+		{
+			switch (Trend)
+			{
+			case ENagaraTrend::ClimbThenDrop: return 0.85f * C; // the drop beyond the goal's pass is its own step (DropPastGoal)
+			case ENagaraTrend::Flat: return 0.5f - 0.3f * C;
+			case ENagaraTrend::Fall: return 0.8f * (1.f - C);
+			default: return 0.8f * C;
+			}
+		};
+		const float Spread = Trend == ENagaraTrend::Flat ? S.RegionHeightSpread * 0.3f : S.RegionHeightSpread;
 		for (int32 r = 0; r < N; ++r)
 		{
 			FNagaraRegion& R = T.Regions[r];
 			const float Climb = float(FMath::Max(R.Distance, 0)) / MaxDistance;
 			R.Difficulty = uint8(FMath::Clamp(1 + FMath::RoundToInt(4.f * Climb) + (Level - 1), 1, 8));
-			R.BaseHeight = FMath::Clamp(S.RegionHeightMin + (S.RegionHeightMax - S.RegionHeightMin) * 0.8f * Climb + Rng.FRandRange(-S.RegionHeightSpread, S.RegionHeightSpread),
+			R.BaseHeight = FMath::Clamp(S.RegionHeightMin + (S.RegionHeightMax - S.RegionHeightMin) * Along(Climb) + Rng.FRandRange(-Spread, Spread),
 				S.RegionHeightMin, S.RegionHeightMax - 150.f);
 		}
-		T.Regions[T.StartRegion].BaseHeight = S.RegionHeightMin;
-		T.Regions[T.GoalRegion].BaseHeight = S.RegionHeightMax;
+		// the ends: a climbing level's goal stands highest; a falling one starts high
+		const float Range = S.RegionHeightMax - S.RegionHeightMin;
+		T.Regions[T.StartRegion].BaseHeight = S.RegionHeightMin + Range * Along(0.f);
+		T.Regions[T.GoalRegion].BaseHeight = (Trend == ENagaraTrend::Climb || Trend == ENagaraTrend::ClimbThenDrop) ? S.RegionHeightMax : S.RegionHeightMin + Range * Along(1.f);
 
 		// what each region is: about half forest, the rest a mix; one warden region just before the goal
 		T.Regions[T.StartRegion].Type = ENagaraChunkType::Start;
@@ -789,11 +803,121 @@ namespace
 	}
 }
 
-FNagaraTerrain NagaraTerrain::Generate(int32 Seed, int32 Level, const FNagaraTerrainSpec& Spec)
+namespace
+{
+	/** The level's biome overrides the matching numbers of the spec */
+	FNagaraTerrainSpec ApplyProfile(const FNagaraTerrainSpec& In, const FNagaraBiomeProfile& P)
+	{
+		FNagaraTerrainSpec S = In;
+		S.RegionHeightMin = P.HeightMin;
+		S.RegionHeightMax = P.HeightMax;
+		S.HillAmplitude = P.HillAmplitude;
+		S.NumRivers = P.NumRivers;
+		S.RiverWidthMin = P.RiverWidthMin;
+		S.RiverWidthMax = P.RiverWidthMax;
+		S.NumLakes = P.NumLakes;
+		S.MinSiteSpacing = P.MinSiteSpacing;
+		auto Scale = [&](int32 N, int32 Floor) { return FMath::Max(Floor, FMath::RoundToInt(N * P.SiteScale)); };
+		S.NumElite = Scale(In.NumElite, 3);
+		S.NumSecret = Scale(In.NumSecret, 3);
+		S.NumPuzzle = Scale(In.NumPuzzle, 3);
+		S.NumCamp = Scale(In.NumCamp, 1);
+		S.NumTrapGround = Scale(In.NumTrapGround, 1);
+		S.NumCache = Scale(In.NumCache, 1);
+		S.NumRuin = Scale(In.NumRuin, 1);
+		S.NumClearing = Scale(In.NumClearing, 1);
+		return S;
+	}
+
+	/** 0 in this biome, toward 1 at the far end where the next biome begins, toward -1 at the start where the previous
+	 *  one is carried in. The bands' inner edges are warped by noise, so the change is never a straight line. */
+	void BuildBlend(FNagaraTerrain& T, FRandomStream& Rng)
+	{
+		T.BiomeBlend.Init(0.f, T.NumX * T.NumY);
+		if (!T.NextBiome.IsSet() && !T.PrevBiome.IsSet())
+		{
+			return;
+		}
+		const FVector2D Off(Rng.FRandRange(-100.f, 100.f), Rng.FRandRange(-100.f, 100.f));
+		for (int32 Y = 0; Y < T.NumY; ++Y)
+		{
+			const FVector2D P0 = T.SampleLocal(0, Y);
+			// about 40 m of wobble on the band edge
+			const float Warp = 4000.f * FMath::PerlinNoise2D(FVector2D(P0.Y / 15000.f, 0.5f) + Off) + 1500.f * FMath::PerlinNoise2D(FVector2D(P0.Y / 4000.f, 2.5f) + Off);
+			for (int32 X = 0; X < T.NumX; ++X)
+			{
+				const float Lx = X * T.Spec.CellSize;
+				float B = 0.f;
+				if (T.NextBiome.IsSet())
+				{
+					// measured over whatever is left after the wobbled edge, so it is always exactly 1 at the far edge
+					const float BandStart = T.SizeX - NagaraTerrain::BlendFar + Warp;
+					B = Smooth01((Lx - BandStart) / FMath::Max(T.SizeX - BandStart, 1.f));
+				}
+				if (T.PrevBiome.IsSet() && B <= 0.f)
+				{
+					B = -(1.f - Smooth01(Lx / FMath::Max(NagaraTerrain::BlendNear + Warp * 0.5f, 1000.f)));
+				}
+				T.BiomeBlend[T.Index(X, Y)] = B;
+			}
+		}
+	}
+
+	/** Highland: the land falls away beyond the goal's pass, toward the wetlands of the next level */
+	void DropPastGoal(FNagaraTerrain& T)
+	{
+		const float GoalX = T.Regions[T.GoalRegion].Seed.X;
+		const float From = GoalX + 4000.f;
+		if (From >= T.SizeX)
+		{
+			return;
+		}
+		for (int32 Y = 0; Y < T.NumY; ++Y)
+		{
+			for (int32 X = 0; X < T.NumX; ++X)
+			{
+				const float Lx = X * T.Spec.CellSize;
+				if (Lx > From)
+				{
+					const int32 I = T.Index(X, Y);
+					T.Height[I] -= (T.Height[I] - T.Spec.RegionHeightMin) * 0.5f * Smooth01((Lx - From) / (T.SizeX - From));
+				}
+			}
+		}
+	}
+
+	/** The goal stands on a knoll 6-10 m above its surroundings, so its flame is seen from afar */
+	void RaiseGoalKnoll(FNagaraTerrain& T, FRandomStream& Rng)
+	{
+		const FVector2D G = T.Regions[T.GoalRegion].Seed;
+		const float Rise = Rng.FRandRange(600.f, 1000.f);
+		const float Radius = 6000.f;
+		const FIntPoint Lo = NearestSample(T, G - FVector2D(Radius, Radius));
+		const FIntPoint Hi = NearestSample(T, G + FVector2D(Radius, Radius));
+		for (int32 Y = Lo.Y; Y <= Hi.Y; ++Y)
+		{
+			for (int32 X = Lo.X; X <= Hi.X; ++X)
+			{
+				const float D = FVector2D::Distance(T.SampleLocal(X, Y), G);
+				const int32 I = T.Index(X, Y);
+				if (D < Radius && T.WaterSurface[I] <= -BIG_NUMBER * 0.5f)
+				{
+					T.Height[I] += Rise * (1.f - Smooth01((D - 1500.f) / (Radius - 1500.f)));
+				}
+			}
+		}
+	}
+}
+
+FNagaraTerrain NagaraTerrain::Generate(int32 Seed, int32 Level, const FNagaraTerrainSpec& InSpec)
 {
 	FNagaraTerrain T;
 	T.Seed = Seed;
 	T.Level = FMath::Max(Level, 1);
+	T.Biome = NagaraBiome::ForLevel(T.Level);
+	T.NextBiome = NagaraBiome::Next(T.Biome);
+	T.PrevBiome = NagaraBiome::Previous(T.Level);
+	const FNagaraTerrainSpec Spec = ApplyProfile(InSpec, NagaraBiome::Profile(T.Biome));
 	T.Spec = Spec;
 	T.SizeX = Spec.SizeX + Spec.LengthPerLevel * (T.Level - 1);
 	T.SizeY = Spec.SizeY;
@@ -827,6 +951,12 @@ FNagaraTerrain NagaraTerrain::Generate(int32 Seed, int32 Level, const FNagaraTer
 			T.Height[Index] = RegionHeight[Index] + Spec.HillAmplitude * Fbm(T.SampleLocal(X, Y) / 30000.f, O.Hills, 4);
 		}
 	}
+	FRandomStream BlendRng(Seed * 31 + T.Level * 7 + 11);
+	BuildBlend(T, BlendRng);
+	if (NagaraBiome::Profile(T.Biome).Trend == ENagaraTrend::ClimbThenDrop)
+	{
+		DropPastGoal(T);
+	}
 
 	CarveRivers(T, Rng);
 	AddLakes(T, Rng);
@@ -859,6 +989,8 @@ FNagaraTerrain NagaraTerrain::Generate(int32 Seed, int32 Level, const FNagaraTer
 		}
 	}
 
+	FRandomStream KnollRng(Seed * 53 + T.Level * 3 + 5);
+	RaiseGoalKnoll(T, KnollRng);
 	PlaceSites(T, Rng);
 	ApplyPads(T);
 	return T;
@@ -898,6 +1030,17 @@ float NagaraTerrain::SampleWaterDepth(const FNagaraTerrain& T, const FVector2D& 
 	const int32 Y = FMath::Clamp(FMath::RoundToInt((Local.Y + T.SizeY * 0.5f) / T.Spec.CellSize), 0, T.NumY - 1);
 	const float Surface = T.WaterSurface[T.Index(X, Y)];
 	return Surface <= -BIG_NUMBER * 0.5f ? 0.f : FMath::Max(0.f, Surface - SampleHeight(T, Local));
+}
+
+float NagaraTerrain::SampleBiomeBlend(const FNagaraTerrain& T, const FVector2D& Local)
+{
+	if (T.BiomeBlend.Num() != T.NumX * T.NumY || T.NumX < 1)
+	{
+		return 0.f;
+	}
+	const int32 X = FMath::Clamp(FMath::RoundToInt(Local.X / T.Spec.CellSize), 0, T.NumX - 1);
+	const int32 Y = FMath::Clamp(FMath::RoundToInt((Local.Y + T.SizeY * 0.5f) / T.Spec.CellSize), 0, T.NumY - 1);
+	return T.BiomeBlend[T.Index(X, Y)];
 }
 
 int32 NagaraTerrain::RegionAt(const FNagaraTerrain& T, const FVector2D& Local)

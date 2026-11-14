@@ -377,10 +377,11 @@ bool FNagaraTerrainValidatorTest::RunTest(const FString& Parameters)
 	AddInfo(FString::Printf(TEXT("%d of seeds 1-100 valid. %s"), Sound, *FirstProblems));
 	TestTrue(FString::Printf(TEXT("at least 80 of seeds 1-100 are valid (got %d)"), Sound), Sound >= 80);
 
-	FNagaraTerrain Base = NagaraTerrain::Generate(1234);
+	// level 4 (Deepwood): a biome with a lake, for the lake case below (the level-1 Highland has none)
+	FNagaraTerrain Base = NagaraTerrain::Generate(1234, 4);
 	const FString BaseProblem = NagaraTerrain::Validate(Base);
-	TestTrue(FString::Printf(TEXT("seed 1234 is valid (%s)"), *BaseProblem), BaseProblem.IsEmpty());
-	TestEqual(TEXT("seed 1234 has two separate routes"), NagaraTerrain::CountSeparateRoutes(Base), 2);
+	TestTrue(FString::Printf(TEXT("seed 1234 level 4 is valid (%s)"), *BaseProblem), BaseProblem.IsEmpty());
+	TestEqual(TEXT("seed 1234 level 4 has two separate routes"), NagaraTerrain::CountSeparateRoutes(Base), 2);
 	const float Score = NagaraTerrain::Score(Base);
 	TestTrue(FString::Printf(TEXT("score is within 0..1 (%.2f)"), Score), Score > 0.f && Score <= 1.f);
 
@@ -390,7 +391,7 @@ bool FNagaraTerrainValidatorTest::RunTest(const FString& Parameters)
 	{
 		if (W.bLake) { LakeMiddle = W.Course[0]; }
 	}
-	if (TestTrue(TEXT("seed 1234 has a lake"), !LakeMiddle.IsZero()))
+	if (TestTrue(TEXT("seed 1234 level 4 has a lake"), !LakeMiddle.IsZero()))
 	{
 		FNagaraTerrain Drowned = Base;
 		const int32 Moved = Drowned.Sites.Num() / 2;

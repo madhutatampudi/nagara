@@ -29,6 +29,12 @@ int32 UNagaraRunSubsystem::BeginRun(int32 FixedSeed)
 		{
 			Seed = NagaraRun::NextSeed(int32(FDateTime::Now().GetTicks() & 0x7FFFFFFF));
 		}
+		// -NagaraLevel=N starts the first run at level N, so any biome of the journey can be checked directly
+		int32 StartLevel = 0;
+		if (FParse::Value(FCommandLine::Get(), TEXT("NagaraLevel="), StartLevel) && StartLevel > 1)
+		{
+			Level = StartLevel;
+		}
 	}
 	bRunActive = true;
 	bEnding = false;

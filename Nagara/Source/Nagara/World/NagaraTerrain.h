@@ -5,6 +5,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "NagaraBiome.h"
 #include "NagaraMapLayout.h"
 
 /** Every size is in cm. Defaults are the approved level 1: 1.8 km from start to goal, 1.2 km across. */
@@ -145,6 +146,13 @@ struct FNagaraTerrain
 	int32 StartRegion = 0;
 	int32 GoalRegion = 0;
 
+	/** The level's landscape, and the ones it blends into at its far end and carries in at its start */
+	ENagaraBiome Biome = ENagaraBiome::Highland;
+	TOptional<ENagaraBiome> NextBiome;
+	TOptional<ENagaraBiome> PrevBiome;
+	/** Per sample: 0 in this biome, rising to 1 toward the next at the far end, -1..0 where the previous carries in */
+	TArray<float> BiomeBlend;
+
 	/** Water surface height per sample; -BIG_NUMBER where there is no water */
 	TArray<float> WaterSurface;
 	TArray<FNagaraWaterBody> Water;
@@ -162,7 +170,8 @@ struct FNagaraTerrain
 
 namespace NagaraTerrain
 {
-	/** Builds a world. The same arguments always give the same world. */
+	/** Builds a world. The same arguments always give the same world. The level's biome profile (NagaraBiome)
+	 *  overrides the matching numbers of Spec; the result's Spec holds the numbers actually used. */
 	NAGARA_API FNagaraTerrain Generate(int32 Seed, int32 Level = 1, const FNagaraTerrainSpec& Spec = FNagaraTerrainSpec());
 
 	/** Ground height at a local point, interpolated between samples; clamped to the map */
@@ -171,6 +180,11 @@ namespace NagaraTerrain
 	NAGARA_API float SlopeDegAt(const FNagaraTerrain& T, const FVector2D& Local);
 	/** Water depth at a local point; 0 where dry */
 	NAGARA_API float SampleWaterDepth(const FNagaraTerrain& T, const FVector2D& Local);
+	/** The biome blend at a local point (see FNagaraTerrain::BiomeBlend) */
+	NAGARA_API float SampleBiomeBlend(const FNagaraTerrain& T, const FVector2D& Local);
+	/** Width of the blend band at the far end, and of the carried-in band at the start (cm) */
+	constexpr float BlendFar = 25000.f;
+	constexpr float BlendNear = 12000.f;
 	/** Region of the nearest sample */
 	NAGARA_API int32 RegionAt(const FNagaraTerrain& T, const FVector2D& Local);
 

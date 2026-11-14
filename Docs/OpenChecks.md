@@ -19,7 +19,9 @@ Newest items first within each list.
 | C9 | Great Tree (Asset 001): frame rate, and the owner's approval | Still a blockout, about 9 m over its height target, gaps between stem feet | `Test/Lvl_GreatTree` with `-NagaraTreeShot`, plus an FPS reading |
 | C10 | Human play test of the open level (v1 and v2) | Only scripted checks so far | The owner, or a long manual session |
 | C11 | Hero walking over the v2 bridge or ford crossings | The bridge is not placed yet (part 2) | After part 2 |
-| C13 | Intermittent frame-rate dips: old level seed 7 once read 34 FPS at the start; v2 seed 7 once read 51 FPS at the goal (68–83 on every other run) | Seen twice, 2026-11-14, each time once only. Likely machine load, as with C4 | Keep an eye on it: re-run Perf whenever it fails once |
+| C13 | Intermittent frame-rate dips, each seen once, with 68–83 on every other run: old level seed 7 read 34 FPS at the start; v2 seed 7 read 51 at the goal; v2 Highland seed 1234 read 53 at the goal (then 78) | Seen three times on 2026-11-14, each once only, and never on a rerun. Likely machine load, as with C4 | Keep an eye on it: re-run Perf whenever it fails once. If it ever repeats on a rerun, investigate |
+| C15 | Deepwood frame rate has little margin: 61–77 FPS at start, middle and goal with 112,000 instances | Its gorge and denser forest are still to come (biome task 5) | Measure again after task 5; budget the forest if under 60 |
+| C16 | Biome transitions: the ground tint and the water colour do not blend across the 250 m band yet (density, tree height, fog and sun do) | Task 1 blends only some things | Blend tint and water within the band in a later biome task |
 
 ## Done
 

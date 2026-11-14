@@ -14,6 +14,11 @@
 #include "NagaraTerrainActor.h"
 #include "NagaraTraps.h"
 #include "Camera/CameraActor.h"
+#include "Components/ExponentialHeightFogComponent.h"
+#include "Components/LightComponent.h"
+#include "Engine/DirectionalLight.h"
+#include "Engine/ExponentialHeightFog.h"
+#include "Materials/MaterialInstanceDynamic.h"
 #include "Components/HierarchicalInstancedStaticMeshComponent.h"
 #include "Components/PointLightComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -1289,7 +1294,8 @@ void ANagaraMapGenerator::BuildHorizon()
 	// The Great Tree, far beyond the goal and always in the same direction. Scenery only, and kept hazy:
 	// what has become of it is open canon, so nothing about its condition may be readable.
 	const FVector Origin = GetActorLocation();
-	const FVector Base = IsWorldV2() ? Terrain->ToWorld(FVector2D(Terrain->GetTerrain().SizeX + 230000.f, 0.f), -2000.f)
+	// v2: the Great Tree nears through the journey, 2.3 km past the goal in a Highland down to 1.1 km in a Deepwood
+	const FVector Base = IsWorldV2() ? Terrain->ToWorld(FVector2D(Terrain->GetTerrain().SizeX + NagaraBiome::Profile(Terrain->GetTerrain().Biome).HorizonTreeDistance, 0.f), -2000.f)
 		: FVector(Origin.X + (Layout.Length - Layout.Start.X) * ChunkSize + 230000.f, Origin.Y + (Layout.Width * 0.5f - Layout.Start.Y) * ChunkSize, Origin.Z - 2000.f);
 	AddShape(CylinderMesh, SilhouetteMat, FTransform(FQuat::Identity, Base + FVector(0.f, 0.f, 42000.f), FVector(160.f, 160.f, 840.f)), false, true, false);
 	AddShape(CylinderMesh, SilhouetteMat, FTransform(FQuat::Identity, Base + FVector(0.f, 0.f, 6000.f), FVector(260.f, 260.f, 120.f)), false, true, false);
@@ -2188,7 +2194,24 @@ void ANagaraMapGenerator::TickCheck(float DeltaSeconds)
 			if (CheckStep == 0)
 			{
 				if (TV.Crossings.Num() == 0) { CheckRecord(TEXT("Ford"), true, TEXT("this level has no river")); Next(7); return; }
-				CheckMark = Terrain->ToWorld(TV.Crossings[0], NagaraTerrain::SampleHeight(TV, TV.Crossings[0]));
+				// wade where the water is properly wading depth: some fords on narrow streams are nearly dry, which is
+				// fine to walk but tests nothing. Search the rivers' courses, fords first, for 15-55 cm of water.
+				FVector2D Wade = TV.Crossings[0];
+				bool bFound = false;
+				for (const FVector2D& C : TV.Crossings)
+				{
+					const float D = NagaraTerrain::SampleWaterDepth(TV, C);
+					if (D > 15.f && D < 55.f) { Wade = C; bFound = true; break; }
+				}
+				for (int32 w = 0; w < TV.Water.Num() && !bFound; ++w)
+				{
+					for (const FVector2D& C : TV.Water[w].Course)
+					{
+						const float D = NagaraTerrain::SampleWaterDepth(TV, C);
+						if (!TV.Water[w].bLake && D > 15.f && D < 55.f) { Wade = C; bFound = true; break; }
+					}
+				}
+				CheckMark = Terrain->ToWorld(Wade, NagaraTerrain::SampleHeight(TV, Wade));
 				CheckTeleport(CheckMark + FVector(0.f, 0.f, FeetUp));
 				CheckStep = 1; CheckStageTime = Now;
 			}
@@ -2543,9 +2566,23 @@ void ANagaraMapGenerator::BuildWorldV2(int32 Seed, int32 Level)
 	FActorSpawnParameters Params;
 	Params.Owner = this;
 	Terrain = GetWorld()->SpawnActor<ANagaraTerrain>(ANagaraTerrain::StaticClass(), Origin, FRotator::ZeroRotator, Params);
-	Terrain->GroundMat = TerrainMat ? TerrainMat.Get() : GroundMat.Get();
-	Terrain->WaterMat = WaterMat;
+	// the biome's ground tint and water colour
+	const FNagaraBiomeProfile& Profile = NagaraBiome::Profile(T.Biome);
+	UMaterialInterface* Ground = TerrainMat ? TerrainMat.Get() : GroundMat.Get();
+	if (TerrainMat)
+	{
+		UMaterialInstanceDynamic* Tinted = UMaterialInstanceDynamic::Create(TerrainMat, this);
+		Tinted->SetVectorParameterValue(TEXT("GrassTintA"), Profile.GrassTintA);
+		Tinted->SetVectorParameterValue(TEXT("GrassTintB"), Profile.GrassTintB);
+		Ground = Tinted;
+	}
+	Terrain->GroundMat = Ground;
+	const int32 BiomeIndex = int32(T.Biome);
+	Terrain->WaterMat = BiomeWaterMats.IsValidIndex(BiomeIndex) && BiomeWaterMats[BiomeIndex] ? BiomeWaterMats[BiomeIndex].Get() : WaterMat.Get();
 	Terrain->Build(T);
+	UE_LOG(LogNagaraMap, Display, TEXT("NAGARA_RUN v2 level %d is %s (PLACEHOLDER name)%s%s"), Level, Profile.Name,
+		T.NextBiome.IsSet() ? *FString::Printf(TEXT(", blending into %s at its far end"), NagaraBiome::Profile(T.NextBiome.GetValue()).Name) : TEXT(", ending at the forest's edge"),
+		T.PrevBiome.IsSet() ? *FString::Printf(TEXT(", carrying %s in at its start"), NagaraBiome::Profile(T.PrevBiome.GetValue()).Name) : TEXT(""));
 
 	// the layout becomes one row of sites, so all of today's content code builds on them unchanged
 	Layout = FNagaraMapLayout();
@@ -2627,6 +2664,25 @@ void ANagaraMapGenerator::ScatterForestV2()
 		return 1.f - FMath::Clamp((ToEdge - BorderInset) / 1500.f, 0.f, 1.f);
 	};
 
+	// densities come from the biome, blended toward the next or previous biome in the bands
+	const FNagaraBiomeProfile& Here = NagaraBiome::Profile(T.Biome);
+	const FNagaraBiomeProfile& Next = NagaraBiome::Profile(T.NextBiome.Get(T.Biome));
+	const FNagaraBiomeProfile& Prev = NagaraBiome::Profile(T.PrevBiome.Get(T.Biome));
+	auto MixRaw = [&](const FVector2D& L, float FNagaraBiomeProfile::* Field)
+	{
+		const float B = NagaraTerrain::SampleBiomeBlend(T, L);
+		return B >= 0.f ? FMath::Lerp(Here.*Field, Next.*Field, B) : FMath::Lerp(Here.*Field, Prev.*Field, -B);
+	};
+	auto Mix = [&](const FVector2D& L, float FNagaraBiomeProfile::* Field) { return DensityScale * MixRaw(L, Field); };
+	float ForestTreesPerHectare = 0.f, OpenTreesPerHectare = 0.f, ForestUndergrowthPerHectare = 0.f, OpenUndergrowthPerHectare = 0.f;
+	for (const FNagaraBiomeProfile* P : { &Here, &Next, &Prev })
+	{
+		ForestTreesPerHectare = FMath::Max(ForestTreesPerHectare, P->ForestTrees * DensityScale);
+		OpenTreesPerHectare = FMath::Max(OpenTreesPerHectare, P->OpenTrees * DensityScale);
+		ForestUndergrowthPerHectare = FMath::Max(ForestUndergrowthPerHectare, P->ForestPlants * DensityScale);
+		OpenUndergrowthPerHectare = FMath::Max(OpenUndergrowthPerHectare, P->OpenPlants * DensityScale);
+	}
+
 	// trees: a jittered grid at the densest spacing, thinned to the local density
 	int32 Trees = 0;
 	const float MaxTrees = FMath::Max(FMath::Max(ForestTreesPerHectare, OpenTreesPerHectare) * 1.4f, 1.f);
@@ -2639,13 +2695,14 @@ void ANagaraMapGenerator::ScatterForestV2()
 			{
 				const FVector2D L(GX + Rng.FRandRange(0.f, TreeCell), GY + Rng.FRandRange(0.f, TreeCell));
 				const float Band = EdgeBand(L);
-				const float Density = FMath::Lerp(FMath::Lerp(OpenTreesPerHectare, ForestTreesPerHectare, Wooded(L)), ForestTreesPerHectare * 1.4f, Band);
+				const float LocalForest = Mix(L, &FNagaraBiomeProfile::ForestTrees);
+				const float Density = FMath::Lerp(FMath::Lerp(Mix(L, &FNagaraBiomeProfile::OpenTrees), LocalForest, Wooded(L)), LocalForest * 1.4f, Band);
 				if (Rng.FRand() * MaxTrees > Density || !Clear(L, S.PadRadius + 400.f, 400.f))
 				{
 					continue;
 				}
 				const FVector P = Terrain->ToWorld(L, NagaraTerrain::SampleHeight(T, L));
-				const float Height = Rng.FRandRange(800.f, 1350.f) * TreeHeightScale;
+				const float Height = Rng.FRandRange(800.f, 1350.f) * TreeHeightScale * MixRaw(L, &FNagaraBiomeProfile::TreeHeightScale);
 				AddModelByHeight(TreeMeshes[Rng.RandRange(0, TreeMeshes.Num() - 1)], P - FVector(0.f, 0.f, 12.f), Rng.FRandRange(0.f, 360.f), Height, true, TreeCullDistance);
 				// the trunk blocks movement through an unseen post; the canopy does not
 				const float Trunk = Rng.FRandRange(36.f, 64.f);
@@ -2666,7 +2723,7 @@ void ANagaraMapGenerator::ScatterForestV2()
 			for (float GY = -T.SizeY * 0.5f; GY < T.SizeY * 0.5f; GY += PlantCell)
 			{
 				const FVector2D L(GX + Rng.FRandRange(0.f, PlantCell), GY + Rng.FRandRange(0.f, PlantCell));
-				const float Density = FMath::Lerp(OpenUndergrowthPerHectare, ForestUndergrowthPerHectare, Wooded(L));
+				const float Density = FMath::Lerp(Mix(L, &FNagaraBiomeProfile::OpenPlants), Mix(L, &FNagaraBiomeProfile::ForestPlants), Wooded(L));
 				if (Rng.FRand() * MaxPlants > Density || !Clear(L, S.PadRadius - 200.f, 200.f))
 				{
 					continue;
@@ -2705,9 +2762,46 @@ void ANagaraMapGenerator::BuildBorderV2()
 	}
 }
 
+void ANagaraMapGenerator::ApplyAtmosphere(const FVector& At)
+{
+	const FNagaraTerrain& T = Terrain->GetTerrain();
+	const FNagaraBiomeProfile& Here = NagaraBiome::Profile(T.Biome);
+	const float B = NagaraTerrain::SampleBiomeBlend(T, Terrain->ToLocal(At));
+	const FNagaraBiomeProfile& Other = NagaraBiome::Profile(B >= 0.f ? T.NextBiome.Get(T.Biome) : T.PrevBiome.Get(T.Biome));
+	const float A = FMath::Abs(B);
+	static int32 Logged = 0;
+	if (Logged++ == 0)
+	{
+		int32 Fogs = 0, Suns = 0;
+		for (TActorIterator<AExponentialHeightFog> It(GetWorld()); It; ++It) { ++Fogs; }
+		for (TActorIterator<ADirectionalLight> It(GetWorld()); It; ++It) { ++Suns; }
+		UE_LOG(LogNagaraMap, Display, TEXT("NAGARA_ATMOS %s: fog density %.3f falloff %.2f on %d fog actor(s), sun %.1f on %d light(s)"),
+			Here.Name, FMath::Lerp(Here.FogDensity, Other.FogDensity, A), FMath::Lerp(Here.FogFalloff, Other.FogFalloff, A), Fogs, FMath::Lerp(Here.SunIntensity, Other.SunIntensity, A), Suns);
+	}
+	for (TActorIterator<AExponentialHeightFog> It(GetWorld()); It; ++It)
+	{
+		// height fog thins with height above its actor: keep it at the ground under the hero, so low mist lies on the
+		// land wherever it rises or falls (a fixed actor height left the fog under the generated ground)
+		It->SetActorLocation(FVector(At.X, At.Y, Terrain->GroundZAt(At) - 100.f));
+		UExponentialHeightFogComponent* Fog = It->GetComponent();
+		Fog->SetFogDensity(FMath::Lerp(Here.FogDensity, Other.FogDensity, A));
+		Fog->SetFogHeightFalloff(FMath::Lerp(Here.FogFalloff, Other.FogFalloff, A));
+		Fog->SetFogInscatteringColor(FMath::Lerp(Here.FogColor, Other.FogColor, A));
+	}
+	for (TActorIterator<ADirectionalLight> It(GetWorld()); It; ++It)
+	{
+		if (ULightComponent* Sun = It->GetLightComponent())
+		{
+			Sun->SetLightColor(FMath::Lerp(Here.SunColor, Other.SunColor, A));
+			Sun->SetIntensity(FMath::Lerp(Here.SunIntensity, Other.SunIntensity, A));
+		}
+	}
+}
+
 void ANagaraMapGenerator::UpdateStreamingV2(const FVector& PlayerLocation)
 {
 	Terrain->UpdateAround(PlayerLocation);
+	ApplyAtmosphere(PlayerLocation);
 	// the ground within 60 m is now known to the map
 	{
 		const FVector2D L = Terrain->ToLocal(PlayerLocation);

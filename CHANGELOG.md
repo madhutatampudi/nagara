@@ -1,5 +1,42 @@
 # NAGARA — Change Log
 
+## 2026-11-14 — Biome plan task 1: a biome per level, with transitions, water colour and air
+- **`World/NagaraBiome`:** the biome profiles. Level 1 Highland, 2 Wetlands, 3 Riverlands, 4 Deepwood, then the journey repeats. Each profile holds, with unit comments:
+  - which way the land runs, and the height range and hills;
+  - rivers and lakes, sites (Wetlands 60%);
+  - tree and plant density, tree height;
+  - ground tints, water colour, fog, sun;
+  - the Great Tree's distance on the horizon.
+  All names are PLACEHOLDER.
+- **`World/NagaraTerrain`:**
+  - The profile overrides the generator's numbers.
+  - Region heights follow the biome's trend: Highland climbs to its pass, then the land drops beyond the goal; Wetlands stays flat; Riverlands falls; Deepwood climbs.
+  - A noise-warped blend field: the last 250 m toward the next biome, the first 120 m carrying the previous one; none past a Deepwood, none into a Highland.
+  - The goal stands on a 6–10 m knoll.
+- **`World/NagaraMapGenerator`:**
+  - Tree and plant density and tree height come from the biome, blended in the bands (`DensityScale` replaces the four fixed densities).
+  - Per-biome ground tint (a dynamic instance of `M_NagaraGround`) and water (`MI_Water_Highland`, `_Wetlands`, `_Riverlands`, `_Deepwood`; `M_NagaraWater` now has `Color` and `Opacity` parameters).
+  - Fog and sun come from the biome at the hero, blended in the bands. The fog follows the ground under the hero, so low mist lies on the land.
+  - The Great Tree nears through the journey.
+- **`-NagaraLevel=N`** starts a run at level N, so any biome can be checked directly.
+- **Tests (`Tests/NagaraBiomeTests.cpp`):**
+  - `Order`;
+  - `Blend` (10 seeds x 3 levels);
+  - `EndsSound` (start and goal dry and flat, goal raised; 20 seeds x 4 biomes);
+  - `LongerLevels` (level 5 is 2040 m, blend still in its last 250 m, validates).
+  - The terrain validator test now uses level 4, the level-1 Highland having no lakes.
+- **Verified:**
+  - Build clean; 43/43 tests.
+  - The v2 map check on seed 1234 for each biome passes 14/14: Highland 77/70/78 FPS on a rerun (the first run read 53 at the goal once, C13), Wetlands 68/71/78, Riverlands 66/69/75, Deepwood 77/67/76. Highland on seed 7: 14/14.
+  - Screenshots of all four (`Docs/Phase5/Biomes/`): golden Highland grass, green Riverlands, Wetlands mist, the Great Tree visibly nearer in levels 3–4.
+- **Fixed on the way:**
+  - Fog sat at a fixed height under the generated ground and showed nothing; it now follows the ground.
+  - The map check's Ford stage now wades real water: some fords on narrow streams are nearly dry.
+- **Not done yet:**
+  - The landforms that make each picture (mountains, swamp water table, stepped lakes, gorge): tasks 2–5. Until then the biomes differ in trend, water, density, tint and air.
+  - Ground tint and water colour do not yet blend in the band (C16).
+  - The Deepwood frame rate has little margin (C15).
+
 ## 2026-11-14 — Biome plan task 0b: the map check covers the v2 world
 `-NagaraMapCheck` now runs on `Lvl_ForestWorldV2`. Stages that relied on the chunk grid have v2 versions:
 - **Layout and Paths:** the terrain validator, the start-to-goal walking-grid route, separate routes and the score.
