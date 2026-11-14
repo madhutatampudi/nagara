@@ -86,6 +86,14 @@ public:
 	UPROPERTY(EditAnywhere, Category="World V2", meta=(ClampMin=5000, Units="cm"))
 	float TreeCullDistance = 30000.f;
 
+	/** Chance that a Wetlands tree gets an enlarged root stand-in at its foot (PLACEHOLDER big-root trees); 0 to 1 */
+	UPROPERTY(EditAnywhere, Category="World V2", meta=(ClampMin=0, ClampMax=1))
+	float WetlandRootChance = 0.25f;
+
+	/** The Wetlands root stand-ins are not drawn beyond this distance (they are low, so far ones are hidden by trees anyway) */
+	UPROPERTY(EditAnywhere, Category="World V2", meta=(ClampMin=1000, Units="cm"))
+	float WetlandRootCullDistance = 12000.f;
+
 	/** The unseen wall around the world stands this far inside its edge, behind a band of dense forest */
 	UPROPERTY(EditAnywhere, Category="World V2", meta=(ClampMin=500, Units="cm"))
 	float BorderInset = 3000.f;

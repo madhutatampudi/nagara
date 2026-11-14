@@ -1,5 +1,20 @@
 # NAGARA — Change Log
 
+
+## 2026-11-14 — Wetlands: root stand-ins thinned and short-ranged to restore 60 FPS (C20)
+- **Cause (isolated, seed 7 level 2, one run each, temporary local edits not committed):**
+  - Before the trees-in-water commit: 14/14, Perf 76/73/65 and 71/68/75, 53,208 instances.
+  - Root stand-ins off, trees in water on: Perf 69/65/70, 56,751 instances.
+  - Trees in water off, root stand-ins on: Perf 70/71/73, 55,296 instances.
+  - Both on (a6be310): Perf 71/35/73 and 74/51/78, 59,401 instances.
+  - Each change alone passes; together they push the middle spot under 60. The root mesh `root_cluster_01_2k` already has Nanite on (checked in the editor); its triangle count could not be read in a commandlet and was not measured.
+- **Fix (`World/NagaraMapGenerator.cpp`/`.h`, ScatterForestV2 Wetlands block):** the root stand-ins now appear on 25% of Wetlands trees instead of 45% (`WetlandRootChance`) and are not drawn beyond 120 m instead of 300 m (`WetlandRootCullDistance`). Trees in water are unchanged, and the random sequence is the same, so the tree layout does not move. The look is kept: roots still show close up.
+- **Verified:**
+  - `Nagara.World` tests: 24 of 24 passed (build clean).
+  - Map check level 2: seed 7 twice, 14/14 both, Perf 74/72/81 and 75/71/82; seed 1234, 14/14, Perf 72/67/76 (need 60). 58,051 and 56,417 instances.
+  - `Lvl_ForestWorldV2.umap` navmesh rebake (Dynamic) is committed with this; the runs used it.
+- **Not verified:** the full suite (47 tests) and seeds 1-100 were not rerun after this change (only the World tests); no new screenshots, so the effect of 25% roots on the look was not seen. Frame rates are single runs and carry the usual run-to-run noise (C13).
+
 ## 2026-11-14 — Biome plan task 3 close-out: the Wetlands (checks and screenshots)
 - **Code:** already committed in a6be310 (water table, pools, islands, channels, trees standing in shallow water with root stand-ins). This entry records the checks run on it.
 - **Verified:**

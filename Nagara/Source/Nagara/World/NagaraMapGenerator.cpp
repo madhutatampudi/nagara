@@ -2788,10 +2788,11 @@ void ANagaraMapGenerator::ScatterForestV2()
 				const bool bPine = bHighland && NagaraTerrain::SampleBiomeBlend(T, L) < 0.5f;
 				Height *= bPine ? 1.4f : 1.f;
 				AddModelByHeight(TreeMeshes[Rng.RandRange(0, TreeMeshes.Num() - 1)], P - FVector(0.f, 0.f, 12.f), Rng.FRandRange(0.f, 360.f), Height, true, TreeCullDistance, bPine ? 0.55f : 1.f);
-				if (bWetlandTree && RootMeshes.Num() > 0 && Rng.FRand() < 0.45f)
+				if (bWetlandTree && RootMeshes.Num() > 0 && Rng.FRand() < WetlandRootChance)
 				{
-					// PLACEHOLDER big-root tree (picture 5): the scanned root cluster, enlarged, at the trunk's foot
-					AddModelScaled(PickMesh(RootMeshes, Rng), P - FVector(0.f, 0.f, 20.f), FRotator(0.f, Rng.FRandRange(0.f, 360.f), 0.f), Rng.FRandRange(1.6f, 2.2f), true, TreeCullDistance);
+					// PLACEHOLDER big-root tree (picture 5): the scanned root cluster, enlarged, at the trunk's foot.
+					// Few and short-ranged: 45% drawn out to 300 m pushed seed 7's middle spot below 60 FPS (C20)
+					AddModelScaled(PickMesh(RootMeshes, Rng), P - FVector(0.f, 0.f, 20.f), FRotator(0.f, Rng.FRandRange(0.f, 360.f), 0.f), Rng.FRandRange(1.6f, 2.2f), true, WetlandRootCullDistance);
 				}
 				// the trunk blocks movement through an unseen post; the canopy does not
 				const float Trunk = Rng.FRandRange(36.f, 64.f);
