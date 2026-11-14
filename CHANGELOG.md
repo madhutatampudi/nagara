@@ -10,7 +10,11 @@ User request: the four-biome master prompt (Phase 1, audit only), and "keep trac
   - technical risks, measured performance, a proposed phase plan, and the decisions needed.
   - Nothing in the game was changed.
 - **`Docs/OpenChecks.md`:** every owed check in one list. `CLAUDE.md` now points to it.
-- Owed checks started in the background: Blueprint compile, old map check on seeds 1234 and 7, run, route and combat checks. Results go into `Docs/OpenChecks.md`.
+- **Owed checks run:**
+  - Blueprint compile: 0 errors.
+  - Old level, seed 1234: 15/15 (74/69/84 FPS); the v2 changes left it unaffected.
+  - Run check 31/31, route check 17/17, combat check 13/13.
+  - **Old level, seed 7: 14/15. The Ramp stage fails, and it repeats on a rerun.** It passed before the Blender buildings. The cause is not confirmed; the likely one is a fixed-position building or Sacred Tree blocking the ramp. Tracked as C12 in `Docs/OpenChecks.md`.
 
 ## 2026-11-14 — Map v2, task 6: the HUD map shows the generated world
 - **`Combat/NagaraHUD`, new `DrawWorldMapV2`:** in the v2 world the top-right map shows a 210 x 145 m window of 16 m squares around the hero.

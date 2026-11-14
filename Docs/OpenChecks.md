@@ -21,19 +21,19 @@ Newest items first within each list.
 | C9 | Great Tree (Asset 001): frame rate, and the owner's approval | Still a blockout, about 9 m over its height target, gaps between stem feet | `Test/Lvl_GreatTree` with `-NagaraTreeShot`, plus an FPS reading |
 | C10 | Human play test of the open level (v1 and v2) | Only scripted checks so far | The owner, or a long manual session |
 | C11 | Hero walking over the v2 bridge or ford crossings | The bridge is not placed yet (part 2) | After part 2 |
-
-## Running now (2026-11-14, background job)
-- **Blueprint compile.** Not run since the buildings work.
-- **Old map check, seed 1234.** Regression check after the v2 changes to the generator.
-- **Old map check, seed 7.** Not run since the buildings.
-- **Run check** (`Lvl_ForestRun -NagaraRunCheck=6`). Not run since the buildings.
-- **Route check** (`Lvl_ForgottenForest -NagaraRouteCheck`). Not run since the buildings.
-- **Combat check** (`Lvl_CombatArena -NagaraCombatCheck`). Not run since the buildings.
+| C12 | **Regression: old level, seed 7, Ramp stage fails** (hero gets 270 of 400 cm up in 7 s; repeats on a rerun) | Passed before the Blender buildings and Sacred Trees were placed. The likely cause is a fixed-position building or Sacred Tree on or by the ramp, ignoring the ramp keep-out circles; **not confirmed**. The screenshot shows the camera stuck in foliage | Find what stands on that ramp; make fixed placements respect ramp keep-outs; rerun seeds 7 and 1234 |
 
 ## Done
 
 | Date | Check | Result |
 |---|---|---|
+| 2026-11-14 | Old map check, seed 7 (rerun) | 14/15 again; Ramp FAIL repeats (C12) |
+| 2026-11-14 | Combat check | 13/13 passed |
+| 2026-11-14 | Route check (`Lvl_ForgottenForest`) | 17/17 passed, 98–100 FPS |
+| 2026-11-14 | Run check (6 runs) | 31/31 passed, 101–107 FPS |
+| 2026-11-14 | Old map check, seed 7 | 14/15: Ramp FAIL (C12). Perf 73/72/83 FPS |
+| 2026-11-14 | Old map check, seed 1234, after the v2 generator changes | 15/15, 74/69/84 FPS. The old level is unaffected by v2 |
+| 2026-11-14 | Blueprint compile | 0 errors, 0 warnings, 0 failed to load |
 | 2026-11-14 | Unit tests after map v2 task 6 | 39/39 passed |
 | 2026-11-14 | Terrain check on `Test/Lvl_TerrainTest` | 4 of 5: Spawn, NavPath, Walk and Fps pass; TileBorders fails (see C4) |
 | 2026-11-14 | Old map check, seed 1234, after the buildings | 15/15 at 62–75 FPS |
