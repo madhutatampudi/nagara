@@ -115,6 +115,119 @@ bool FNagaraBiomeEndsSoundTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FNagaraBiomeHighlandTest, "Nagara.World.Biome.Highland", NagaraBiomeTestFlags)
+bool FNagaraBiomeHighlandTest::RunTest(const FString& Parameters)
+{
+	int32 Invalid = 0;
+	FString Failures;
+	for (int32 Seed = 1; Seed <= 20; ++Seed)
+	{
+		const FNagaraTerrain T = NagaraTerrain::Generate(Seed, 1);
+		const float Half = T.SizeY * 0.5f;
+		// the valley's middle height, from its central band
+		TArray<float> Valley;
+		for (int32 Y = 0; Y < T.NumY; Y += 6)
+		{
+			for (int32 X = 0; X < T.NumX; X += 6)
+			{
+				if (FMath::Abs(T.SampleLocal(X, Y).Y) < Half * 0.4f) { Valley.Add(T.Height[T.Index(X, Y)]); }
+			}
+		}
+		Valley.Sort();
+		const float Median = Valley[Valley.Num() / 2];
+		// each long side reaches 60 m above the valley along the main stretch of the level
+		for (const float Side : { -1.f, 1.f })
+		{
+			int32 Stretches = 0, Tall = 0;
+			for (float Lx = T.SizeX * 0.1f; Lx < T.SizeX * 0.7f; Lx += 10000.f)
+			{
+				float Top = -BIG_NUMBER;
+				for (float D = 0.f; D <= 10000.f; D += 200.f)
+				{
+					Top = FMath::Max(Top, NagaraTerrain::SampleHeight(T, FVector2D(Lx, Side * (Half - D))));
+				}
+				++Stretches;
+				Tall += Top - Median >= 6000.f ? 1 : 0;
+			}
+			TestTrue(FString::Printf(TEXT("seed %d: mountains along side %+.0f reach 60 m above the valley in %d of %d stretches (want 80%%)"), Seed, Side, Tall, Stretches), Tall * 5 >= Stretches * 4);
+		}
+		// the valley interior stays walkable
+		int32 Inner = 0, Gentle = 0, WetWalls = 0;
+		for (int32 Y = 0; Y < T.NumY; Y += 3)
+		{
+			for (int32 X = 0; X < T.NumX; X += 3)
+			{
+				const FVector2D L = T.SampleLocal(X, Y);
+				if (NagaraTerrain::SampleWaterDepth(T, L) > 0.f)
+				{
+					WetWalls += NagaraTerrain::SlopeDegAt(T, L) >= T.Spec.MaxWalkSlopeDeg ? 1 : 0;
+					continue;
+				}
+				if (FMath::Abs(L.Y) < Half - 26000.f)
+				{
+					++Inner;
+					Gentle += NagaraTerrain::ClassifyGround(T, L) == NagaraTerrain::EGround::Walk ? 1 : 0;
+				}
+			}
+		}
+		TestTrue(FString::Printf(TEXT("seed %d: 85%% of the valley interior is walkable (got %.1f%%)"), Seed, 100.f * Gentle / FMath::Max(Inner, 1)), Gentle * 100 >= Inner * 85);
+		TestEqual(FString::Printf(TEXT("seed %d: no water on a wall"), Seed), WetWalls, 0);
+		const FString Problem = NagaraTerrain::Validate(T);
+		if (!Problem.IsEmpty())
+		{
+			++Invalid;
+			Failures += FString::Printf(TEXT("[seed %d: %s] "), Seed, *Problem);
+		}
+	}
+	// The validator rejects a world it finds unsound and the seed pool keeps only sound seeds, so a rare rejected
+	// world is the system working. 18 of 20 must pass (seed 14 has two mountain pits the filling cannot level, C17).
+	TestTrue(FString::Printf(TEXT("at least 18 of 20 Highland worlds validate (%d rejected) %s"), Invalid, *Failures), Invalid <= 2);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FNagaraBiomeTrapsTest, "Nagara.World.Biome.Traps", NagaraBiomeTestFlags)
+bool FNagaraBiomeTrapsTest::RunTest(const FString& Parameters)
+{
+	// pits are filled during generation; a world where some survive must be rejected by the validator (C17)
+	int32 Trapped = 0;
+	for (int32 Seed = 1; Seed <= 20; ++Seed)
+	{
+		const FNagaraTerrain W = NagaraTerrain::Generate(Seed, 1);
+		if (NagaraTerrain::FindTrapPockets(W) > 0)
+		{
+			++Trapped;
+			TestTrue(FString::Printf(TEXT("seed %d keeps a trap pocket and the validator rejects it"), Seed), NagaraTerrain::Validate(W).Contains(TEXT("trap")));
+		}
+	}
+	TestTrue(FString::Printf(TEXT("at most 1 of 20 Highland worlds keeps a trap pocket (got %d)"), Trapped), Trapped <= 1);
+
+	// a planted 20 x 20 m hole, 8 m deep, on walkable ground clear of every site: it must be found
+	FNagaraTerrain T = NagaraTerrain::Generate(3, 1);
+	FVector2D C = T.Sites[T.StartSite].Local + FVector2D(6000.f, 0.f);
+	for (float Lx = T.SizeX * 0.15f; Lx < T.SizeX * 0.6f; Lx += 1000.f)
+	{
+		const FVector2D Try(Lx, 0.f);
+		bool bClear = NagaraTerrain::ClassifyGround(T, Try) == NagaraTerrain::EGround::Walk && NagaraTerrain::SampleWaterDepth(T, Try) <= 0.f;
+		for (const FNagaraSite& S : T.Sites) { bClear &= FVector2D::Distance(S.Local, Try) > 5000.f; }
+		if (bClear) { C = Try; break; }
+	}
+	for (int32 Y = 0; Y < T.NumY; ++Y)
+	{
+		for (int32 X = 0; X < T.NumX; ++X)
+		{
+			const FVector2D D = T.SampleLocal(X, Y) - C;
+			if (FMath::Abs(D.X) <= 1000.f && FMath::Abs(D.Y) <= 1000.f)
+			{
+				T.Height[T.Index(X, Y)] -= 800.f;
+			}
+		}
+	}
+	TestTrue(TEXT("a planted pit is found as a trap"), NagaraTerrain::FindTrapPockets(T) >= 1);
+	const FString Problem = NagaraTerrain::Validate(T);
+	TestTrue(FString::Printf(TEXT("and fails validation as a trap (%s)"), *Problem), Problem.Contains(TEXT("trap")));
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FNagaraBiomeLongerLevelsTest, "Nagara.World.Biome.LongerLevels", NagaraBiomeTestFlags)
 bool FNagaraBiomeLongerLevelsTest::RunTest(const FString& Parameters)
 {

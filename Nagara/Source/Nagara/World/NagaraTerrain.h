@@ -5,6 +5,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Math/RandomStream.h"
 #include "NagaraBiome.h"
 #include "NagaraMapLayout.h"
 
@@ -37,6 +38,9 @@ struct FNagaraTerrainSpec
 
 	/** Steepest slope the hero and enemies can walk up, in degrees */
 	float MaxWalkSlopeDeg = 35.f;
+	/** Steepest slope the hero can physically climb (the character's walkable floor angle, about 44.8 degrees by
+	 *  default). Steeper than MaxWalkSlopeDeg is a wall for routes; only steeper than this can trap anyone. */
+	float ClimbSlopeDeg = 44.f;
 
 	// ---- water
 	/** Rivers cross the level from one long side to the other, so the hero meets each one */
@@ -80,6 +84,9 @@ struct FNagaraTerrainSpec
 	float PadBlend = 1200.f;
 	/** Most the ground may rise or fall across a pad and its blend: keeps the blend under about 16 degrees */
 	float PadMaxRise = 350.f;
+	/** No site centre this close to an edge of the level: the band of dense forest and the unseen border wall
+	 *  (30 m in) stand there */
+	float SiteEdgeClear = 6000.f;
 	/** Old content was placed by distance in 30 m chunk steps; sites keep that unit for their Distance */
 	float SiteDistanceUnit = 3000.f;
 
@@ -190,6 +197,19 @@ namespace NagaraTerrain
 
 	/** One line of counts for logs */
 	NAGARA_API FString Describe(const FNagaraTerrain& T);
+
+	// ---- landform passes per biome (NagaraTerrainLandforms.cpp), run after the shared heights, before water
+	/** Highland: mountain walls along both long sides, fading at the far end's pass; low plateaus in the valley */
+	void ApplyHighland(FNagaraTerrain& T, FRandomStream& Rng);
+
+	/** What a point of the land is to the player */
+	enum class EGround : uint8 { Walk, Wall, Water };
+	NAGARA_API EGround ClassifyGround(const FNagaraTerrain& T, const FVector2D& Local);
+	/** Small walkable pockets (under 30 x 30 m) the player could drop into but not walk out of */
+	NAGARA_API int32 FindTrapPockets(const FNagaraTerrain& T);
+	/** Raises every trap pocket to the lowest point of its rim, so it can be walked out of. Uses the start region
+	 *  (sites need not exist yet). */
+	void FillTrapPockets(FNagaraTerrain& T);
 
 	/**
 	 * Empty when the world is sound; otherwise the first hard failure, one of:

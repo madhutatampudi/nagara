@@ -123,7 +123,7 @@ void ANagaraMapGenerator::AddCylinder(const FVector& Base, float Radius, float H
 		FTransform(FQuat::Identity, Base + FVector(0.f, 0.f, Height * 0.5f), FVector(Radius / 50.f, Radius / 50.f, Height / 100.f)), bCollide);
 }
 
-void ANagaraMapGenerator::AddModelByHeight(UStaticMesh* Mesh, const FVector& Base, float YawDeg, float Height, bool bShadow, float CullDistance)
+void ANagaraMapGenerator::AddModelByHeight(UStaticMesh* Mesh, const FVector& Base, float YawDeg, float Height, bool bShadow, float CullDistance, float WidthScale)
 {
 	if (!Mesh)
 	{
@@ -131,10 +131,11 @@ void ANagaraMapGenerator::AddModelByHeight(UStaticMesh* Mesh, const FVector& Bas
 	}
 	const FBox Box = Mesh->GetBoundingBox();
 	const float Scale = Height / FMath::Max(float(Box.GetSize().Z), 1.f);
+	const FVector Scale3(Scale * WidthScale, Scale * WidthScale, Scale);
 	const FQuat Rot = FRotator(0.f, YawDeg, 0.f).Quaternion();
 	// stand the model's lowest point on the ground, centred on Base
 	const FVector Pivot(Box.GetCenter().X, Box.GetCenter().Y, Box.Min.Z);
-	AddShape(Mesh, nullptr, FTransform(Rot, Base - Rot.RotateVector(Pivot * Scale), FVector(Scale)), false, true, bShadow, CullDistance);
+	AddShape(Mesh, nullptr, FTransform(Rot, Base - Rot.RotateVector(Pivot * Scale3), Scale3), false, true, bShadow, CullDistance);
 }
 
 void ANagaraMapGenerator::AddModelInBox(UStaticMesh* Mesh, const FVector& Min, const FVector& Max, float YawDeg)
@@ -485,6 +486,21 @@ void ANagaraMapGenerator::Tick(float DeltaSeconds)
 		if (CheckStage == 0 && T > 6.0) { Shot(TEXT("NagaraWorld_Start.png")); CheckStage = 1; }
 		else if (CheckStage == 1 && T > 7.0)
 		{
+			if (IsWorldV2())
+			{
+				// v2 (picture 3's viewpoint): a clear site about half way along, looking on toward the goal's pass
+				int32 Best = Layout.Start.X;
+				const FVector Want = Terrain->ToWorld(FVector2D(Terrain->GetTerrain().SizeX * 0.5f, 0.f), 0.f);
+				for (int32 i = 0; i < Layout.Chunks.Num(); ++i)
+				{
+					const ENagaraChunkType Type = Layout.Chunks[i].Type;
+					if ((Type == ENagaraChunkType::Clearing || Type == ENagaraChunkType::TrapGround) && FVector::Dist2D(SiteCenters[i], Want) < FVector::Dist2D(SiteCenters[Best], Want)) { Best = i; }
+				}
+				CheckTeleport(SiteCenters[Best] + FVector(-1400.f, 0.f, 110.f));
+				Look(2.f);
+				CheckStage = 2;
+				return;
+			}
 			// the highest chunk on the hinted route, about two thirds of the way along
 			FIntPoint Best = Layout.Start;
 			for (int32 i = 0; i < Layout.Chunks.Num(); ++i)
@@ -1659,7 +1675,14 @@ void ANagaraMapGenerator::CheckTeleport(const FVector& Location)
 	{
 		P->GetCombat()->ResetCombat();
 		P->GetCharacterMovement()->StopMovementImmediately();
-		P->SetActorLocation(Location, false, nullptr, ETeleportType::TeleportPhysics);
+		FVector At = Location;
+		if (IsWorldV2())
+		{
+			// on rolling ground a spot beside a pad can stand higher than the pad: never put the hero inside a hill
+			// (the physics then pushes them out somewhere else, once right into a camp's wake range)
+			At.Z = FMath::Max(At.Z, Terrain->GroundZAt(At) + P->GetSimpleCollisionHalfHeight() + 10.f);
+		}
+		P->SetActorLocation(At, false, nullptr, ETeleportType::TeleportPhysics);
 		NextStreamTime = 0.0; // stream around the new place at once
 	}
 }
@@ -1969,6 +1992,19 @@ void ANagaraMapGenerator::TickCheck(float DeltaSeconds)
 			}
 			if (CheckCamp == INDEX_NONE) { CheckRecord(TEXT("Camp"), false, TEXT("no camp in this level")); Next(5); return; }
 			CheckMark = ChunkCenter(Layout.Cell(CheckCamp));
+			{
+				const FChunkRuntime& R0 = Runtime[CheckCamp];
+				FString Hp;
+				for (const FSpawnSpec& Spec : R0.Specs)
+				{
+					if (const ANagaraEnemy* E = Spec.Kind == ESpawn::Enemy ? Cast<ANagaraEnemy>(Spec.Actor.Get()) : nullptr)
+					{
+						Hp += FString::Printf(TEXT("%.0f/%.0f at %s; "), E->CurrentHP, E->GetMaxHP(), *E->GetActorLocation().ToCompactString());
+					}
+				}
+				UE_LOG(LogNagaraMap, Display, TEXT("NAGARA_TRACE camp %d at %s: state %d, active %d, %.0f m from the hero; raiders %s"),
+					CheckCamp, *CheckMark.ToCompactString(), R0.CampState, R0.bActive, FVector::Dist2D(CheckMark, P->GetActorLocation()) / 100.f, *Hp);
+			}
 			CheckTeleport(CheckMark + FVector(-1080.f, -1080.f, FeetUp)); // inside the chunk, outside the wake distance
 			CheckStep = 1; CheckStageTime = Now;
 			return;
@@ -2683,6 +2719,37 @@ void ANagaraMapGenerator::ScatterForestV2()
 		OpenUndergrowthPerHectare = FMath::Max(OpenUndergrowthPerHectare, P->OpenPlants * DensityScale);
 	}
 
+	// Highland (picture 3): pines in clumps, thinning up the slopes and gone from the high mountainsides. The valley's
+	// middle height is the reference for "up".
+	const bool bHighland = T.Biome == ENagaraBiome::Highland;
+	float ValleyHeight = 0.f;
+	if (bHighland)
+	{
+		TArray<float> Mid;
+		for (int32 Y = 0; Y < T.NumY; Y += 8)
+		{
+			for (int32 X = 0; X < T.NumX; X += 8)
+			{
+				if (FMath::Abs(T.SampleLocal(X, Y).Y) < T.SizeY * 0.2f) { Mid.Add(T.Height[T.Index(X, Y)]); }
+			}
+		}
+		Mid.Sort();
+		ValleyHeight = Mid.Num() > 0 ? Mid[Mid.Num() / 2] : 0.f;
+	}
+	const FVector2D ClumpOff(Rng.FRandRange(-100.f, 100.f), Rng.FRandRange(-100.f, 100.f));
+	auto HighlandShare = [&](const FVector2D& L)
+	{
+		// how much of a Highland tree stands here: clumped by noise, fading above the valley (gone 45 m up)
+		const float B = NagaraTerrain::SampleBiomeBlend(T, L);
+		if (!bHighland || B >= 0.5f)
+		{
+			return 1.f;
+		}
+		const float Clump = FMath::Clamp(0.35f + 1.6f * FMath::PerlinNoise2D(L / 6000.f + ClumpOff), 0.f, 1.6f);
+		const float Up = NagaraTerrain::SampleHeight(T, L) - ValleyHeight;
+		return Clump * (1.f - FMath::Clamp((Up - 1500.f) / 3000.f, 0.f, 1.f));
+	};
+
 	// trees: a jittered grid at the densest spacing, thinned to the local density
 	int32 Trees = 0;
 	const float MaxTrees = FMath::Max(FMath::Max(ForestTreesPerHectare, OpenTreesPerHectare) * 1.4f, 1.f);
@@ -2696,14 +2763,19 @@ void ANagaraMapGenerator::ScatterForestV2()
 				const FVector2D L(GX + Rng.FRandRange(0.f, TreeCell), GY + Rng.FRandRange(0.f, TreeCell));
 				const float Band = EdgeBand(L);
 				const float LocalForest = Mix(L, &FNagaraBiomeProfile::ForestTrees);
-				const float Density = FMath::Lerp(FMath::Lerp(Mix(L, &FNagaraBiomeProfile::OpenTrees), LocalForest, Wooded(L)), LocalForest * 1.4f, Band);
+				const float Share = HighlandShare(L);
+				const float Density = FMath::Lerp(FMath::Lerp(Mix(L, &FNagaraBiomeProfile::OpenTrees), LocalForest, Wooded(L)), LocalForest * 1.4f, Band) * Share;
 				if (Rng.FRand() * MaxTrees > Density || !Clear(L, S.PadRadius + 400.f, 400.f))
 				{
 					continue;
 				}
 				const FVector P = Terrain->ToWorld(L, NagaraTerrain::SampleHeight(T, L));
-				const float Height = Rng.FRandRange(800.f, 1350.f) * TreeHeightScale * MixRaw(L, &FNagaraBiomeProfile::TreeHeightScale);
-				AddModelByHeight(TreeMeshes[Rng.RandRange(0, TreeMeshes.Num() - 1)], P - FVector(0.f, 0.f, 12.f), Rng.FRandRange(0.f, 360.f), Height, true, TreeCullDistance);
+				float Height = Rng.FRandRange(800.f, 1350.f) * TreeHeightScale * MixRaw(L, &FNagaraBiomeProfile::TreeHeightScale);
+				// PLACEHOLDER pine: there are no conifer assets yet (asset phase), so Highland trees are the scanned
+				// broadleaf trees drawn narrow and tall
+				const bool bPine = bHighland && NagaraTerrain::SampleBiomeBlend(T, L) < 0.5f;
+				Height *= bPine ? 1.4f : 1.f;
+				AddModelByHeight(TreeMeshes[Rng.RandRange(0, TreeMeshes.Num() - 1)], P - FVector(0.f, 0.f, 12.f), Rng.FRandRange(0.f, 360.f), Height, true, TreeCullDistance, bPine ? 0.55f : 1.f);
 				// the trunk blocks movement through an unseen post; the canopy does not
 				const float Trunk = Rng.FRandRange(36.f, 64.f);
 				AddShape(CylinderMesh, nullptr, FTransform(FQuat::Identity, P + FVector(0.f, 0.f, 150.f), FVector(Trunk / 50.f, Trunk / 50.f, 3.4f)), true, false, false);

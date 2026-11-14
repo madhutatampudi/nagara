@@ -1,5 +1,40 @@
 # NAGARA — Change Log
 
+## 2026-11-14 — Biome plan task 2: the Highland (picture 3)
+- **Landform (`World/NagaraTerrainLandforms.cpp`, `ApplyHighland`):**
+  - Mountain walls 60–120 m high along both long sides, from ridged noise. Their feet wander 75–150 m in from each edge, so no wall line is straight.
+  - The walls fade out where the level turns into the Wetlands, leaving the far end as the pass.
+  - Two to four low plateaus with walkable sides.
+  - The valley climbs to the goal's pass, then the land drops beyond it.
+- **Streams:** they rise clear of the mountains in the far half of the valley, run down it and end in a pool about a third of the way along, held by a lip of raised ground.
+  - Two earlier tries failed: running on to the near edge drew them right past the start, and cutting out through the side mountains left water on the cliff faces.
+- **Validator (`World/NagaraTerrainValidate.cpp`):**
+  - Ground is classed as walkable, wall (over 35°) or water. Walls do not count as lost land.
+  - **Trap pockets:** a small pit the hero can drop into but not leave, judged at the hero's real climbing limit (44°), with no lower ground to drop out to. Generation fills pits to their rim.
+  - **"Site N by a wall":** a drop within 15 m of a pad. Placement now refuses such spots, and any site a later pad leaves beside a drop is moved.
+  - Sites keep 60 m from every edge, clear of the edge forest and the unseen border wall.
+- **Placement:** Highland trees are clumped, thin out up the slopes and are gone 45 m above the valley. They are scanned trees drawn narrow and tall as PLACEHOLDER pines (no conifer assets yet).
+- **Checks:**
+  - In v2, every map-check teleport lands on the ground.
+  - The screenshot tour's Highland stop looks along the valley from its middle.
+  - A failing Camp stage logs the camp's state and its raiders.
+- **Tests:**
+  - `Nagara.World.Biome.Highland` (20 seeds): mountains 60 m above the valley along both sides; 85% of the valley walkable; no water on walls; at least 18 of 20 worlds validate.
+  - `Nagara.World.Biome.Traps`: at most 1 of 20 worlds keeps a pit, and the validator must reject it; a planted pit is found.
+  - **Changed openly:**
+    - The generic water test's "course over 1 km" applies only to rivers that cross the level; Highland streams need 300 m.
+    - The "95% of land reached" test no longer counts mountain faces as land.
+- **Verified:**
+  - Build clean; 45/45 tests; 99 of seeds 1–100 validate. Seed 14 keeps two mountain pits the filling cannot level, and the validator rejects it (C17).
+  - Map check:
+    - Highland: seed 1234 14/14 (78/76/76 FPS); seed 7 14/14 (72/70/73).
+    - Other biomes, seed 1234, after the edge-clearance change: Wetlands 14/14, Riverlands 14/14, Deepwood 14/14 on a rerun (65/76 FPS; the first run read 48–53 while other programs were busy, C15).
+- **Fixed on the way:**
+  - The map check stood the hero inside a hill beside a camp, so physics pushed them into its wake range.
+  - That camp itself had been placed 37 m from the level's edge, across the unseen border wall.
+- **Screenshots:** `Docs/Phase5/Biomes/Highland_*.png` show mountain walls behind the valley and the goal temple on its raised knoll.
+  - Still not like picture 3: dry savanna rather than a golden meadow; placeholder pines; trees sparse (C18).
+
 ## 2026-11-14 — Biome plan task 1: a biome per level, with transitions, water colour and air
 - **`World/NagaraBiome`:** the biome profiles. Level 1 Highland, 2 Wetlands, 3 Riverlands, 4 Deepwood, then the journey repeats. Each profile holds, with unit comments:
   - which way the land runs, and the height range and hills;

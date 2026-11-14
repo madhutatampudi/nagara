@@ -24,8 +24,9 @@ namespace
 		}
 	};
 
-	FWalkGrid BuildWalkGrid(const FNagaraTerrain& T)
+	FWalkGrid BuildWalkGrid(const FNagaraTerrain& T, float MaxSlopeDeg = -1.f)
 	{
+		const float Limit = MaxSlopeDeg > 0.f ? MaxSlopeDeg : T.Spec.MaxWalkSlopeDeg;
 		FWalkGrid G;
 		G.Cell = T.Spec.WalkCell;
 		G.SizeY = T.SizeY;
@@ -39,8 +40,10 @@ namespace
 			{
 				const FVector2D P = G.Local(X, Y);
 				const float Depth = NagaraTerrain::SampleWaterDepth(T, P);
-				G.Land[G.Index(X, Y)] = Depth <= 0.f ? 1 : 0;
-				G.Walk[G.Index(X, Y)] = Depth <= T.Spec.WadeDepth && NagaraTerrain::SlopeDegAt(T, P) < T.Spec.MaxWalkSlopeDeg ? 1 : 0;
+				const bool bGentle = NagaraTerrain::SlopeDegAt(T, P) < Limit;
+				// walls (mountain faces, gorge walls, lake lips) are neither walkable nor counted as land that is lost
+				G.Land[G.Index(X, Y)] = Depth <= 0.f && bGentle ? 1 : 0;
+				G.Walk[G.Index(X, Y)] = Depth <= T.Spec.WadeDepth && bGentle ? 1 : 0;
 			}
 		}
 		return G;
@@ -171,6 +174,149 @@ namespace
 	}
 }
 
+NagaraTerrain::EGround NagaraTerrain::ClassifyGround(const FNagaraTerrain& T, const FVector2D& Local)
+{
+	if (SampleWaterDepth(T, Local) > T.Spec.WadeDepth)
+	{
+		return EGround::Water;
+	}
+	return SlopeDegAt(T, Local) < T.Spec.MaxWalkSlopeDeg ? EGround::Walk : EGround::Wall;
+}
+
+namespace
+{
+	/** Walkable pockets small enough to be a trap that the player could drop into (some reached cell within three
+	 *  cells stands higher than the pocket) but not climb out of. G and Steps use the hero's real climbing limit
+	 *  (ClimbSlopeDeg), so a hollow ringed by 35-44 degree slopes, which the hero can walk out of, is no trap. */
+	struct FPocket
+	{
+		TArray<int32> Cells;
+		float Rim = 0.f; // lowest ground just outside it
+	};
+
+	int32 CountTraps(const FNagaraTerrain& T, const FWalkGrid& G, const TArray<int32>& Steps, TArray<FPocket>* OutPockets = nullptr)
+	{
+		const float MaxCells = 9000000.f / (G.Cell * G.Cell); // 900 m² (30 x 30 m) in cells
+		TArray<int32> Comp;
+		Comp.Init(-1, G.NX * G.NY);
+		int32 Traps = 0;
+		for (int32 Start = 0; Start < G.Walk.Num(); ++Start)
+		{
+			if (!G.Walk[Start] || Steps[Start] >= 0 || Comp[Start] >= 0)
+			{
+				continue;
+			}
+			// flood this unreached pocket
+			TArray<int32> Cells = { Start };
+			Comp[Start] = Start;
+			float Low = BIG_NUMBER;
+			for (int32 q = 0; q < Cells.Num(); ++q)
+			{
+				const int32 I = Cells[q];
+				const int32 X = I % G.NX, Y = I / G.NX;
+				Low = FMath::Min(Low, NagaraTerrain::SampleHeight(T, G.Local(X, Y)));
+				for (const FIntPoint& D : { FIntPoint(1, 0), FIntPoint(-1, 0), FIntPoint(0, 1), FIntPoint(0, -1) })
+				{
+					if (G.Inside(X + D.X, Y + D.Y))
+					{
+						const int32 N = G.Index(X + D.X, Y + D.Y);
+						if (G.Walk[N] && Steps[N] < 0 && Comp[N] < 0) { Comp[N] = Start; Cells.Add(N); }
+					}
+				}
+			}
+			if (Cells.Num() > MaxCells)
+			{
+				continue; // a big cut-off area counts toward the unwalkable share instead
+			}
+			// A trap is a pit: something reached stands above it (the hero can drop in), and nothing around it lies
+			// lower (no dropping out). A ledge on a mountainside always has its low side to fall from, so it is none.
+			bool bEnterable = false, bDropOut = false;
+			for (const int32 I : Cells)
+			{
+				const int32 X = I % G.NX, Y = I / G.NX;
+				for (int32 DY = -3; DY <= 3; ++DY)
+				{
+					for (int32 DX = -3; DX <= 3; ++DX)
+					{
+						if (!G.Inside(X + DX, Y + DY) || Comp[G.Index(X + DX, Y + DY)] == Start)
+						{
+							continue;
+						}
+						const float H = NagaraTerrain::SampleHeight(T, G.Local(X + DX, Y + DY));
+						bEnterable |= Steps[G.Index(X + DX, Y + DY)] >= 0 && H > Low + 150.f;
+						bDropOut |= H < Low - 100.f;
+					}
+				}
+				if (bDropOut) { break; }
+			}
+			if (bEnterable && !bDropOut)
+			{
+				++Traps;
+				if (OutPockets)
+				{
+					FPocket& Pocket = OutPockets->AddDefaulted_GetRef();
+					Pocket.Cells = Cells;
+					Pocket.Rim = BIG_NUMBER;
+					for (const int32 I : Cells)
+					{
+						const int32 X = I % G.NX, Y = I / G.NX;
+						for (const FIntPoint& D : { FIntPoint(1, 0), FIntPoint(-1, 0), FIntPoint(0, 1), FIntPoint(0, -1) })
+						{
+							if (G.Inside(X + D.X, Y + D.Y) && Comp[G.Index(X + D.X, Y + D.Y)] != Start)
+							{
+								Pocket.Rim = FMath::Min(Pocket.Rim, NagaraTerrain::SampleHeight(T, G.Local(X + D.X, Y + D.Y)));
+							}
+						}
+					}
+				}
+			}
+		}
+		return Traps;
+	}
+}
+
+int32 NagaraTerrain::FindTrapPockets(const FNagaraTerrain& T)
+{
+	if (!T.Sites.IsValidIndex(T.StartSite))
+	{
+		return 0;
+	}
+	const FWalkGrid Climb = BuildWalkGrid(T, T.Spec.ClimbSlopeDeg);
+	return CountTraps(T, Climb, Flood(Climb, WalkableNear(Climb, T.Sites[T.StartSite].Local)));
+}
+
+void NagaraTerrain::FillTrapPockets(FNagaraTerrain& T)
+{
+	if (!T.Regions.IsValidIndex(T.StartRegion))
+	{
+		return;
+	}
+	const FWalkGrid Climb = BuildWalkGrid(T, T.Spec.ClimbSlopeDeg);
+	TArray<FPocket> Pockets;
+	CountTraps(T, Climb, Flood(Climb, WalkableNear(Climb, T.Regions[T.StartRegion].Seed)), &Pockets);
+	for (const FPocket& Pocket : Pockets)
+	{
+		for (const int32 I : Pocket.Cells)
+		{
+			const FVector2D C = Climb.Local(I % Climb.NX, I / Climb.NX);
+			// every height sample this walking cell covers, raised level with the rim
+			const int32 X0 = FMath::Max(0, FMath::FloorToInt((C.X - Climb.Cell * 0.5f) / T.Spec.CellSize));
+			const int32 X1 = FMath::Min(T.NumX - 1, FMath::CeilToInt((C.X + Climb.Cell * 0.5f) / T.Spec.CellSize));
+			const int32 Y0 = FMath::Max(0, FMath::FloorToInt((C.Y + T.SizeY * 0.5f - Climb.Cell * 0.5f) / T.Spec.CellSize));
+			const int32 Y1 = FMath::Min(T.NumY - 1, FMath::CeilToInt((C.Y + T.SizeY * 0.5f + Climb.Cell * 0.5f) / T.Spec.CellSize));
+			for (int32 Y = Y0; Y <= Y1; ++Y)
+			{
+				for (int32 X = X0; X <= X1; ++X)
+				{
+					// shallow water in a pit is filled too: a cut-off puddle becomes dry ground level with its rim
+					const int32 S = T.Index(X, Y);
+					T.Height[S] = FMath::Max(T.Height[S], Pocket.Rim + 30.f);
+				}
+			}
+		}
+	}
+}
+
 int32 NagaraTerrain::CountSites(const FNagaraTerrain& T, ENagaraChunkType Type)
 {
 	int32 N = 0;
@@ -250,6 +396,19 @@ FString NagaraTerrain::Validate(const FNagaraTerrain& T)
 		{
 			return FString::Printf(TEXT("site %d on a slope (%.0f cm across its pad)"), i, Hi - Lo);
 		}
+		// no drop-off beside a site: a wall within 15 m whose foot is lower than the pad
+		for (int32 k = 0; k < 16; ++k)
+		{
+			const FVector2D Dir(FMath::Cos(2.f * PI * k / 16), FMath::Sin(2.f * PI * k / 16));
+			for (float R = S.PadRadius; R <= S.PadRadius + 1500.f; R += 300.f)
+			{
+				const FVector2D Q = P + Dir * R;
+				if (ClassifyGround(T, Q) == EGround::Wall && SampleHeight(T, Q + Dir * 400.f) < T.Sites[i].Height - 300.f)
+				{
+					return FString::Printf(TEXT("site %d by a wall"), i);
+				}
+			}
+		}
 	}
 
 	const FWalkGrid G = BuildWalkGrid(T);
@@ -265,6 +424,10 @@ FString NagaraTerrain::Validate(const FNagaraTerrain& T)
 	if (SeparateRoutes(T, G, 2) < 2)
 	{
 		return TEXT("fewer than two routes");
+	}
+	if (const int32 Traps = FindTrapPockets(T))
+	{
+		return FString::Printf(TEXT("%d trap pocket%s"), Traps, Traps == 1 ? TEXT("") : TEXT("s"));
 	}
 	int32 Land = 0, Lost = 0;
 	for (int32 i = 0; i < G.Walk.Num(); ++i)

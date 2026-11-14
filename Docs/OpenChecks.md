@@ -20,7 +20,9 @@ Newest items first within each list.
 | C10 | Human play test of the open level (v1 and v2) | Only scripted checks so far | The owner, or a long manual session |
 | C11 | Hero walking over the v2 bridge or ford crossings | The bridge is not placed yet (part 2) | After part 2 |
 | C13 | Intermittent frame-rate dips, each seen once, with 68–83 on every other run: old level seed 7 read 34 FPS at the start; v2 seed 7 read 51 at the goal; v2 Highland seed 1234 read 53 at the goal (then 78) | Seen three times on 2026-11-14, each once only, and never on a rerun. Likely machine load, as with C4 | Keep an eye on it: re-run Perf whenever it fails once. If it ever repeats on a rerun, investigate |
-| C15 | Deepwood frame rate has little margin: 61–77 FPS at start, middle and goal with 112,000 instances | Its gorge and denser forest are still to come (biome task 5) | Measure again after task 5; budget the forest if under 60 |
+| C15 | Deepwood frame rate has little margin: 61–77 FPS with 112,000 instances; one run read 48–53 at all three spots while other programs were busy, then 65–76 on the rerun | Its gorge and denser forest are still to come (biome task 5) | Measure again after task 5; budget the forest if under 60 |
+| C17 | Highland seed 14 keeps two mountain pits that the pit filling cannot level (the validator rejects it; 99 of seeds 1–100 pass) | Filling a pit to its lowest rim point does not join it to walkable ground when that rim point is a steep face | Reshape the ground between a pit and walkable land, or lower the rim; then require 20/20 again |
+| C18 | Highland trees are scanned broadleaf trees drawn narrow and tall (PLACEHOLDER pines); the valley reads as dry savanna rather than picture 3's golden meadow with pines | No conifers or meadow grass assets yet | Asset phase (4K pines, mountain grass) |
 | C16 | Biome transitions: the ground tint and the water colour do not blend across the 250 m band yet (density, tree height, fog and sun do) | Task 1 blends only some things | Blend tint and water within the band in a later biome task |
 
 ## Done

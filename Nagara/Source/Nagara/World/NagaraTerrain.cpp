@@ -300,16 +300,17 @@ namespace
 	}
 
 	/** A river from one long side of the level to the other: drawn toward the far side, pulled downhill, meandering */
-	void TraceRiver(FNagaraTerrain& T, FRandomStream& Rng, float XLo, float XHi, FNagaraWaterBody& River)
+	/** A watercourse from Start toward Target: drawn toward it, pulled downhill, meandering, until it leaves the level.
+	 *  Its X stays within XMin..XMax (a river crossing the level keeps to its stretch of it). */
+	void TraceRiver(FNagaraTerrain& T, FRandomStream& Rng, const FVector2D& Start, const FVector2D& Target, float XMin, float XMax, FNagaraWaterBody& River,
+		bool bEndAtXMin = false)
 	{
 		const float Half = T.SizeY * 0.5f;
-		const bool bFromLeft = Rng.FRand() < 0.5f;
-		FVector2D P(Rng.FRandRange(XLo, XHi) * T.SizeX, bFromLeft ? -Half : Half);
-		const FVector2D Target(Rng.FRandRange(XLo, XHi) * T.SizeX, bFromLeft ? Half : -Half);
+		FVector2D P = Start;
 		const FVector2D MeanderOffset(Rng.FRandRange(-100.f, 100.f), Rng.FRandRange(-100.f, 100.f));
 		TArray<FVector2D> Raw = { P };
 		FVector2D Heading = (Target - P).GetSafeNormal();
-		for (int32 Step = 0; Step < 2000 && FMath::Abs(P.Y) <= Half; ++Step)
+		for (int32 Step = 0; Step < 2000 && FMath::Abs(P.Y) <= Half && P.X >= 0.f && P.X <= T.SizeX && !(bEndAtXMin && P.X <= XMin + 1.f); ++Step)
 		{
 			const FVector2D ToTarget = (Target - P).GetSafeNormal();
 			const float C = T.Spec.CellSize * 2.f;
@@ -325,7 +326,7 @@ namespace
 				Heading = (Heading + ToTarget).GetSafeNormal();
 			}
 			P += Heading * CourseStep;
-			P.X = FMath::Clamp(P.X, (XLo - 0.06f) * T.SizeX, (XHi + 0.06f) * T.SizeX);
+			P.X = FMath::Clamp(P.X, XMin, XMax);
 			Raw.Add(P);
 		}
 		// three passes of corner cutting, so the course bends smoothly
@@ -372,10 +373,31 @@ namespace
 		for (int32 r = 0; r < S.NumRivers; ++r)
 		{
 			FNagaraWaterBody& River = T.Water.AddDefaulted_GetRef();
-			// rivers spread along the level so they are crossed one after another
-			const float Lo = 0.24f + 0.56f * r / FMath::Max(S.NumRivers, 1);
-			const float Hi = Lo + 0.56f / FMath::Max(S.NumRivers, 1) - 0.06f;
-			TraceRiver(T, Rng, Lo, Hi, River);
+			const float HalfY = T.SizeY * 0.5f;
+			if (T.Biome == ENagaraBiome::Highland)
+			{
+				// Highland streams rise at the foot of the mountains in the far half of the valley (the land climbs
+				// toward the pass), run down the valley and end in a pool about a third of the way along. The start
+				// is the valley's low point: a stream running on to the near edge was drawn right past it, and one
+				// cut out through the side mountains left water on the cliff faces.
+				const float Side = (r % 2 == 0) ? 1.f : -1.f;
+				const float StartY = T.Regions[T.StartRegion].Seed.Y;
+				const float EndX = Rng.FRandRange(0.28f, 0.38f) * T.SizeX;
+				// the source sits clear of the mountains' rise (their feet start up to about 150 m in and climb over 90 m)
+				const FVector2D From(Rng.FRandRange(0.6f, 0.8f) * T.SizeX, Side * (HalfY - 28000.f));
+				const FVector2D To(EndX - 20000.f, (StartY > 0.f ? -1.f : 1.f) * Rng.FRandRange(0.1f, 0.35f) * HalfY);
+				TraceRiver(T, Rng, From, To, EndX, T.SizeX, River, true);
+			}
+			else
+			{
+				// rivers cross the level from side to side, spread along it so they are crossed one after another
+				const float Lo = 0.24f + 0.56f * r / FMath::Max(S.NumRivers, 1);
+				const float Hi = Lo + 0.56f / FMath::Max(S.NumRivers, 1) - 0.06f;
+				const bool bFromLeft = Rng.FRand() < 0.5f;
+				const FVector2D From(Rng.FRandRange(Lo, Hi) * T.SizeX, bFromLeft ? -HalfY : HalfY);
+				const FVector2D To(Rng.FRandRange(Lo, Hi) * T.SizeX, bFromLeft ? HalfY : -HalfY);
+				TraceRiver(T, Rng, From, To, (Lo - 0.06f) * T.SizeX, (Hi + 0.06f) * T.SizeX, River);
+			}
 
 			const int32 N = River.Course.Num();
 			const FVector2D WidthOffset(Rng.FRandRange(-100.f, 100.f), Rng.FRandRange(-100.f, 100.f));
@@ -480,6 +502,12 @@ namespace
 				else if (Dist < Half + MaxBank)
 				{
 					T.Height[Index] = FMath::Min(T.Height[Index], Surface + (Dist - Half) * S.BankSlope);
+					// a Highland stream ends in a pool: around its end the ground rises to hold it (a tarn's lip), or the
+					// valley falling on toward the start would let the water spill over the land beyond
+					if (T.Biome == ENagaraBiome::Highland && i == N - 2 && U >= 1.f)
+					{
+						T.Height[Index] = FMath::Max(T.Height[Index], Surface + 40.f + (Dist - Half) * S.BankSlope * 0.5f);
+					}
 				}
 				if (Dist < Half + MaxBank && T.Height[Index] < Surface)
 				{
@@ -634,12 +662,78 @@ namespace
 		return Hi - Lo;
 	}
 
+	/** A wall within 15 m of a pad whose foot lies 3 m or more below the pad: a drop beside the site (the validator's
+	 *  rule, "site N by a wall") */
+	bool DropBeside(const FNagaraTerrain& T, const FVector2D& P, float PadHeight)
+	{
+		const FNagaraTerrainSpec& S = T.Spec;
+		for (int32 k = 0; k < 16; ++k)
+		{
+			const FVector2D Dir(FMath::Cos(2.f * PI * k / 16), FMath::Sin(2.f * PI * k / 16));
+			for (float R = S.PadRadius; R <= S.PadRadius + 1500.f; R += 300.f)
+			{
+				const FVector2D Q = P + Dir * R;
+				if (NagaraTerrain::ClassifyGround(T, Q) == NagaraTerrain::EGround::Wall && NagaraTerrain::SampleHeight(T, Q + Dir * 400.f) < PadHeight - 300.f)
+				{
+					return true;
+				}
+			}
+		}
+		return false;
+	}
+
+	void ApplyPad(FNagaraTerrain& T, FNagaraSite& Site);
+
 	/** Flattens the ground under each pad to its median height, blending smoothly into the land around it */
 	void ApplyPads(FNagaraTerrain& T)
 	{
+		for (FNagaraSite& Site : T.Sites)
+		{
+			ApplyPad(T, Site);
+		}
+	}
+
+	/** Cutting pads can still leave a drop beside a site (a neighbour's pad, the knoll). Any such site, other than the
+	 *  start and the goal, is moved to a clean spot of its own and given a fresh pad. */
+	void MoveSitesOffDrops(FNagaraTerrain& T, FRandomStream& Rng)
+	{
 		const FNagaraTerrainSpec& S = T.Spec;
 		const float Outer = S.PadRadius + S.PadBlend;
-		for (FNagaraSite& Site : T.Sites)
+		for (int32 i = 0; i < T.Sites.Num(); ++i)
+		{
+			if (i == T.StartSite || i == T.GoalSite || !DropBeside(T, T.Sites[i].Local, T.Sites[i].Height))
+			{
+				continue;
+			}
+			for (int32 Try = 0; Try < 600; ++Try)
+			{
+				const float Edge = FMath::Max(Outer, S.SiteEdgeClear);
+				const FVector2D P(Rng.FRandRange(Edge, T.SizeX - Edge), Rng.FRandRange(-T.SizeY * 0.5f + Edge, T.SizeY * 0.5f - Edge));
+				bool bFree = true;
+				for (int32 j = 0; j < T.Sites.Num() && bFree; ++j)
+				{
+					bFree = j == i || FVector2D::DistSquared(T.Sites[j].Local, P) >= FMath::Square(S.MinSiteSpacing);
+				}
+				if (!bFree || RiseNear(T, P, Outer) > S.PadMaxRise || WaterNear(T, P, Outer + 300.f) || DropBeside(T, P, NagaraTerrain::SampleHeight(T, P) + S.PadMaxRise))
+				{
+					continue;
+				}
+				FNagaraSite& Site = T.Sites[i];
+				Site.Local = P;
+				Site.Region = NagaraTerrain::RegionAt(T, P);
+				ApplyPad(T, Site);
+				if (!DropBeside(T, Site.Local, Site.Height))
+				{
+					break;
+				}
+			}
+		}
+	}
+
+	void ApplyPad(FNagaraTerrain& T, FNagaraSite& Site)
+	{
+		const FNagaraTerrainSpec& S = T.Spec;
+		const float Outer = S.PadRadius + S.PadBlend;
 		{
 			const FIntPoint Lo = NearestSample(T, Site.Local - FVector2D(Outer, Outer));
 			const FIntPoint Hi = NearestSample(T, Site.Local + FVector2D(Outer, Outer));
@@ -656,7 +750,7 @@ namespace
 			}
 			if (Under.Num() == 0)
 			{
-				continue;
+				return;
 			}
 			Under.Sort();
 			Site.Height = Under[Under.Num() / 2];
@@ -710,7 +804,8 @@ namespace
 		const float Outer = S.PadRadius + S.PadBlend;
 		auto Fits = [&](const FVector2D& P)
 		{
-			if (P.X < Outer || P.X > T.SizeX - Outer || FMath::Abs(P.Y) > T.SizeY * 0.5f - Outer)
+			const float Edge = FMath::Max(Outer, S.SiteEdgeClear); // clear of the edge forest and the border wall
+			if (P.X < Edge || P.X > T.SizeX - Edge || FMath::Abs(P.Y) > T.SizeY * 0.5f - Edge)
 			{
 				return false;
 			}
@@ -721,7 +816,26 @@ namespace
 					return false;
 				}
 			}
-			return RiseNear(T, P, Outer) <= S.PadMaxRise && !WaterNear(T, P, Clear);
+			if (RiseNear(T, P, Outer) > S.PadMaxRise || WaterNear(T, P, Clear))
+			{
+				return false;
+			}
+			// never beside a drop: no wall within 15 m of the pad that falls away below it. The pad will be flattened
+			// to its median height, which can stand up to half the allowed rise above the centre, so measure from there.
+			const float Here = NagaraTerrain::SampleHeight(T, P) + S.PadMaxRise;
+			for (int32 k = 0; k < 16; ++k)
+			{
+				const FVector2D Dir(FMath::Cos(2.f * PI * k / 16), FMath::Sin(2.f * PI * k / 16));
+				for (float R = S.PadRadius; R <= S.PadRadius + 1500.f; R += 300.f)
+				{
+					const FVector2D Q = P + Dir * R;
+					if (NagaraTerrain::SlopeDegAt(T, Q) >= S.MaxWalkSlopeDeg && NagaraTerrain::SampleHeight(T, Q + Dir * 400.f) < Here - 300.f)
+					{
+						return false;
+					}
+				}
+			}
+			return true;
 		};
 
 		// the warden on the way into the goal: on the start side, within 150 m
@@ -953,6 +1067,11 @@ FNagaraTerrain NagaraTerrain::Generate(int32 Seed, int32 Level, const FNagaraTer
 	}
 	FRandomStream BlendRng(Seed * 31 + T.Level * 7 + 11);
 	BuildBlend(T, BlendRng);
+	FRandomStream LandRng(Seed * 97 + T.Level * 13 + 17);
+	if (T.Biome == ENagaraBiome::Highland)
+	{
+		ApplyHighland(T, LandRng);
+	}
 	if (NagaraBiome::Profile(T.Biome).Trend == ENagaraTrend::ClimbThenDrop)
 	{
 		DropPastGoal(T);
@@ -991,8 +1110,20 @@ FNagaraTerrain NagaraTerrain::Generate(int32 Seed, int32 Level, const FNagaraTer
 
 	FRandomStream KnollRng(Seed * 53 + T.Level * 3 + 5);
 	RaiseGoalKnoll(T, KnollRng);
+	// pits the hero could drop into but not leave (among mountain crests, mostly) are filled to their rims; filling one
+	// can leave a smaller one beside it, so repeat a few times
+	for (int32 Pass = 0; Pass < 3; ++Pass)
+	{
+		FillTrapPockets(T);
+	}
 	PlaceSites(T, Rng);
 	ApplyPads(T);
+	MoveSitesOffDrops(T, Rng);
+	// cutting pads can make a pit again (a pad's blend against a hollow): one more fill at the end
+	for (int32 Pass = 0; Pass < 2; ++Pass)
+	{
+		FillTrapPockets(T);
+	}
 	return T;
 }
 

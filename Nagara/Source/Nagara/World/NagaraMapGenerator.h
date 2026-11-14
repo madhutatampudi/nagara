@@ -277,7 +277,7 @@ private:
 	// ---- building blocks
 	void AddShape(UStaticMesh* Mesh, UMaterialInterface* Material, const FTransform& T, bool bCollide = true, bool bVisible = true, bool bShadow = true, float CullDistance = 0.f);
 	/** A scanned model standing on Base, scaled so it is Height tall (keeps its own materials, no collision) */
-	void AddModelByHeight(UStaticMesh* Mesh, const FVector& Base, float YawDeg, float Height, bool bShadow = true, float CullDistance = 0.f);
+	void AddModelByHeight(UStaticMesh* Mesh, const FVector& Base, float YawDeg, float Height, bool bShadow = true, float CullDistance = 0.f, float WidthScale = 1.f);
 	/** A scanned model stretched to fill the box Min..Max (rocks and rock faces) */
 	void AddModelInBox(UStaticMesh* Mesh, const FVector& Min, const FVector& Max, float YawDeg = 0.f);
 	/** A rock face cladding a vertical rectangle that faces Outward; falls back to a flat slab */

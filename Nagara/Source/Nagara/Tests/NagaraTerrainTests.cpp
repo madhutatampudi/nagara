@@ -240,12 +240,13 @@ bool FNagaraTerrainRiverCrossingsTest::RunTest(const FString& Parameters)
 				}
 			}
 		}
+		// land is dry ground of walkable slope: mountain faces and other walls are not land to reach
 		int32 Land = 0, Reached = 0;
 		for (int32 Y = 0; Y < T.NumY; ++Y)
 		{
 			for (int32 X = 0; X < T.NumX; ++X)
 			{
-				if (NagaraTerrain::SampleWaterDepth(T, T.SampleLocal(X, Y)) <= 0.f)
+				if (NagaraTerrain::SampleWaterDepth(T, T.SampleLocal(X, Y)) <= 0.f && NagaraTerrain::SlopeDegAt(T, T.SampleLocal(X, Y)) < T.Spec.MaxWalkSlopeDeg)
 				{
 					++Land;
 					Reached += Seen[T.Index(X, Y)];
@@ -277,7 +278,10 @@ bool FNagaraTerrainWaterFlowsDownTest::RunTest(const FString& Parameters)
 				WorstRise = FMath::Max(WorstRise, W.Surface[i] - W.Surface[i - 1]);
 			}
 			TestTrue(FString::Printf(TEXT("seed %d: river %d never runs uphill (worst rise %.0f cm)"), Seed, w, WorstRise), WorstRise <= 10.f);
-			TestTrue(FString::Printf(TEXT("seed %d: river %d has a course of over 1 km (%d points)"), Seed, w, W.Course.Num()), W.Course.Num() * 4.f > 1000.f);
+			// rivers that cross the level run over 1 km; Highland streams end in a pool a third of the way along (biome
+			// design), so they only need to be real streams of 300 m or more
+			const float MinMetres = T.Biome == ENagaraBiome::Highland ? 300.f : 1000.f;
+			TestTrue(FString::Printf(TEXT("seed %d: river %d has a course of over %.0f m (%d points)"), Seed, w, MinMetres, W.Course.Num()), W.Course.Num() * 4.f > MinMetres);
 		}
 	}
 	return true;
