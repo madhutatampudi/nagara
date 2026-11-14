@@ -1,5 +1,19 @@
 # NAGARA — Change Log
 
+## 2026-11-14 — Map v2, task 1: regions and height field
+New pure-data module `World/NagaraTerrain` (no actors; nothing in the game uses it yet).
+- **Regions:** about 24 organic regions from scattered centres. Their borders are warped by six layers of noise, so none runs straight. The start region sits on the near end and the goal region on the far end, highest of all. Difficulty rises with regions crossed, as before.
+- **Height field:** samples every 2 m (901 x 601 for level 1). Region heights are blended softly across borders, with rolling hills on top; there are no tiers or steps.
+- **Tests (`Tests/NagaraTerrainTests.cpp`, `Nagara.World.Terrain.*`):**
+  - same seed gives the same world;
+  - no region border runs straight for over 40 m, on 10 seeds;
+  - 18–30 regions, with start, goal and heights placed as designed;
+  - at least 85% of land walkable by slope;
+  - generation under 3 s for levels 1 and 3.
+- **Verified:** build clean; 33/33 tests; a level generates in about 0.41 s, and level 3 in 0.43 s.
+- **Fixed on the way:** with three noise layers, borders sometimes ran dead straight for 60–70 m where the layers' flat patches lined up. Six layers fixed it.
+- `Nagara.Build.cs` adds the engine runtime modules `GeometryCore`, `GeometryFramework` and `ImageWrapper`, for later tasks. They are not plugins.
+
 ## 2026-11-14 — Map generation v2 design approved
 The owner approved `Docs/Design/2026-11-14-map-generation-v2-design.md` ("build from there"). Claude's defaults stay open to change: level size 1.2 x 1.8 km, deep water blocked until swimming lands, swim speed about half of running with about 20 s of breath. The bridge question is settled by this design: the bridge goes where a v2 river runs narrow, not over the old fords. Part 1 (ground and layout) is planned in `Docs/Plans/2026-11-14-map-v2-part1-ground.md`. Docs only.
 

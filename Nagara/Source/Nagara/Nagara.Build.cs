@@ -27,6 +27,10 @@ public class Nagara : ModuleRules
 		// Frame timing for the physics benchmark (GGameThreadTime / GPU cycles)
 		PrivateDependencyModuleNames.AddRange(new string[] { "RenderCore", "RHI" });
 
+		// Map generation v2: runtime mesh tiles for the generated ground, and preview images of checked maps.
+		// All three are engine runtime modules, not plugins.
+		PrivateDependencyModuleNames.AddRange(new string[] { "GeometryCore", "GeometryFramework", "ImageWrapper" });
+
 
 		PublicIncludePaths.AddRange(new string[] {
 			"Nagara",
