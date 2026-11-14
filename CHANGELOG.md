@@ -1,5 +1,18 @@
 # NAGARA — Change Log
 
+## 2026-11-14 — Biome plan task 3 close-out: the Wetlands (checks and screenshots)
+- **Code:** already committed in a6be310 (water table, pools, islands, channels, trees standing in shallow water with root stand-ins). This entry records the checks run on it.
+- **Verified:**
+  - Build clean; 47/47 tests; 99 of seeds 1–100 validate (seed 14 is the known C17).
+  - Navmesh of `Lvl_ForestWorldV2` rebaked (Dynamic) before the checks. This re-saved `Lvl_ForestWorldV2.umap`; the map file is not committed here.
+  - Map check, level 2, seed 1234: 14/14 passed. Perf 75 / 72 / 79 FPS.
+  - Map check, level 2, seed 7: 13/14. **Perf FAILED** at the middle spot: 71 / 35 / 73 FPS, and on a rerun 74 / 51 / 78 FPS (need 60). Every other stage passed. Logged as C20; no code changed.
+  - Screenshots (`-NagaraShot -NagaraLevel=2 -NagaraSeed=1234`): 11 images in `Docs/Phase5/Biomes/Wetlands_*.png`, looked at one by one. Standing water shows as a grey-blue flat sheet at the edge of the clearing and ford views and between trees on the ruin view. The ground is dry brown and drab in most views. Trees stand at the water's edge on mossy mounds. No reeds or lily pads.
+- **Not verified:**
+  - The screenshot tour picks the same site for the Clearing and Forest stops, so those two images are identical, and no stop shows a pool or an island up close or a tree standing in water. The look of the water table, islands and trees in water is therefore only partly seen.
+  - Seed 7 frame rate: not compared against the commit before the Wetlands. Cause unknown.
+  - Reeds and lily pads do not exist yet; the trees in water are placeholders (C19).
+
 ## 2026-11-14 — Biome plan task 2: the Highland (picture 3)
 - **Landform (`World/NagaraTerrainLandforms.cpp`, `ApplyHighland`):**
   - Mountain walls 60–120 m high along both long sides, from ridged noise. Their feet wander 75–150 m in from each edge, so no wall line is straight.
