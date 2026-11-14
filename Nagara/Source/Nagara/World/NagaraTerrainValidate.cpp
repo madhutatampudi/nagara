@@ -2,6 +2,7 @@
 // Design: Docs/Design/2026-11-14-map-generation-v2-design.md ("The 100 maps")
 
 #include "NagaraTerrain.h"
+#include "Algo/Reverse.h"
 
 namespace
 {
@@ -178,6 +179,24 @@ int32 NagaraTerrain::CountSites(const FNagaraTerrain& T, ENagaraChunkType Type)
 		N += S.Chunk.Type == Type ? 1 : 0;
 	}
 	return N;
+}
+
+TArray<FVector2D> NagaraTerrain::FindWalkPath(const FNagaraTerrain& T, const FVector2D& From, const FVector2D& To)
+{
+	TArray<FVector2D> Out;
+	if (T.NumX < 2)
+	{
+		return Out;
+	}
+	const FWalkGrid G = BuildWalkGrid(T);
+	const TArray<int32> Steps = Flood(G, WalkableNear(G, From));
+	TArray<FIntPoint> Path = Trace(G, Steps, WalkableNear(G, To));
+	Algo::Reverse(Path);
+	for (const FIntPoint& P : Path)
+	{
+		Out.Add(G.Local(P.X, P.Y));
+	}
+	return Out;
 }
 
 int32 NagaraTerrain::CountSeparateRoutes(const FNagaraTerrain& T, int32 MaxRoutes)

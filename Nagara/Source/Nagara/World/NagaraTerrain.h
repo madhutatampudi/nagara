@@ -189,4 +189,6 @@ namespace NagaraTerrain
 	NAGARA_API int32 CountSeparateRoutes(const FNagaraTerrain& T, int32 MaxRoutes = 2);
 	/** Number of sites of a type */
 	NAGARA_API int32 CountSites(const FNagaraTerrain& T, ENagaraChunkType Type);
+	/** A shortest walk over walkable ground from one local point to another, a point every WalkCell; empty if none */
+	NAGARA_API TArray<FVector2D> FindWalkPath(const FNagaraTerrain& T, const FVector2D& From, const FVector2D& To);
 }

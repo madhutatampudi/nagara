@@ -1,5 +1,32 @@
 # NAGARA — Change Log
 
+## 2026-11-14 — Map v2, task 4: mesh tiles, ground material, walking on the generated world
+- **`World/NagaraTerrainActor` (`ANagaraTerrain`):** cuts the generated world into 100 m `UDynamicMeshComponent` tiles (18 x 12 for level 1).
+  - Tiles within 250 m are drawn at full detail (2 m); farther ones at 8 m, so the whole land is always drawn.
+  - Normals come from the height field, so lighting has no seams. A 3 m skirt on every tile hides cracks between detail levels.
+  - Collision: tiles within 150 m have complex collision. The first tiles cook at once; the rest cook in the background.
+  - Changes are spread over updates, at most two tiles per update, nearest first.
+  - Water is a mesh per tile, following the banks and tucked under them.
+  - Deeper than wading depth (60 cm), an unseen wall closes the water until swimming lands.
+  - Navigation is built only inside a 240 m box that follows the hero (moved in the level, no project setting changed).
+- **`Tools/Python/phase5_terrain.py`:**
+  - `M_NagaraGround` blends the scanned forest floor (two scales, two greens over soft noise), trodden earth, wet mud and rock by vertex colour (slope, pads, nearness to water).
+  - `Test/Lvl_TerrainTest` builds seed 1234 when play begins.
+- **Check `-NagaraTerrainCheck` on the test map**, 4 of 5 passing:
+  - **Spawn:** the hero stands on the start pad, feet 2 cm from the ground.
+  - **NavPath:** a navmesh path is built over the generated ground (69 m).
+  - **Walk:** a 300 m route over hills and four tile borders; the feet never went more than 2 cm below the ground.
+  - **Fps:** 101–107 FPS average at 720p.
+  - **TileBorders: FAIL.** Frames over 50 ms happen while walking: 19 to 43 frames over 34 ms out of about 9,600, worst 97–123 ms. They are render-thread and GPU spikes (60–90 ms); the game thread stays at 4–8 ms.
+- **Stutter control:** a run with no streaming at all (`-NagaraTerrainNoStream`: every tile at full detail with collision, built once) gave the same spikes (19 slow frames, worst 123 ms). Standing still gives one slow frame in 15 s. So the tile streaming is not the cause.
+  - Not yet known: likely candidates are shaders and pipeline states compiling on first view in the uncooked editor build, and heavy Edge CPU use on this PC.
+  - This stays an open failure until it is measured in a cooked build or on a quiet machine.
+- **Screenshots (`Docs/Phase5/MapV2/`):**
+  - Continuous rolling ground with no squares or seams; a river with a curving, natural edge; pads read as trodden earth.
+  - Not good yet: the edge of the world can be seen (a border comes in task 5); the land is bare (trees in task 5, placement in part 2).
+- **Fixed on the way:** the first tiles were wound facing down, so the ground drew only from below and the hero fell through one-sided collision.
+- **Verified:** build clean.
+
 ## 2026-11-14 — Map v2, task 3: sites, pads and the validator
 In `World/NagaraTerrain` and the new `World/NagaraTerrainValidate.cpp` (nothing in the game uses it yet).
 - **Sites:** 167 places where content will stand, in about the old level's mix: 4 elites, 4 secrets, 4 puzzles, 40 camps, 28 trap grounds, 14 caches, 34 ruins, 40 clearings, plus the start and the goal.
