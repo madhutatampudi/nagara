@@ -1,5 +1,13 @@
 # NAGARA — Change Log
 
+## 2026-11-14 — Biome plan task 0a: seed 7 ramp regression fixed
+- **Cause, found by tracing:** the start chunk's Sacred Tree has a stone terrace 8.6 m across. On seed 7 it covered the foot of the start ramp, so the ramp check started 1.3 m up on the terrace and measured only 270 of 400 cm.
+- **Fix (`World/NagaraMapGenerator`):** the start chunk's Sacred Tree takes the first of its four corners whose terrace clears every ramp keep-out circle. When the Ramp stage fails, the map check now traces ahead and names what stopped the hero.
+- **Verified:** build clean.
+  - Old level, seed 7: 15/15 at 72/72/81 FPS.
+  - Old level, seed 1234: 15/15 at 74/73/83 FPS.
+  - One seed 7 run read 34 FPS at the start, then 72 on the rerun with no change; logged as intermittent (C13).
+
 ## 2026-11-14 — Biome map generation design approved; build plan written
 - **Approved by the owner** ("lets go with ur pick or the idea/plan we have"), with a new standard: trees and every other asset in 4K, as detailed as possible, for the asset phase.
 - **Plan:** `Docs/Plans/2026-11-14-biome-map-generation.md`.

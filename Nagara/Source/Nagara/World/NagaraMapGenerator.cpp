@@ -1177,7 +1177,22 @@ void ANagaraMapGenerator::BuildContent(int32 Index)
 		}
 		if (SacredTreeMesh)
 		{
-			AddSacredTree(Index, C + FVector(380.f, -640.f, 0.f), Rng);
+			// its terrace is 8.6 m across: take the first corner where it covers no ramp's keep-out circle
+			// (on seed 7 the first corner buried the foot of the start ramp)
+			for (const FVector& Corner : { FVector(380.f, -640.f, 0.f), FVector(380.f, 640.f, 0.f), FVector(-380.f, 640.f, 0.f), FVector(-380.f, -640.f, 0.f) })
+			{
+				const FVector At = C + Corner;
+				bool bClear = true;
+				for (const FVector& Circle : RT.KeepOut)
+				{
+					bClear &= FVector::Dist2D(At, FVector(Circle.X, Circle.Y, 0.f)) > Circle.Z + 430.f;
+				}
+				if (bClear)
+				{
+					AddSacredTree(Index, At, Rng);
+					break;
+				}
+			}
 		}
 		ScatterTrees(Index, Rng, 5, 850.f);
 		break;
@@ -2013,6 +2028,32 @@ void ANagaraMapGenerator::TickCheck(float DeltaSeconds)
 			if (Climbed > TierHeight - 30.f || T > 7.0)
 			{
 				CheckRecord(TEXT("Ramp"), Climbed > TierHeight - 30.f, FString::Printf(TEXT("walked up %.0f cm of %.0f in %.1f s"), Climbed, TierHeight, T));
+				if (Climbed <= TierHeight - 30.f)
+				{
+					// name what stopped the hero: trace ahead at knee and chest height, and say what the ramp joins
+					const FVector Here = P->GetActorLocation();
+					const FVector Dir = GRamps[CheckIndex].Dir;
+					for (const float Up : { -40.f, 40.f })
+					{
+						FHitResult Hit;
+						FCollisionQueryParams Params(TEXT("RampTrace"), false, P);
+						if (World->LineTraceSingleByChannel(Hit, Here + FVector(0.f, 0.f, Up), Here + FVector(0.f, 0.f, Up) + Dir * 400.f, ECC_Pawn, Params))
+						{
+							const UStaticMeshComponent* SM = Cast<UStaticMeshComponent>(Hit.GetComponent());
+							UE_LOG(LogNagaraMap, Display, TEXT("NAGARA_TRACE ramp blocked at height %+.0f by %s (mesh %s, instance %d) %.0f cm ahead at %s"), Up,
+								*GetNameSafe(Hit.GetComponent()), SM ? *GetNameSafe(SM->GetStaticMesh()) : TEXT("-"), Hit.Item, Hit.Distance, *Hit.ImpactPoint.ToString());
+						}
+					}
+					const FIntPoint LowCell = WorldToCell(GRamps[CheckIndex].Base);
+					const FIntPoint HighCell = WorldToCell(GRamps[CheckIndex].Base + Dir * 900.f);
+					for (const FIntPoint& C : { LowCell, HighCell })
+					{
+						if (Layout.IsInside(C))
+						{
+							UE_LOG(LogNagaraMap, Display, TEXT("NAGARA_TRACE ramp chunk (%d,%d) type %d variant %d tier %d"), C.X, C.Y, int32(Layout.At(C).Type), Layout.At(C).Variant, Layout.At(C).Tier);
+						}
+					}
+				}
 				Shot(FString::Printf(TEXT("Loop%d_Ramp"), Run->GetLoop()));
 				Next(6);
 			}

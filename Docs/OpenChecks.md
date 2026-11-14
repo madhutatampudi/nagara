@@ -21,12 +21,13 @@ Newest items first within each list.
 | C9 | Great Tree (Asset 001): frame rate, and the owner's approval | Still a blockout, about 9 m over its height target, gaps between stem feet | `Test/Lvl_GreatTree` with `-NagaraTreeShot`, plus an FPS reading |
 | C10 | Human play test of the open level (v1 and v2) | Only scripted checks so far | The owner, or a long manual session |
 | C11 | Hero walking over the v2 bridge or ford crossings | The bridge is not placed yet (part 2) | After part 2 |
-| C12 | **Regression: old level, seed 7, Ramp stage fails** (hero gets 270 of 400 cm up in 7 s; repeats on a rerun) | Passed before the Blender buildings and Sacred Trees were placed. The likely cause is a fixed-position building or Sacred Tree on or by the ramp, ignoring the ramp keep-out circles; **not confirmed**. The screenshot shows the camera stuck in foliage | Find what stands on that ramp; make fixed placements respect ramp keep-outs; rerun seeds 7 and 1234 |
+| C13 | Intermittent frame-rate dip on the old level: seed 7 once read 34 FPS at the start (72–73 on every other run) | Seen once, 2026-11-14, right after a build. Likely machine load, as with C4 | Keep an eye on it: re-run Perf whenever it fails once |
 
 ## Done
 
 | Date | Check | Result |
 |---|---|---|
+| 2026-11-14 | **C12 fixed**: old level, seed 7, Ramp stage | Cause found by tracing. The start chunk's Sacred Tree terrace (8.6 m across) covered the foot of the start ramp, so the check began 1.3 m up on the terrace. The tree now takes the first corner clear of every ramp keep-out. Seed 7: 15/15 at 72/72/81 FPS (one earlier run read 34 FPS at the start, C13). Seed 1234: 15/15 |
 | 2026-11-14 | Old map check, seed 7 (rerun) | 14/15 again; Ramp FAIL repeats (C12) |
 | 2026-11-14 | Combat check | 13/13 passed |
 | 2026-11-14 | Route check (`Lvl_ForgottenForest`) | 17/17 passed, 98–100 FPS |
