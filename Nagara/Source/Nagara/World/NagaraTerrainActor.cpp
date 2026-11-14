@@ -20,6 +20,7 @@
 #include "UnrealClient.h"
 #include "RenderTimer.h"
 #include "DynamicRHI.h"
+#include "Algo/Reverse.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogNagaraTerrain, Log, All);
 
@@ -726,6 +727,30 @@ void ANagaraTerrain::TickCheck(float DeltaSeconds)
 			CheckBorders, TilesRebuilt, WorstFrameMs, CheckSlowFrames, CheckFrames));
 		CheckRecord(TEXT("Fps"), Fps >= 60.f, FString::Printf(TEXT("%.1f FPS average over the walk (limit 60)"), Fps));
 		Shot(TEXT("NagaraTerrain_Walk.png"));
+		// then the same route back: everything on it has been seen once, so first-view costs are gone
+		Algo::Reverse(CheckPath);
+		CheckPathIndex = 0;
+		CheckSlowFrames = 0;
+		CheckFrames = 0;
+		ResetWorstFrame();
+		Next(11);
+		return;
+	}
+	case 11:
+	{
+		const FVector Here = P->GetActorLocation();
+		++CheckFrames;
+		CheckSlowFrames += DeltaSeconds > 0.034f ? 1 : 0;
+		while (CheckPathIndex < CheckPath.Num() && FVector::Dist2D(Here, CheckPath[CheckPathIndex]) < 200.f)
+		{
+			++CheckPathIndex;
+		}
+		if (CheckPathIndex < CheckPath.Num() && T < 300.0)
+		{
+			P->AddMovementInput((CheckPath[CheckPathIndex] - Here).GetSafeNormal2D(), 1.f);
+			return;
+		}
+		UE_LOG(LogNagaraTerrain, Display, TEXT("NAGARA_CHECK INFO WalkBack (same route back: worst frame %.1f ms, %d of %d frames over 34 ms)"), WorstFrameMs, CheckSlowFrames, CheckFrames);
 		Next(2);
 		return;
 	}

@@ -17,6 +17,12 @@ tools = unreal.AssetToolsHelpers.get_asset_tools()
 mel = unreal.MaterialEditingLibrary
 
 MAP_PATH = "/Game/Maps/Lvl_ForestWorld"
+# NAGARA_WORLD_V2=1 builds Lvl_ForestWorldV2 instead: the continuous generated world (map generation v2), with a
+# navigation box that follows the hero. The chunk-grid map above is left as it is until v2 passes its checks.
+import os
+WORLD_V2 = os.environ.get("NAGARA_WORLD_V2") == "1"
+if WORLD_V2:
+    MAP_PATH = "/Game/Maps/Lvl_ForestWorldV2"
 MAT_DIR = "/Game/World/Materials"
 
 
@@ -134,14 +140,20 @@ pp.set_editor_property("auto_exposure_bias", -0.9)
 ppv.set_editor_property("settings", pp)
 
 spawn(unreal.PlayerStart, V(-300, 0, 150), R(), "PlayerStart")
-pad = spawn(unreal.StaticMeshActor, V(0, 0, -60), None, "SpawnPad")
-pad.static_mesh_component.set_static_mesh(unreal.load_asset("/Engine/BasicShapes/Cube"))
-pad.static_mesh_component.set_material(0, mat("/Game/World/Materials/MI_Forest_Moss"))
-pad.set_actor_scale3d(V(20, 20, 1))
-
-# the level starts at the origin and runs along +X; later levels are a little longer (room for 48 chunks)
-nav = spawn(unreal.NavMeshBoundsVolume, V(70500, -1500, 600), None, "NavBounds")
-nav.set_actor_scale3d(V(735, 330, 14))
+if WORLD_V2:
+    # navigation only inside a 240 m box (80 m tall) that the terrain moves to follow the hero
+    nav = spawn(unreal.NavMeshBoundsVolume, V(0, 0, 0), None, "TerrainNavBox")
+    nav.root_component.set_mobility(unreal.ComponentMobility.MOVABLE)
+    nav.set_actor_scale3d(V(120, 120, 40))
+    nav.set_editor_property("tags", [unreal.Name("TerrainNav")])
+else:
+    pad = spawn(unreal.StaticMeshActor, V(0, 0, -60), None, "SpawnPad")
+    pad.static_mesh_component.set_static_mesh(unreal.load_asset("/Engine/BasicShapes/Cube"))
+    pad.static_mesh_component.set_material(0, mat("/Game/World/Materials/MI_Forest_Moss"))
+    pad.set_actor_scale3d(V(20, 20, 1))
+    # the level starts at the origin and runs along +X; later levels are a little longer (room for 48 chunks)
+    nav = spawn(unreal.NavMeshBoundsVolume, V(70500, -1500, 600), None, "NavBounds")
+    nav.set_actor_scale3d(V(735, 330, 14))
 
 gen = spawn(unreal.NagaraMapGenerator, V(0, 0, 0), None, "MapGenerator")
 gen.set_editor_property("raider_class", unreal.load_asset("/Game/Combat/Blueprints/BP_ForestRaider").generated_class())
@@ -154,6 +166,12 @@ for prop, path in (("ground_mat", "/Game/World/Materials/MI_Forest_Moss"), ("pat
                    ("gold_mat", "/Game/Physics/Materials/MI_Nagara_Gold"), ("danger_mat", "/Game/Physics/Materials/MI_Nagara_Danger")):
     gen.set_editor_property(prop, mat(path))
 gen.set_editor_property("water_mat", MAT_WATER)
+if WORLD_V2:
+    gen.set_editor_property("world_v2", True)
+    ground = "/Game/World/Materials/M_NagaraGround"
+    if not unreal.EditorAssetLibrary.does_asset_exist(ground):
+        raise RuntimeError("M_NagaraGround is missing: run phase5_terrain.py first")
+    gen.set_editor_property("terrain_mat", unreal.load_asset(ground))
 gen.set_editor_property("silhouette_mat", MAT_HORIZON)
 
 # scanned models (Poly Haven, CC0), imported by phase5_import_models.py; a missing folder leaves that list empty

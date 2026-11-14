@@ -260,7 +260,11 @@ All of today's content code works in **chunk indices** (`Runtime[Index]`, `KeepO
 
 - [ ] **Step 1:** Keep stages 0 (navmesh settle, `DeathLoop`, `NextLevel`), the camp fight, the death and the level advance. They work on sites through the adapter. Replace the chunk-specific parts with these stages:
   - `Layout`: `NagaraTerrain::Validate` is empty, and the build takes under 3000 ms.
-  - `Reach`: navmesh paths from the start to the goal and to 40 random sites, each 10 m off the pad centre. All must be reached, apart from Secret and Puzzle sites, which are closed by design.
+  - `Reach`: reachability across the whole map comes from `NagaraTerrain::FindWalkPath` over the walking grid.
+    - For 40 random sites, the hero is teleported near the site and the navigation box is given time to build. A local navmesh path then has to reach the pad from 30 m away.
+    - Secret and Puzzle sites are skipped: their walls close them by design.
+    - *Changed after task 4:* navigation now exists only in a 240 m box around the hero, so navmesh paths of 1.8 km cannot exist.
+  - `NavLag`: the time from each box move until navigation stops building. Everything that moves on the navmesh (`SiteActiveDistance`, wake and leash distances) must stay inside the box's guaranteed cover, which is half its size minus its step: 60 m ahead of the hero.
   - `Walk`: the hero is moved along the start-to-goal navmesh path in 50 m hops. At each hop it must stand on ground within 1 m of `GroundZAt`.
   - `TileBorders`: the hero sprints over 4 tile borders and one four-tile corner. The worst frame time must be under 50 ms, and it is printed.
   - `Fps`: 60 or more at the start, middle and goal, averaged over 3 s each.

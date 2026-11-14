@@ -19,6 +19,7 @@ class ANagaraGate;
 class ANagaraPressurePlate;
 class ANagaraPushableBlock;
 class ANagaraRouteGoal;
+class ANagaraTerrain;
 class UHierarchicalInstancedStaticMeshComponent;
 class UMaterialInterface;
 class UStaticMesh;
@@ -58,6 +59,41 @@ public:
 	/** Height between low, mid and high ground */
 	UPROPERTY(EditAnywhere, Category="Level", meta=(ClampMin=200, Units="cm"))
 	float TierHeight = 400.f;
+
+	// ---------------- map generation v2 (Docs/Design/2026-11-14-map-generation-v2-design.md) ----------------
+
+	/** Build one continuous generated world (NagaraTerrain) instead of the chunk grid. Content stands on the world's
+	 *  sites, each a flat pad; the chunk-grid level is left exactly as it was when this is off. */
+	UPROPERTY(EditAnywhere, Category="World V2")
+	bool bWorldV2 = false;
+
+	/** Material of the generated ground (M_NagaraGround: blends by the tiles' vertex colour) */
+	UPROPERTY(EditAnywhere, Category="World V2") TObjectPtr<UMaterialInterface> TerrainMat;
+
+	/** A site's enemies, traps and pickups exist while the hero is this close. Kept inside the navigation box's
+	 *  sure cover (half its 240 m width minus its 60 m step) so nothing spawns where there is no navmesh yet. */
+	UPROPERTY(EditAnywhere, Category="World V2", meta=(ClampMin=2000, Units="cm"))
+	float SiteActiveDistance = 5500.f;
+
+	/** Trees per hectare in forest regions and in open ones; borders between regions blend over about 40 m */
+	UPROPERTY(EditAnywhere, Category="World V2", meta=(ClampMin=0, ClampMax=300))
+	float ForestTreesPerHectare = 60.f;
+	UPROPERTY(EditAnywhere, Category="World V2", meta=(ClampMin=0, ClampMax=300))
+	float OpenTreesPerHectare = 12.f;
+
+	/** Clumps of plants per hectare in forest regions and in open ones */
+	UPROPERTY(EditAnywhere, Category="World V2", meta=(ClampMin=0, ClampMax=600))
+	float ForestUndergrowthPerHectare = 80.f;
+	UPROPERTY(EditAnywhere, Category="World V2", meta=(ClampMin=0, ClampMax=600))
+	float OpenUndergrowthPerHectare = 30.f;
+
+	/** Trees of the generated world are not drawn beyond this distance */
+	UPROPERTY(EditAnywhere, Category="World V2", meta=(ClampMin=5000, Units="cm"))
+	float TreeCullDistance = 30000.f;
+
+	/** The unseen wall around the world stands this far inside its edge, behind a band of dense forest */
+	UPROPERTY(EditAnywhere, Category="World V2", meta=(ClampMin=500, Units="cm"))
+	float BorderInset = 3000.f;
 
 	// ---------------- streaming and camps ----------------
 
@@ -179,6 +215,9 @@ public:
 	bool IsCampCleared(int32 ChunkIndex) const { return Runtime.IsValidIndex(ChunkIndex) && Runtime[ChunkIndex].CampState == 2; }
 	FIntPoint GetPlayerCell() const { return PlayerCell; }
 	FVector GetGoalLocation() const { return ChunkCenter(Layout.Goal); }
+	/** True when this level is the continuous v2 world; then each "chunk" of the layout is one site */
+	bool IsWorldV2() const { return bWorldV2 && Terrain != nullptr; }
+	ANagaraTerrain* GetTerrain() const { return Terrain; }
 
 protected:
 
@@ -270,6 +309,12 @@ private:
 	/** Top of whatever fills a chunk as seen from a neighbour (ground, water bed, rock mass) */
 	float SurfaceZ(const FNagaraChunk& Chunk) const;
 
+	// ---- v2 world
+	void BuildWorldV2(int32 Seed, int32 Level);
+	void ScatterForestV2();
+	void BuildBorderV2();
+	void UpdateStreamingV2(const FVector& PlayerLocation);
+
 	// ---- level
 	void BuildLevel();
 	void BuildGround(int32 Index);
@@ -304,6 +349,9 @@ private:
 	UPROPERTY() TObjectPtr<UStaticMesh> CylinderMesh;
 	UPROPERTY() TObjectPtr<UStaticMesh> SphereMesh;
 	UPROPERTY() TArray<TObjectPtr<UHierarchicalInstancedStaticMeshComponent>> BatchComponents;
+	UPROPERTY() TObjectPtr<ANagaraTerrain> Terrain;
+	/** v2: world location of each site's pad centre, indexed like Layout.Chunks */
+	TArray<FVector> SiteCenters;
 
 	TArray<FBatch> Batches;
 	FNagaraMapLayout Layout;

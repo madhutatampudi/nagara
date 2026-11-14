@@ -11,6 +11,7 @@
 #include "NagaraRouteGoal.h"
 #include "NagaraRouteSubsystem.h"
 #include "NagaraRunSubsystem.h"
+#include "NagaraTerrainActor.h"
 #include "NagaraTraps.h"
 #include "Camera/CameraActor.h"
 #include "Components/HierarchicalInstancedStaticMeshComponent.h"
@@ -321,6 +322,11 @@ float ANagaraMapGenerator::SurfaceZ(const FNagaraChunk& Chunk) const
 
 FVector ANagaraMapGenerator::ChunkCenter(const FIntPoint& Cell) const
 {
+	if (IsWorldV2())
+	{
+		// v2: the layout is one row of sites; a "chunk" is a site's flat pad
+		return SiteCenters.IsValidIndex(Cell.X) ? SiteCenters[Cell.X] : GetActorLocation();
+	}
 	const FVector Origin = GetActorLocation();
 	const float Z = Layout.IsInside(Cell) ? GroundZ(Layout.At(Cell)) : Origin.Z;
 	return FVector(Origin.X + (Cell.X - Layout.Start.X) * ChunkSize, Origin.Y + (Cell.Y - Layout.Start.Y) * ChunkSize, Z);
@@ -328,6 +334,18 @@ FVector ANagaraMapGenerator::ChunkCenter(const FIntPoint& Cell) const
 
 FIntPoint ANagaraMapGenerator::WorldToCell(const FVector& WorldLocation) const
 {
+	if (IsWorldV2())
+	{
+		// the nearest site
+		int32 Best = 0;
+		float BestDist = BIG_NUMBER;
+		for (int32 i = 0; i < SiteCenters.Num(); ++i)
+		{
+			const float D = FVector::DistSquared2D(SiteCenters[i], WorldLocation);
+			if (D < BestDist) { BestDist = D; Best = i; }
+		}
+		return FIntPoint(Best, 0);
+	}
 	const FVector Local = WorldLocation - GetActorLocation();
 	return FIntPoint(FMath::RoundToInt(Local.X / ChunkSize) + Layout.Start.X, FMath::RoundToInt(Local.Y / ChunkSize) + Layout.Start.Y);
 }
@@ -345,16 +363,24 @@ void ANagaraMapGenerator::BeginPlay()
 	const double Start = FPlatformTime::Seconds();
 	const int32 Seed = Run->BeginRun(FixedSeed);
 	const int32 Level = Run->GetLevel();
-	Layout = NagaraMap::Generate(Seed, Length + LengthPerLevel * (Level - 1), Width, Level);
-	Runtime.SetNum(Layout.Chunks.Num());
 	DropRng.Initialize(Seed ^ 0x5F3759DF);
 	GRamps.Reset();
+	if (bWorldV2)
+	{
+		BuildWorldV2(Seed, Level);
+	}
+	else
+	{
+		Layout = NagaraMap::Generate(Seed, Length + LengthPerLevel * (Level - 1), Width, Level);
+		Runtime.SetNum(Layout.Chunks.Num());
+	}
 	BuildLevel();
 	BuildMs = (FPlatformTime::Seconds() - Start) * 1000.0;
 
-	const FString Problem = NagaraMap::Validate(Layout);
+	const FString Problem = IsWorldV2() ? NagaraTerrain::Validate(Terrain->GetTerrain()) : NagaraMap::Validate(Layout);
 	UE_LOG(LogNagaraMap, Display, TEXT("NAGARA_RUN built level %d seed %d in %.0f ms: %d instances, %d spawn specs. %s  [%s]"),
-		Level, Seed, BuildMs, NumInstances, NumSpecs, *NagaraMap::Describe(Layout), Problem.IsEmpty() ? TEXT("layout valid") : *Problem);
+		Level, Seed, BuildMs, NumInstances, NumSpecs, IsWorldV2() ? *NagaraTerrain::Describe(Terrain->GetTerrain()) : *NagaraMap::Describe(Layout),
+		Problem.IsEmpty() ? TEXT("layout valid") : *Problem);
 
 	// A level this size needs longer path searches than the engine's default 2048 nodes, which gives up after a
 	// few hundred metres. The setting is not exposed to editor scripts, so it is raised here for this world only.
@@ -430,15 +456,20 @@ void ANagaraMapGenerator::Tick(float DeltaSeconds)
 	}
 
 	ANagaraCharacter* P = Player.Get();
-	if (P && P->GetCombat() && Layout.IsInside(PlayerCell))
+	if (P && P->GetCombat() && IsWorldV2())
+	{
+		// wading through any water is slow
+		P->GetCombat()->EnvironmentSpeedScale = Terrain->WaterDepthAt(P->GetActorLocation()) > 10.f ? WadeSpeedScale : 1.f;
+	}
+	else if (P && P->GetCombat() && Layout.IsInside(PlayerCell))
 	{
 		// wading through a ford is slow
 		P->GetCombat()->EnvironmentSpeedScale = Layout.At(PlayerCell).Type == ENagaraChunkType::Ford ? WadeSpeedScale : 1.f;
 	}
 
-	if (bCheck)
+	if (bCheck && !IsWorldV2())
 	{
-		TickCheck(DeltaSeconds);
+		TickCheck(DeltaSeconds); // the v2 map check is plan task 7
 	}
 	else if (bShots && P)
 	{
@@ -540,20 +571,32 @@ void ANagaraMapGenerator::Tick(float DeltaSeconds)
 
 void ANagaraMapGenerator::BuildLevel()
 {
-	for (int32 i = 0; i < Layout.Chunks.Num(); ++i)
+	if (!IsWorldV2())
 	{
-		BuildGround(i);
-	}
-	for (int32 i = 0; i < Layout.Chunks.Num(); ++i)
-	{
-		BuildEdges(i); // before content: ramps reserve space that scenery must stay out of
+		for (int32 i = 0; i < Layout.Chunks.Num(); ++i)
+		{
+			BuildGround(i);
+		}
+		for (int32 i = 0; i < Layout.Chunks.Num(); ++i)
+		{
+			BuildEdges(i); // before content: ramps reserve space that scenery must stay out of
+		}
 	}
 	for (int32 i = 0; i < Layout.Chunks.Num(); ++i)
 	{
 		BuildContent(i);
 	}
-	BuildUndergrowth();
-	BuildBorder();
+	if (IsWorldV2())
+	{
+		// the ground, water and walls come from the terrain; trees and plants cover the land between sites
+		ScatterForestV2();
+		BuildBorderV2();
+	}
+	else
+	{
+		BuildUndergrowth();
+		BuildBorder();
+	}
 	BuildHorizon();
 	FlushBatches();
 
@@ -1231,7 +1274,8 @@ void ANagaraMapGenerator::BuildHorizon()
 	// The Great Tree, far beyond the goal and always in the same direction. Scenery only, and kept hazy:
 	// what has become of it is open canon, so nothing about its condition may be readable.
 	const FVector Origin = GetActorLocation();
-	const FVector Base(Origin.X + (Layout.Length - Layout.Start.X) * ChunkSize + 230000.f, Origin.Y + (Layout.Width * 0.5f - Layout.Start.Y) * ChunkSize, Origin.Z - 2000.f);
+	const FVector Base = IsWorldV2() ? Terrain->ToWorld(FVector2D(Terrain->GetTerrain().SizeX + 230000.f, 0.f), -2000.f)
+		: FVector(Origin.X + (Layout.Length - Layout.Start.X) * ChunkSize + 230000.f, Origin.Y + (Layout.Width * 0.5f - Layout.Start.Y) * ChunkSize, Origin.Z - 2000.f);
 	AddShape(CylinderMesh, SilhouetteMat, FTransform(FQuat::Identity, Base + FVector(0.f, 0.f, 42000.f), FVector(160.f, 160.f, 840.f)), false, true, false);
 	AddShape(CylinderMesh, SilhouetteMat, FTransform(FQuat::Identity, Base + FVector(0.f, 0.f, 6000.f), FVector(260.f, 260.f, 120.f)), false, true, false);
 	const FVector Crowns[] = { FVector(0.f, 0.f, 96000.f), FVector(-6000.f, 34000.f, 84000.f), FVector(4000.f, -36000.f, 86000.f),
@@ -1501,6 +1545,11 @@ void ANagaraMapGenerator::UpdateStreaming()
 	}
 	const FVector PlayerLocation = P->GetActorLocation();
 	PlayerCell = WorldToCell(PlayerLocation);
+	if (IsWorldV2())
+	{
+		UpdateStreamingV2(PlayerLocation);
+		return;
+	}
 
 	for (int32 DY = -ActiveRadius; DY <= ActiveRadius; ++DY)
 	{
@@ -2300,4 +2349,225 @@ bool ANagaraMapGenerator::AddRuinPiece(const FVector& P, float YawDeg, FRandomSt
 		AddBuilding(Mesh, P, YawDeg, true);
 	}
 	return true;
+}
+
+// ------------------------------------------------------------------ map generation v2
+
+void ANagaraMapGenerator::BuildWorldV2(int32 Seed, int32 Level)
+{
+	const FNagaraTerrain T = NagaraTerrain::Generate(Seed, Level);
+	// the world is placed so the start pad sits where the generator stands, as the start chunk did
+	const FNagaraSite& StartSite = T.Sites[T.StartSite];
+	const FVector Origin = GetActorLocation() - FVector(StartSite.Local.X, StartSite.Local.Y, StartSite.Height);
+	FActorSpawnParameters Params;
+	Params.Owner = this;
+	Terrain = GetWorld()->SpawnActor<ANagaraTerrain>(ANagaraTerrain::StaticClass(), Origin, FRotator::ZeroRotator, Params);
+	Terrain->GroundMat = TerrainMat ? TerrainMat.Get() : GroundMat.Get();
+	Terrain->WaterMat = WaterMat;
+	Terrain->Build(T);
+
+	// the layout becomes one row of sites, so all of today's content code builds on them unchanged
+	Layout = FNagaraMapLayout();
+	Layout.Seed = Seed;
+	Layout.Level = Level;
+	Layout.Length = T.Sites.Num();
+	Layout.Width = 1;
+	SiteCenters.Reset();
+	for (int32 i = 0; i < T.Sites.Num(); ++i)
+	{
+		Layout.Chunks.Add(T.Sites[i].Chunk);
+		SiteCenters.Add(Terrain->SiteLocation(i));
+	}
+	Layout.Start = FIntPoint(T.StartSite, 0);
+	Layout.Goal = FIntPoint(T.GoalSite, 0);
+	Runtime.Reset();
+	Runtime.SetNum(Layout.Chunks.Num());
+}
+
+void ANagaraMapGenerator::ScatterForestV2()
+{
+	const FNagaraTerrain& T = Terrain->GetTerrain();
+	const FNagaraTerrainSpec& S = T.Spec;
+	FRandomStream Rng(T.Seed * 977 + T.Level * 31 + 3);
+	// how wooded a kind of region is (1 deep forest .. 0 open)
+	auto Woodedness = [](ENagaraChunkType Type)
+	{
+		switch (Type)
+		{
+		case ENagaraChunkType::Forest: return 1.f;
+		case ENagaraChunkType::Camp:
+		case ENagaraChunkType::TrapGround:
+		case ENagaraChunkType::Elite: return 0.55f;
+		case ENagaraChunkType::Ruin: return 0.4f;
+		default: return 0.12f;
+		}
+	};
+	auto Wooded = [&](const FVector2D& L)
+	{
+		// sampled around the point, so density blends across region borders over about 40 m
+		float Sum = 0.f;
+		for (const FVector2D& O : { FVector2D(0, 0), FVector2D(2000, 0), FVector2D(-2000, 0), FVector2D(0, 2000), FVector2D(0, -2000) })
+		{
+			const int32 R = NagaraTerrain::RegionAt(T, L + O);
+			Sum += T.Regions.IsValidIndex(R) ? Woodedness(T.Regions[R].Type) : 0.f;
+		}
+		return Sum / 5.f;
+	};
+	auto Clear = [&](const FVector2D& L, float FromPads, float FromWater)
+	{
+		if (NagaraTerrain::SlopeDegAt(T, L) > 30.f)
+		{
+			return false;
+		}
+		for (const FVector2D& O : { FVector2D(0, 0), FVector2D(FromWater, 0), FVector2D(-FromWater, 0), FVector2D(0, FromWater), FVector2D(0, -FromWater) })
+		{
+			if (NagaraTerrain::SampleWaterDepth(T, L + O) > 0.f)
+			{
+				return false;
+			}
+		}
+		for (const FNagaraSite& Site : T.Sites)
+		{
+			if (FVector2D::DistSquared(Site.Local, L) < FMath::Square(FromPads))
+			{
+				return false;
+			}
+		}
+		return true;
+	};
+	auto EdgeBand = [&](const FVector2D& L)
+	{
+		// the last 45 m before the edge is dense forest, so the edge of the world is never seen across open ground
+		const float ToEdge = FMath::Min(FMath::Min(L.X, T.SizeX - L.X), T.SizeY * 0.5f - FMath::Abs(L.Y));
+		return 1.f - FMath::Clamp((ToEdge - BorderInset) / 1500.f, 0.f, 1.f);
+	};
+
+	// trees: a jittered grid at the densest spacing, thinned to the local density
+	int32 Trees = 0;
+	const float MaxTrees = FMath::Max(FMath::Max(ForestTreesPerHectare, OpenTreesPerHectare) * 1.4f, 1.f);
+	const float TreeCell = 10000.f / FMath::Sqrt(MaxTrees);
+	if (TreeMeshes.Num() > 0)
+	{
+		for (float GX = 0.f; GX < T.SizeX; GX += TreeCell)
+		{
+			for (float GY = -T.SizeY * 0.5f; GY < T.SizeY * 0.5f; GY += TreeCell)
+			{
+				const FVector2D L(GX + Rng.FRandRange(0.f, TreeCell), GY + Rng.FRandRange(0.f, TreeCell));
+				const float Band = EdgeBand(L);
+				const float Density = FMath::Lerp(FMath::Lerp(OpenTreesPerHectare, ForestTreesPerHectare, Wooded(L)), ForestTreesPerHectare * 1.4f, Band);
+				if (Rng.FRand() * MaxTrees > Density || !Clear(L, S.PadRadius + 400.f, 400.f))
+				{
+					continue;
+				}
+				const FVector P = Terrain->ToWorld(L, NagaraTerrain::SampleHeight(T, L));
+				const float Height = Rng.FRandRange(800.f, 1350.f) * TreeHeightScale;
+				AddModelByHeight(TreeMeshes[Rng.RandRange(0, TreeMeshes.Num() - 1)], P - FVector(0.f, 0.f, 12.f), Rng.FRandRange(0.f, 360.f), Height, true, TreeCullDistance);
+				// the trunk blocks movement through an unseen post; the canopy does not
+				const float Trunk = Rng.FRandRange(36.f, 64.f);
+				AddShape(CylinderMesh, nullptr, FTransform(FQuat::Identity, P + FVector(0.f, 0.f, 150.f), FVector(Trunk / 50.f, Trunk / 50.f, 3.4f)), true, false, false);
+				++Trees;
+			}
+		}
+	}
+
+	// plants: the same way, thinner, and not drawn far off
+	int32 Clumps = 0;
+	const float MaxPlants = FMath::Max(FMath::Max(ForestUndergrowthPerHectare, OpenUndergrowthPerHectare), 1.f);
+	const float PlantCell = 10000.f / FMath::Sqrt(MaxPlants);
+	if (UndergrowthMeshes.Num() > 0)
+	{
+		for (float GX = 0.f; GX < T.SizeX; GX += PlantCell)
+		{
+			for (float GY = -T.SizeY * 0.5f; GY < T.SizeY * 0.5f; GY += PlantCell)
+			{
+				const FVector2D L(GX + Rng.FRandRange(0.f, PlantCell), GY + Rng.FRandRange(0.f, PlantCell));
+				const float Density = FMath::Lerp(OpenUndergrowthPerHectare, ForestUndergrowthPerHectare, Wooded(L));
+				if (Rng.FRand() * MaxPlants > Density || !Clear(L, S.PadRadius - 200.f, 200.f))
+				{
+					continue;
+				}
+				AddPlantCluster(Terrain->ToWorld(L, NagaraTerrain::SampleHeight(T, L)), Rng, Rng.RandRange(3, 6), Rng.FRandRange(80.f, 180.f));
+				++Clumps;
+			}
+		}
+	}
+	UE_LOG(LogNagaraMap, Display, TEXT("NAGARA_RUN v2 forest: %d trees, %d plant clumps over %.0f ha"), Trees, Clumps, T.SizeX * T.SizeY / 1e8f);
+}
+
+void ANagaraMapGenerator::BuildBorderV2()
+{
+	// an unseen wall around the world, inside the band of dense forest along its edge
+	const FNagaraTerrain& T = Terrain->GetTerrain();
+	float Lo = BIG_NUMBER, Hi = -BIG_NUMBER;
+	for (const float H : T.Height)
+	{
+		Lo = FMath::Min(Lo, H);
+		Hi = FMath::Max(Hi, H);
+	}
+	const float Bottom = Lo - 2000.f, Top = Hi + 6000.f;
+	const float In = BorderInset, Thick = 1000.f;
+	const float HalfY = T.SizeY * 0.5f;
+	const FVector2D Boxes[4][2] = {
+		{ FVector2D(In - Thick, -HalfY), FVector2D(In, HalfY) },
+		{ FVector2D(T.SizeX - In, -HalfY), FVector2D(T.SizeX - In + Thick, HalfY) },
+		{ FVector2D(0.f, -HalfY + In - Thick), FVector2D(T.SizeX, -HalfY + In) },
+		{ FVector2D(0.f, HalfY - In), FVector2D(T.SizeX, HalfY - In + Thick) } };
+	for (const auto& B : Boxes)
+	{
+		const FVector Min = Terrain->ToWorld(B[0], Bottom);
+		const FVector Max = Terrain->ToWorld(B[1], Top);
+		AddShape(CubeMesh, nullptr, FTransform(FQuat::Identity, (Min + Max) * 0.5f, (Max - Min) / 100.f), true, false, false);
+	}
+}
+
+void ANagaraMapGenerator::UpdateStreamingV2(const FVector& PlayerLocation)
+{
+	Terrain->UpdateAround(PlayerLocation);
+	for (int32 Index = 0; Index < SiteCenters.Num(); ++Index)
+	{
+		const float D = FVector::Dist2D(SiteCenters[Index], PlayerLocation);
+		if (D < 4500.f)
+		{
+			Runtime[Index].bRevealed = true;
+		}
+		if (D < SiteActiveDistance && !Runtime[Index].bActive)
+		{
+			ActivateChunk(Index);
+			ActiveChunks.Add(Index);
+		}
+	}
+	for (auto It = ActiveChunks.CreateIterator(); It; ++It)
+	{
+		if (FVector::Dist2D(SiteCenters[*It], PlayerLocation) > SiteActiveDistance + 2000.f)
+		{
+			DeactivateChunk(*It);
+			It.RemoveCurrent();
+		}
+		else
+		{
+			UpdateChunk(*It, PlayerLocation);
+		}
+	}
+
+	// name a place the first time the hero walks onto its pad
+	const int32 Here = PlayerCell.X;
+	if (SiteCenters.IsValidIndex(Here) && !Runtime[Here].bAnnounced && FVector::Dist2D(SiteCenters[Here], PlayerLocation) < Terrain->GetTerrain().Spec.PadRadius)
+	{
+		Runtime[Here].bAnnounced = true;
+		const TCHAR* Name = nullptr;
+		const TCHAR* Objective = nullptr;
+		switch (Layout.Chunks[Here].Type) // descriptive placeholders, not lore
+		{
+		case ENagaraChunkType::Ruin: Name = TEXT("OLD RUIN"); break;
+		case ENagaraChunkType::TrapGround: Name = TEXT("OLD TRAPS"); break;
+		case ENagaraChunkType::Puzzle: Name = TEXT("SEALED CACHE"); Objective = TEXT("Push the stone onto the plate to open the cache"); break;
+		case ENagaraChunkType::Goal: Name = TEXT("THE SHRINE"); Objective = TEXT("Reach the relic beyond the flame"); break;
+		default: break;
+		}
+		if (UNagaraRouteSubsystem* Route = GetWorld()->GetSubsystem<UNagaraRouteSubsystem>())
+		{
+			if (Name) { Route->ShowBanner(FText::FromString(Name), FText::GetEmpty(), 2.f); }
+			if (Objective) { Route->SetObjective(FText::FromString(Objective)); }
+		}
+	}
 }

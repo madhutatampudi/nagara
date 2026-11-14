@@ -1,5 +1,30 @@
 # NAGARA — Change Log
 
+## 2026-11-14 — Map v2, task 5: the open level on the generated world (`Lvl_ForestWorldV2`)
+- **`World/NagaraMapGenerator`: new switch `bWorldV2`, off by default.**
+  - When on, the generator spawns an `ANagaraTerrain`, placed so the start pad sits where the generator stands.
+  - The layout becomes one row of the world's 167 sites, so every existing piece of content (camps, wardens, ruins, traps, caches, puzzles, secrets, the temple, the Sacred Tree, halls) builds unchanged on its flat pad.
+  - Ground, edges and the rock border of the chunk grid are skipped.
+  - A site's enemies, traps and pickups exist within 55 m of the hero, inside the navigation box's sure cover.
+  - Any water deeper than 10 cm slows the hero by `WadeSpeedScale`.
+  - The Great Tree silhouette moves to the new far end.
+- **Forest:** trees and plant clumps between sites.
+  - Trees: 60 per hectare in forest regions, 12 in open ones. Woodedness blends across region borders over about 40 m. There are no trees on slopes over 30°, within 4 m of water, or on pads.
+  - Trees are not drawn beyond 300 m; each trunk has an unseen post.
+  - Plants: 80 clumps per hectare in forest, 30 in the open.
+  - The last 45 m before the world's edge is dense forest, with an unseen wall 30 m inside the edge.
+- **`phase5_world_map.py`:** with `NAGARA_WORLD_V2=1` it writes `Lvl_ForestWorldV2` (the switch on, `M_NagaraGround`, a navigation box that follows the hero). `Lvl_ForestWorld` is unchanged.
+- **Verified:**
+  - Build clean; 39/39 tests.
+  - The v2 level builds in 1.3 s on a random seed: 9,074 trees, 12,564 plant clumps, 73,587 instances, 537 spawn specs, and the layout is valid.
+  - The `-NagaraShot` tour runs on v2. Start, goal and every kind of site were seen standing on their pads: the Sacred Tree at the start, the temple at the goal, a camp with raiders, a kit ruin, a giant tree (`Docs/Phase5/MapV2/V2_*.png`).
+- **Wrong or missing, seen in the screenshots:**
+  - The HUD map and goal distance still do chunk-grid maths (it reads "goal 4290 m" partway across): task 6.
+  - A thin strip of empty sky shows behind the edge forest at the horizon.
+  - Between sites the land reads as open savanna rather than forest: trees are sparse and many of the scans are bare. Density and kinds of tree are part 2.
+  - Plants on a slope rest on one height, so some float or sink a little: part 2 snaps them.
+- **Not run on v2 yet:** the map check (task 7), the frame rate with content in, Blueprint compile, run, combat and route checks.
+
 ## 2026-11-14 — Map v2, task 4: mesh tiles, ground material, walking on the generated world
 - **`World/NagaraTerrainActor` (`ANagaraTerrain`):** cuts the generated world into 100 m `UDynamicMeshComponent` tiles (18 x 12 for level 1).
   - Tiles within 250 m are drawn at full detail (2 m); farther ones at 8 m, so the whole land is always drawn.
