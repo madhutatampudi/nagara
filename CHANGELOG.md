@@ -1,5 +1,8 @@
 # NAGARA — Change Log
 
+## 2026-11-14 — Map generation v2 design approved
+The owner approved `Docs/Design/2026-11-14-map-generation-v2-design.md` ("build from there"). Claude's defaults stay open to change: level size 1.2 x 1.8 km, deep water blocked until swimming lands, swim speed about half of running with about 20 s of breath. The bridge question is settled by this design: the bridge goes where a v2 river runs narrow, not over the old fords. Part 1 (ground and layout) is planned in `Docs/Plans/2026-11-14-map-v2-part1-ground.md`. Docs only.
+
 ## 2026-11-14 — Map generation v2 requests recorded
 User request: note the owner's feedback for the next session. `Docs/Design/2026-11-14-map-generation-v2-requests.md` lists four bugs (chunks clipping into each other, routes often blocked, blocky water, trees clipping into buildings) and three requests (swimming, chunks about 10x bigger, organic non-square regions). No code changed; nothing to verify.
 

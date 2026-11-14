@@ -1,6 +1,6 @@
 # Map generation v2: one continuous world — design
 
-**Date:** 2026-11-14 · **Status:** DRAFT, awaiting the owner's approval · **Phase:** 5 (procedural generation), third pass
+**Date:** 2026-11-14 · **Status:** APPROVED by the owner on 2026-11-14 ("build from there"). Size, deep water and swim numbers are Claude's defaults the owner may still change · **Phase:** 5 (procedural generation), third pass
 **Replaces** the grid, tier and water parts of `2026-11-13-open-chunk-map-design.md`. Owner feedback: `2026-11-14-map-generation-v2-requests.md`.
 
 ## Why
