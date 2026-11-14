@@ -1,5 +1,16 @@
 # NAGARA — Change Log
 
+## 2026-11-14 — Biome map generation design drafted (awaiting approval)
+The owner chose the "journey inward": each level of a run is mostly one biome (Highland, then Wetlands, Riverlands, Deepwood) and blends into the next. Scope is map generation only.
+- `Docs/Design/2026-11-14-biome-map-generation-design.md` drafts:
+  - a biome profile inside the v2 generator;
+  - landforms built from the owner's five reference pictures: mountains as walls, a swamp water table with islands, stepped lakes with waterfalls, a gorge with trails;
+  - transitions between biomes, per-biome water, fog and sun;
+  - validator walls and trap pockets;
+  - a seed pool checked across all four biomes.
+- A fresh reviewer read the design as its builder. Five of the six questions were answered as Claude's calls in the document; one is for the owner (what happens after level 4).
+- Mountains and Riverlands stay PROPOSED canon; biome names are placeholders. No code changed.
+
 ## 2026-11-14 — Four-biome environment: Phase 1 audit, and a tracker of owed checks
 User request: the four-biome master prompt (Phase 1, audit only), and "keep track of" every skipped test or seed run and run it.
 - **`Docs/Biomes/2026-11-14-four-biome-audit.md`** covers:
