@@ -1,5 +1,17 @@
 # NAGARA — Change Log
 
+## 2026-11-14 — Four-biome environment: Phase 1 audit, and a tracker of owed checks
+User request: the four-biome master prompt (Phase 1, audit only), and "keep track of" every skipped test or seed run and run it.
+- **`Docs/Biomes/2026-11-14-four-biome-audit.md`** covers:
+  - engine, plugins and rendering;
+  - the world generation the biomes would plug into;
+  - reusable assets and what is missing;
+  - conflicts with canon (only Deepwood and Mistbound match approved regions; the naming rule; the Nagara not approved for building; the run structure);
+  - technical risks, measured performance, a proposed phase plan, and the decisions needed.
+  - Nothing in the game was changed.
+- **`Docs/OpenChecks.md`:** every owed check in one list. `CLAUDE.md` now points to it.
+- Owed checks started in the background: Blueprint compile, old map check on seeds 1234 and 7, run, route and combat checks. Results go into `Docs/OpenChecks.md`.
+
 ## 2026-11-14 — Map v2, task 6: the HUD map shows the generated world
 - **`Combat/NagaraHUD`, new `DrawWorldMapV2`:** in the v2 world the top-right map shows a 210 x 145 m window of 16 m squares around the hero.
   - Ground is greener in forest regions, brighter where higher; water is blue.

@@ -7,6 +7,7 @@ PC first; Android and iOS later.
 
 - `NAGARA_Claude_Code_Project_Brief.md`: the owner's rules and the phase plan. It is the authority on process.
 - `CHANGELOG.md`: what was built, verified and found broken, newest first. Add an entry for every change.
+- `Docs/OpenChecks.md`: every check, test or seed run that is owed. The owner wants nothing forgotten: read it each session, run what is owed, add anything skipped.
 - `Nagara/Narrative/NAGARA_Master_Story_Bible_Claude_Code.md` and `PHASE_A_KINGDOM_DECISIONS.md`: story canon. Only APPROVED CANON is fact.
 - `Docs/Design/`: approved designs (open chunk map, enemy roster). Build to these; changes to them need the owner.
 - `Docs/`: art direction, character blueprint, decisions, performance results.
