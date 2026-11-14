@@ -97,23 +97,33 @@ bool FNagaraShapeStraightTest::RunTest(const FString& Parameters)
 	ForEachShapeWorld([this](const FNagaraTerrain& T, int32 Seed, int32 Level)
 	{
 		if (!ShapeHasOutline(*this, T, Seed, Level)) { return; }
+		// the land with a ring of outside round the map, so an outline lying along the map's own edge is seen too
+		const int32 PX = T.NumX + 2, PY = T.NumY + 2;
 		TArray<uint8> Inside;
-		Inside.SetNumZeroed(T.NumX * T.NumY);
-		for (int32 i = 0; i < Inside.Num(); ++i) { Inside[i] = T.EdgeDistance[i] > 0.f ? 1 : 0; }
+		Inside.SetNumZeroed(PX * PY);
+		for (int32 Y = 0; Y < T.NumY; ++Y)
+		{
+			for (int32 X = 0; X < T.NumX; ++X)
+			{
+				Inside[(Y + 1) * PX + X + 1] = T.EdgeDistance[T.Index(X, Y)] > 0.f ? 1 : 0;
+			}
+		}
 		FIntPoint Where(0, 0);
-		const int32 Run = NagaraTestHelpers::LongestStraightRun(T, Inside, &Where);
+		const int32 Run = NagaraTestHelpers::LongestStraightRunGrid(PX, PY, Inside, &Where);
+		Where -= FIntPoint(1, 1);
 		if (Run > 15)
 		{
 			// the land around the run, rows and columns, to show which way it runs
+			auto Cell = [&](int32 X, int32 Y) { return X < -1 || Y < -1 || X > T.NumX || Y > T.NumY ? TEXT(".") : (Inside[(Y + 1) * PX + X + 1] ? TEXT("1") : TEXT("0")); };
 			FString Rows, Cols;
 			for (int32 DY = -1; DY <= 2; ++DY)
 			{
-				for (int32 DX = -22; DX <= 2; ++DX) { Rows += T.IsInside(Where.X + DX, Where.Y + DY) ? (Inside[T.Index(Where.X + DX, Where.Y + DY)] ? TEXT("1") : TEXT("0")) : TEXT("."); }
+				for (int32 DX = -22; DX <= 2; ++DX) { Rows += Cell(Where.X + DX, Where.Y + DY); }
 				Rows += TEXT("/");
 			}
 			for (int32 DX = -1; DX <= 2; ++DX)
 			{
-				for (int32 DY = -22; DY <= 2; ++DY) { Cols += T.IsInside(Where.X + DX, Where.Y + DY) ? (Inside[T.Index(Where.X + DX, Where.Y + DY)] ? TEXT("1") : TEXT("0")) : TEXT("."); }
+				for (int32 DY = -22; DY <= 2; ++DY) { Cols += Cell(Where.X + DX, Where.Y + DY); }
 				Cols += TEXT("/");
 			}
 			AddInfo(FString::Printf(TEXT("seed %d level %d run %d at %d,%d rows %s cols %s"), Seed, Level, Run, Where.X, Where.Y, *Rows, *Cols));
@@ -164,9 +174,10 @@ bool FNagaraShapeEdgeHoldsTest::RunTest(const FString& Parameters)
 	ForEachShapeWorld([this](const FNagaraTerrain& T, int32 Seed, int32 Level)
 	{
 		if (!ShapeHasOutline(*this, T, Seed, Level)) { return; }
-		// Every outline sample (inside, with a neighbour outside): walking 30 m straight out, down the edge distance,
-		// must meet ground steeper than the hero can climb, water deeper than wading, or the end of the map. A wall
-		// over 35 degrees is not enough: the hero climbs up to 44.
+		// Every outline sample (inside, with a neighbour outside, the map's edge counting as outside): walking 30 m
+		// out, down the edge distance, must meet ground steeper than the hero can climb or water deeper than wading
+		// while still on the map. A wall over 35 degrees is not enough: the hero climbs up to 44. Walking off the map
+		// is not held: the outline must close the world on the map itself, round the ends too.
 		int32 Outline = 0, Leaks = 0;
 		FString Where;
 		const float C = T.Spec.CellSize;
@@ -181,7 +192,7 @@ bool FNagaraShapeEdgeHoldsTest::RunTest(const FString& Parameters)
 				FIntPoint OutsideStep(0, 0);
 				for (const FIntPoint& D : { FIntPoint(1, 0), FIntPoint(-1, 0), FIntPoint(0, 1), FIntPoint(0, -1) })
 				{
-					if (T.IsInside(X + D.X, Y + D.Y) && T.EdgeDistance[T.Index(X + D.X, Y + D.Y)] <= 0.f) { OutsideStep = D; }
+					if (!T.IsInside(X + D.X, Y + D.Y) || T.EdgeDistance[T.Index(X + D.X, Y + D.Y)] <= 0.f) { OutsideStep = D; }
 				}
 				if (OutsideStep == FIntPoint(0, 0))
 				{
@@ -205,10 +216,13 @@ bool FNagaraShapeEdgeHoldsTest::RunTest(const FString& Parameters)
 						Out = G.IsNearlyZero() ? Out : G.GetSafeNormal();
 						Q += Out * (C * 0.5f);
 					}
-					const bool bOffMap = Q.X < 0.f || Q.X > T.SizeX || FMath::Abs(Q.Y) > T.SizeY * 0.5f;
+					if (Q.X < 0.f || Q.X > T.SizeX || FMath::Abs(Q.Y) > T.SizeY * 0.5f)
+					{
+						break; // off the map without meeting a wall or deep water
+					}
 					Steepest = FMath::Max(Steepest, NagaraTerrain::SlopeDegAt(T, Q));
 					Deepest = FMath::Max(Deepest, NagaraTerrain::SampleWaterDepth(T, Q));
-					bHeld = bOffMap || Steepest > T.Spec.ClimbSlopeDeg || Deepest > T.Spec.WadeDepth;
+					bHeld = Steepest > T.Spec.ClimbSlopeDeg || Deepest > T.Spec.WadeDepth;
 				}
 				if (!bHeld)
 				{
@@ -224,6 +238,37 @@ bool FNagaraShapeEdgeHoldsTest::RunTest(const FString& Parameters)
 		}
 		TestTrue(FString::Printf(TEXT("seed %d level %d: has an outline (%d samples)"), Seed, Level, Outline), Outline > 1000);
 		TestEqual(FString::Printf(TEXT("seed %d level %d: the outline holds everywhere (%d of %d outline samples lead out on foot: %s)"), Seed, Level, Leaks, Outline, *Where), Leaks, 0);
+	});
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FNagaraShapeNoWadeOutsideTest, "Nagara.World.Shape.NoWadeOutside", NagaraShapeTestFlags)
+bool FNagaraShapeNoWadeOutsideTest::RunTest(const FString& Parameters)
+{
+	ForEachShapeWorld([this](const FNagaraTerrain& T, int32 Seed, int32 Level)
+	{
+		if (!ShapeHasOutline(*this, T, Seed, Level)) { return; }
+		// Beyond the outline (past the 6 m where a river's banks turn into a gorge's walls) any water is deeper than
+		// wading: a shallow strip along a gorge wall or a shore would be a way out on foot that no slope shows
+		int32 Shallow = 0;
+		FString Where;
+		for (int32 Y = 0; Y < T.NumY; ++Y)
+		{
+			for (int32 X = 0; X < T.NumX; ++X)
+			{
+				if (T.EdgeDistance[T.Index(X, Y)] >= -600.f)
+				{
+					continue;
+				}
+				const float D = NagaraTerrain::SampleWaterDepth(T, T.SampleLocal(X, Y));
+				if (D > 0.f && D <= T.Spec.WadeDepth)
+				{
+					++Shallow;
+					if (Where.Len() < 200) { Where += FString::Printf(TEXT("(%d,%d %.0f cm) "), X, Y, D); }
+				}
+			}
+		}
+		TestEqual(FString::Printf(TEXT("seed %d level %d: no wadeable water beyond the outline (%d samples: %s)"), Seed, Level, Shallow, *Where), Shallow, 0);
 	});
 	return true;
 }

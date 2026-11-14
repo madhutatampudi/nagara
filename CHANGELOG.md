@@ -1,6 +1,34 @@
 # NAGARA — Change Log
 
 
+## 2026-11-15 — Map pieces task 1: the world's outline (no more rectangle)
+- **What changed (generator only, `World/NagaraTerrainShape.cpp` new; `NagaraTerrain.cpp/.h`, `NagaraTerrainLandforms.cpp`, `NagaraTerrainValidate.cpp`):**
+  - The playable land is an irregular area inside the height field's rectangle, 60–75% of it, with bays and points, never narrower than 150 m. Its ends close round behind the start and the goal (half-ellipse caps), so no stretch of the outline runs straight for over 30 m, the map's own edge included.
+  - `EdgeDistance` (signed distance to the outline per sample), `SampleEdgeDistance` and `IsPlayable` are new. Task 2 and task 4 build on them.
+  - Beyond the outline a 30 m bank rises 30 m from the outline's own height, too steep to climb, then gentle scenery. In the Wetlands it is deep water instead (1.5 m below the table, deeper than wading).
+  - The start and the goal stand at 9% and 91% of the length (were 5% and 95%), so the outline can close behind them with its bank on the map. Both are at least 105 m inside the outline.
+  - Sites, moved sites, lakes and fords keep inside the outline. Rivers beyond it run in a gorge at their inside level, deeper than wading right up to the 5:1 walls.
+  - Highland streams start inside, turn back from the outline and stop short of each other. A river's head now sits below the ground all round it.
+  - The Wetlands water table is taken from the playable land; the outline is drawn before the biome's landform for that.
+  - Fords need 30 m clearance inside the outline.
+- **Tests:**
+  - New: 8 `Nagara.World.Shape` tests over seeds 1–10 on levels 1–8: Share, MinWidth, NoStraightEdge, EndsInside, SitesInside, EdgeHolds, NoWadeOutside, FordsInside. NoStraightEdge and EdgeHolds treat the map's edge as outside, so the ends are measured. Walking off the map does not count as held. All were watched failing first.
+  - **Narrowed to playable land (stated openly; no threshold moved):** the validator's `Land` and four tests now count only the land inside the outline. Beyond it is bank, scenery or deep water. The four tests are:
+    - `Terrain.Slope`
+    - `Terrain.RiverCrossings` (the share reached on foot)
+    - `Biome.Wetlands` (the wet and wadeable shares)
+    - `Biome.Seam`: the dry first metres. It is now every playable sample where the Highland is still carried in, with blend under −0.5 and at least 20 samples per seed.
+  - `LongestStraightRun` moved to `Tests/NagaraTestHelpers.h`.
+- **Verified:** build clean; `build_and_test.ps1 -Tests Nagara`: 55 of 55; **100 of seeds 1–100 valid** (was 99; seed 14 now validates, C17 updated). Level 1 generates in 0.62 s and level 3 in 0.66 s; level 8 took 0.73 s, measured before the end caps were added (limit 3 s).
+- **Not verified (owed, C21–C23):**
+  - The in-game map check.
+  - Screenshots.
+  - A navmesh rebake.
+  - The Blueprint compile.
+  - The look of the outline, the bank, the gorges and the rounded ends.
+
+  The actor, border wall, forest band and HUD maps still use the rectangle until task 4. Highland stream rules are tested on level 1 only (C22).
+
 ## 2026-11-14 — Wetlands: root stand-ins thinned and short-ranged to restore 60 FPS (C20)
 - **Cause (isolated, seed 7 level 2, one run each, temporary local edits not committed):**
   - Before the trees-in-water commit: 14/14, Perf 76/73/65 and 71/68/75, 53,208 instances.

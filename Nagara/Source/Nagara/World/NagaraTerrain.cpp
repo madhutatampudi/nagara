@@ -49,11 +49,13 @@ namespace
 	{
 		const FNagaraTerrainSpec& S = T.Spec;
 		T.Regions.Reset();
-		// the start on the near end and the goal on the far end, both near the middle
+		// the start on the near end and the goal on the far end, both near the middle. They stand about 160 m in from
+		// the map's ends, so the world's outline can close round behind them (at least 105 m behind) with its bank
+		// still on the map.
 		FNagaraRegion& Start = T.Regions.AddDefaulted_GetRef();
-		Start.Seed = FVector2D(T.SizeX * 0.05f, Rng.FRandRange(-0.08f, 0.08f) * T.SizeY);
+		Start.Seed = FVector2D(T.SizeX * 0.09f, Rng.FRandRange(-0.08f, 0.08f) * T.SizeY);
 		FNagaraRegion& Goal = T.Regions.AddDefaulted_GetRef();
-		Goal.Seed = FVector2D(T.SizeX * 0.95f, Rng.FRandRange(-0.08f, 0.08f) * T.SizeY);
+		Goal.Seed = FVector2D(T.SizeX * 0.91f, Rng.FRandRange(-0.08f, 0.08f) * T.SizeY);
 		T.StartRegion = 0;
 		T.GoalRegion = 1;
 
@@ -481,7 +483,19 @@ namespace
 				// Beyond the world's outline the river keeps the level it has inside, in a gorge through the bank, so its
 				// water never runs down the bank's face.
 				const bool bOutside = NagaraTerrain::SampleEdgeDistance(T, River.Course[i]) <= 0.f;
-				const float Low = bOutside ? BIG_NUMBER : LowestAcross(T, River.Course[i], Dir, River.Width[i] * 0.5f + MaxBank) - 40.f;
+				float Low = bOutside ? BIG_NUMBER : LowestAcross(T, River.Course[i], Dir, River.Width[i] * 0.5f + MaxBank) - 40.f;
+				if (i == 0 && !bOutside)
+				{
+					// at its head the water also stays below the ground behind it, or it would stand above a dip there
+					for (int32 k = 0; k < 16; ++k)
+					{
+						const FVector2D Ring(FMath::Cos(2.f * PI * k / 16), FMath::Sin(2.f * PI * k / 16));
+						for (const float R : { 0.5f, 1.f })
+						{
+							Low = FMath::Min(Low, NagaraTerrain::SampleHeight(T, River.Course[0] + Ring * ((River.Width[0] * 0.5f + MaxBank) * R)) - 40.f);
+						}
+					}
+				}
 				River.Surface[i] = i == 0 ? Low : FMath::Min(River.Surface[i - 1], Low);
 			}
 			{
@@ -582,15 +596,16 @@ namespace
 				const float Surface = FMath::Lerp(River.Surface[i], River.Surface[i + 1], U);
 				const float Deep = FMath::Lerp(Depth[i], Depth[i + 1], U);
 				const float Dist = Best[Index];
-				// Beyond the outline (blended in over 6 m) the river runs in a gorge: deeper than wading across nearly its
-				// whole width (at most 70 cm deeper per sample from its edge) between banks too steep to climb, so no
+				// Beyond the outline (blended in over 6 m) the river runs in a gorge: deeper than wading across its whole
+				// width (75 cm at the wall, then at most 70 cm deeper per sample) between banks too steep to climb, so no
 				// one walks or wades out along it
 				const float Gorge = T.EdgeDistance.IsValidIndex(Index) ? Smooth01(-T.EdgeDistance[Index] / 600.f) : 0.f;
 				if (Dist < Half)
 				{
 					// the bed: deepest in the middle, rising smoothly to the edge
 					const float Open = Deep * (1.f - Smooth01(Dist / Half));
-					const float Gorged = FMath::Min(FMath::Max(Deep, S.WadeDepth + 60.f), (Half - Dist) * 0.35f);
+					// never shallower than wading, right up to the wall, so no strip along it can be waded out
+					const float Gorged = FMath::Max(S.WadeDepth + 15.f, FMath::Min(FMath::Max(Deep, S.WadeDepth + 60.f), (Half - Dist) * 0.35f));
 					T.Height[Index] = Surface - FMath::Lerp(Open, Gorged, Gorge);
 				}
 				else if (Dist < Half + MaxBank)

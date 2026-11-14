@@ -180,7 +180,8 @@ bool FNagaraBiomeHighlandTest::RunTest(const FString& Parameters)
 		}
 	}
 	// The validator rejects a world it finds unsound and the seed pool keeps only sound seeds, so a rare rejected
-	// world is the system working. 18 of 20 must pass (seed 14 has two mountain pits the filling cannot level, C17).
+	// world is the system working. 18 of 20 must pass. (Seed 14's two mountain pits, C17, now lie beyond the world's
+	// outline under its bank, out of reach, so it validates; the pit filling itself is unchanged.)
 	TestTrue(FString::Printf(TEXT("at least 18 of 20 Highland worlds validate (%d rejected) %s"), Invalid, *Failures), Invalid <= 2);
 	return true;
 }
@@ -302,13 +303,22 @@ bool FNagaraBiomeSeamTest::RunTest(const FString& Parameters)
 		TestEqual(FString::Printf(TEXT("seed %d: no mountain wall within 30 m of water in the Highland's far band"), Seed), Close, 0);
 		// and the Wetlands begin dry where the Highland is carried in
 		const FNagaraTerrain W = NagaraTerrain::Generate(Seed, 2);
-		int32 WetAtStart = 0;
+		// every playable sample where the Highland is still carried in (blend under -0.5): the outline closes round
+		// behind the start, and beyond it is the deep water that closes the Wetlands, not land
+		int32 WetAtStart = 0, Checked = 0;
 		for (int32 Y = 0; Y < W.NumY; Y += 4)
 		{
-			// the playable land's first metres (beyond the world's outline is the deep water that closes the Wetlands)
-			const FVector2D P = W.SampleLocal(2, Y);
-			WetAtStart += W.IsPlayable(P) && NagaraTerrain::SampleWaterDepth(W, P) > 0.f ? 1 : 0;
+			for (int32 X = 0; X < W.NumX / 4; X += 2)
+			{
+				const FVector2D P = W.SampleLocal(X, Y);
+				if (W.IsPlayable(P) && W.BiomeBlend[W.Index(X, Y)] < -0.5f)
+				{
+					++Checked;
+					WetAtStart += NagaraTerrain::SampleWaterDepth(W, P) > 0.f ? 1 : 0;
+				}
+			}
 		}
+		TestTrue(FString::Printf(TEXT("seed %d: the Wetlands' first metres are checked at 20 samples or more (%d)"), Seed, Checked), Checked >= 20);
 		TestEqual(FString::Printf(TEXT("seed %d: the Wetlands' first metres are dry ground"), Seed), WetAtStart, 0);
 	}
 	return true;

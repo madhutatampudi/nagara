@@ -157,14 +157,15 @@ void NagaraTerrain::BuildOutline(FNagaraTerrain& T, FRandomStream& Rng)
 	const float PhaseB = Rng.FRandRange(0.f, 2.f * PI);
 
 	// Bays and points: 2D noise, read along each edge, pushes it in and out by about 20-80 m. A fine wobble of a few
-	// metres (two sines with unrelated periods, about 11 m and 9 m) keeps any stretch from lying along one row of
+	// metres (two sines with unrelated periods, about 10 m and 14 m, the first bending four times harder so the two never
+	// cancel each other's bend) keeps any stretch from lying along one row of
 	// samples: noise alone has broad flat patches. The wobble bends harder than the finest bays, so where a bay's bend
 	// runs against it the edge still curves. Both move the edge itself (not a field the edge is drawn from), so
 	// the wobble keeps its full size wherever the noise is steep.
 	const float BayDepth = 6000.f;
 	const float BayFine = 2500.f;
-	const float WobbleA = 130.f;
-	const float WobbleB = 100.f;
+	const float WobbleA = 150.f;
+	const float WobbleB = 50.f;
 	const float BayMax = BayDepth + BayFine + WobbleA + WobbleB;
 	// the edge of the band before bays stays this far from the long sides, so the bays, the 30 m bank and some scenery
 	// beyond it all stay on the map
@@ -175,14 +176,15 @@ void NagaraTerrain::BuildOutline(FNagaraTerrain& T, FRandomStream& Rng)
 	// room round the start and the goal: clear of the outline by EndsInside, and by half the narrowest width so the
 	// narrowest land still reaches them
 	const float EndNeed = FMath::Max(S.EndsInside, S.MinPlayableWidth * 0.5f) + 3000.f;
-	/** How far the edge at P is pushed outward (more land) by bays and the wobble; Side picks each edge's own wobble */
-	auto BayAt = [&](const FVector2D& P, float Side)
+	/** How far the edge at P is pushed outward (more land) by bays and the wobble; Side picks each edge's own wobble,
+	 *  Along is the distance along the edge the wobble follows (X on the long edges, Y on the end caps) */
+	auto BayAt = [&](const FVector2D& P, float Side, float Along)
 	{
 		// bays fade out round the ends, so the room kept there is not bitten into
 		const float Near = FMath::Min(FVector2D::Distance(P, StartAt), FVector2D::Distance(P, GoalAt));
 		const float Fade = ShapeSmooth01((Near - EndNeed - 2000.f) / 10000.f);
 		const float Bays = BayDepth * FMath::PerlinNoise2D(P / 22000.f + BayOff) + BayFine * FMath::PerlinNoise2D(P / 9000.f + FineOff);
-		const float Wobble = WobbleA * FMath::Sin(P.X / 170.f + PhaseA + Side) + WobbleB * FMath::Sin(P.X / 140.f + PhaseB - 2.f * Side);
+		const float Wobble = WobbleA * FMath::Sin(Along / 160.f + PhaseA + Side) + WobbleB * FMath::Sin(Along / 230.f + PhaseB - 2.f * Side);
 		return Bays * Fade + Wobble;
 	};
 
@@ -218,6 +220,13 @@ void NagaraTerrain::BuildOutline(FNagaraTerrain& T, FRandomStream& Rng)
 		const float BaseHalf = Half * 0.5f * (S.PlayableShareMin + S.PlayableShareMax) * Scale;
 		const float NeedWidth = S.MinPlayableWidth + 2.f * BayMax;
 		Mask.SetNumUninitialized(Num);
+		TArray<float> LoCol, HiCol, LoEdge, HiEdge, CapStart, CapGoal;
+		LoCol.SetNumUninitialized(T.NumX);
+		HiCol.SetNumUninitialized(T.NumX);
+		LoEdge.SetNumUninitialized(T.NumX);
+		HiEdge.SetNumUninitialized(T.NumX);
+		CapStart.SetNumUninitialized(T.NumY);
+		CapGoal.SetNumUninitialized(T.NumY);
 		for (int32 X = 0; X < T.NumX; ++X)
 		{
 			const float Lx = X * S.CellSize;
@@ -239,12 +248,37 @@ void NagaraTerrain::BuildOutline(FNagaraTerrain& T, FRandomStream& Rng)
 					Hi = FMath::Lerp(Hi, FMath::Max(Hi, End.Y + EndNeed), W);
 				}
 			}
-			const float LoEdge = Lo - BayAt(FVector2D(Lx, Lo), 0.f);
-			const float HiEdge = Hi + BayAt(FVector2D(Lx, Hi), 1.7f);
+			LoCol[X] = Lo;
+			HiCol[X] = Hi;
+			LoEdge[X] = Lo - BayAt(FVector2D(Lx, Lo), 0.f, Lx);
+			HiEdge[X] = Hi + BayAt(FVector2D(Lx, Hi), 1.7f, Lx);
+		}
+		// The ends close round too, never along the map's edge: each end is a half-ellipse centred on the start's (or
+		// the goal's) line, its tip EndNeed and 10 m more behind it, reaching halfway as deep as it is wide, so the
+		// corners are rounded off. The bank (or deep water) beyond it wraps the end.
+		auto CapAt = [&](const FVector2D& End, float Toward, float Side, TArray<float>& Out)
+		{
+			const int32 Column = FMath::Clamp(FMath::RoundToInt(End.X / S.CellSize), 0, T.NumX - 1);
+			const float Wide = FMath::Max(End.Y - LoCol[Column], HiCol[Column] - End.Y) + 4000.f;
+			const float Deep = 0.5f * Wide;
+			const float Tip = End.X - Toward * (EndNeed + 1000.f);
 			for (int32 Y = 0; Y < T.NumY; ++Y)
 			{
 				const float Ly = -Half + Y * S.CellSize;
-				Mask[T.Index(X, Y)] = Ly > LoEdge && Ly < HiEdge ? 1 : 0;
+				const float U = FMath::Min(FMath::Abs(Ly - End.Y) / Wide, 1.f);
+				const float Base = Tip + Toward * Deep * (1.f - FMath::Sqrt(1.f - U * U));
+				Out[Y] = Base - Toward * BayAt(FVector2D(Base, Ly), Side, Ly);
+			}
+		};
+		CapAt(StartAt, 1.f, 2.9f, CapStart);
+		CapAt(GoalAt, -1.f, 4.1f, CapGoal);
+		for (int32 X = 0; X < T.NumX; ++X)
+		{
+			const float Lx = X * S.CellSize;
+			for (int32 Y = 0; Y < T.NumY; ++Y)
+			{
+				const float Ly = -Half + Y * S.CellSize;
+				Mask[T.Index(X, Y)] = Ly > LoEdge[X] && Ly < HiEdge[X] && Lx > CapStart[Y] && Lx < CapGoal[Y] ? 1 : 0;
 			}
 		}
 		// only the land joined to the start counts; pockets of outside enclosed by land become land, so no pillar of
