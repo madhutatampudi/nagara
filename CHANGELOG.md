@@ -1,6 +1,32 @@
 # NAGARA — Change Log
 
 
+## 2026-11-15 — Map pieces task 2: triangle hills of three sizes
+- **What changed (generator only; `World/NagaraTerrainHills.cpp` new; `NagaraTerrain.cpp/.h`, `NagaraBiome.cpp/.h`):**
+  - `PlaceHills` lays small (4–8 m), medium (12–20 m) and large (25–40 m) hills on the playable land after `ShapeOutside`, before the water. Starting counts per 100 ha: 26, 9 and 3. Heights are scaled per biome by the new `FNagaraBiomeProfile::HillScale`: Highland 1.0, Riverlands 0.8, Deepwood 0.9, Wetlands 0.25.
+  - Each hill is an elongated cone along a random crest, 1.3–2.0 times as long as it is wide, with a straight side between a rounded top and an easing foot. One side is steeper than the other, and two slow waves of ±15% noise wobble its outline.
+    - Small and medium hills stay under 30° on every side.
+    - Large hills have a wall of 40–48° and an 18–26° side that climbs them.
+  - Heights are added, so overlapping hills stack into ridges.
+  - Placement rules:
+    - every hill keeps 60 m clear of the start and the goal, and lies inside the outline by its radius;
+    - same-size hills stand 2.5 radii apart;
+    - large hills stand within 150 m of the start–goal line.
+  - In the Wetlands only small hills are placed, each centred in a pool, so they rise as islands. The water is cleared where they stand dry.
+  - `FNagaraHill` carries the brief's fields (Centre, Crest, Height, Radius, Size) plus its shape (HalfLength, SteepWidth, GentleWidth, two noise phases). `NagaraTerrain::HillHeightAt` gives one hill's own height. `FNagaraTerrainSpec::bNoHills` is a test-only switch.
+  - `MoveSitesOffDrops` tries 4000 spots (was 600) to move a site off a drop. Hills leave less flat ground free between the sites, and with 600 tries 11 of seeds 1–100 failed "site N by a wall" (89 valid). Traced with a temporary log: in every case the drop was there right after the pads, and the move found no spot.
+- **Tests:** new `Nagara.World.Hills.Sizes`, `.HideView` and `.Walkable`, watched failing first (the build failed: `Hills` undefined). Then HideView failed on 3 of 30 worlds, as noted below.
+  - **Sizes** covers seeds 1–10 on levels 1, 2 and 4. It checks counts, height ranges, the placement rules and each hill's own steepest slope on both sides. It also checks the ground itself against the same world without hills: tops clear of pads must rise by 80% of their height. In the Wetlands, 80% of hills must be islands.
+  - **HideView** casts lines of sight from 1.7 m above the start pad. They go to every 4th playable sample 100–400 m away, aimed 1 m above the ground. It covers seeds 1–10 on levels 1, 3 and 4. Average hidden share: Highland 53.6% (43.6% without hills), Riverlands 57.0% (43.5%), Deepwood 49.3% (32.1%).
+    - **The comparison without hills is made over the ten seeds, not per seed.** The averages must be higher, and at least 7 of 10 seeds must be higher (got 8, 9 and 9).
+    - A per-seed version failed on 3 of 30 worlds (Highland seeds 8 and 9, Riverlands seed 10, by 2–4 points). There a hill lifts a hollow that was out of sight into view.
+  - **Walkable:** 20 of 20 seeds validate on each of levels 1–4 (without hills: 20, 20, 18, 20).
+- **Verified:** build clean; `build_and_test.ps1 -Tests Nagara`: **58 of 58**; **99 of seeds 1–100 valid** (was 100). Seed 64 fails "site 151 by a wall": the site sits inside a large hill's footprint (C24). Level 1 generates in 645 ms, level 3 in 665 ms (limit 3000 ms). No existing test or threshold was changed.
+- **Not verified (owed, C24–C25):**
+  - The hills in the running game: the map check, a view across hills, screenshots, a navmesh rebake and the Blueprint compile. These belong to task 4.
+  - Tuning the counts and shapes against screenshots.
+
+
 ## 2026-11-15 — Map pieces task 1: the world's outline (no more rectangle)
 - **What changed (generator only, `World/NagaraTerrainShape.cpp` new; `NagaraTerrain.cpp/.h`, `NagaraTerrainLandforms.cpp`, `NagaraTerrainValidate.cpp`):**
   - The playable land is an irregular area inside the height field's rectangle, 60–75% of it, with bays and points, never narrower than 150 m. Its ends close round behind the start and the goal (half-ellipse caps), so no stretch of the outline runs straight for over 30 m, the map's own edge included.

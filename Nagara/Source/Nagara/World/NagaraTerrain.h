@@ -103,6 +103,10 @@ struct FNagaraTerrainSpec
 	/** How far the ground beyond the outline rises within 30 m: about 45 degrees, steeper than the hero can climb */
 	float EdgeRise = 3000.f;
 
+	// ---- hills (handmade-pieces design, sections 3.4 and 4): triangle hills of three sizes over the land
+	/** Test only: no hills, so a test can measure what the hills add */
+	bool bNoHills = false;
+
 	// ---- validator
 	/** Spacing of the walking grid the validator checks */
 	float WalkCell = 400.f;
@@ -130,6 +134,31 @@ struct FNagaraWaterBody
 	/** Per course point for rivers; one value for lakes */
 	TArray<float> Width;
 	TArray<float> Surface;
+};
+
+/**
+ * A triangle hill: an elongated cone along its crest, steeper on one side than the other, its outline wobbled by noise.
+ * Its height is added to the land, so hills that overlap stack into ridges. See NagaraTerrain::HillHeightAt.
+ */
+struct FNagaraHill
+{
+	FVector2D Centre = FVector2D::ZeroVector;
+	/** Unit direction the crest runs in. The steeper side lies to its left (+90 degrees: -Crest.Y, Crest.X). */
+	FVector2D Crest = FVector2D(1.f, 0.f);
+	/** Height of the top above the land under it (cm) */
+	float Height = 0.f;
+	/** Farthest the hill reaches from its centre, noise included (cm): nothing of it lies beyond */
+	float Radius = 0.f;
+	/** 0 small (4-8 m, walked over), 1 medium (12-20 m), 2 large (25-40 m, hides what is behind it); before HillScale */
+	uint8 Size = 0;
+
+	// the shape (all cm): half the crest's length, and the reach of the steeper and of the gentler side from the crest
+	float HalfLength = 0.f;
+	float SteepWidth = 0.f;
+	float GentleWidth = 0.f;
+	/** Phases of the two waves of noise on the outline */
+	float NoisePhaseA = 0.f;
+	float NoisePhaseB = 0.f;
 };
 
 struct FNagaraRegion
@@ -191,6 +220,9 @@ struct FNagaraTerrain
 	/** True where the point lies inside the outline (NagaraTerrain::SampleEdgeDistance > 0) */
 	bool IsPlayable(const FVector2D& Local) const;
 
+	/** The triangle hills laid over the land (none where Spec.bNoHills) */
+	TArray<FNagaraHill> Hills;
+
 	int32 Index(int32 X, int32 Y) const { return Y * NumX + X; }
 	bool IsInside(int32 X, int32 Y) const { return X >= 0 && Y >= 0 && X < NumX && Y < NumY; }
 	FVector2D SampleLocal(int32 X, int32 Y) const { return FVector2D(X * Spec.CellSize, -SizeY * 0.5f + Y * Spec.CellSize); }
@@ -238,6 +270,13 @@ namespace NagaraTerrain
 	/** Beyond the outline the ground rises in a bank steeper than the hero can climb, then on as scenery; in the
 	 *  Wetlands it drops to deep water instead */
 	void ShapeOutside(FNagaraTerrain& T);
+
+	// ---- triangle hills (NagaraTerrainHills.cpp), after ShapeOutside and before water
+	/** Places small, medium and large hills on the playable land (per 100 ha: 26, 9 and 3, scaled to the biome's
+	 *  HillScale; the Wetlands get small ones only, their islands) and adds their heights to the land */
+	void PlaceHills(FNagaraTerrain& T, FRandomStream& Rng);
+	/** One hill's own height at a local point (cm, 0 beyond it) */
+	NAGARA_API float HillHeightAt(const FNagaraHill& Hill, const FVector2D& Local);
 
 	/** What a point of the land is to the player */
 	enum class EGround : uint8 { Walk, Wall, Water };

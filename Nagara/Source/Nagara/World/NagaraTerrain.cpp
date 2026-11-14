@@ -815,7 +815,8 @@ namespace
 			{
 				continue;
 			}
-			for (int32 Try = 0; Try < 600; ++Try)
+			// hills leave less flat ground free between the sites, so a clean spot takes more darts to find
+			for (int32 Try = 0; Try < 4000; ++Try)
 			{
 				const float Edge = FMath::Max(Outer, S.SiteEdgeClear);
 				const FVector2D P(Rng.FRandRange(Edge, T.SizeX - Edge), Rng.FRandRange(-T.SizeY * 0.5f + Edge, T.SizeY * 0.5f - Edge));
@@ -1199,6 +1200,9 @@ FNagaraTerrain NagaraTerrain::Generate(int32 Seed, int32 Level, const FNagaraTer
 	}
 	// the land beyond the world's outline closed off
 	ShapeOutside(T);
+	// triangle hills of three sizes on the playable land, before the water is cut through them
+	FRandomStream HillRng(Seed * 71 + T.Level * 29 + 31);
+	PlaceHills(T, HillRng);
 
 	CarveRivers(T, Rng);
 	AddLakes(T, Rng);

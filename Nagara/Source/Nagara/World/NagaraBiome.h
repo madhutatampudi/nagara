@@ -35,6 +35,8 @@ struct FNagaraBiomeProfile
 	float HeightMax = 1600.f;
 	/** Rolling hills laid over the region heights (cm) */
 	float HillAmplitude = 900.f;
+	/** Scale of the triangle hills' heights (NagaraTerrain::PlaceHills); the Wetlands get small ones only */
+	float HillScale = 1.f;
 
 	int32 NumRivers = 2;
 	float RiverWidthMin = 900.f;

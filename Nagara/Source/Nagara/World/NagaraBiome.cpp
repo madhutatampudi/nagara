@@ -17,6 +17,7 @@ namespace
 		H.HeightMin = 0.f;
 		H.HeightMax = 2500.f;
 		H.HillAmplitude = 1000.f;
+		H.HillScale = 1.0f;
 		H.NumRivers = 2;
 		H.RiverWidthMin = 500.f;
 		H.RiverWidthMax = 1000.f;
@@ -45,6 +46,7 @@ namespace
 		W.HeightMin = 0.f;
 		W.HeightMax = 400.f;
 		W.HillAmplitude = 200.f;
+		W.HillScale = 0.25f;
 		W.NumRivers = 0; // the water table is the water (NagaraTerrain::ApplyWetlands)
 		W.RiverWidthMin = 900.f;
 		W.RiverWidthMax = 1800.f;
@@ -76,6 +78,7 @@ namespace
 		R.HeightMin = 0.f;
 		R.HeightMax = 2200.f;
 		R.HillAmplitude = 800.f;
+		R.HillScale = 0.8f;
 		R.NumRivers = 2;
 		R.RiverWidthMin = 1000.f;
 		R.RiverWidthMax = 2400.f;
@@ -103,6 +106,7 @@ namespace
 		D.HeightMin = 0.f;
 		D.HeightMax = 1600.f;
 		D.HillAmplitude = 900.f;
+		D.HillScale = 0.9f;
 		D.NumRivers = 1;
 		D.RiverWidthMin = 700.f;
 		D.RiverWidthMax = 1400.f;
