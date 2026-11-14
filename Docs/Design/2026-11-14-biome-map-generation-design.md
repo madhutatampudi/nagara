@@ -74,9 +74,11 @@ The owner wants the forest kingdom to feel like a real place with genuinely diff
   - fog density, height and colour;
   - sun colour.
   Values are in the code as defaults, with unit comments, so they can be tuned.
-- `NagaraBiome::ForLevel(Level)`: level 1 Highland, 2 Wetlands, 3 Riverlands, 4 Deepwood.
-  - **What comes after level 4 is the owner's decision (OPEN):** see "Question for the owner" at the end.
-  - Level 4 has no next biome and no blend at its far end, which is the forest's edge before the Nagara.
+- `NagaraBiome::ForLevel(Level)`: level 1 Highland, 2 Wetlands, 3 Riverlands, 4 Deepwood, then **the journey repeats**: level 5 Highland, 6 Wetlands, and so on (owner's decision, 2026-11-14, "B: journey repeats").
+  - **Harder each time round:** levels keep getting longer (60 m per level, as today) and difficulty keeps rising with the level, as it already does.
+  - **Each Deepwood level has no next biome and no blend at its far end:** that is the forest's edge before the Nagara.
+  - **Each Highland after the first starts fresh,** with no Deepwood carried in, so each round reads as a new journey inward.
+  - **The Great Tree's distance on the horizon follows the biome,** not the level: 2.3 km in every Highland, down to 1.1 km in every Deepwood.
 - `FNagaraTerrain` gains its `Biome`, the `NextBiome` it blends into, and a per-sample `BiomeBlend` (0 in this biome, 1 in the next).
 
 ### 1a. Which way the land runs, per biome (Claude's call, from the builder check)
@@ -196,7 +198,7 @@ Each is one deterministic pass after the shared height field and before rivers, 
 - No new lights. Fog never reduces visibility below about 40 m on the ground.
 
 ### 9. Seeds, validator, checks
-- **Seed pool:** a seed joins the pool only if it validates for **all four biomes** (levels 1–4), so any pooled run is sound start to finish. This replaces the single-biome pool of map v2 task 8.
+- **Seed pool:** a seed joins the pool only if it validates for **levels 1–8** (all four biomes, twice). This replaces the single-biome pool of map v2 task 8.
 - **Map check (`-NagaraMapCheck` on `Lvl_ForestWorldV2`)** runs one pass per biome on the same seed:
   - layout valid, every site reachable, no trap pockets;
   - a walk from start to goal over the validator's route, staying on the ground;
@@ -239,10 +241,10 @@ Each is one deterministic pass after the shared height field and before rivers, 
 - **The uncommitted `M_NagaraWater` and `MI_Nagara_Horizon` edits.** They are not work in progress: `phase5_world_map.py` rebuilds both every time it runs, and it ran for the v2 map. They were restored to the committed version. Step 1 rebuilds `M_NagaraWater` with parameters on purpose.
 - **Stability of the numbers.** The blend lengths (250 m and 120 m), the biome order and the new hard fails are fixed once this design is approved. A later change means rebuilding the seed pool, which is a re-run, not lost work.
 
-## Question for the owner
-**What happens when the hero reaches the goal of level 4 (Deepwood)?** The Nagara is not built, and the run currently goes on forever.
-- **A (recommended):** a run is four levels. Reaching level 4's goal completes the run: a "journey complete" banner, the loop counter goes up and a new run starts at the Highland. The seed pool checks levels 1–4 only. Once the Nagara exists it becomes the last stop.
-- **B:** the journey repeats. Level 5 is Highland again, harder, with longer levels. The pool would have to check levels 5–8 too, which doubles its build time, and the inward journey restarts in the middle of a run.
+## Owner's answer: after level 4
+**The journey repeats** (B, 2026-11-14). Level 5 is the Highland again, harder and longer.
+- **Consequence for the seed pool:** a seed joins only if it validates for **levels 1–8** (two rounds of the journey). That covers the longer second round. Levels 9 and on are generated and validated at load, but are not pre-checked.
+- Building the pool takes about twice as long as for four levels. That is a one-off tool run, not a cost in the game.
 
 ## Risks
 - **Mountains and gorges multiply wall area.** Navigation and routes need watching; the trap check is new.
