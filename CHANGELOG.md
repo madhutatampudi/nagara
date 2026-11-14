@@ -1,5 +1,8 @@
 # NAGARA — Change Log
 
+## 2026-11-14 — Map generation v2 requests recorded
+User request: note the owner's feedback for the next session. `Docs/Design/2026-11-14-map-generation-v2-requests.md` lists four bugs (chunks clipping into each other, routes often blocked, blocky water, trees clipping into buildings) and three requests (swimming, chunks about 10x bigger, organic non-square regions). No code changed; nothing to verify.
+
 ## 2026-11-14 — Buildings and the modular kit, modelled in Blender and placed in the open level
 User request: build the buildings and the kit from the asset sheet. All names are placeholder labels, not lore; the only emblem on any of them is the stylised tree.
 - **Blender (`Tools/Blender/nagara_arch.py`, `build_buildings.py`):** shared parts (columns, windows, portals, buttresses, tiled roofs, steps, lamps, the emblem) and 14 models:
