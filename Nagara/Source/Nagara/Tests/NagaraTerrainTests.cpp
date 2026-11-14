@@ -283,4 +283,151 @@ bool FNagaraTerrainWaterFlowsDownTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FNagaraTerrainSitesDryTest, "Nagara.World.Terrain.SitesDry", NagaraTerrainTestFlags)
+bool FNagaraTerrainSitesDryTest::RunTest(const FString& Parameters)
+{
+	for (int32 Seed = 1; Seed <= 20; ++Seed)
+	{
+		const FNagaraTerrain T = NagaraTerrain::Generate(Seed);
+		int32 Wet = 0, Rough = 0, Overlap = 0;
+		float WorstSpread = 0.f;
+		for (int32 i = 0; i < T.Sites.Num(); ++i)
+		{
+			const FNagaraSite& S = T.Sites[i];
+			// no water on or just beside the pad
+			for (float A = 0.f; A < 360.f; A += 30.f)
+			{
+				for (float R = 0.f; R <= T.Spec.PadRadius + 300.f; R += 400.f)
+				{
+					Wet += NagaraTerrain::SampleWaterDepth(T, S.Local + FVector2D(FMath::Cos(FMath::DegreesToRadians(A)), FMath::Sin(FMath::DegreesToRadians(A))) * R) > 0.f ? 1 : 0;
+				}
+			}
+			// the pad is flat
+			float Lo = BIG_NUMBER, Hi = -BIG_NUMBER;
+			for (float A = 0.f; A < 360.f; A += 30.f)
+			{
+				for (float R = 0.f; R <= T.Spec.PadRadius - 100.f; R += 400.f)
+				{
+					const float H = NagaraTerrain::SampleHeight(T, S.Local + FVector2D(FMath::Cos(FMath::DegreesToRadians(A)), FMath::Sin(FMath::DegreesToRadians(A))) * R);
+					Lo = FMath::Min(Lo, H);
+					Hi = FMath::Max(Hi, H);
+				}
+			}
+			WorstSpread = FMath::Max(WorstSpread, Hi - Lo);
+			Rough += Hi - Lo > 30.f ? 1 : 0;
+			for (int32 j = i + 1; j < T.Sites.Num(); ++j)
+			{
+				Overlap += FVector2D::Distance(S.Local, T.Sites[j].Local) < 2.f * T.Spec.PadRadius ? 1 : 0;
+			}
+		}
+		TestEqual(FString::Printf(TEXT("seed %d: no wet sample on or beside any pad"), Seed), Wet, 0);
+		TestEqual(FString::Printf(TEXT("seed %d: every pad flat within 30 cm (worst spread %.0f cm)"), Seed, WorstSpread), Rough, 0);
+		TestEqual(FString::Printf(TEXT("seed %d: no two pads overlap"), Seed), Overlap, 0);
+	}
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FNagaraTerrainSiteMixTest, "Nagara.World.Terrain.SiteMix", NagaraTerrainTestFlags)
+bool FNagaraTerrainSiteMixTest::RunTest(const FString& Parameters)
+{
+	using C = ENagaraChunkType;
+	for (int32 Seed = 1; Seed <= 20; ++Seed)
+	{
+		const FNagaraTerrain T = NagaraTerrain::Generate(Seed);
+		const FNagaraTerrainSpec& S = T.Spec;
+		TestEqual(FString::Printf(TEXT("seed %d: one start"), Seed), NagaraTerrain::CountSites(T, C::Start), 1);
+		TestEqual(FString::Printf(TEXT("seed %d: one goal"), Seed), NagaraTerrain::CountSites(T, C::Goal), 1);
+		const TPair<C, int32> Wanted[] = { { C::Elite, S.NumElite }, { C::Secret, S.NumSecret }, { C::Puzzle, S.NumPuzzle }, { C::Camp, S.NumCamp },
+			{ C::TrapGround, S.NumTrapGround }, { C::Cache, S.NumCache }, { C::Ruin, S.NumRuin }, { C::Clearing, S.NumClearing } };
+		for (const TPair<C, int32>& W : Wanted)
+		{
+			TestEqual(FString::Printf(TEXT("seed %d: sites of type %d"), Seed, int32(W.Key)), NagaraTerrain::CountSites(T, W.Key), W.Value);
+		}
+		TestEqual(FString::Printf(TEXT("seed %d: the start site is site StartSite"), Seed), int32(T.Sites[T.StartSite].Chunk.Type), int32(C::Start));
+		TestEqual(FString::Printf(TEXT("seed %d: the goal site is site GoalSite"), Seed), int32(T.Sites[T.GoalSite].Chunk.Type), int32(C::Goal));
+		// a warden waits on the way into the goal
+		bool bGuarded = false;
+		for (const FNagaraSite& Site : T.Sites)
+		{
+			bGuarded |= Site.Chunk.Type == C::Elite && FVector2D::Distance(Site.Local, T.Sites[T.GoalSite].Local) < 15000.f;
+		}
+		TestTrue(FString::Printf(TEXT("seed %d: an elite site within 150 m of the goal"), Seed), bGuarded);
+		// harder further on
+		const FNagaraSite& Start = T.Sites[T.StartSite];
+		const FNagaraSite& Goal = T.Sites[T.GoalSite];
+		TestTrue(FString::Printf(TEXT("seed %d: the goal is harder than the start (%d vs %d)"), Seed, Goal.Chunk.Difficulty, Start.Chunk.Difficulty), Goal.Chunk.Difficulty > Start.Chunk.Difficulty);
+	}
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FNagaraTerrainValidatorTest, "Nagara.World.Terrain.Validator", NagaraTerrainTestFlags)
+bool FNagaraTerrainValidatorTest::RunTest(const FString& Parameters)
+{
+	int32 Sound = 0;
+	FString FirstProblems;
+	for (int32 Seed = 1; Seed <= 100; ++Seed)
+	{
+		const FString Problem = NagaraTerrain::Validate(NagaraTerrain::Generate(Seed));
+		Sound += Problem.IsEmpty() ? 1 : 0;
+		if (!Problem.IsEmpty() && FirstProblems.Len() < 400)
+		{
+			FirstProblems += FString::Printf(TEXT("[%d: %s] "), Seed, *Problem);
+		}
+	}
+	AddInfo(FString::Printf(TEXT("%d of seeds 1-100 valid. %s"), Sound, *FirstProblems));
+	TestTrue(FString::Printf(TEXT("at least 80 of seeds 1-100 are valid (got %d)"), Sound), Sound >= 80);
+
+	FNagaraTerrain Base = NagaraTerrain::Generate(1234);
+	const FString BaseProblem = NagaraTerrain::Validate(Base);
+	TestTrue(FString::Printf(TEXT("seed 1234 is valid (%s)"), *BaseProblem), BaseProblem.IsEmpty());
+	TestEqual(TEXT("seed 1234 has two separate routes"), NagaraTerrain::CountSeparateRoutes(Base), 2);
+	const float Score = NagaraTerrain::Score(Base);
+	TestTrue(FString::Printf(TEXT("score is within 0..1 (%.2f)"), Score), Score > 0.f && Score <= 1.f);
+
+	// a site moved into a lake
+	FVector2D LakeMiddle = FVector2D::ZeroVector;
+	for (const FNagaraWaterBody& W : Base.Water)
+	{
+		if (W.bLake) { LakeMiddle = W.Course[0]; }
+	}
+	if (TestTrue(TEXT("seed 1234 has a lake"), !LakeMiddle.IsZero()))
+	{
+		FNagaraTerrain Drowned = Base;
+		const int32 Moved = Drowned.Sites.Num() / 2;
+		Drowned.Sites[Moved].Local = LakeMiddle;
+		const FString Problem = NagaraTerrain::Validate(Drowned);
+		TestTrue(FString::Printf(TEXT("a site in a lake fails as under water (%s)"), *Problem), Problem.Contains(TEXT("under water")));
+	}
+
+	// a sheer ridge across the whole level with one gap of 10 m: everything can still be reached, by one way only
+	{
+		FNagaraTerrain Ridged = Base;
+		const float RidgeX = Ridged.SizeX * 0.5f;
+		// sites the ridge would bury are taken away, so only the ridge itself is being tested
+		Ridged.Sites.RemoveAll([&](const FNagaraSite& Site) { return FMath::Abs(Site.Local.X - RidgeX) < 4000.f; });
+		for (int32 i = 0; i < Ridged.Sites.Num(); ++i)
+		{
+			if (Ridged.Sites[i].Chunk.Type == ENagaraChunkType::Start) { Ridged.StartSite = i; }
+			if (Ridged.Sites[i].Chunk.Type == ENagaraChunkType::Goal) { Ridged.GoalSite = i; }
+		}
+		const int32 Column = FMath::RoundToInt(RidgeX / Ridged.Spec.CellSize);
+		for (int32 Y = 0; Y < Ridged.NumY; ++Y)
+		{
+			if (FMath::Abs(Ridged.SampleLocal(0, Y).Y) < 500.f)
+			{
+				continue; // the gap
+			}
+			for (int32 X = Column - 2; X <= Column + 2; ++X)
+			{
+				Ridged.Height[Ridged.Index(X, Y)] += 3000.f;
+				Ridged.WaterSurface[Ridged.Index(X, Y)] = -BIG_NUMBER;
+			}
+		}
+		TestEqual(TEXT("the ridge leaves one route"), NagaraTerrain::CountSeparateRoutes(Ridged), 1);
+		const FString Problem = NagaraTerrain::Validate(Ridged);
+		TestTrue(FString::Printf(TEXT("the ridge fails as fewer than two routes (%s)"), *Problem), Problem.Contains(TEXT("fewer than two routes")));
+	}
+	return true;
+}
+
 #endif

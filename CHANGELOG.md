@@ -1,5 +1,24 @@
 # NAGARA — Change Log
 
+## 2026-11-14 — Map v2, task 3: sites, pads and the validator
+In `World/NagaraTerrain` and the new `World/NagaraTerrainValidate.cpp` (nothing in the game uses it yet).
+- **Sites:** 167 places where content will stand, in about the old level's mix: 4 elites, 4 secrets, 4 puzzles, 40 camps, 28 trap grounds, 14 caches, 34 ruins, 40 clearings, plus the start and the goal.
+  - They are scattered at least 55 m apart, on dry ground at least 32 m from water, where the land rises no more than 3.5 m across the pad.
+  - Rarer kinds are handed out first, by distance from the start, as the old layout did. A site prefers a region of its own kind (camps in camp country).
+  - One warden always waits within 150 m of the goal, on the start side.
+  - Each site carries the old per-chunk record (type, difficulty, variant), so today's content code can build on it.
+- **Pads:** each site's ground is flattened to its median height across 17 m, blending into the land over the next 12 m.
+- **Validator:** returns the first hard failure, in this order: pads overlapping, a site under water, a site on a slope, an unreachable site, fewer than two separate routes (the second keeps 20 m from the first), more than 5% of land unwalkable. **Score** (0–1) averages route length, region variety, spacing of fights and open share.
+- **Tests:**
+  - `SitesDry`: 20 seeds; every pad dry, flat within 30 cm, no overlaps.
+  - `SiteMix`: 20 seeds; exact counts, a warden near the goal, the goal harder than the start.
+  - `Validator`:
+    - at least 80 of seeds 1–100 must pass (all 100 do);
+    - a site moved into a lake fails as "under water";
+    - a sheer ridge across the level with one 10 m gap leaves one route and fails as "fewer than two routes".
+- **Verified:** build clean; 39/39 tests; level 1 generates in about 0.43 s with sites and pads.
+- **Fixed on the way:** distance from the start was measured along X only, so sites behind the start could never be given a kind, and clearings came up short.
+
 ## 2026-11-14 — Map v2, task 2: rivers, lakes and fords
 In `World/NagaraTerrain` (nothing in the game uses it yet).
 - **Rivers:** two rivers cross the level from one long side to the other, so the hero meets each one in turn.

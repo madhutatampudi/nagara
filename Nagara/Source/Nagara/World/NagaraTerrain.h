@@ -61,6 +61,44 @@ struct FNagaraTerrainSpec
 	float LakeDepth = 300.f;
 	/** No water this close to the start or the goal */
 	float WaterClearOfEnds = 6000.f;
+
+	// ---- sites: the places content stands, each on a flat pad
+	/** How many of each kind of site a level holds (start and goal are always one each). About the old level's mix. */
+	int32 NumElite = 4;
+	int32 NumSecret = 4;
+	int32 NumPuzzle = 4;
+	int32 NumCamp = 40;
+	int32 NumTrapGround = 28;
+	int32 NumCache = 14;
+	int32 NumRuin = 34;
+	int32 NumClearing = 40;
+	/** Closest two site centres may be (pads stay clear of each other's flat ground down to about 50 m) */
+	float MinSiteSpacing = 5500.f;
+	/** Flat ground around a site centre (today's content fits a 30 m square), then a smooth blend into the land */
+	float PadRadius = 1700.f;
+	float PadBlend = 1200.f;
+	/** Most the ground may rise or fall across a pad and its blend: keeps the blend under about 16 degrees */
+	float PadMaxRise = 350.f;
+	/** Old content was placed by distance in 30 m chunk steps; sites keep that unit for their Distance */
+	float SiteDistanceUnit = 3000.f;
+
+	// ---- validator
+	/** Spacing of the walking grid the validator checks */
+	float WalkCell = 400.f;
+	/** A second route counts only if it stays this far from the first, away from the start and the goal */
+	float SeparateRouteGap = 2000.f;
+	/** Most land that may be unwalkable or cut off, as a share */
+	float MaxUnwalkableShare = 0.05f;
+};
+
+/** A place content stands: a flat pad in the land. Chunk carries the old per-chunk record (type, difficulty, variant). */
+struct FNagaraSite
+{
+	FVector2D Local = FVector2D::ZeroVector;
+	/** Height of the flat pad */
+	float Height = 0.f;
+	FNagaraChunk Chunk;
+	int32 Region = 0;
 };
 
 /** A river (its course runs downstream) or a lake (its course is the centre alone) */
@@ -113,6 +151,10 @@ struct FNagaraTerrain
 	/** Middle of every ford: where a bridge or a fallen trunk can go later */
 	TArray<FVector2D> Crossings;
 
+	TArray<FNagaraSite> Sites;
+	int32 StartSite = 0;
+	int32 GoalSite = 0;
+
 	int32 Index(int32 X, int32 Y) const { return Y * NumX + X; }
 	bool IsInside(int32 X, int32 Y) const { return X >= 0 && Y >= 0 && X < NumX && Y < NumY; }
 	FVector2D SampleLocal(int32 X, int32 Y) const { return FVector2D(X * Spec.CellSize, -SizeY * 0.5f + Y * Spec.CellSize); }
@@ -134,4 +176,17 @@ namespace NagaraTerrain
 
 	/** One line of counts for logs */
 	NAGARA_API FString Describe(const FNagaraTerrain& T);
+
+	/**
+	 * Empty when the world is sound; otherwise the first hard failure, one of:
+	 * "pads N and M overlap", "site N under water", "site N on a slope", "site N unreachable",
+	 * "fewer than two routes", "unwalkable land X%".
+	 */
+	NAGARA_API FString Validate(const FNagaraTerrain& T);
+	/** 0..1, higher is better: route length, variety of regions, spacing of fights, open share */
+	NAGARA_API float Score(const FNagaraTerrain& T);
+	/** Separate routes from the start to the goal (each stays SeparateRouteGap clear of the ones before), up to MaxRoutes */
+	NAGARA_API int32 CountSeparateRoutes(const FNagaraTerrain& T, int32 MaxRoutes = 2);
+	/** Number of sites of a type */
+	NAGARA_API int32 CountSites(const FNagaraTerrain& T, ENagaraChunkType Type);
 }

@@ -579,6 +579,216 @@ namespace
 	}
 }
 
+namespace
+{
+	/** Nearest water to P within Radius, sampled on rings; true if any is found */
+	bool WaterNear(const FNagaraTerrain& T, const FVector2D& P, float Radius)
+	{
+		if (NagaraTerrain::SampleWaterDepth(T, P) > 0.f)
+		{
+			return true;
+		}
+		for (float R = 400.f; R <= Radius; R += 400.f)
+		{
+			const int32 Steps = FMath::Max(8, FMath::CeilToInt(2.f * PI * R / 400.f));
+			for (int32 k = 0; k < Steps; ++k)
+			{
+				const float A = 2.f * PI * k / Steps;
+				if (NagaraTerrain::SampleWaterDepth(T, P + FVector2D(FMath::Cos(A), FMath::Sin(A)) * R) > 0.f)
+				{
+					return true;
+				}
+			}
+		}
+		return false;
+	}
+
+	/** Highest minus lowest ground within Radius of P */
+	float RiseNear(const FNagaraTerrain& T, const FVector2D& P, float Radius)
+	{
+		float Lo = NagaraTerrain::SampleHeight(T, P), Hi = Lo;
+		for (float R = 600.f; R <= Radius; R += 600.f)
+		{
+			for (int32 k = 0; k < 12; ++k)
+			{
+				const float A = 2.f * PI * k / 12;
+				const float H = NagaraTerrain::SampleHeight(T, P + FVector2D(FMath::Cos(A), FMath::Sin(A)) * R);
+				Lo = FMath::Min(Lo, H);
+				Hi = FMath::Max(Hi, H);
+			}
+		}
+		return Hi - Lo;
+	}
+
+	/** Flattens the ground under each pad to its median height, blending smoothly into the land around it */
+	void ApplyPads(FNagaraTerrain& T)
+	{
+		const FNagaraTerrainSpec& S = T.Spec;
+		const float Outer = S.PadRadius + S.PadBlend;
+		for (FNagaraSite& Site : T.Sites)
+		{
+			const FIntPoint Lo = NearestSample(T, Site.Local - FVector2D(Outer, Outer));
+			const FIntPoint Hi = NearestSample(T, Site.Local + FVector2D(Outer, Outer));
+			TArray<float> Under;
+			for (int32 Y = Lo.Y; Y <= Hi.Y; ++Y)
+			{
+				for (int32 X = Lo.X; X <= Hi.X; ++X)
+				{
+					if (FVector2D::Distance(T.SampleLocal(X, Y), Site.Local) <= S.PadRadius)
+					{
+						Under.Add(T.Height[T.Index(X, Y)]);
+					}
+				}
+			}
+			if (Under.Num() == 0)
+			{
+				continue;
+			}
+			Under.Sort();
+			Site.Height = Under[Under.Num() / 2];
+			for (int32 Y = Lo.Y; Y <= Hi.Y; ++Y)
+			{
+				for (int32 X = Lo.X; X <= Hi.X; ++X)
+				{
+					const float D = FVector2D::Distance(T.SampleLocal(X, Y), Site.Local);
+					if (D < Outer)
+					{
+						const int32 Index = T.Index(X, Y);
+						// slightly larger than the pad, so its edge is flat too, then a smooth ease into the land
+						const float W = Smooth01((D - S.PadRadius - 200.f) / (S.PadBlend - 200.f));
+						T.Height[Index] = FMath::Lerp(Site.Height, T.Height[Index], W);
+					}
+				}
+			}
+		}
+	}
+
+	FNagaraChunk SiteRecord(const FNagaraTerrain& T, const FVector2D& P, ENagaraChunkType Type, FRandomStream& Rng)
+	{
+		FNagaraChunk C;
+		C.Type = Type;
+		C.Tier = 0;
+		C.Distance = FMath::RoundToInt(P.X / T.Spec.SiteDistanceUnit);
+		C.Difficulty = T.Regions[NagaraTerrain::RegionAt(T, P)].Difficulty;
+		C.Variant = Rng.RandRange(0, 1023);
+		C.bOnPath = false;
+		return C;
+	}
+
+	/** Scatters dry, gentle sites, then hands out kinds of content: the rarer ones first, by how far along they are */
+	void PlaceSites(FNagaraTerrain& T, FRandomStream& Rng)
+	{
+		using C = ENagaraChunkType;
+		const FNagaraTerrainSpec& S = T.Spec;
+		T.Sites.Reset();
+		auto Add = [&](const FVector2D& P, C Type)
+		{
+			FNagaraSite& Site = T.Sites.AddDefaulted_GetRef();
+			Site.Local = P;
+			Site.Region = NagaraTerrain::RegionAt(T, P);
+			Site.Chunk = SiteRecord(T, P, Type, Rng);
+			return T.Sites.Num() - 1;
+		};
+		T.StartSite = Add(T.Regions[T.StartRegion].Seed, C::Start);
+		T.GoalSite = Add(T.Regions[T.GoalRegion].Seed, C::Goal);
+		const FVector2D GoalAt = T.Regions[T.GoalRegion].Seed;
+		const float Clear = S.PadRadius + S.PadBlend + 300.f;
+		const float Outer = S.PadRadius + S.PadBlend;
+		auto Fits = [&](const FVector2D& P)
+		{
+			if (P.X < Outer || P.X > T.SizeX - Outer || FMath::Abs(P.Y) > T.SizeY * 0.5f - Outer)
+			{
+				return false;
+			}
+			for (const FNagaraSite& Other : T.Sites)
+			{
+				if (FVector2D::DistSquared(Other.Local, P) < FMath::Square(S.MinSiteSpacing))
+				{
+					return false;
+				}
+			}
+			return RiseNear(T, P, Outer) <= S.PadMaxRise && !WaterNear(T, P, Clear);
+		};
+
+		// the warden on the way into the goal: on the start side, within 150 m
+		for (int32 Try = 0; Try < 400; ++Try)
+		{
+			const float A = FMath::DegreesToRadians(Rng.FRandRange(120.f, 240.f));
+			const FVector2D P = GoalAt + FVector2D(FMath::Cos(A), FMath::Sin(A)) * Rng.FRandRange(S.MinSiteSpacing, 14000.f);
+			if (Fits(P))
+			{
+				Add(P, C::Elite);
+				break;
+			}
+		}
+
+		// every other site: dart throwing, then kinds handed out
+		const int32 Wanted = S.NumElite - 1 + S.NumSecret + S.NumPuzzle + S.NumCamp + S.NumTrapGround + S.NumCache + S.NumRuin + S.NumClearing;
+		TArray<int32> Free;
+		for (int32 Try = 0; Try < 40000 && Free.Num() < Wanted; ++Try)
+		{
+			const FVector2D P(Rng.FRandRange(0.f, T.SizeX), Rng.FRandRange(-0.5f, 0.5f) * T.SizeY);
+			if (Fits(P))
+			{
+				Free.Add(Add(P, C::Forest));
+			}
+		}
+		const FVector2D StartAt = T.Regions[T.StartRegion].Seed;
+		auto Take = [&](C Type, int32 Count, float MinSteps, float MinFrac = 0.f, float MaxFrac = 1.f)
+		{
+			// kinds that match their region come first (camps in camp country, ruins in ruined land), then any
+			TArray<int32> Order = Free;
+			for (int32 i = Order.Num() - 1; i > 0; --i)
+			{
+				Order.Swap(i, Rng.RandRange(0, i));
+			}
+			Order.StableSort([&](int32 A, int32 B) { return (T.Regions[T.Sites[A].Region].Type == Type) > (T.Regions[T.Sites[B].Region].Type == Type); });
+			for (const int32 i : Order)
+			{
+				if (Count <= 0)
+				{
+					break;
+				}
+				FNagaraSite& Site = T.Sites[i];
+				const float Frac = Site.Local.X / T.SizeX;
+				if (FVector2D::Distance(Site.Local, StartAt) >= MinSteps * S.SiteDistanceUnit && Frac >= MinFrac && Frac <= MaxFrac)
+				{
+					Site.Chunk.Type = Type;
+					Free.Remove(i);
+					--Count;
+				}
+			}
+			return Count;
+		};
+		// the other wardens spread along the level, as the old layout did
+		for (int32 k = 0; k < S.NumElite - 1; ++k)
+		{
+			const float Lo = 0.3f + 0.2f * k;
+			Take(C::Elite, 1, 4.f, FMath::Min(Lo, 0.8f), FMath::Min(Lo + 0.2f, 1.f));
+		}
+		Take(C::Secret, S.NumSecret, 4.f);
+		Take(C::Puzzle, S.NumPuzzle, 4.f);
+		Take(C::Camp, S.NumCamp, 3.f);
+		Take(C::TrapGround, S.NumTrapGround, 2.f);
+		Take(C::Cache, S.NumCache, 3.f);
+		Take(C::Ruin, S.NumRuin, 2.f);
+		Take(C::Clearing, S.NumClearing, 0.f);
+		// any left over stay plain forest places; drop them so every site is one of the counted kinds
+		for (int32 i = T.Sites.Num() - 1; i >= 0; --i)
+		{
+			if (T.Sites[i].Chunk.Type == C::Forest)
+			{
+				T.Sites.RemoveAt(i);
+			}
+		}
+		for (int32 i = 0; i < T.Sites.Num(); ++i)
+		{
+			if (T.Sites[i].Chunk.Type == C::Start) { T.StartSite = i; }
+			if (T.Sites[i].Chunk.Type == C::Goal) { T.GoalSite = i; }
+		}
+	}
+}
+
 FNagaraTerrain NagaraTerrain::Generate(int32 Seed, int32 Level, const FNagaraTerrainSpec& Spec)
 {
 	FNagaraTerrain T;
@@ -648,6 +858,9 @@ FNagaraTerrain NagaraTerrain::Generate(int32 Seed, int32 Level, const FNagaraTer
 			}
 		}
 	}
+
+	PlaceSites(T, Rng);
+	ApplyPads(T);
 	return T;
 }
 

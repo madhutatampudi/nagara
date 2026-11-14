@@ -168,6 +168,13 @@ All of today's content code works in **chunk indices** (`Runtime[Index]`, `KeepO
 
 - [ ] **Step 5: Commit** with subject "Add v2 sites, pads and terrain validator".
 
+*Changed while building:*
+- Site counts are per kind in the spec (167 sites in all) instead of one `NumSites`.
+- Spacing is 55 m.
+- A pad may sit where the ground rises at most 3.5 m across the pad and its blend (`PadMaxRise`), instead of a 20° slope limit. The slope rule rejected too much of the gently bumpy land.
+- The validator checks the sites first (overlap, under water, slope), then reachability, routes and walkable share, so each failure gives its clearest message.
+- A "separate route" must stay 20 m clear of the first, away from the start and goal.
+
 ### Task 4: Mesh tiles, the ground material, and walking on them (the main risk: do it before content)
 
 **Files:** Create `World/NagaraTerrainActor.h/.cpp` and `Tools/Python/phase5_terrain.py`. Create the map `Content/Maps/Test/Lvl_TerrainTest` from the script, with a sun, sky, a `ANagaraTerrain`, a player start and a dynamic navmesh with invokers.
