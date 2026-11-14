@@ -1,6 +1,12 @@
 # Biome map generation: four landscapes for the journey inward (design)
 
-**Date:** 2026-11-14 · **Status:** DRAFT, awaiting the owner's approval · **Phase:** 5 (procedural generation)
+**Date:** 2026-11-14 · **Status:** APPROVED by the owner on 2026-11-14 ("lets go with ur pick or the idea/plan we have") · **Phase:** 5 (procedural generation)
+
+**Asset standard set by the owner with the approval:** trees and every other asset in **4K, as detailed as possible**. This binds the asset phase that replaces this design's stand-ins.
+- **Textures:** 4K for every tree, rock, plant and ground set.
+- **Models:** high-detail models, with Nanite where it fits.
+- **Requirements still stated in the master prompt** (they keep it playable): LODs and wind on foliage, and frame-rate tests per biome.
+- **Downloads:** each one is still listed with its source and size for approval.
 **Builds on:** `2026-11-14-map-generation-v2-design.md` (approved; part 1 tasks 1–6 built).
 **Context:** the owner's four-biome master prompt (`Docs/Biomes/2026-11-14-four-biome-audit.md` is the Phase 1 audit) and five reference pictures.
 **Scope set by the owner:** "only focus on the map generation for now".

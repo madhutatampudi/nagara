@@ -1,5 +1,13 @@
 # NAGARA — Change Log
 
+## 2026-11-14 — Biome map generation design approved; build plan written
+- **Approved by the owner** ("lets go with ur pick or the idea/plan we have"), with a new standard: trees and every other asset in 4K, as detailed as possible, for the asset phase.
+- **Plan:** `Docs/Plans/2026-11-14-biome-map-generation.md`.
+  - 0a: fix the seed 7 ramp regression. 0b: the v2 map check.
+  - 1: biome profile.
+  - 2–5: Highland, Wetlands, Riverlands, Deepwood with trails.
+  - 6: seed pool across levels 1–8.
+
 ## 2026-11-14 — Biome map generation design drafted (awaiting approval)
 The owner chose the "journey inward": each level of a run is mostly one biome (Highland, then Wetlands, Riverlands, Deepwood) and blends into the next. Scope is map generation only.
 - `Docs/Design/2026-11-14-biome-map-generation-design.md` drafts:
