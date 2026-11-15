@@ -1,6 +1,18 @@
 # NAGARA — Change Log
 
 
+## 2026-11-15 — Unreal MCP enabled; Fab library claimed
+- **Unreal MCP:** the owner approved enabling the engine's experimental plugins **ModelContextProtocol** and **AllToolsets**, editor-only, in `Nagara.uproject`.
+  - `.mcp.json` points Claude Code at `http://127.0.0.1:8000/mcp`.
+  - The server starts with the editor, set in the per-user, git-ignored `EditorPerProjectUserSettings.ini`.
+  - **Verified:** the editor starts with both plugins, and the server answers `initialize` with 52 toolsets.
+  - **Not verified:** a tool call from Claude Code. This needs a new session to load the connection.
+- **Fab:** 64 free Quixel assets were claimed to the owner's library: Megaplants trees, ground cover, flowers, rocks, cliffs and 24 ground surfaces. See `Docs/Assets/2026-11-15-fab-library.md`.
+  - Nothing is downloaded into the project yet. Downloads need the owner's click, or the owner's explicit word in chat.
+- **Research:** `Docs/Research/2026-11-15-nature-world-research.md`, on how rich nature games are built and which free assets exist.
+- **Seen:** the editor's red "video memory exhausted" warning appears on the plain test map too, and its number climbs past any real card size. This points to an engine or driver budget misreport rather than our world (C30).
+
+
 ## 2026-11-15 — Map pieces task 3 fixes: level 8 pits gone, gully edges settle, review minors
 - **Level 8 is now 100 of seeds 1–100 valid**, up from 85.
   - A temporary diagnostic (removed) traced every pit to a wading spot where a river leaves the world into its gorge.
