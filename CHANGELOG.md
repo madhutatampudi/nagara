@@ -1,12 +1,11 @@
 # NAGARA — Change Log
 
 
-## 2026-11-15 — Second batch of free CC0 assets (download PAUSED by the owner)
+## 2026-11-15 — Second batch of free CC0 assets downloaded
 - The owner approved in chat: Poly Haven ground and rock textures at 4K, small plants and clutter, rocks and cliffs, heavy trees, extra textures for future use, and the Quaternius animated animal pack as placeholders.
-- Planned: 43 texture sets and 31 models from Poly Haven, plus 12 animal FBX files with their CC0 licence file, into `Downloads/` (git-ignored). The list, sizes and planned uses are in `Docs/Assets/2026-11-15-cc0-downloads.md`.
-- **Done:** the 12 animal FBX files and the licence file; Poly Haven texture sets forest_ground_04, forest_ground_06, forest_leaves_04 (about 443 MB).
-- **Paused by the owner** partway through leaves_forest_ground (one `.part` file left). The rest waits for the owner's word. Re-running the download script skips complete files and restarts the partial one.
-- **Verified:** the finished Poly Haven files matched the sizes Poly Haven reports; the animal FBX files open as binary FBX; the animal pack's licence file says CC0 1.0.
+- 43 texture sets and 31 models from Poly Haven (about 9.6 GB), plus 12 animal FBX files with their CC0 licence file, in `Downloads/` (git-ignored). The list, sizes and planned uses are in `Docs/Assets/2026-11-15-cc0-downloads.md`.
+- The owner paused the download once partway and then resumed it; the script skipped finished files and restarted the partial one. One file timed out once and was retried.
+- **Verified:** all 372 Poly Haven files exist and match the sizes Poly Haven reports, with no partial files left; the animal FBX files open as binary FBX; the animal pack's licence file says CC0 1.0.
 - **Not verified:** nothing is imported into Unreal, and nothing is seen in the game. The heavy trees are untested on the laptop GPU (owed as C34).
 
 
