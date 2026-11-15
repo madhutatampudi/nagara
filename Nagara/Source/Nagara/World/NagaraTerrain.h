@@ -159,6 +159,8 @@ struct FNagaraHill
 	/** Phases of the two waves of noise on the outline */
 	float NoisePhaseA = 0.f;
 	float NoisePhaseB = 0.f;
+	/** The one large hill always placed on the line ahead of the start, its wall toward it, to hide the way ahead */
+	bool bScreen = false;
 };
 
 struct FNagaraRegion

@@ -13,10 +13,13 @@ namespace
 	constexpr EAutomationTestFlags NagaraHillsTestFlags = EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter;
 
 	/** Share of the playable samples 100-400 m from the start (every 8 m) that an eye 170 cm above the start pad cannot
-	 *  see. The target is 1 m above the ground there (something standing on it); water does not block the view. */
-	float HillsHiddenShare(const FNagaraTerrain& T, int32* OutTargets = nullptr)
+	 *  see. The target is 1 m above the ground there (something standing on it); water does not block the view. With
+	 *  ConeDeg > 0 only the samples within that many degrees of the bearing to the goal count (logged only). */
+	float HillsHiddenShare(const FNagaraTerrain& T, int32* OutTargets = nullptr, float ConeDeg = 0.f)
 	{
 		const FVector2D Eye2 = T.Sites[T.StartSite].Local;
+		const FVector2D Ahead = (T.Sites[T.GoalSite].Local - Eye2).GetSafeNormal();
+		const float ConeCos = FMath::Cos(FMath::DegreesToRadians(ConeDeg));
 		const float EyeZ = NagaraTerrain::SampleHeight(T, Eye2) + 170.f;
 		const float Step = T.Spec.CellSize;
 		int32 Targets = 0, Hidden = 0;
@@ -27,6 +30,10 @@ namespace
 				const FVector2D P = T.SampleLocal(X, Y);
 				const float Dist = FVector2D::Distance(P, Eye2);
 				if (Dist < 10000.f || Dist > 40000.f || !T.IsPlayable(P))
+				{
+					continue;
+				}
+				if (ConeDeg > 0.f && FVector2D::DotProduct((P - Eye2) / Dist, Ahead) < ConeCos)
 				{
 					continue;
 				}
@@ -191,11 +198,13 @@ bool FNagaraHillsSizesTest::RunTest(const FString& Parameters)
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FNagaraHillsHideTest, "Nagara.World.Hills.HideView", NagaraHillsTestFlags)
 bool FNagaraHillsHideTest::RunTest(const FString& Parameters)
 {
-	// Highland (1), Riverlands (3), Deepwood (4)
+	// The owner's decision (2026-11-15): the hills hide the way ahead by structure. A large screening hill stands across
+	// the straight line from the start to the goal, beyond the start's clear ground, and the ground over it rises above
+	// the sight line from the start to the goal. How much of the view is hidden, with and without hills, is logged only.
+	constexpr float StartClear = 6000.f; // the start's clear ground: no hill within 60 m
+	constexpr float ConeDeg = 20.f;      // the way ahead, for the log
 	for (const int32 Level : { 1, 3, 4 })
 	{
-		float SumWith = 0.f, SumWithout = 0.f;
-		int32 More = 0;
 		FString PerSeed;
 		for (int32 Seed = 1; Seed <= 10; ++Seed)
 		{
@@ -206,19 +215,59 @@ bool FNagaraHillsHideTest::RunTest(const FString& Parameters)
 			int32 Targets = 0;
 			const float HiddenWith = HillsHiddenShare(With, &Targets);
 			const float HiddenWithout = HillsHiddenShare(Without);
-			SumWith += HiddenWith;
-			SumWithout += HiddenWithout;
+			const float AheadWith = HillsHiddenShare(With, nullptr, ConeDeg);
+			const float AheadWithout = HillsHiddenShare(Without, nullptr, ConeDeg);
+			PerSeed += FString::Printf(TEXT("%d: %.1f/%.1f ahead %.1f/%.1f  "), Seed, HiddenWith * 100.f, HiddenWithout * 100.f, AheadWith * 100.f, AheadWithout * 100.f);
+
+			// (a) a good share of the land around the start is out of sight
 			TestTrue(FString::Printf(TEXT("seed %d level %d: a view is measured (%d targets)"), Seed, Level, Targets), Targets > 1000);
 			TestTrue(FString::Printf(TEXT("seed %d level %d: at least 25%% of the land 100-400 m from the start is hidden (%.1f%%)"), Seed, Level, HiddenWith * 100.f), HiddenWith >= 0.25f);
-			More += HiddenWith > HiddenWithout ? 1 : 0;
-			PerSeed += FString::Printf(TEXT("%d: %.1f/%.1f "), Seed, HiddenWith * 100.f, HiddenWithout * 100.f);
+
+			// (b) the screening hill exists and its footprint crosses the start-goal line ahead of the start, beyond the
+			// start's clear ground (and not inside it)
+			const FNagaraHill* Screen = nullptr;
+			int32 Screens = 0;
+			for (const FNagaraHill& H : With.Hills)
+			{
+				if (H.bScreen) { Screen = &H; ++Screens; }
+			}
+			if (!TestEqual(FString::Printf(TEXT("seed %d level %d: one screening hill"), Seed, Level), Screens, 1)) { continue; }
+			TestEqual(FString::Printf(TEXT("seed %d level %d: the screening hill is large"), Seed, Level), int32(Screen->Size), 2);
+			const FVector2D StartAt = With.Sites[With.StartSite].Local;
+			const FVector2D GoalAt = With.Sites[With.GoalSite].Local;
+			const float Length = FVector2D::Distance(StartAt, GoalAt);
+			const FVector2D Dir = (GoalAt - StartAt) / Length;
+			float CrossFrom = -1.f, CrossTo = -1.f;
+			bool bInClear = false;
+			for (float D = 0.f; D <= Length; D += 100.f)
+			{
+				if (NagaraTerrain::HillHeightAt(*Screen, StartAt + Dir * D) > 0.f)
+				{
+					bInClear |= D < StartClear;
+					CrossFrom = CrossFrom < 0.f ? D : CrossFrom;
+					CrossTo = D;
+				}
+			}
+			TestTrue(FString::Printf(TEXT("seed %d level %d: the screening hill crosses the start-goal line ahead of the start (%.0f-%.0f m along)"), Seed, Level, CrossFrom / 100.f, CrossTo / 100.f),
+				CrossFrom >= StartClear);
+			TestFalse(FString::Printf(TEXT("seed %d level %d: the screening hill keeps off the start's 60 m of clear ground"), Seed, Level), bInClear);
+
+			// (c) where the sight line from the start to the goal passes over the screening hill, the ground rises above it
+			const float EyeZ = NagaraTerrain::SampleHeight(With, StartAt) + 170.f;
+			const float GoalZ = NagaraTerrain::SampleHeight(With, GoalAt) + 100.f;
+			float Above = -BIG_NUMBER;
+			for (float D = FMath::Max(CrossFrom, 0.f); CrossFrom >= 0.f && D <= CrossTo; D += 100.f)
+			{
+				const FVector2D P = StartAt + Dir * D;
+				if (NagaraTerrain::HillHeightAt(*Screen, P) > 0.f)
+				{
+					Above = FMath::Max(Above, NagaraTerrain::SampleHeight(With, P) - FMath::Lerp(EyeZ, GoalZ, D / Length));
+				}
+			}
+			TestTrue(FString::Printf(TEXT("seed %d level %d: over the screening hill the ground rises above the sight line from the start to the goal, hiding the goal (by %.1f m)"), Seed, Level, Above / 100.f),
+				Above > 0.f);
 		}
-		AddInfo(FString::Printf(TEXT("level %d: hidden from the start on average %.1f%% with hills, %.1f%% without (seed: with/without %s)"), Level, SumWith * 10.f, SumWithout * 10.f, *PerSeed));
-		// The same seeds without hills must score lower: this shows the test measures the hills. Paired over the ten
-		// seeds, not every seed alone: a hill also lifts a hollow that was out of sight into view, so a world with few
-		// hills in front of its start can lose a point or two.
-		TestTrue(FString::Printf(TEXT("level %d: the hills hide more on average than the same seeds without them (%.1f%% vs %.1f%%)"), Level, SumWith * 10.f, SumWithout * 10.f), SumWith > SumWithout);
-		TestTrue(FString::Printf(TEXT("level %d: the hills hide more in at least 7 of 10 seeds (%d)"), Level, More), More >= 7);
+		AddInfo(FString::Printf(TEXT("level %d hidden from the start, whole view with/without hills and the way ahead (20 degrees) with/without, by seed: %s"), Level, *PerSeed));
 	}
 	return true;
 }

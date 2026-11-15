@@ -1,6 +1,18 @@
 # NAGARA — Change Log
 
 
+## 2026-11-15 — Map pieces task 2, fix round 2: HideView checks the screening hill (owner's decision)
+- **The owner's decision:** keep the guaranteed screening hill, and check that hills hide the way ahead by structure instead of an occlusion comparison (C26 closed).
+- **`Nagara.World.Hills.HideView` now asserts, per seed** (seeds 1–10, levels 1, 3 and 4), with no tolerance:
+  - (a) at least 25% of the land 100–400 m from the start is hidden from an eye 1.7 m above the start pad, as before;
+  - (b) exactly one screening hill exists. It is large, and its footprint crosses the straight start–goal line ahead of the start, beyond the start's 60 m clear ground and never inside it;
+  - (c) where the sight line from the start (eye 1.7 m) to the goal (1 m above its pad) passes over the screening hill, the ground rises above that line, so the goal is hidden from the start.
+- **Removed:** c8289d5's paired whole-view rule. The whole-view and way-ahead (±20°) hidden shares, with and without hills, are logged per seed only.
+- **Generator:** `FNagaraHill::bScreen` marks the screening hill. That is the only generator change; placement is unchanged.
+- **Tests:** watched failing first. With the screening hill skipped by a temporary switch (since removed), HideView failed on all 30 worlds: "one screening hill: expected 1, was 0".
+- **Verified:** build clean; `build_and_test.ps1 -Tests Nagara`: **58 of 58**; **100 of seeds 1–100 valid**. Level 1 generates in 712 ms, level 3 in 704 ms.
+
+
 ## 2026-11-15 — Map pieces task 2, fix round 1: sites off falling ground, true walls, screening hill; HideView OPEN
 - **Generator:**
   - **Pad drops fixed upstream.** `PlaceSites` now rejects a spot where the ground just past the pad's edge (within the blend plus 6 m) falls at 20° or more (`PadBlendFallDeg`) to 3 m below the centre.

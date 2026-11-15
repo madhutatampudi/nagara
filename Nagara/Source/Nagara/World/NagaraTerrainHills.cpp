@@ -196,6 +196,7 @@ void NagaraTerrain::PlaceHills(FNagaraTerrain& T, FRandomStream& Rng)
 				if (NagaraTerrain::SampleEdgeDistance(T, H.Centre) >= H.Radius && FVector2D::Distance(H.Centre, GoalAt) >= HillEndClear + H.Radius)
 				{
 					HillTrueWall(H, WallDeg);
+					H.bScreen = true;
 					T.Hills.Add(H);
 					++Placed;
 					break;
