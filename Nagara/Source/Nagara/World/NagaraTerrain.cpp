@@ -1214,6 +1214,14 @@ FNagaraTerrain NagaraTerrain::Generate(int32 Seed, int32 Level, const FNagaraTer
 	// triangle hills of three sizes on the playable land, before the water is cut through them
 	FRandomStream HillRng(Seed * 71 + T.Level * 29 + 31);
 	PlaceHills(T, HillRng);
+	// rain erosion over the land and the hills, before the rivers and lakes are cut; water, the Wetlands table flats and
+	// the ground round the start and the goal stay untouched. Its own stream, so the draws of the rivers and sites after
+	// it are the same with or without it.
+	if (!Spec.bNoErosion)
+	{
+		FRandomStream ErosionRng(Seed * 83 + T.Level * 37 + 41);
+		Erode(T, ErosionRng, ErosionProtectMask(T));
+	}
 
 	CarveRivers(T, Rng);
 	AddLakes(T, Rng);

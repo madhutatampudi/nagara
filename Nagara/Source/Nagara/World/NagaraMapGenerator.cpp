@@ -1748,7 +1748,8 @@ void ANagaraMapGenerator::TickCheck(float DeltaSeconds)
 			// walkable share); local navmesh paths are tested near sites in stage 5, where the navigation box is
 			const FNagaraTerrain& TV = Terrain->GetTerrain();
 			const FString ProblemV2 = NagaraTerrain::Validate(TV);
-			CheckRecord(TEXT("Layout"), ProblemV2.IsEmpty() && BuildMs < 3000.0, FString::Printf(TEXT("%s; built in %.0f ms, %d instances, navmesh settled after %.0f s; score %.2f. %s"),
+			// 5000 ms since erosion (handmade-pieces design, section 4); it was 3000
+			CheckRecord(TEXT("Layout"), ProblemV2.IsEmpty() && BuildMs < 5000.0, FString::Printf(TEXT("%s; built in %.0f ms, %d instances, navmesh settled after %.0f s; score %.2f. %s"),
 				ProblemV2.IsEmpty() ? TEXT("valid") : *ProblemV2, BuildMs, NumInstances, CheckValue, NagaraTerrain::Score(TV), *NagaraTerrain::Describe(TV)));
 			const TArray<FVector2D> Route = NagaraTerrain::FindWalkPath(TV, TV.Sites[TV.StartSite].Local, TV.Sites[TV.GoalSite].Local);
 			CheckRecord(TEXT("Paths"), Route.Num() > 0 && NagaraTerrain::CountSeparateRoutes(TV) >= 2,

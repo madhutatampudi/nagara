@@ -1,6 +1,45 @@
 # NAGARA — Change Log
 
 
+## 2026-11-15 — Map pieces task 3: rain erosion carves gullies, protected round pads, water and large hills
+- **What it is:** after the hills and before the rivers, raindrops run down the land (`Erode`, new `World/NagaraTerrainErosion.cpp`). They pick soil up where they speed downhill and drop it where they slow, so the rain gathers into gullies and fills the flats. A thermal pass then slumps ground steeper than 40°.
+- **Protected (`ErosionProtectMask`):**
+  - ground under water;
+  - Wetlands ground within 60 cm of the water table;
+  - the 60 m round the start and goal regions' seeds;
+  - **large hills' upper half and their steeper face.** This is the controller's call, not in the plan: rain carved one large wall from 47° to 22° and lowered the screening hill.
+  - Nothing beyond the outline is touched.
+- **Carved ground settles under the walk slope.** Ground the rain moved by 20 cm or more is slumped to under 32° (walk slope 35° less 3°), so no gully keeps sides the hero cannot walk out over. Mountains and walls the rain did not move keep their steepness. This is the controller's call: without it, levels 3 and 4 gained trap pockets (level 4: 17 of 20 sound).
+- **Wetlands floor:** dry Wetlands ground is never worn below the table's protected band. Before this, a dry hollow under the waterline later filled as a sudden deep hole, and depth jumped 81–86 cm between samples on seeds 5, 12, 13 and 15 (the limit is 80 cm).
+- **Values:**
+  - **240000 droplets, against the plan's 120000.** At 120000, 2–3 of seeds 1–5 stayed under the Gullies test's 1.5 times.
+  - Gravity 1, against 4 at first: faster droplets filled the gullies back in.
+  - 4 thermal passes, talus 40°, inertia 0.05, capacity 4, erode and deposit 0.3, evaporation 0.02, 64 steps, brush radius 3 samples.
+- **Generation time rose to about 3 s.**
+  - The timing test now runs on levels 1, 4 and 8, with its limit **raised openly from 3000 to 5000 ms**, as the design records.
+  - The map check's Layout stage limit is raised the same way.
+  - Measured: level 1 2751 ms, level 4 2848 ms, level 8 3086 ms.
+- **New tests (`Tests/NagaraErosionTests.cpp`):**
+  - **Protected:** every protected sample is bit-identical after `Erode`, nothing beyond the outline moves, and over 5% of samples do move. It runs on levels 1–4 with a test-only `bNoErosion` flag.
+  - **Gullies:** the share of land draining 200 or more samples is at least 1.5 times the share without erosion, on seeds 1–5 at level 1. Measured x1.52–2.12.
+  - **Determinism.**
+  - **ValidatorStillPasses:** at least 18 of 20 per biome, levels 1–4. Measured 20, 20, 19, 20.
+  - **HillWalls:** every large wall that stood at 35° or more without erosion still does on the eroded ground. Measured 106 walls at 39.1–61.5°.
+    - Three walls were already under 35° without erosion; they are logged.
+    - One (level 4, seed 9, 21.8° against 47.2°) is excused because a river cuts through that hill's middle in the eroded world. Erosion moved the river's course; rivers cut through hills by design. A temporary diagnostic traced it: the hill stands 8 m instead of 32 m, with water across it.
+- **Changed tests, stated openly:**
+  - **Hills.Sizes** measures hills as placed, with erosion off, since it tests `PlaceHills`. With erosion on, 20–40% of small and medium hills lost over 20% of their height, which is erosion doing its job.
+  - **Terrain.Validator's ridge case** cuts its 10 m gap through the nearest walkable ground, not the fixed middle. With erosion, this world's middle is no longer walkable, so the gap was blocked and the case tested nothing. It checks the same thing as before.
+- **Watched failing first:**
+  - With the `Erode` call disabled, Gullies failed on all 5 seeds (x1.00).
+  - With the screening hill's height not added to the ground, HideView check (c) failed ("hiding the goal (by -1.4 m)"). This closes the task 2 review's open point.
+- **How it was built:** the first implementer was lost when the session restarted, and the second was stopped by the owner. The controller finished it from their draft: temporary diagnostics removed, plus the large-hill protection, the settle pass, the Wetlands floor and the test changes above. The misplaced `HillSpacing` comment in `NagaraTerrainHills.cpp` is fixed.
+- **Verified:** build clean; `build_and_test.ps1 -Tests Nagara`: **63 of 63**; **100 of seeds 1–100 valid** at level 1. The HillWalls change after that run was rerun alone and passes.
+- **Not verified:** nothing in the running game yet. No map check, screenshots, navmesh rebake or Blueprint compile since erosion (C28).
+- **Worse: level 8 is 85 of seeds 1–100 valid**, against 89 with hills only and 93 before them. Every failure is a trap pocket, and the worst generation took 3557 ms. Measured with a temporary test, since removed. The fix is the next item (C27).
+- **Found:** the game plays an invalid world without re-rolling the seed (C31).
+
+
 ## 2026-11-15 — Map pieces task 2, fix round 2: HideView checks the screening hill (owner's decision)
 - **The owner's decision:** keep the guaranteed screening hill, and check that hills hide the way ahead by structure instead of an occlusion comparison (C26 closed).
 - **`Nagara.World.Hills.HideView` now asserts, per seed** (seeds 1–10, levels 1, 3 and 4), with no tolerance:

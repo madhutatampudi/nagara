@@ -39,7 +39,8 @@ namespace
 	/** The screening hill ahead of the start: how much farther than its clear ground it may stand, and how far off the
 	 *  line (cm) */
 	constexpr float HillScreenSlack = 6000.f;
-	constexpr float HillScreenSide = 3000.f;	/** Same-size hills at least this many radii apart */
+	constexpr float HillScreenSide = 3000.f;
+	/** Same-size hills at least this many radii apart */
 	constexpr float HillSpacing = 2.5f;
 
 	/** The profile across the hill, 1 at the top (R = 0) to 0 at the foot (R = 1): a straight cone side between a

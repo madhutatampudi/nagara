@@ -83,12 +83,16 @@ bool FNagaraHillsSizesTest::RunTest(const FString& Parameters)
 		FString Placed;
 		for (int32 Seed = 1; Seed <= 10; ++Seed)
 		{
-			const FNagaraTerrain T = NagaraTerrain::Generate(Seed, Level);
+			// Hills as placed, before the rain: this test is about PlaceHills. Erosion (Task 3) wears small and medium
+			// hills down on purpose; its own tests check what it must keep (large hills' walls and tops, HideView).
+			FNagaraTerrainSpec AsPlaced;
+			AsPlaced.bNoErosion = true;
+			const FNagaraTerrain T = NagaraTerrain::Generate(Seed, Level, AsPlaced);
 			// the effect, not the record: the ground at each hill's top stands about its height above the same world
 			// without hills. A site's pad (in either world) flattens what is under it on purpose, so tops under a pad
 			// are not counted; rivers and pit filling may still cut a few down.
 			{
-				FNagaraTerrainSpec Flat;
+				FNagaraTerrainSpec Flat = AsPlaced;
 				Flat.bNoHills = true;
 				const FNagaraTerrain Without = NagaraTerrain::Generate(Seed, Level, Flat);
 				const float Outer = T.Spec.PadRadius + T.Spec.PadBlend;

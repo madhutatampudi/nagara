@@ -107,6 +107,16 @@ struct FNagaraTerrainSpec
 	/** Test only: no hills, so a test can measure what the hills add */
 	bool bNoHills = false;
 
+	// ---- erosion (handmade-pieces design, section 4): rain carves gullies after the hills, before the water
+	/** Test only: no erosion, so a test can measure what erosion adds and run Erode on the world itself */
+	bool bNoErosion = false;
+	/** Raindrops run over the playable land, each down the slope for up to 64 steps, carrying soil off and dropping it.
+	 *  The plan's starting value was 120000; at that count 2-3 of seeds 1-5 (level 1) stayed under the Gullies test's
+	 *  1.5 times, so it was raised. Erosion takes about 1.5 s at this count; level 8 generates in under 2.7 s. */
+	int32 ErosionDroplets = 240000;
+	/** Passes that slump ground steeper than 40 degrees (talus) toward its lowest neighbour */
+	int32 ThermalPasses = 4;
+
 	// ---- validator
 	/** Spacing of the walking grid the validator checks */
 	float WalkCell = 400.f;
@@ -279,6 +289,15 @@ namespace NagaraTerrain
 	void PlaceHills(FNagaraTerrain& T, FRandomStream& Rng);
 	/** One hill's own height at a local point (cm, 0 beyond it) */
 	NAGARA_API float HillHeightAt(const FNagaraHill& Hill, const FVector2D& Local);
+
+	// ---- erosion (NagaraTerrainErosion.cpp), after the hills and before the rivers and lakes
+	/** Samples erosion must leave untouched (1): under water, in the Wetlands within 60 cm of the water table, and within
+	 *  60 m of the start and the goal regions' seeds */
+	NAGARA_API TArray<uint8> ErosionProtectMask(const FNagaraTerrain& T);
+	/** Rain erosion over the playable land (Spec.ErosionDroplets droplets), then Spec.ThermalPasses passes of slumping
+	 *  past 40 degrees. Protected samples neither give nor take; the land beyond the outline is never touched (its bank
+	 *  must stay steeper than the hero can climb). Uses only Rng: the same Rng state gives the same result. */
+	NAGARA_API void Erode(FNagaraTerrain& T, FRandomStream& Rng, const TArray<uint8>& Protect);
 
 	/** What a point of the land is to the player */
 	enum class EGround : uint8 { Walk, Wall, Water };

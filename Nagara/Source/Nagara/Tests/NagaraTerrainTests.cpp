@@ -87,13 +87,15 @@ bool FNagaraTerrainSlopeTest::RunTest(const FString& Parameters)
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FNagaraTerrainTimingTest, "Nagara.World.Terrain.Timing", NagaraTerrainTestFlags)
 bool FNagaraTerrainTimingTest::RunTest(const FString& Parameters)
 {
-	for (int32 Level : { 1, 3 })
+	// The limit was 3000 ms. The handmade-pieces design (section 4) raised it openly to 5000 ms for the erosion pass;
+	// above that the erosion is cut back, not the limit. Level 8 is the largest world of the first two rounds.
+	for (int32 Level : { 1, 4, 8 })
 	{
 		const double Start = FPlatformTime::Seconds();
 		const FNagaraTerrain T = NagaraTerrain::Generate(4321, Level);
 		const double Ms = (FPlatformTime::Seconds() - Start) * 1000.0;
 		AddInfo(FString::Printf(TEXT("level %d: %d x %d samples generated in %.0f ms"), Level, T.NumX, T.NumY, Ms));
-		TestTrue(FString::Printf(TEXT("level %d generates in under 3000 ms (took %.0f ms)"), Level, Ms), Ms < 3000.0);
+		TestTrue(FString::Printf(TEXT("level %d generates in under 5000 ms (took %.0f ms)"), Level, Ms), Ms < 5000.0);
 		TestEqual(FString::Printf(TEXT("level %d is %d m longer"), Level, (Level - 1) * 60), T.SizeX, T.Spec.SizeX + T.Spec.LengthPerLevel * (Level - 1));
 	}
 	return true;
@@ -391,9 +393,34 @@ bool FNagaraTerrainValidatorTest::RunTest(const FString& Parameters)
 			if (Ridged.Sites[i].Chunk.Type == ENagaraChunkType::Goal) { Ridged.GoalSite = i; }
 		}
 		const int32 Column = FMath::RoundToInt(RidgeX / Ridged.Spec.CellSize);
+		// The gap is cut where the ground through it can be walked: the nearest place to the middle where a 10 m width,
+		// 20 m either side of the ridge, is walkable ground in the base world. (It used to be fixed at the middle; with
+		// erosion the middle of this world is no longer walkable, which blocked the gap and tested nothing.)
+		float GapY = BIG_NUMBER;
+		for (int32 Y = 3; Y + 3 < Ridged.NumY; ++Y)
+		{
+			const float At = Ridged.SampleLocal(0, Y).Y;
+			if (FMath::Abs(At) >= FMath::Abs(GapY))
+			{
+				continue;
+			}
+			bool bWalk = true;
+			for (int32 DY = -3; DY <= 3 && bWalk; ++DY)
+			{
+				for (int32 X = Column - 10; X <= Column + 10 && bWalk; ++X)
+				{
+					bWalk = NagaraTerrain::ClassifyGround(Base, Base.SampleLocal(X, Y + DY)) == NagaraTerrain::EGround::Walk;
+				}
+			}
+			if (bWalk)
+			{
+				GapY = At;
+			}
+		}
+		TestTrue(TEXT("the ridge test found walkable ground for its gap"), GapY < BIG_NUMBER * 0.5f);
 		for (int32 Y = 0; Y < Ridged.NumY; ++Y)
 		{
-			if (FMath::Abs(Ridged.SampleLocal(0, Y).Y) < 500.f)
+			if (FMath::Abs(Ridged.SampleLocal(0, Y).Y - GapY) < 500.f)
 			{
 				continue; // the gap
 			}
