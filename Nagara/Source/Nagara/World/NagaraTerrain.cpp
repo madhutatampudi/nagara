@@ -1266,8 +1266,9 @@ FNagaraTerrain NagaraTerrain::Generate(int32 Seed, int32 Level, const FNagaraTer
 	PlaceSites(T, Rng);
 	ApplyPads(T);
 	MoveSitesOffDrops(T, Rng);
-	// cutting pads can make a pit again (a pad's blend against a hollow): one more fill at the end
-	for (int32 Pass = 0; Pass < 2; ++Pass)
+	// cutting pads can make a pit again (a pad's blend against a hollow), and filling one pit can leave another beside
+	// it: fill until the validator's own search finds none, at most a few passes
+	for (int32 Pass = 0; Pass < 6 && FindTrapPockets(T) > 0; ++Pass)
 	{
 		FillTrapPockets(T);
 	}

@@ -1,6 +1,28 @@
 # NAGARA — Change Log
 
 
+## 2026-11-15 — Map pieces task 3 fixes: level 8 pits gone, gully edges settle, review minors
+- **Level 8 is now 100 of seeds 1–100 valid**, up from 85.
+  - A temporary diagnostic (removed) traced every pit to a wading spot where a river leaves the world into its gorge.
+  - `FillTrapPockets` now deepens the water of a pit it cannot raise (its rim lies below its floor) past wading. Once sites exist it floods from the start pad, as the validator does, and the final fill repeats until the validator finds none, at most 6 passes.
+- **New test `Nagara.World.Terrain.Level8Valid`:** at least 93 of seeds 1–100 at level 8. It failed first at 85 (the C27 measurement) and now passes at 100.
+- **Settle pass, from the task 3 review:**
+  - Free samples settle against each other when either was carved, so a gully's uncarved rim is included.
+  - A carved sample below protected ground inside the outline rises toward it. A rule that let carved ground sink toward lower protected ground was tried and removed.
+  - Up to 16 passes, ending early.
+  - The CHANGELOG's earlier "slumped to under 32°" overstated it: the passes bring steps toward 32° but do not guarantee it.
+- **Review minors:**
+  - HillWalls fails if more than 2 walls are excused as cut through by water;
+  - the stale timing comment in `NagaraTerrain.h` is corrected;
+  - the unused `bWaterIsLand` parameter is removed.
+  - The task 3 entry's "tested nothing" about the ridge case was wrong: the blocked gap would have failed the case, not passed it.
+- **Verified (focused runs only):**
+  - Level8Valid: 100 of 100;
+  - Erosion.ValidatorStillPasses: levels 2–4 at 20 of 20, level 1 at 19 of 20 (seed 5, C33; the test needs 18);
+  - Terrain.Timing.
+- **Not verified:** the full suite. The owner stopped testing to change the map design (C32).
+
+
 ## 2026-11-15 — Map pieces task 3: rain erosion carves gullies, protected round pads, water and large hills
 - **What it is:** after the hills and before the rivers, raindrops run down the land (`Erode`, new `World/NagaraTerrainErosion.cpp`). They pick soil up where they speed downhill and drop it where they slow, so the rain gathers into gullies and fills the flats. A thermal pass then slumps ground steeper than 40°.
 - **Protected (`ErosionProtectMask`):**

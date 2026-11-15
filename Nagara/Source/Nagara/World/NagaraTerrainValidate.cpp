@@ -288,15 +288,28 @@ int32 NagaraTerrain::FindTrapPockets(const FNagaraTerrain& T)
 
 void NagaraTerrain::FillTrapPockets(FNagaraTerrain& T)
 {
-	if (!T.Regions.IsValidIndex(T.StartRegion))
+	// once the sites exist, flood from the start pad, as the validator does (FindTrapPockets); before that, from the
+	// start region's seed
+	const bool bFromSite = T.Sites.IsValidIndex(T.StartSite);
+	if (!bFromSite && !T.Regions.IsValidIndex(T.StartRegion))
 	{
 		return;
 	}
+	const FVector2D From = bFromSite ? T.Sites[T.StartSite].Local : T.Regions[T.StartRegion].Seed;
 	const FWalkGrid Climb = BuildWalkGrid(T, T.Spec.ClimbSlopeDeg);
 	TArray<FPocket> Pockets;
-	CountTraps(T, Climb, Flood(Climb, WalkableNear(Climb, T.Regions[T.StartRegion].Seed)), &Pockets);
+	CountTraps(T, Climb, Flood(Climb, WalkableNear(Climb, From)), &Pockets);
 	for (const FPocket& Pocket : Pockets)
 	{
+		// Raising a pit level with its rim frees it. A pit whose rim lies below its floor cannot be raised out: it hangs
+		// over deeper water (a wading spot where a river leaves the world into its gorge, ringed by the gorge's walls). Its
+		// water is deepened past wading instead, so it becomes water the hero does not walk into, as the gorge beyond is.
+		float Floor = BIG_NUMBER;
+		for (const int32 I : Pocket.Cells)
+		{
+			Floor = FMath::Min(Floor, SampleHeight(T, Climb.Local(I % Climb.NX, I / Climb.NX)));
+		}
+		const bool bRaise = Pocket.Rim + 30.f > Floor;
 		for (const int32 I : Pocket.Cells)
 		{
 			const FVector2D C = Climb.Local(I % Climb.NX, I / Climb.NX);
@@ -311,7 +324,14 @@ void NagaraTerrain::FillTrapPockets(FNagaraTerrain& T)
 				{
 					// shallow water in a pit is filled too: a cut-off puddle becomes dry ground level with its rim
 					const int32 S = T.Index(X, Y);
-					T.Height[S] = FMath::Max(T.Height[S], Pocket.Rim + 30.f);
+					if (bRaise)
+					{
+						T.Height[S] = FMath::Max(T.Height[S], Pocket.Rim + 30.f);
+					}
+					else if (T.WaterSurface[S] > -BIG_NUMBER * 0.5f)
+					{
+						T.Height[S] = FMath::Min(T.Height[S], T.WaterSurface[S] - T.Spec.WadeDepth - 20.f);
+					}
 				}
 			}
 		}

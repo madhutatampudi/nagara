@@ -52,6 +52,9 @@ namespace
 	 *  rain did not move keep their steepness. */
 	constexpr float ErosionCarvedMin = 20.f;
 	constexpr float ErosionSettleMarginDeg = 3.f;
+	/** Passes of settling; each moves half the excess, so a step comes within the angle in a few passes and the loop
+	 *  ends early once nothing exceeds it */
+	constexpr int32 ErosionSettlePasses = 16;
 
 	struct FErosionBrushTap
 	{
@@ -344,13 +347,87 @@ void NagaraTerrain::Erode(FNagaraTerrain& T, FRandomStream& Rng, const TArray<ui
 
 	// ---- the thermal pass: any free ground past the talus angle
 	Slump(ErosionTalusDeg, T.Spec.ThermalPasses, Free);
-	// ---- then the ground the rain carved settles under the walk slope, so no gully keeps sides the hero cannot walk
-	// out over; walls the rain did not move (mountains) keep their steepness
+	// ---- then the ground the rain carved settles toward the walk slope, so a gully does not keep sides the hero cannot
+	// walk out over. A pair of free samples settles when either of them was carved (a gully's floor against its uncarved
+	// rim); a carved sample below protected ground inside the outline rises alone toward it, since protected ground
+	// never changes. Walls the rain did not touch (mountains) keep their steepness, and so does the outline's bank:
+	// ground beyond the outline is never leaned against, so the bank stays steeper than the hero can climb.
 	TArray<uint8> Carved;
 	Carved.SetNumZeroed(Num);
 	for (int32 i = 0; i < Num; ++i)
 	{
 		Carved[i] = Free[i] && Moved[i] >= ErosionCarvedMin ? 1 : 0;
 	}
-	Slump(T.Spec.MaxWalkSlopeDeg - ErosionSettleMarginDeg, T.Spec.ThermalPasses * 2, Carved);
+	const float Settle = FMath::Tan(FMath::DegreesToRadians(T.Spec.MaxWalkSlopeDeg - ErosionSettleMarginDeg));
+	TArray<float> Delta;
+	for (int32 Pass = 0; Pass < ErosionSettlePasses; ++Pass)
+	{
+		Delta.Reset();
+		Delta.SetNumZeroed(Num);
+		bool bAny = false;
+		for (int32 Y = 1; Y + 1 < T.NumY; ++Y)
+		{
+			for (int32 X = 1; X + 1 < T.NumX; ++X)
+			{
+				const int32 I = T.Index(X, Y);
+				if (!Free[I])
+				{
+					continue;
+				}
+				int32 Low = INDEX_NONE;
+				float Excess = 0.f, Lift = 0.f;
+				for (int32 DY = -1; DY <= 1; ++DY)
+				{
+					for (int32 DX = -1; DX <= 1; ++DX)
+					{
+						if (DX == 0 && DY == 0)
+						{
+							continue;
+						}
+						const int32 J = T.Index(X + DX, Y + DY);
+						const float Step = Settle * (DX != 0 && DY != 0 ? UE_SQRT_2 : 1.f) * Unit;
+						if (Free[J])
+						{
+							// two free samples: material goes downhill when either was carved
+							const float E = H[I] - H[J] - Step;
+							if ((Carved[I] || Carved[J]) && E > Excess)
+							{
+								Excess = E;
+								Low = J;
+							}
+						}
+						else if (Carved[I] && Protect[J] && T.EdgeDistance[J] > 0.f)
+						{
+							// protected ground inside the outline above a carved sample: the carved sample alone rises
+							// toward it, filling the foot of the step. Never the other way: sinking toward lower protected
+							// ground (a deep river bed) dug dry chasms beside the water.
+							Lift = FMath::Max(Lift, H[J] - Step - H[I]);
+						}
+					}
+				}
+				if (Low != INDEX_NONE)
+				{
+					Delta[I] -= Excess * 0.5f;
+					Delta[Low] += Excess * 0.5f;
+					bAny = true;
+				}
+				if (Lift > 0.f)
+				{
+					Delta[I] += Lift * 0.5f;
+					bAny = true;
+				}
+			}
+		}
+		if (!bAny)
+		{
+			break;
+		}
+		for (int32 i = 0; i < Num; ++i)
+		{
+			if (Free[i] && Delta[i] != 0.f)
+			{
+				H[i] = FMath::Max(H[i] + Delta[i], Floor[i]);
+			}
+		}
+	}
 }

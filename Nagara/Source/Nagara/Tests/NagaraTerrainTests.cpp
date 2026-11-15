@@ -84,6 +84,30 @@ bool FNagaraTerrainSlopeTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FNagaraTerrainLevel8Test, "Nagara.World.Terrain.Level8Valid", NagaraTerrainTestFlags)
+bool FNagaraTerrainLevel8Test::RunTest(const FString& Parameters)
+{
+	// Level 8 (Deepwood, second round) is the largest world of the first two rounds and the one where pits gathered
+	// (OpenChecks C27: 93 of seeds 1-100 valid before hills, 89 with hills, 85 with erosion). At least 93 must validate.
+	int32 Valid = 0;
+	FString Bad;
+	for (int32 Seed = 1; Seed <= 100; ++Seed)
+	{
+		const FString Problem = NagaraTerrain::Validate(NagaraTerrain::Generate(Seed, 8));
+		if (Problem.IsEmpty())
+		{
+			++Valid;
+		}
+		else
+		{
+			Bad += FString::Printf(TEXT("[%d: %s] "), Seed, *Problem);
+		}
+	}
+	AddInfo(FString::Printf(TEXT("level 8: %d of seeds 1-100 valid. %s"), Valid, *Bad));
+	TestTrue(FString::Printf(TEXT("level 8: at least 93 of seeds 1-100 validate (%d)"), Valid), Valid >= 93);
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FNagaraTerrainTimingTest, "Nagara.World.Terrain.Timing", NagaraTerrainTestFlags)
 bool FNagaraTerrainTimingTest::RunTest(const FString& Parameters)
 {

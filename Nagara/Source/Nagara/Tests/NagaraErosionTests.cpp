@@ -16,7 +16,7 @@ namespace
 	/** D8 flow accumulation over the playable dry land: every sample drains into its steepest lower neighbour among the
 	 *  playable dry samples. Returns the share of those samples that drain MinCells or more samples (themselves
 	 *  included). */
-	float ErosionDrainShare(const FNagaraTerrain& T, int32 MinCells, bool bWaterIsLand = false)
+	float ErosionDrainShare(const FNagaraTerrain& T, int32 MinCells)
 	{
 		const int32 Num = T.NumX * T.NumY;
 		TArray<uint8> Land;
@@ -24,7 +24,7 @@ namespace
 		TArray<int32> Order;
 		for (int32 i = 0; i < Num; ++i)
 		{
-			if (T.EdgeDistance[i] > 0.f && (bWaterIsLand || T.WaterSurface[i] <= -BIG_NUMBER * 0.5f))
+			if (T.EdgeDistance[i] > 0.f && T.WaterSurface[i] <= -BIG_NUMBER * 0.5f)
 			{
 				Land[i] = 1;
 				Order.Add(i);
@@ -296,6 +296,7 @@ bool FNagaraErosionHillWallsTest::RunTest(const FString& Parameters)
 	float WallMin = BIG_NUMBER, WallMax = 0.f, BaseMin = BIG_NUMBER, BaseMax = 0.f;
 	int32 Walls = 0, Skipped = 0;
 	FString BelowBefore, CutByWater;
+	int32 Excused = 0;
 	for (const int32 Level : { 1, 3, 4 })
 	{
 		for (int32 Seed = 1; Seed <= 10; ++Seed)
@@ -339,6 +340,7 @@ bool FNagaraErosionHillWallsTest::RunTest(const FString& Parameters)
 				if (Wall < T.Spec.MaxWalkSlopeDeg && ErosionWaterThrough(T, H))
 				{
 					CutByWater += FString::Printf(TEXT("[L%d s%d %.1f/%.1f] "), Level, Seed, Wall, BaseWall);
+					++Excused;
 					continue;
 				}
 				TestTrue(FString::Printf(TEXT("seed %d level %d: a large hill%s keeps its wall at %.0f degrees or more on the eroded ground (median %.1f over %d cross-sections; %.1f without erosion)"),
@@ -348,6 +350,8 @@ bool FNagaraErosionHillWallsTest::RunTest(const FString& Parameters)
 		}
 	}
 	TestTrue(FString::Printf(TEXT("large hills' walls were measured (%d, %d skipped)"), Walls, Skipped), Walls >= 30);
+	// the water excuse must stay rare: a growing list would hide erosion moving rivers onto large hills
+	TestTrue(FString::Printf(TEXT("at most 2 walls are excused as cut through by water (%s)"), CutByWater.IsEmpty() ? TEXT("none") : *CutByWater), Excused <= 2);
 	AddInfo(FString::Printf(TEXT("large hills' wall medians on the eroded ground %.1f-%.1f degrees over %d walls (%d skipped, under 5 cross-sections); without erosion %.1f-%.1f. Under 35 degrees already without erosion (with/without): %s. Under 35 degrees and cut through by a river or lake (with/without): %s"),
 		WallMin, WallMax, Walls, Skipped, BaseMin, BaseMax, BelowBefore.IsEmpty() ? TEXT("none") : *BelowBefore, CutByWater.IsEmpty() ? TEXT("none") : *CutByWater));
 	return true;

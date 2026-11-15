@@ -112,7 +112,7 @@ struct FNagaraTerrainSpec
 	bool bNoErosion = false;
 	/** Raindrops run over the playable land, each down the slope for up to 64 steps, carrying soil off and dropping it.
 	 *  The plan's starting value was 120000; at that count 2-3 of seeds 1-5 (level 1) stayed under the Gullies test's
-	 *  1.5 times, so it was raised. Erosion takes about 1.5 s at this count; level 8 generates in under 2.7 s. */
+	 *  1.5 times, so it was raised. Generation with erosion: about 2.8 s at level 1 and up to about 3.6 s at level 8. */
 	int32 ErosionDroplets = 240000;
 	/** Passes that slump ground steeper than 40 degrees (talus) toward its lowest neighbour */
 	int32 ThermalPasses = 4;
