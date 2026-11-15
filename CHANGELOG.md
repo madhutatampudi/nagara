@@ -1,6 +1,24 @@
 # NAGARA — Change Log
 
 
+## 2026-11-15 — v2 map rebuilt and checked after hills, erosion and outline; navmesh bake crash fixed
+- **Rebuilt:** `Lvl_ForestWorldV2` by `phase5_world_map.py` (`NAGARA_WORLD_V2=1`), then its navmesh (Dynamic).
+- **Fixed, `build_navmesh.py`:** the bake crashed with a stack overflow. `BUILDPATHS` pumps the editor while it works, which re-entered the script's tick callback; the phase only changed after the command returned, so each re-entry started another bake (1,158 of them). The phase now changes before the command. The rebake ran once and saved.
+- **Verified:**
+  - build clean; unit tests 64 of 64 (level 8: 100 of seeds 1–100 valid; level 1: 99, seed 5 is C33);
+  - Blueprints: 0 errors, 0 warnings, 0 failed to load;
+  - map check, seed 1234, 1080p: level 1 14/14 at 66/66/66 FPS; levels 2, 3 and 4 13/14 each, failing Perf only;
+  - every other stage passes on all four biomes: routes, streaming, camp, memory, NavReach 6 of 6, NavLag, ford, next level, death loop;
+  - the shot tour was looked at for levels 1, 3 and 4: hills read as rolling ground and hide the way ahead; temple, camps, ruins and towers sit on the ground.
+- **Failed or open:**
+  - **Frame rate at 1080p:** L2 37/27/46, L3 28/40/35, L4 40/63/57 (need 60). At 720p L2 passes (69/67/73) and L3 fails at the middle (75/50/62). Earlier results were all at 720p (C36).
+  - Level 3 seed 1433461199 built in 5242 ms once, over the 5000 ms limit (C35).
+  - The shot run on level 2 photographed level 3; the Ford shot shows no water (C37).
+  - A new editor log error about `GameFeatureData` in the Asset Manager settings (C38).
+  - The Great Tree blockout still floats over the skyline (C9); the minimap is still a stepped square (C21).
+- **Not verified:** aimed screenshots of gullies, large-hill walls, the outline's edge and the Wetlands floor (C21, C24, C28 stay open for those); seed 7.
+
+
 ## 2026-11-15 — Second batch of free CC0 assets downloaded
 - The owner approved in chat: Poly Haven ground and rock textures at 4K, small plants and clutter, rocks and cliffs, heavy trees, extra textures for future use, and the Quaternius animated animal pack as placeholders.
 - 43 texture sets and 31 models from Poly Haven (about 9.6 GB), plus 12 animal FBX files with their CC0 licence file, in `Downloads/` (git-ignored). The list, sizes and planned uses are in `Docs/Assets/2026-11-15-cc0-downloads.md`.

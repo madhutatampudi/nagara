@@ -25,9 +25,11 @@ def tick(delta):
         state["phase"] = "build"
         state["frames"] = 0
     elif state["phase"] == "build" and f > 120:
-        unreal.SystemLibrary.execute_console_command(world(), "BUILDPATHS")
+        # switch phase first: BUILDPATHS pumps Slate while it works, which re-enters this callback; with the
+        # phase still "build" each re-entry started another bake until the stack overflowed (2026-11-15)
         state["phase"] = "wait"
         state["frames"] = 0
+        unreal.SystemLibrary.execute_console_command(world(), "BUILDPATHS")
     elif state["phase"] == "wait" and f > 60:
         nav_sys = unreal.NavigationSystemV1.get_navigation_system(world())
         building = nav_sys.is_navigation_being_built(world()) if nav_sys else False
