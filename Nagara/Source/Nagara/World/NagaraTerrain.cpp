@@ -815,8 +815,7 @@ namespace
 			{
 				continue;
 			}
-			// hills leave less flat ground free between the sites, so a clean spot takes more darts to find
-			for (int32 Try = 0; Try < 4000; ++Try)
+			for (int32 Try = 0; Try < 600; ++Try)
 			{
 				const float Edge = FMath::Max(Outer, S.SiteEdgeClear);
 				const FVector2D P(Rng.FRandRange(Edge, T.SizeX - Edge), Rng.FRandRange(-T.SizeY * 0.5f + Edge, T.SizeY * 0.5f - Edge));
@@ -894,6 +893,9 @@ namespace
 		return C;
 	}
 
+	/** Steepest fall away just beyond a pad's edge (degrees) that its blend does not steepen into a wall */
+	constexpr float PadBlendFallDeg = 20.f;
+
 	/** Scatters dry, gentle sites, then hands out kinds of content: the rarer ones first, by how far along they are */
 	void PlaceSites(FNagaraTerrain& T, FRandomStream& Rng)
 	{
@@ -934,14 +936,23 @@ namespace
 			}
 			// never beside a drop: no wall within 15 m of the pad that falls away below it. The pad will be flattened
 			// to its median height, which can stand up to half the allowed rise above the centre, so measure from there.
-			const float Here = NagaraTerrain::SampleHeight(T, P) + S.PadMaxRise;
+			const float Ground = NagaraTerrain::SampleHeight(T, P);
+			const float Here = Ground + S.PadMaxRise;
 			for (int32 k = 0; k < 16; ++k)
 			{
 				const FVector2D Dir(FMath::Cos(2.f * PI * k / 16), FMath::Sin(2.f * PI * k / 16));
 				for (float R = S.PadRadius; R <= S.PadRadius + 1500.f; R += 300.f)
 				{
 					const FVector2D Q = P + Dir * R;
-					if (NagaraTerrain::SlopeDegAt(T, Q) >= S.MaxWalkSlopeDeg && NagaraTerrain::SampleHeight(T, Q + Dir * 400.f) < Here - 300.f)
+					const float Slope = NagaraTerrain::SlopeDegAt(T, Q);
+					const float Foot = NagaraTerrain::SampleHeight(T, Q + Dir * 400.f);
+					if (Slope >= S.MaxWalkSlopeDeg && Foot < Here - 300.f)
+					{
+						return false;
+					}
+					// The pad's blend steepens ground that already falls away beside it: a 20-degree fall just past the
+					// pad's edge, 3 m below it, becomes a wall over 35 degrees once the pad is cut (hill flanks, banks)
+					if (R <= S.PadRadius + S.PadBlend + 600.f && Slope >= PadBlendFallDeg && Foot < Ground - 300.f)
 					{
 						return false;
 					}

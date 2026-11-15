@@ -70,8 +70,10 @@ bool FNagaraHillsSizesTest::RunTest(const FString& Parameters)
 {
 	// heights of the three sizes before the biome's scale (cm): small 4-8 m, medium 12-20 m, large 25-40 m
 	const FVector2f Range[3] = { { 400.f, 800.f }, { 1200.f, 2000.f }, { 2500.f, 4000.f } };
+	float WallMin = BIG_NUMBER, WallMax = 0.f;
 	for (const int32 Level : { 1, 2, 4 })
 	{
+		FString Placed;
 		for (int32 Seed = 1; Seed <= 10; ++Seed)
 		{
 			const FNagaraTerrain T = NagaraTerrain::Generate(Seed, Level);
@@ -141,6 +143,10 @@ bool FNagaraHillsSizesTest::RunTest(const FString& Parameters)
 				else
 				{
 					TestTrue(FString::Printf(TEXT("seed %d level %d: a large hill's wall is at most 50 degrees (%.1f)"), Seed, Level, Steep), Steep <= 50.f);
+					// and it reads as a wall: steeper than the hero and enemies walk
+					TestTrue(FString::Printf(TEXT("seed %d level %d: a large hill's wall is at least %.0f degrees (%.1f)"), Seed, Level, T.Spec.MaxWalkSlopeDeg, Steep), Steep >= T.Spec.MaxWalkSlopeDeg);
+					WallMin = FMath::Min(WallMin, Steep);
+					WallMax = FMath::Max(WallMax, Steep);
 					TestTrue(FString::Printf(TEXT("seed %d level %d: a large hill's gentle side is under 28 degrees (%.1f)"), Seed, Level, Gentle), Gentle < 28.f);
 				}
 				TestTrue(FString::Printf(TEXT("seed %d level %d: one side is steeper than the other (%.1f vs %.1f)"), Seed, Level, Steep, Gentle), Steep > Gentle);
@@ -169,8 +175,16 @@ bool FNagaraHillsSizesTest::RunTest(const FString& Parameters)
 				TestTrue(FString::Printf(TEXT("seed %d level %d: at least 1 large, 3 medium and 10 small hills (%d, %d, %d)"), Seed, Level, Count[2], Count[1], Count[0]),
 					Count[2] >= 1 && Count[1] >= 3 && Count[0] >= 10);
 			}
+			// placed against wanted (26, 9 and 3 per 100 ha of playable land; small only in the Wetlands)
+			int32 Inside = 0;
+			for (const float E : T.EdgeDistance) { Inside += E > 0.f ? 1 : 0; }
+			const float Hectares = Inside * FMath::Square(T.Spec.CellSize) / 1.0e8f;
+			const int32 Want[3] = { FMath::RoundToInt(0.26f * Hectares), bWet ? 0 : FMath::RoundToInt(0.09f * Hectares), bWet ? 0 : FMath::RoundToInt(0.03f * Hectares) };
+			Placed += FString::Printf(TEXT("%d: %d/%d %d/%d %d/%d  "), Seed, Count[0], Want[0], Count[1], Want[1], Count[2], Want[2]);
 		}
+		AddInfo(FString::Printf(TEXT("level %d hills placed/wanted small, medium, large by seed: %s"), Level, *Placed));
 	}
+	AddInfo(FString::Printf(TEXT("large hills' walls measured %.1f-%.1f degrees"), WallMin, WallMax));
 	return true;
 }
 

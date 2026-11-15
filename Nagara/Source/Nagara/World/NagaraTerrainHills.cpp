@@ -36,7 +36,10 @@ namespace
 	/** Clear of the start and the goal (cm), and how near the start-goal line a large hill stands */
 	constexpr float HillEndClear = 6000.f;
 	constexpr float HillLargeNearLine = 15000.f;
-	/** Same-size hills at least this many radii apart */
+	/** The screening hill ahead of the start: how much farther than its clear ground it may stand, and how far off the
+	 *  line (cm) */
+	constexpr float HillScreenSlack = 6000.f;
+	constexpr float HillScreenSide = 3000.f;	/** Same-size hills at least this many radii apart */
 	constexpr float HillSpacing = 2.5f;
 
 	/** The profile across the hill, 1 at the top (R = 0) to 0 at the foot (R = 1): a straight cone side between a
@@ -65,7 +68,7 @@ namespace
 	}
 
 	/** Builds a hill's shape: its sides sized from their slopes, its crest from its length over width */
-	FNagaraHill MakeHill(FRandomStream& Rng, uint8 Size, float Scale, const FVector2D& Centre)
+	FNagaraHill MakeHill(FRandomStream& Rng, uint8 Size, float Scale, const FVector2D& Centre, float* OutSteepDeg = nullptr)
 	{
 		FNagaraHill H;
 		H.Size = Size;
@@ -75,6 +78,7 @@ namespace
 		H.Height = Rng.FRandRange(HillHeightMin[Size], HillHeightMax[Size]) * Scale;
 		const float Rise = HillProfilePeak * HillNoiseSteepen * H.Height;
 		const float Steep = Rng.FRandRange(HillSteepMinDeg[Size], HillSteepMaxDeg[Size]);
+		if (OutSteepDeg) { *OutSteepDeg = Steep; }
 		const float Gentle = Rng.FRandRange(HillGentleMinDeg[Size], HillGentleMaxDeg[Size]);
 		H.SteepWidth = Rise / FMath::Tan(FMath::DegreesToRadians(Steep));
 		H.GentleWidth = Rise / FMath::Tan(FMath::DegreesToRadians(Gentle));
@@ -84,6 +88,42 @@ namespace
 		H.NoisePhaseB = Rng.FRandRange(0.f, 2.f * PI);
 		H.Radius = (1.f + HillNoise) * FMath::Max(H.HalfLength, FMath::Max(H.SteepWidth, H.GentleWidth));
 		return H;
+	}
+
+	/** Steepest the hill's own height gets on its steeper side (degrees), on a 2 m grid */
+	float HillSteepSide(const FNagaraHill& H)
+	{
+		const FVector2D Across(-H.Crest.Y, H.Crest.X);
+		const float D = 50.f;
+		float Best = 0.f;
+		for (float U = -H.Radius; U <= H.Radius; U += 200.f)
+		{
+			for (float V = 100.f; V <= H.SteepWidth * (1.f + HillNoise); V += 200.f)
+			{
+				const FVector2D P = H.Centre + H.Crest * U + Across * V;
+				const float DX = (NagaraTerrain::HillHeightAt(H, P + FVector2D(D, 0.f)) - NagaraTerrain::HillHeightAt(H, P - FVector2D(D, 0.f))) / (2.f * D);
+				const float DY = (NagaraTerrain::HillHeightAt(H, P + FVector2D(0.f, D)) - NagaraTerrain::HillHeightAt(H, P - FVector2D(0.f, D))) / (2.f * D);
+				Best = FMath::Max(Best, DX * DX + DY * DY);
+			}
+		}
+		return FMath::RadiansToDegrees(FMath::Atan(FMath::Sqrt(Best)));
+	}
+
+	/** A large hill's wall is sized with room for the noise, so it comes out gentler than meant: measure it and narrow
+	 *  the wall until its steepest point is the slope it was given (twice, as the slope is nearly inverse to the width) */
+	void HillTrueWall(FNagaraHill& H, float WantDeg)
+	{
+		for (int32 Pass = 0; Pass < 2; ++Pass)
+		{
+			const float Got = HillSteepSide(H);
+			if (Got <= 1.f)
+			{
+				return;
+			}
+			const float Fit = FMath::Tan(FMath::DegreesToRadians(Got)) / FMath::Tan(FMath::DegreesToRadians(WantDeg));
+			// never wider than the hill's other reaches, so its radius still holds all of it
+			H.SteepWidth = FMath::Min(H.SteepWidth * Fit, FMath::Max(H.HalfLength, H.GentleWidth));
+		}
 	}
 
 	/** Index range of samples a disc covers */
@@ -141,6 +181,27 @@ void NagaraTerrain::PlaceHills(FNagaraTerrain& T, FRandomStream& Rng)
 		}
 		const int32 Wanted = FMath::RoundToInt(HillsPer100Ha[Size] * Hectares / 100.f);
 		int32 Placed = 0;
+		if (Size == 2 && Wanted > 0)
+		{
+			// One large hill always screens the way ahead of the start: on the start-goal line, just past the start's
+			// clear ground, its crest across the view and its wall facing the start, so the face the start sees is short
+			// and the land behind it lies in its shadow.
+			const FVector2D Dir = (GoalAt - StartAt).GetSafeNormal();
+			for (int32 Try = 0; Try < 200; ++Try)
+			{
+				float WallDeg = 0.f;
+				FNagaraHill H = MakeHill(Rng, 2, Scale, StartAt, &WallDeg);
+				H.Crest = FVector2D(-Dir.Y, Dir.X); // steep side (+90 degrees from the crest) toward the start
+				H.Centre = StartAt + Dir * (HillEndClear + H.Radius + Rng.FRandRange(0.f, HillScreenSlack)) + FVector2D(-Dir.Y, Dir.X) * Rng.FRandRange(-HillScreenSide, HillScreenSide);
+				if (NagaraTerrain::SampleEdgeDistance(T, H.Centre) >= H.Radius && FVector2D::Distance(H.Centre, GoalAt) >= HillEndClear + H.Radius)
+				{
+					HillTrueWall(H, WallDeg);
+					T.Hills.Add(H);
+					++Placed;
+					break;
+				}
+			}
+		}
 		for (int32 Try = 0; Try < Wanted * 300 && Placed < Wanted; ++Try)
 		{
 			FVector2D C;
@@ -155,7 +216,8 @@ void NagaraTerrain::PlaceHills(FNagaraTerrain& T, FRandomStream& Rng)
 			{
 				C = FVector2D(Rng.FRandRange(0.f, T.SizeX), Rng.FRandRange(-0.5f, 0.5f) * T.SizeY);
 			}
-			const FNagaraHill H = MakeHill(Rng, uint8(Size), Scale, C);
+			float WallDeg = 0.f;
+			FNagaraHill H = MakeHill(Rng, uint8(Size), Scale, C, &WallDeg);
 			if (FMath::Min(FVector2D::Distance(C, StartAt), FVector2D::Distance(C, GoalAt)) < HillEndClear + H.Radius)
 			{
 				continue;
@@ -181,6 +243,10 @@ void NagaraTerrain::PlaceHills(FNagaraTerrain& T, FRandomStream& Rng)
 			if (!bFree)
 			{
 				continue;
+			}
+			if (Size == 2)
+			{
+				HillTrueWall(H, WallDeg);
 			}
 			T.Hills.Add(H);
 			++Placed;

@@ -1,6 +1,25 @@
 # NAGARA — Change Log
 
 
+## 2026-11-15 — Map pieces task 2, fix round 1: sites off falling ground, true walls, screening hill; HideView OPEN
+- **Generator:**
+  - **Pad drops fixed upstream.** `PlaceSites` now rejects a spot where the ground just past the pad's edge (within the blend plus 6 m) falls at 20° or more (`PadBlendFallDeg`) to 3 m below the centre.
+    - A temporary log traced all 20 "by a wall" cases over seeds 1–100: the wall point lay on no hill. It sloped 21–34° before the pads, and the site's own pad blend steepened it past 35°.
+    - `MoveSitesOffDrops` is back to 600 tries, from the 4000 of the first commit. Seed 64 now validates (C25 closed).
+  - **True walls.** Large hills' walls came out 31.5–45.5°, gentler than their 40–48° target, because of the room left for noise. Each placed large hill's wall is now measured on a 2 m grid and narrowed to its target (`HillTrueWall`). Walls measure 40.0–47.9°.
+  - **A screening large hill** always stands on the start–goal line, just past the start's clear ground (60 m plus its radius, then 0–60 m). Its crest runs across the view and its wall faces the start.
+- **Tests:**
+  - Sizes requires a large hill's wall to be at least 35° (`MaxWalkSlopeDeg`), and it logs the hills placed against wanted.
+  - **HideView is OPEN, not passed (C26).** The test in the code is unchanged from c8289d5 (paired: average higher and at least 7 of 10 seeds higher). The review asked for a per-seed whole-view rule:
+    - With the screening hill it held on 29 of 30 worlds; L3 seed 10 failed, 64.6% vs 66.7%.
+    - Turning nearby hills' steep sides to the start was tried and reverted: 28 of 30 held, and L1 seeds 2 and 9 failed.
+  - **The controller's cone rule failed on 11 of 30 worlds.** That rule asked for the way ahead (±20° of the goal bearing, 100–400 m) to be strictly more hidden with hills, per seed. The owner decides with screenshots; the table is in C26.
+- **Verified:** build clean; `build_and_test.ps1 -Tests Nagara`: **58 of 58** (HideView passes only under the c8289d5 paired rule; see C26); **100 of seeds 1–100 valid** at level 1. Level 1 generates in 651 ms in the timing test.
+  - Worst generation time over seeds 1–100: level 1 693 ms (mean 651), level 8 827 ms (mean 777), against the 3000 ms limit. That includes any seed that ran out of tries.
+  - **Level 8: 89 of 100 valid with hills, 93 without.** All 11 failures are one trap pocket each (seeds 7, 10, 22, 33, 36, 53, 65, 68, 79, 87, 96). Owed and re-measured after task 3 (C27); not fixed here.
+- **Correction to the entry below:** seed 64 was C25, not C24. The under-30° rule is checked per hill, not on the stacked ground.
+
+
 ## 2026-11-15 — Map pieces task 2: triangle hills of three sizes
 - **What changed (generator only; `World/NagaraTerrainHills.cpp` new; `NagaraTerrain.cpp/.h`, `NagaraBiome.cpp/.h`):**
   - `PlaceHills` lays small (4–8 m), medium (12–20 m) and large (25–40 m) hills on the playable land after `ShapeOutside`, before the water. Starting counts per 100 ha: 26, 9 and 3. Heights are scaled per biome by the new `FNagaraBiomeProfile::HillScale`: Highland 1.0, Riverlands 0.8, Deepwood 0.9, Wetlands 0.25.
