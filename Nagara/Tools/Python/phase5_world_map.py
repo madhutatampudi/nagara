@@ -195,6 +195,13 @@ if WORLD_V2:
         raise RuntimeError("M_NagaraGround is missing: run phase5_terrain.py first")
     gen.set_editor_property("terrain_mat", unreal.load_asset(ground))
     gen.set_editor_property("biome_water_mats", MAT_BIOME_WATER)
+    # the ground material v2, one instance per biome (part2_ground_material.py); the tinted material stays the fallback
+    ground_v2 = [f"/Game/World/Materials/MI_Ground_{b}" for b in ("Highland", "Wetlands", "Riverlands", "Deepwood")]
+    if all(unreal.EditorAssetLibrary.does_asset_exist(g) for g in ground_v2):
+        gen.set_editor_property("biome_ground_mats", [unreal.load_asset(g) for g in ground_v2])
+        log("ground material v2: four biome instances set")
+    else:
+        log("ground material v2 instances are missing: the old tinted ground is used")
 gen.set_editor_property("silhouette_mat", MAT_HORIZON)
 
 # scanned models (Poly Haven, CC0), imported by phase5_import_models.py; a missing folder leaves that list empty

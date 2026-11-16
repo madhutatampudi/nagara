@@ -1,6 +1,24 @@
 # NAGARA — Change Log
 
 
+## 2026-11-16 — Game capped at 30 FPS; richer v2 world (denser plants, meadows, stones); ground material v2 with biome tints
+- **Owner's request:** cap the frame rate at 30 FPS and make the new map look rich.
+- **30 FPS cap:** `ANagaraGameMode::FrameRateCap` (30) calls `GEngine->SetMaxFPS` in `StartPlay`. A `t.MaxFPS=30` line in `DefaultEngine.ini` was tried first and did not work: the saved user settings' `FrameRateLimit=0` replaced it (the check still ran at 47–54 FPS), so it was removed. The editor is not capped.
+- **Frame-rate checks follow the cap:** `NagaraWorld::PerfGoalFps` (`World/NagaraPerfGoal.h`) lowers each check's goal to the cap less 2 when a cap is set. The map, run, route and terrain checks now need 28 FPS instead of 60. Said in the open because it changes a threshold: a capped check cannot show headroom above 30. `.claude/rules/nagara-tests.md` updated to match.
+- **Richer v2 world** (`NagaraMapGenerator`, new tunables): `PlantRichness` 1.6 (undergrowth 1.6× the biome's density); `MeadowsPerHectare` 0.6 (patches of 4–7 plant clumps, 7–12 m across, in open ground); `StonesPerHectare` 2 (loose stones, no collision). Level 1 now has about 9,300 plant clumps, 130 meadows and 430 stone groups over 216 ha.
+- **Ground material v2** (from the session before, now in use): 17 Poly Haven CC0 sets packed into 34 textures plus a noise texture (`part2_ground_import.py`), `M_NagaraGroundV2` and four biome instances (`part2_ground_material.py`), chosen per biome through `BiomeGroundMats`; `-NagaraOldGround` brings back the old material. PROPOSED tints: green for Riverlands and Deepwood, a mossy cast for Wetlands, lighter grass patches for Highland. Design: `Docs/Design/2026-11-15-ground-master-material.md`.
+- **Verified:**
+  - build clean; unit tests 65 of 65; Blueprints: 0 errors, 0 warnings, 0 failed to load;
+  - map check, seed 1234, 1080p, capped: level 1 14/14 twice (30/30/28, 30/30/30), level 2 14/14 (30/30/30), level 3 14/14 (30/30/30), level 4 14/14 twice (30/29/30);
+  - screenshots of all four biomes looked at: forests have ferns, flowers and moss-covered rocks; Deepwood and Riverlands ground reads green-brown, not straw.
+- **Failed or intermittent:**
+  - level 1 ran 13/13/22 FPS once, the first run after the rebuild (likely shader compiling); the next two runs passed;
+  - level 4's ford failed once before the cap (4 cm of water, speed ×1.00), then passed in the next two runs;
+  - the red "video memory exhausted" warning still shows in screenshots (C39).
+- **Mistake, undone:** the map script was run without `NAGARA_WORLD_V2=1`, so it rebuilt the old `Lvl_ForestWorld`; that file was restored from git. The v2 world is generated in C++ at load, so the checks above did run the new code.
+- **Not verified:** frame rate without the cap at 1080p (C36); the material's own cost (C39); fresh screenshots after the cap fix (the look is the same; only the frame rate changed).
+
+
 ## 2026-11-15 — v2 map rebuilt and checked after hills, erosion and outline; navmesh bake crash fixed
 - **Rebuilt:** `Lvl_ForestWorldV2` by `phase5_world_map.py` (`NAGARA_WORLD_V2=1`), then its navmesh (Dynamic).
 - **Fixed, `build_navmesh.py`:** the bake crashed with a stack overflow. `BUILDPATHS` pumps the editor while it works, which re-entered the script's tick callback; the phase only changed after the command returned, so each re-entry started another bake (1,158 of them). The phase now changes before the command. The rebake ran once and saved.

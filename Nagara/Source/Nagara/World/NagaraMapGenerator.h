@@ -79,8 +79,26 @@ public:
 	UPROPERTY(EditAnywhere, Category="World V2", meta=(ClampMin=0, ClampMax=4))
 	float DensityScale = 1.f;
 
+	/** Multiplies undergrowth only, on top of DensityScale (1.6 since the game was capped at 30 FPS, 2026-11-16) */
+	UPROPERTY(EditAnywhere, Category="World V2", meta=(ClampMin=0, ClampMax=4))
+	float PlantRichness = 1.6f;
+
+	/** Wildflower and grass meadows per hectare of open ground: patches of several plant clumps, 7-12 m across */
+	UPROPERTY(EditAnywhere, Category="World V2", meta=(ClampMin=0, ClampMax=5))
+	float MeadowsPerHectare = 0.6f;
+
+	/** Small groups of loose stones per hectare, anywhere flat and dry; no collision */
+	UPROPERTY(EditAnywhere, Category="World V2", meta=(ClampMin=0, ClampMax=10))
+	float StonesPerHectare = 2.f;
+
 	/** Water material per biome, indexed Highland, Wetlands, Riverlands, Deepwood (MI_Water_*); WaterMat if unset */
 	UPROPERTY(EditAnywhere, Category="World V2") TArray<TObjectPtr<UMaterialInterface>> BiomeWaterMats;
+
+	/** Ground material per biome, indexed like BiomeWaterMats (MI_Ground_*); the tinted TerrainMat if unset */
+	UPROPERTY(EditAnywhere, Category="World V2") TArray<TObjectPtr<UMaterialInterface>> BiomeGroundMats;
+
+	/** The biome's entry of a per-biome material list, or the fallback when the list has none for it */
+	static UMaterialInterface* PickBiomeMaterial(const TArray<TObjectPtr<UMaterialInterface>>& Mats, int32 BiomeIndex, UMaterialInterface* Fallback);
 
 	/** Trees of the generated world are not drawn beyond this distance */
 	UPROPERTY(EditAnywhere, Category="World V2", meta=(ClampMin=5000, Units="cm"))

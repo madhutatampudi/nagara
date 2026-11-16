@@ -15,6 +15,6 @@ Adapted from Claude Code Game Studios `test-standards.md` (MIT) for this project
 - **Check the effect, not the request.** A check that only reads a flag can pass while the game is broken (the gates that were "open" but never rose). Assert on positions, health lost, actors spawned or destroyed.
 - **Watch a new check fail first.** A regression test that has only ever passed is not known to test anything.
 - **Randomness:** anything driven by template AI or random timing is run several times before it is called passing, and the spread is reported.
-- **Performance checks state their threshold** (60 FPS average on High at 1080p for now) and fail below it.
+- **Performance checks state their threshold** (60 FPS average on High at 1080p; since 2026-11-16 the game is capped at 30 FPS by the owner, so checks need the cap less 2, through `NagaraWorld::PerfGoalFps`) and fail below it.
 - **Never weaken a check to make it pass.** If a check is wrong, say why and fix the check in the open.
 - **Report honestly:** pass counts with the failures listed, what was not run, and anything that passed only intermittently.

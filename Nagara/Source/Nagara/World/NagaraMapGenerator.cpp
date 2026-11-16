@@ -11,6 +11,7 @@
 #include "NagaraRouteGoal.h"
 #include "NagaraRouteSubsystem.h"
 #include "NagaraRunSubsystem.h"
+#include "NagaraPerfGoal.h"
 #include "NagaraTerrainActor.h"
 #include "NagaraTraps.h"
 #include "Camera/CameraActor.h"
@@ -1955,7 +1956,8 @@ void ANagaraMapGenerator::TickCheck(float DeltaSeconds)
 	{
 		if (CheckIndex >= CheckSpots.Num())
 		{
-			CheckRecord(TEXT("Perf"), CheckValue >= 60.f, CheckText + TEXT("(need 60)"));
+			const float FpsGoal = NagaraWorld::PerfGoalFps(60.f);
+			CheckRecord(TEXT("Perf"), CheckValue >= FpsGoal, CheckText + FString::Printf(TEXT("(need %.0f)"), FpsGoal));
 			Next(4);
 			return;
 		}
@@ -2594,6 +2596,11 @@ bool ANagaraMapGenerator::AddRuinPiece(const FVector& P, float YawDeg, FRandomSt
 
 // ------------------------------------------------------------------ map generation v2
 
+UMaterialInterface* ANagaraMapGenerator::PickBiomeMaterial(const TArray<TObjectPtr<UMaterialInterface>>& Mats, int32 BiomeIndex, UMaterialInterface* Fallback)
+{
+	return Mats.IsValidIndex(BiomeIndex) && Mats[BiomeIndex] ? Mats[BiomeIndex].Get() : Fallback;
+}
+
 void ANagaraMapGenerator::BuildWorldV2(int32 Seed, int32 Level)
 {
 	const FNagaraTerrain T = NagaraTerrain::Generate(Seed, Level);
@@ -2613,9 +2620,13 @@ void ANagaraMapGenerator::BuildWorldV2(int32 Seed, int32 Level)
 		Tinted->SetVectorParameterValue(TEXT("GrassTintB"), Profile.GrassTintB);
 		Ground = Tinted;
 	}
-	Terrain->GroundMat = Ground;
 	const int32 BiomeIndex = int32(T.Biome);
-	Terrain->WaterMat = BiomeWaterMats.IsValidIndex(BiomeIndex) && BiomeWaterMats[BiomeIndex] ? BiomeWaterMats[BiomeIndex].Get() : WaterMat.Get();
+	// the biome's own ground material wins; the tinted single material is the fallback
+	// -NagaraOldGround keeps the old single tinted material, to compare frame rate and look against the biome's own
+	const bool bOldGround = FParse::Param(FCommandLine::Get(), TEXT("NagaraOldGround"));
+	Terrain->GroundMat = bOldGround ? Ground : PickBiomeMaterial(BiomeGroundMats, BiomeIndex, Ground);
+	UE_LOG(LogNagaraMap, Display, TEXT("NAGARA_RUN v2 ground material: %s"), *GetNameSafe(Terrain->GroundMat));
+	Terrain->WaterMat = PickBiomeMaterial(BiomeWaterMats, BiomeIndex, WaterMat.Get());
 	Terrain->Build(T);
 	UE_LOG(LogNagaraMap, Display, TEXT("NAGARA_RUN v2 level %d is %s (PLACEHOLDER name)%s%s"), Level, Profile.Name,
 		T.NextBiome.IsSet() ? *FString::Printf(TEXT(", blending into %s at its far end"), NagaraBiome::Profile(T.NextBiome.GetValue()).Name) : TEXT(", ending at the forest's edge"),
@@ -2805,7 +2816,7 @@ void ANagaraMapGenerator::ScatterForestV2()
 
 	// plants: the same way, thinner, and not drawn far off
 	int32 Clumps = 0;
-	const float MaxPlants = FMath::Max(FMath::Max(ForestUndergrowthPerHectare, OpenUndergrowthPerHectare), 1.f);
+	const float MaxPlants = FMath::Max(FMath::Max(ForestUndergrowthPerHectare, OpenUndergrowthPerHectare) * PlantRichness, 1.f);
 	const float PlantCell = 10000.f / FMath::Sqrt(MaxPlants);
 	if (UndergrowthMeshes.Num() > 0)
 	{
@@ -2814,7 +2825,7 @@ void ANagaraMapGenerator::ScatterForestV2()
 			for (float GY = -T.SizeY * 0.5f; GY < T.SizeY * 0.5f; GY += PlantCell)
 			{
 				const FVector2D L(GX + Rng.FRandRange(0.f, PlantCell), GY + Rng.FRandRange(0.f, PlantCell));
-				const float Density = FMath::Lerp(Mix(L, &FNagaraBiomeProfile::OpenPlants), Mix(L, &FNagaraBiomeProfile::ForestPlants), Wooded(L));
+				const float Density = PlantRichness * FMath::Lerp(Mix(L, &FNagaraBiomeProfile::OpenPlants), Mix(L, &FNagaraBiomeProfile::ForestPlants), Wooded(L));
 				if (Rng.FRand() * MaxPlants > Density || !Clear(L, S.PadRadius - 200.f, 200.f))
 				{
 					continue;
@@ -2824,7 +2835,46 @@ void ANagaraMapGenerator::ScatterForestV2()
 			}
 		}
 	}
-	UE_LOG(LogNagaraMap, Display, TEXT("NAGARA_RUN v2 forest: %d trees, %d plant clumps over %.0f ha"), Trees, Clumps, T.SizeX * T.SizeY / 1e8f);
+
+	// meadows: open ground breaks into patches thick with flowers and grass, so the plains are not an even lawn
+	const float Hectares = T.SizeX * T.SizeY / 1e8f;
+	const int32 WantMeadows = FMath::RoundToInt(Hectares * MeadowsPerHectare);
+	int32 Meadows = 0;
+	for (int32 Try = 0; Try < WantMeadows * 6 && Meadows < WantMeadows && UndergrowthMeshes.Num() > 0; ++Try)
+	{
+		const FVector2D C(Rng.FRandRange(0.f, T.SizeX), Rng.FRandRange(-T.SizeY * 0.5f, T.SizeY * 0.5f));
+		if (Wooded(C) > 0.45f || EdgeBand(C) > 0.f || !Clear(C, S.PadRadius + 300.f, 300.f))
+		{
+			continue;
+		}
+		const float Radius = Rng.FRandRange(350.f, 600.f);
+		const int32 Patches = Rng.RandRange(4, 7);
+		for (int32 k = 0; k < Patches; ++k)
+		{
+			const float Angle = Rng.FRandRange(0.f, 2.f * PI);
+			const FVector2D L = C + FVector2D(FMath::Cos(Angle), FMath::Sin(Angle)) * Radius * FMath::Sqrt(Rng.FRand());
+			if (Clear(L, S.PadRadius, 150.f))
+			{
+				AddPlantCluster(Terrain->ToWorld(L, NagaraTerrain::SampleHeight(T, L)), Rng, Rng.RandRange(5, 8), Rng.FRandRange(120.f, 200.f));
+			}
+		}
+		++Meadows;
+	}
+
+	// loose stones, a few together, on any flat dry ground
+	const int32 WantStones = FMath::RoundToInt(Hectares * StonesPerHectare);
+	int32 Stones = 0;
+	for (int32 Try = 0; Try < WantStones * 4 && Stones < WantStones && (RockMeshes.Num() > 0 || PebbleMeshes.Num() > 0); ++Try)
+	{
+		const FVector2D L(Rng.FRandRange(0.f, T.SizeX), Rng.FRandRange(-T.SizeY * 0.5f, T.SizeY * 0.5f));
+		if (EdgeBand(L) > 0.f || !Clear(L, S.PadRadius, 150.f))
+		{
+			continue;
+		}
+		AddRubble(Terrain->ToWorld(L, NagaraTerrain::SampleHeight(T, L)), Rng, Rng.RandRange(2, 5), Rng.FRandRange(80.f, 220.f));
+		++Stones;
+	}
+	UE_LOG(LogNagaraMap, Display, TEXT("NAGARA_RUN v2 forest: %d trees, %d plant clumps, %d meadows, %d stone groups over %.0f ha"), Trees, Clumps, Meadows, Stones, Hectares);
 }
 
 void ANagaraMapGenerator::BuildBorderV2()

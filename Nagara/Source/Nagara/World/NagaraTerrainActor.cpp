@@ -2,6 +2,7 @@
 
 #include "NagaraTerrainActor.h"
 #include "NagaraCharacter.h"
+#include "NagaraPerfGoal.h"
 #include "Components/DynamicMeshComponent.h"
 #include "DynamicMesh/DynamicMesh3.h"
 #include "DynamicMesh/DynamicMeshAttributeSet.h"
@@ -725,7 +726,8 @@ void ANagaraTerrain::TickCheck(float DeltaSeconds)
 			bDone ? TEXT("walked") : TEXT("stopped at"), CheckPathIndex, CheckPath.Num(), T, -CheckLowest));
 		CheckRecord(TEXT("TileBorders"), CheckBorders >= 3 && WorstFrameMs < 50.f, FString::Printf(TEXT("%d tile borders crossed, %d tiles rebuilt so far; worst frame %.1f ms (limit 50), %d of %d frames over 34 ms"),
 			CheckBorders, TilesRebuilt, WorstFrameMs, CheckSlowFrames, CheckFrames));
-		CheckRecord(TEXT("Fps"), Fps >= 60.f, FString::Printf(TEXT("%.1f FPS average over the walk (limit 60)"), Fps));
+		const float FpsGoal = NagaraWorld::PerfGoalFps(60.f);
+		CheckRecord(TEXT("Fps"), Fps >= FpsGoal, FString::Printf(TEXT("%.1f FPS average over the walk (limit %.0f)"), Fps, FpsGoal));
 		Shot(TEXT("NagaraTerrain_Walk.png"));
 		// then the same route back: everything on it has been seen once, so first-view costs are gone
 		Algo::Reverse(CheckPath);

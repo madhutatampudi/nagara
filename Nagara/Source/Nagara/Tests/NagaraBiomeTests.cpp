@@ -4,6 +4,9 @@
 #include "Misc/AutomationTest.h"
 #include "NagaraBiome.h"
 #include "NagaraTerrain.h"
+#include "NagaraMapGenerator.h"
+#include "Materials/Material.h"
+#include "Materials/MaterialInterface.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -339,6 +342,24 @@ bool FNagaraBiomeLongerLevelsTest::RunTest(const FString& Parameters)
 	TestTrue(FString::Printf(TEXT("the blend begins within the last 250 m (+ wobble): at %.0f m of %.0f m"), FirstBlend / 100.f, T.SizeX / 100.f),
 		FirstBlend >= T.SizeX - NagaraTerrain::BlendFar - 6000.f);
 	TestTrue(TEXT("level 5 validates"), NagaraTerrain::Validate(T).IsEmpty());
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FNagaraBiomeGroundMatTest, "Nagara.World.Biome.GroundMaterial", NagaraBiomeTestFlags)
+bool FNagaraBiomeGroundMatTest::RunTest(const FString&)
+{
+	// each biome gets its own entry of the list; a missing or empty entry falls back to the single material
+	UMaterialInterface* Fallback = UMaterial::GetDefaultMaterial(MD_Surface);
+	TArray<TObjectPtr<UMaterialInterface>> Mats;
+	for (int32 i = 0; i < 4; ++i) { Mats.Add(NewObject<UMaterial>()); }
+	for (int32 i = 0; i < 4; ++i)
+	{
+		TestTrue(FString::Printf(TEXT("biome %d picks its own material"), i), ANagaraMapGenerator::PickBiomeMaterial(Mats, i, Fallback) == Mats[i].Get());
+	}
+	Mats[2] = nullptr;
+	TestTrue(TEXT("an empty entry falls back"), ANagaraMapGenerator::PickBiomeMaterial(Mats, 2, Fallback) == Fallback);
+	TestTrue(TEXT("an index past the list falls back"), ANagaraMapGenerator::PickBiomeMaterial(Mats, 7, Fallback) == Fallback);
+	TestTrue(TEXT("an empty list falls back"), ANagaraMapGenerator::PickBiomeMaterial(TArray<TObjectPtr<UMaterialInterface>>(), 0, Fallback) == Fallback);
 	return true;
 }
 

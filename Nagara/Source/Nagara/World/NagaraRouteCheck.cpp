@@ -7,6 +7,7 @@
 #include "NagaraEncounter.h"
 #include "NagaraEnemy.h"
 #include "NagaraGate.h"
+#include "NagaraPerfGoal.h"
 #include "NagaraPhysicsInterfaces.h"
 #include "NagaraPressurePlate.h"
 #include "NagaraPushableBlock.h"
@@ -366,7 +367,8 @@ void ANagaraRouteCheck::Tick(float DeltaSeconds)
 	{
 		if (PerfCursor >= PerfSpots.Num())
 		{
-			Record(TEXT("Perf"), PerfLowestAvg >= MinAverageFPS, FString::Printf(TEXT("%s(min avg needed %.0f)"), *PerfDetail, MinAverageFPS));
+			const float FpsGoal = NagaraWorld::PerfGoalFps(MinAverageFPS);
+			Record(TEXT("Perf"), PerfLowestAvg >= FpsGoal, FString::Printf(TEXT("%s(min avg needed %.0f)"), *PerfDetail, FpsGoal));
 			EnterStage(EStage::Secret);
 			return;
 		}

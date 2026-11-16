@@ -7,6 +7,7 @@
 #include "NagaraEncounter.h"
 #include "NagaraEnemy.h"
 #include "NagaraGate.h"
+#include "NagaraPerfGoal.h"
 #include "NagaraPressurePlate.h"
 #include "NagaraPushableBlock.h"
 #include "NagaraRoomModule.h"
@@ -894,7 +895,8 @@ void ANagaraRunGenerator::TickCheck(float DeltaSeconds)
 			return;
 		}
 		const float Fps = float(CheckFrames / Elapsed);
-		CheckRecord(TEXT("Perf"), Fps >= 60.f, FString::Printf(TEXT("%.0f fps at the start room (need 60)"), Fps));
+		const float FpsGoal = NagaraWorld::PerfGoalFps(60.f);
+		CheckRecord(TEXT("Perf"), Fps >= FpsGoal, FString::Printf(TEXT("%.0f fps at the start room (need %.0f)"), Fps, FpsGoal));
 		FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / TEXT("Screenshots") / FString::Printf(TEXT("NagaraRun_Loop%d_Start.png"), Run->GetLoop()), true, false);
 
 		// ---- play the first fight for real: wake it, win it, collect the reward
