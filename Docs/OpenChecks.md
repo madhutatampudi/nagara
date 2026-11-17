@@ -74,3 +74,6 @@ Newest items first within each list.
 - C47 (hero animation, 2026-11-17): scripted limb/montage check passes (`python Tools/hero_qa_check.py <log of -NagaraHeroQA>`). Still owed: eyeball the run/idle/attack in screenshots via visual-scout; sword-swing animations (current melee = retargeted punches); unit tests, Blueprint compile and combat check after the hero swap.
 
 - C48 (Astra and hero in play, 2026-11-18): build, 70/70 tests, Blueprints and the Astra check (4/4) pass; see CHANGELOG. Still owed: combat check on `Lvl_CombatArena` and map check after the hero swap; screenshots of the Astra effects; Astra cast animations; meaning of the greyed HUD slot 4; Breaker moved 1 of 8 props.
+
+- C49 (menus, 2026-11-18): look and click-through owed: Open World click and loading screen at runtime; serif font (owner approval to download Cinzel); gamepad/touch; other settings tabs by eye; dialog and credits restyle; gameplay input after the CommonGameViewportClient switch; full unit suite; map checks on a few levels; live Astra test on a real map (owner asked 2026-11-18).
+- C50 (owner 2026-11-18): cloth clips and the hands go into the body; fix, then build the whole game as beta_1 (menu, loading screen, Story Mode coming soon, Open World second). Alpha, bug testing later.

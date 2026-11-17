@@ -21,7 +21,9 @@ public class Nagara : ModuleRules
 			"Slate",
 			"SlateCore",
 			"PhysicsCore",
-			"NavigationSystem"
+			"NavigationSystem",
+			"CommonUI",
+			"CommonInput"
 		});
 
 		// Frame timing for the physics benchmark (GGameThreadTime / GPU cycles)
@@ -52,7 +54,8 @@ public class Nagara : ModuleRules
 			"Nagara/Variant_SideScrolling/AI",
 			"Nagara/Variant_SideScrolling/Gameplay",
 			"Nagara/Variant_SideScrolling/Interfaces",
-			"Nagara/Variant_SideScrolling/UI"
+			"Nagara/Variant_SideScrolling/UI",
+			"Nagara/UI"
 		});
 
 		// Uncomment if you are using Slate UI

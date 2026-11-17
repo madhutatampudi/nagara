@@ -11,7 +11,7 @@ Adapted from Claude Code Game Studios `ui-code.md` (MIT) for this project.
 - **UI displays; it never owns or changes game state.** The HUD reads the combat component, route subsystem, run subsystem and generator through getters.
 - **Glanceable.** Vitals stay in one bottom-left cluster, run information top-right, objective top-left. Anything situational (move list, controls, banners, warnings) appears only when relevant.
 - **The health bar is the warning.** Low health and damage taken must be readable from the bar and screen edges without reading a number.
-- **Palette:** obsidian, royal gold, emerald, parchment for body text. Emerald is reserved for Astra.
+- **Palette:** obsidian, royal gold, emerald, parchment for body text. Emerald is reserved for Astra in the HUD. **Owner override 2026-11-17/18:** the menus (title, mode select, settings, dialogs) use emerald for focus, the active tab, the scrollbar and BACK, and a centred gilded frame, to match the owner's reference images in `Docs/Characters/Reference/` (`start menu.jpg`, `setteing.jpg`). The menu art is cut from those images by `Nagara/Tools/UIArt/src/*.py` into `Content/UI/Textures`.
 - **Text is crisp at any resolution:** draw with Slate fonts through the HUD's `Label` helper, in 1080p units scaled by `S`. Do not scale bitmap fonts.
 - **Check it by looking.** After any HUD change, capture it (`-NagaraShot`) and view the image; text that does not draw produces no error.
 - **Both input devices.** Any prompt that names a key must be updated when gamepad glyphs are added; do not add new keyboard-only interactions.
