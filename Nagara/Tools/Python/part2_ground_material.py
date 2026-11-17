@@ -396,10 +396,12 @@ log(f"M_NagaraGroundV2 built: {mel.get_num_material_expressions(m)} nodes; sampl
 # with neutral tints the scanned grass and forest floor read as dry straw, so Riverlands and Deepwood are pulled
 # toward green as the old material did. The owner sets the final values from screenshots.
 BIOMES = {
-    "Highland": dict(A="dry_ground_01", B="sparse_grass", R="rock_face_03", E="rocky_trail", W="brown_mud_02",
-                     A_Tile=300, A_TileFar=1300, B_Tile=280, B_TileFar=1200, B_Threshold=0.50, B_Softness=0.45,
+    # 2026-11-17 (C43): the dry gravel and straw read as desert under the dark mood; a forest floor with leafy grass,
+    # tinted cool, keeps the mountain rock and rocky trails. PROPOSED, the owner judges from screenshots.
+    "Highland": dict(A="forest_floor", B="leafy_grass", R="rock_face_03", E="rocky_trail", W="brown_mud_02",
+                     A_Tile=380, A_TileFar=1650, B_Tile=280, B_TileFar=1200, B_Threshold=0.50, B_Softness=0.45,
                      R_Tile=600, E_Tile=320, W_Tile=350, W_Darken=0.70, W_Roughness=0.40, W_SheenStrength=0.5,
-                     B_Tint=(1.15, 1.2, 0.85)),
+                     A_Tint=(0.62, 0.78, 0.50), B_Tint=(0.72, 0.88, 0.52)),
     "Wetlands": dict(A="mud_forest", B="muddy_tracks", R="mossy_rock", E="rocky_trail", W="brown_mud_02",
                      A_Tile=320, A_TileFar=1400, B_Tile=400, B_TileFar=1700, B_Threshold=0.55, B_Softness=0.20,
                      R_Tile=520, E_Tile=320, W_Tile=350, W_Darken=0.60, W_Roughness=0.30, W_SheenStrength=0.7,

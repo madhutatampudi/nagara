@@ -1,5 +1,11 @@
 # NAGARA — Change Log
 
+## 2026-11-17 — Highland ground set changed to forest floor; extra tree density tried and backed out
+- **Changed:** `MI_Ground_Highland` now uses the `forest_floor` set with cool-tinted leafy grass (was dry gravel and straw) in `part2_ground_material.py`; the material script was re-run. PROPOSED, the owner judges from screenshots.
+- **Tried and backed out:** more Highland trees and plants (45/12 trees, 60/35 plants; 66,223 instances against 50,911). Level 1 Perf then failed 3 of 3 runs (18/18/15, 13/30/30, 30/26/30; need 28). Restored to 30/6 and 40/25.
+- **Verified (after the back-out):** build succeeded; level 1 map check 15/15 in three runs (Perf 30/29/30, 30/29/28, 30/29/30; VideoMem peaks 3043, 3076 and 3045 MB, 0 MB over budget, loop 2 not above loop 1 by more than 10%); level 1 shot looked at: the hills now read olive-green under a grey-teal sky with haze.
+- **Not fixed (C43 stays open):** level 1 is still sparse and dry-looking near the hero (cracked trail ground, few trees, crisp shadows). Not re-run: unit tests, Blueprint compile. Levels 2 and 4 shots from this run (`Saved/Screenshots/2026-11-17-mood3/`) were not looked at.
+
 ## 2026-11-17 — Mood strengthened on Highland (L1) and Riverlands (L3); L1 still reads dry
 - **Why:** the first mood shots (see the C42 entry) showed bright tan ground and a blue sky on L1 and L3.
 - **Changed** (`NagaraBiome.cpp`, PROPOSED values): Highland and Riverlands get a lower sun (12 and 15 degrees), thicker teal fog, far less blue sky and more haze, lower saturation (0.60 and 0.65), darker exposure, and muted olive ground tints in place of gold and bright green. A log line now counts post-process volumes (the map has 4, so the grade does apply).
