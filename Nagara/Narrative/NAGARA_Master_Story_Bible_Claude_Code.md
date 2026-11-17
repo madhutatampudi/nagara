@@ -284,6 +284,42 @@ The Great Tree is a geographical and cultural landmark. It is not
 automatically the source of Astra, the Yuga cycle or the destruction.
 The covenant is political and social, not automatically cosmic.
 
+## 2A.5 Relics and survivors (decided 2026-11-16)
+
+The owner chose these in a loot and story brainstorm. They come with
+the gameplay decision that loot is "relics plus survivors"
+(`Docs/Decisions.md`, 2026-11-16). Both decisions touch Phase D topics,
+which the owner chose to bring forward.
+
+**APPROVED CANON:**
+
+1.  **Relics are the tools of the forest specialists.** They are
+    instruments of the balanced specialist organisation (Phase A
+    decision 9), and they are grouped by the kind of work they served.
+2.  **Rescued survivors stay rescued.** When time returns after the
+    protagonist's death, the survivors he has already reunited remain
+    reunited. This is a stated rule of the world, not an unexplained
+    effect.
+
+**Still OPEN (not decided by the above):**
+
+-   Why a specialist's tool carries Astra power. It is not decided
+    whether the specialists knowingly used Astra or whether their tools
+    came to carry it later; Phase A still lists any link between Astra
+    and the specialists as open.
+-   The origin, cost and dangers of relics; why they are scattered.
+-   Why reunions survive the loop, and the mechanism behind it.
+-   Whether reunited survivors *remember* earlier cycles. Staying
+    reunited is a fact about where people are; what anyone remembers
+    is still unknown (section 2.4).
+-   What else, if anything, persists through the loop.
+-   The refuge where survivors gather (section 6.2).
+-   All names. The specialists' organisation and its divisions keep
+    their PLACEHOLDER names.
+
+The Phase A guard-rail still holds: the specialists are not an ancient
+secret society that knows everything.
+
 ------------------------------------------------------------------------
 
 # 3. THE GAME'S NARRATIVE IDENTITY
@@ -1080,6 +1116,12 @@ Their deeper lore and origin remain open.
 
   Emotional foundation                Human relationships and
                                       consequences
+
+  What relics are (2026-11-16)        Tools of the forest specialists
+                                      (section 2A.5)
+
+  Survivors and the loop              Reunited survivors stay reunited
+  (2026-11-16)                        when time returns (section 2A.5)
   -----------------------------------------------------------------------
 
 ## 17.2 Still open --- do not assume answers
@@ -1093,10 +1135,13 @@ Their deeper lore and origin remain open.
 -   Whether the cycle is natural or controlled.
 -   The exact time-loop mechanism.
 -   Why the protagonist returns to a particular point.
--   Who, if anyone, remembers previous cycles.
+-   Who, if anyone, remembers previous cycles. (Reunited survivors
+    stay reunited, section 2A.5; whether they remember is still open.)
+-   Why reunions survive the loop.
 -   The origin and rules of Astra energy.
 -   The origin and purpose of the protagonist's sword.
--   The origin, function and cost of relics.
+-   The origin, cost and Astra link of relics. (That they are the
+    specialists' tools is decided, section 2A.5.)
 -   The identity and motivations of major antagonists.
 -   The sanctuary's nature and location, if one is used.
 -   The final sacrifice.
