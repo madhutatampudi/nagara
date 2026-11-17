@@ -41,7 +41,7 @@ for name, srgb, comp, flip in (
     ("sword_roughness", False, unreal.TextureCompressionSettings.TC_MASKS, False),
     ("sword_metallic", False, unreal.TextureCompressionSettings.TC_MASKS, False),
 ):
-    got = do_import(SRC + "/bake/" + name + ".png", DEST + "/Textures")
+    got = do_import(SRC + "/bake_v2/" + name + ".png", DEST + "/Textures")
     for p in got:
         tex = assets.load_asset(p.split(".")[0])
         tex.set_editor_property("srgb", srgb)
@@ -59,7 +59,7 @@ opt.set_editor_property("import_materials", False)
 opt.set_editor_property("import_as_skeletal", True)
 opt.set_editor_property("mesh_type_to_import", unreal.FBXImportType.FBXIT_SKELETAL_MESH)
 opt.set_editor_property("create_physics_asset", True)
-got = do_import(SRC + "/export/EW_Hero_Body.fbx", DEST, opt)
+got = do_import(SRC + "/export_v2/EW_Hero_Body.fbx", DEST, opt)
 log("body import: " + ", ".join(got))
 
 # --- sword static mesh
@@ -69,7 +69,7 @@ opt2.set_editor_property("import_textures", False)
 opt2.set_editor_property("import_materials", False)
 opt2.set_editor_property("import_as_skeletal", False)
 opt2.set_editor_property("mesh_type_to_import", unreal.FBXImportType.FBXIT_STATIC_MESH)
-got = do_import(SRC + "/export/EW_Sword.fbx", DEST, opt2)
+got = do_import(SRC + "/export_v2/EW_Sword.fbx", DEST, opt2)
 log("sword import: " + ", ".join(got))
 
 # --- report
