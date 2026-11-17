@@ -14,7 +14,18 @@
 #include "NagaraPlayerController.h"
 #include "NagaraCombatComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "Components/SkeletalMeshComponent.h"
+#include "Animation/AnimInstance.h"
+#include "Animation/AnimMontage.h"
+#include "HAL/PlatformMisc.h"
+#include "Misc/CommandLine.h"
+#include "Misc/Parse.h"
+#include "UObject/UnrealType.h"
 #include "Nagara.h"
+#include "NagaraAstraTypes.h"
+#include "Misc/App.h"
+#include "Components/MeshComponent.h"
+#include "NagaraHeroAnimInstance.h"
 
 ANagaraCharacter::ANagaraCharacter()
 {
@@ -31,13 +42,20 @@ ANagaraCharacter::ANagaraCharacter()
 	// Configure character movement: snappy turning and stopping for touch play
 	UCharacterMovementComponent* Move = GetCharacterMovement();
 	Move->bOrientRotationToMovement = true;
-	Move->RotationRate = FRotator(0.0f, 720.0f, 0.0f);
-	Move->JumpZVelocity = 500.f;
+	// Humanized momentum (2026-11-17): a body builds up speed over ~0.25 s and carries a little momentum into a stop,
+	// and turns in an arc instead of snapping round. Was: rotation 720, accel 2400, braking 2400 x friction factor 2.
+	Move->RotationRate = FRotator(0.0f, 540.0f, 0.0f);
+	Move->MaxAcceleration = 1800.f;
+	Move->BrakingDecelerationWalking = 1600.f;
+	Move->GroundFriction = 8.f;
+	Move->BrakingFrictionFactor = 0.5f;
+	// Gravity: 15% heavier, jump velocity raised so the apex stays ~127 cm (500^2/(2*980) = 536^2/(2*980*1.15)),
+	// which keeps every authored jump reachable while the arc reads weightier and lands sooner. Was: gravity 1, jump 500.
+	Move->GravityScale = 1.15f;
+	Move->JumpZVelocity = 536.f;
 	Move->AirControl = 0.35f;
 	Move->MaxWalkSpeed = MovementTuning.JogSpeed;
 	Move->MinAnalogWalkSpeed = MovementTuning.MinAnalogSpeed;
-	Move->MaxAcceleration = 2400.f;
-	Move->BrakingDecelerationWalking = 2400.f;
 	Move->BrakingDecelerationFalling = 1500.0f;
 
 	// GTA-style camera boom: behind and slightly above, smooth positional follow,
@@ -66,7 +84,9 @@ ANagaraCharacter::ANagaraCharacter()
 	Combat = CreateDefaultSubobject<UNagaraCombatComponent>(TEXT("Combat"));
 
 	Sword = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Sword"));
-	Sword->SetupAttachment(GetMesh(), TEXT("hand_r"));
+	// the Eternal Warrior's skeleton has a socket bone at the centre of his right fist, pointing forward along the blade
+	// (the Mannequin's plain hand bone left the blade across his body); falls back to nothing if the bone is missing
+	Sword->SetupAttachment(GetMesh(), TEXT("weapon_r"));
 	Sword->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	Sword->SetGenerateOverlapEvents(false);
 
@@ -95,6 +115,18 @@ void ANagaraCharacter::BeginPlay()
 	CameraBoom->TargetArmLength = DesiredCameraDistance;
 	GetCharacterMovement()->MaxWalkSpeed = MovementTuning.JogSpeed;
 	GetCharacterMovement()->MinAnalogWalkSpeed = MovementTuning.MinAnalogSpeed;
+
+	// sword grip: centre the grip in the fist (see SwordGripSlide)
+	if (Sword && Sword->GetStaticMesh())
+	{
+		Sword->AddLocalOffset(FVector(SwordGripSlide, 0.f, 0.f));
+		if (!FMath::IsNearlyZero(SwordGripRoll)) { Sword->AddLocalRotation(FRotator(0.f, 0.f, SwordGripRoll)); }
+	}
+
+	BaseFOV = FollowCamera->FieldOfView;
+	BaseCameraLocation = FollowCamera->GetRelativeLocation();
+	BaseCameraRotation = FollowCamera->GetRelativeRotation();
+	ShakeSeed = FMath::FRandRange(0.f, 100.f);
 }
 
 void ANagaraCharacter::NotifyControllerChanged()
@@ -119,11 +151,363 @@ void ANagaraCharacter::Tick(float DeltaSeconds)
 		SprintHoldTimer, MovementTuning);
 	GetCharacterMovement()->MaxWalkSpeed = NagaraMovement::GetMaxSpeed(bIsSprinting, MovementTuning) * Combat->GetMoveSpeedScale();
 
-	// Blend toward the zoom target. The spring arm still shortens itself on wall hits.
-	if (!FMath::IsNearlyEqual(CameraBoom->TargetArmLength, DesiredCameraDistance, 0.5f))
+	// QA script (launch with -NagaraHeroQA): run forward, then light attacks, then a heavy attack, logging the animation every
+	// quarter second, then quit. Used by Tools/hero_qa.ps1 to assert on numbers (limb swing, which montage plays).
+	static float HeroQATime = 0.f;
+	static float HeroQALog = 0.f;
+	static int32 HeroQAStep = 0;
+	if (FParse::Param(FCommandLine::Get(), TEXT("NagaraHeroQA")) && GetMesh())
 	{
-		CameraBoom->TargetArmLength = FMath::FInterpTo(CameraBoom->TargetArmLength, DesiredCameraDistance,
-			DeltaSeconds, CameraZoomInterpSpeed);
+		HeroQATime += DeltaSeconds;
+		HeroQALog += DeltaSeconds;
+		if (HeroQATime > 1.5f && HeroQATime < 6.f)
+		{
+			AddMovementInput(GetActorForwardVector(), 1.f);
+		}
+		const float AttackTimes[] = { 6.5f, 7.4f, 8.3f };
+		if (HeroQAStep < 3 && HeroQATime > AttackTimes[HeroQAStep]) { ++HeroQAStep; DoLightAttack(); }
+		if (HeroQAStep == 3 && HeroQATime > 9.6f) { ++HeroQAStep; DoHeavyAttackStart(); }
+		if (HeroQAStep == 4 && HeroQATime > 9.9f) { ++HeroQAStep; DoHeavyAttackEnd(); }
+		if (HeroQALog >= 0.25f)
+		{
+			HeroQALog = 0.f;
+			USkeletalMeshComponent* M = GetMesh();
+			UAnimInstance* AI = M->GetAnimInstance();
+			const UAnimMontage* Mon = AI ? AI->GetCurrentActiveMontage() : nullptr;
+			const FVector P = M->GetSocketLocation(TEXT("pelvis"));
+			UE_LOG(LogTemp, Display, TEXT("NAGARA_HEROQA t=%.2f speed=%.0f montage=%s section=%s footL=%.1f footR=%.1f handL=%.1f handR=%.1f pelvisDrift=%.1f"),
+				HeroQATime, GetVelocity().Size2D(), Mon ? *Mon->GetName() : TEXT("none"), (AI && Mon) ? *AI->Montage_GetCurrentSection().ToString() : TEXT("-"),
+				GetActorTransform().InverseTransformVectorNoScale(M->GetSocketLocation(TEXT("foot_l")) - P).X, GetActorTransform().InverseTransformVectorNoScale(M->GetSocketLocation(TEXT("foot_r")) - P).X,
+				GetActorTransform().InverseTransformVectorNoScale(M->GetSocketLocation(TEXT("hand_l")) - P).X, GetActorTransform().InverseTransformVectorNoScale(M->GetSocketLocation(TEXT("hand_r")) - P).X,
+				FVector::Dist2D(P, GetActorLocation()));
+		}
+		if (HeroQATime > 12.f) { FPlatformMisc::RequestExit(false, TEXT("NagaraHeroQA")); }
+	}
+
+	// clip camera for any clip mode (Grok Bot): -NagaraCam=front|side|q3|back [-NagaraCamDist=cm]. The boom swings to a fixed
+	// angle around the hero's facing and tracks it; the control yaw follows his facing so blocks/attacks don't turn him.
+	{
+		static float ClipCamT = 0.f;
+		static bool bClipCamSet = false;
+		FString CamMode;
+		const bool bSwordClip = FParse::Param(FCommandLine::Get(), TEXT("NagaraSwordClip"));
+		if (FParse::Value(FCommandLine::Get(), TEXT("NagaraCam="), CamMode) || bSwordClip)
+		{
+			if (CamMode.IsEmpty()) { CamMode = TEXT("front"); }
+			ClipCamT += DeltaSeconds;
+			if (ClipCamT > 0.5f && !CamMode.Equals(TEXT("back")))
+			{
+				const float Off = CamMode.Equals(TEXT("side")) ? 90.f : CamMode.Equals(TEXT("q3")) ? 140.f : 155.f;
+				const float Yaw = GetActorRotation().Yaw;
+				const FRotator Want(CamMode.Equals(TEXT("side")) ? -3.f : -8.f, Yaw + Off, 0.f);
+				if (!bClipCamSet)
+				{
+					bClipCamSet = true;
+					CameraBoom->bUsePawnControlRotation = false;
+					CameraBoom->SetUsingAbsoluteRotation(true);
+					CameraBoom->SetWorldRotation(Want);
+					float Dist = 0.f;
+					if (FParse::Value(FCommandLine::Get(), TEXT("NagaraCamDist="), Dist) && Dist > 50.f) { DesiredCameraDistance = Dist; }
+					else if (bSwordClip) { DesiredCameraDistance = 270.f; }
+				}
+				else
+				{
+					CameraBoom->SetWorldRotation(FMath::RInterpTo(CameraBoom->GetComponentRotation(), Want, DeltaSeconds, 4.f));
+				}
+				if (Controller) { Controller->SetControlRotation(FRotator(0.f, Yaw, 0.f)); }
+			}
+		}
+		// review A/B overrides (clip runs only; the defaults in the anim instance are unchanged)
+		static bool bOverridesApplied = false;
+		if (!bOverridesApplied && GetMesh())
+		{
+			if (UNagaraHeroAnimInstance* HAI = Cast<UNagaraHeroAnimInstance>(GetMesh()->GetAnimInstance()))
+			{
+				bOverridesApplied = true;
+				float V = 0.f;
+				if (FParse::Value(FCommandLine::Get(), TEXT("NagaraHandOnSword="), V)) { HAI->Humanize.HandOnSword = V; }
+				if (FParse::Value(FCommandLine::Get(), TEXT("NagaraBreathScale="), V)) { HAI->Humanize.BreathChest *= V; HAI->Humanize.BreathShoulder *= V; }
+				UE_LOG(LogTemp, Display, TEXT("NAGARA_CLIP overrides HandOnSword=%.2f BreathChest=%.2f cam=%s"), HAI->Humanize.HandOnSword, HAI->Humanize.BreathChest, *CamMode);
+			}
+		}
+	}
+
+	// planted-foot slide (any clip mode): a foot counts as planted while it is within 2.5 cm of its recent lowest height and
+	// moving < 60 cm/s; the horizontal drift from plant start to plant end is logged (checklist: <= 2 cm)
+	if (GetMesh() && (FParse::Param(FCommandLine::Get(), TEXT("NagaraGaitClip")) || FParse::Param(FCommandLine::Get(), TEXT("NagaraSwordClip"))))
+	{
+		struct FPlant { FVector Prev = FVector::ZeroVector; FVector Start = FVector::ZeroVector; float MinZ = BIG_NUMBER; float Dur = 0.f; bool bOn = false; bool bInit = false; };
+		static FPlant Plants[2];
+		static float MaxDrift = 0.f;
+		static int32 PlantCount = 0;
+		const TCHAR* Bones[2] = { TEXT("foot_l"), TEXT("foot_r") };
+		for (int32 k = 0; k < 2; ++k)
+		{
+			FPlant& P = Plants[k];
+			const FVector X = GetMesh()->GetSocketLocation(Bones[k]);
+			if (!P.bInit) { P.Prev = X; P.bInit = true; }
+			P.MinZ = FMath::Min(P.MinZ + 8.f * DeltaSeconds, X.Z);   // slowly forgets, follows terrain
+			const float HSpeed = DeltaSeconds > 0.f ? FVector::Dist2D(X, P.Prev) / DeltaSeconds : 0.f;
+			const bool bPlanted = (X.Z - P.MinZ) < 2.5f && HSpeed < 60.f && GetCharacterMovement()->IsMovingOnGround();
+			if (bPlanted && !P.bOn) { P.bOn = true; P.Start = X; P.Dur = 0.f; }
+			else if (bPlanted) { P.Dur += DeltaSeconds; }
+			else if (P.bOn)
+			{
+				P.bOn = false;
+				if (P.Dur > 0.1f)
+				{
+					const float Drift = FVector::Dist2D(P.Prev, P.Start);
+					MaxDrift = FMath::Max(MaxDrift, Drift);
+					++PlantCount;
+					UE_LOG(LogTemp, Display, TEXT("NAGARA_FOOT foot=%s dur=%.2f drift=%.2f speed=%.0f max=%.2f plants=%d"), k ? TEXT("R") : TEXT("L"),
+						P.Dur, Drift, GetVelocity().Size2D(), MaxDrift, PlantCount);
+				}
+			}
+			P.Prev = X;
+		}
+	}
+
+	// gait clip (launch with -NagaraGaitClip): stand, walk, run on a gentle curve, sprint, stop, jump, three light attacks and a
+	// heavy attack, logging speed, montage and the humanize layer every quarter second, then quit. For recordings and QA.
+	static float GaitT = 0.f;
+	static float GaitLog = 0.f;
+	static int32 GaitStep = 0;
+	if (FParse::Param(FCommandLine::Get(), TEXT("NagaraGaitClip")) && GetMesh())
+	{
+		GaitT += DeltaSeconds;
+		GaitLog += DeltaSeconds;
+		const FVector Fwd = GetActorForwardVector();
+		if (GaitT > 2.f && GaitT < 7.f) { AddMovementInput(Fwd, 0.45f); }
+		else if (GaitT >= 7.f && GaitT < 12.f) { AddMovementInput((Fwd + GetActorRightVector() * 0.12f).GetSafeNormal(), 1.f); }
+		else if (GaitT >= 12.f && GaitT < 14.5f) { bSprintHeld = true; AddMovementInput(Fwd, 1.f); }
+		else if (GaitT >= 14.5f && bSprintHeld) { bSprintHeld = false; }
+		// running jump at sprint speed (landing compression from momentum)
+		static int32 RunJump = 0;
+		if (RunJump == 0 && GaitT > 13.3f) { ++RunJump; Jump(); }
+		if (RunJump == 1 && GaitT > 13.6f) { ++RunJump; StopJumping(); }
+		if (GaitStep == 0 && GaitT > 16.f) { ++GaitStep; Jump(); }
+		if (GaitStep == 1 && GaitT > 16.3f) { ++GaitStep; StopJumping(); }
+		const float Attacks[] = { 18.f, 18.9f, 19.8f };
+		if (GaitStep >= 2 && GaitStep < 5 && GaitT > Attacks[GaitStep - 2]) { ++GaitStep; DoLightAttack(); }
+		if (GaitStep == 5 && GaitT > 21.5f) { ++GaitStep; DoHeavyAttackStart(); }
+		if (GaitStep == 6 && GaitT > 21.8f) { ++GaitStep; DoHeavyAttackEnd(); }
+		if (GaitLog >= 0.25f)
+		{
+			GaitLog = 0.f;
+			UAnimInstance* AI = GetMesh()->GetAnimInstance();
+			const UAnimMontage* Mon = AI ? AI->GetCurrentActiveMontage() : nullptr;
+			FVector4 H(0, 0, 0, 0);
+			float ClothPush = 0.f;
+			if (UNagaraHeroAnimInstance* HAI = Cast<UNagaraHeroAnimInstance>(AI)) { H = HAI->GetHumanizeDebug(); ClothPush = HAI->GetClothPush(); }
+			UE_LOG(LogTemp, Display, TEXT("NAGARA_GAIT t=%.2f speed=%.0f anim=%s montage=%s sway=%.2f counter=%.2f spread=%.2f phase=%.2f lean=%.2f/%.2f landdip=%.2f clothpush=%.1f"),
+				GaitT, GetVelocity().Size2D(), AI ? *AI->GetClass()->GetName() : TEXT("none"), Mon ? *Mon->GetName() : TEXT("none"),
+				H.X, H.Y, H.Z, H.W, LeanRoll, LeanPitch, CurrentLandDip, ClothPush);
+		}
+		if (GaitT > 24.f) { FPlatformMisc::RequestExit(false, TEXT("NagaraGaitClip")); }
+	}
+
+	// idle clip (launch with -NagaraIdleClip): turn toward the camera, stand still ~11 s, three light attacks, logging the idle
+	// layer every half second, quit after 16 s. For recordings and QA.
+	static float IdleT = 0.f;
+	static float IdleLog = 0.f;
+	if (FParse::Param(FCommandLine::Get(), TEXT("NagaraIdleClip")) && GetMesh())
+	{
+		IdleT += DeltaSeconds;
+		IdleLog += DeltaSeconds;
+		// turn to face the camera with a short, slow step toward it, then stand; three light attacks at the end show the
+		// arms against the cape from the front
+		static FVector IdleFaceDir = FVector::ZeroVector;
+		if (IdleFaceDir.IsZero() && IdleT > 0.6f && !FString(FCommandLine::Get()).Contains(TEXT("-NagaraCam="))) { IdleFaceDir = -GetActorForwardVector(); }
+		if (!IdleFaceDir.IsZero() && IdleT < 1.3f) { AddMovementInput(IdleFaceDir, 0.2f); }
+		static int32 IdleStep = 0;
+		const float IdleAttacks[] = { 12.f, 12.9f, 13.8f };
+		if (IdleStep < 3 && IdleT > IdleAttacks[IdleStep]) { ++IdleStep; DoLightAttack(); }
+		if (IdleLog >= 0.5f)
+		{
+			IdleLog = 0.f;
+			FVector4 D(0, 0, 0, 0);
+			if (UNagaraHeroAnimInstance* HAI = Cast<UNagaraHeroAnimInstance>(GetMesh()->GetAnimInstance())) { D = HAI->GetIdleDebug(); }
+			UE_LOG(LogTemp, Display, TEXT("NAGARA_IDLE t=%.2f speed=%.0f breath=%.2f shift=%.2f idleW=%.2f handW=%.2f"),
+				IdleT, GetVelocity().Size2D(), D.X, D.Y, D.Z, D.W);
+		}
+		if (IdleT > 16.f) { FPlatformMisc::RequestExit(false, TEXT("NagaraIdleClip")); }
+	}
+
+	// sword clip (launch with -NagaraSwordClip): fixed front camera, light x3, tapped heavy, held block, light x3 again
+	// (per-swing variation), charged heavy; logs combat state and the melee / block layers every 0.1 s, quits at 24 s.
+	static float SwordT = 0.f;
+	static float SwordLog = 0.f;
+	static int32 SwordStep = 0;
+	if (FParse::Param(FCommandLine::Get(), TEXT("NagaraSwordClip")) && GetMesh())
+	{
+		SwordT += DeltaSeconds;
+		SwordLog += DeltaSeconds;
+		if (SwordStep == 0 && SwordT > 0.5f)
+		{
+			++SwordStep;
+			// clip only: the guard disc would hide the guard pose from the front (camera handled by the clip camera above)
+			if (GuardShield && !FParse::Param(FCommandLine::Get(), TEXT("NagaraShowGuardDisc"))) { GuardShield->SetHiddenInGame(true); }
+		}
+		struct FCue { float T; int32 Act; };   // 0 light, 1 heavy press, 2 heavy release, 3 block on, 4 block off
+		static const FCue Cues[] = { {3.0f, 0}, {3.6f, 0}, {4.2f, 0}, {7.5f, 1}, {7.65f, 2}, {10.5f, 3}, {13.5f, 4},
+			{15.0f, 0}, {15.6f, 0}, {16.2f, 0}, {19.0f, 1}, {20.3f, 2} };
+		if (SwordStep >= 1 && SwordStep - 1 < int32(UE_ARRAY_COUNT(Cues)) && SwordT > Cues[SwordStep - 1].T)
+		{
+			switch (Cues[SwordStep - 1].Act)
+			{
+			case 0: DoLightAttack(); break;
+			case 1: DoHeavyAttackStart(); break;
+			case 2: DoHeavyAttackEnd(); break;
+			case 3: DoBlockStart(); break;
+			default: DoBlockEnd(); break;
+			}
+			++SwordStep;
+		}
+		if (SwordLog >= 0.1f)
+		{
+			SwordLog = 0.f;
+			UAnimInstance* AI = GetMesh()->GetAnimInstance();
+			const UAnimMontage* Mon = AI ? AI->GetCurrentActiveMontage() : nullptr;
+			FVector4 M(0, 0, 0, 0);
+			float Cloth = 0.f;
+			if (UNagaraHeroAnimInstance* HAI = Cast<UNagaraHeroAnimInstance>(AI)) { M = HAI->GetMeleeDebug(); Cloth = HAI->GetClothPush(); }
+			// grip check: angle between the blade and the forearm (hand_r - lowerarm_r)
+			const FVector Fore = (GetMesh()->GetSocketLocation(TEXT("hand_r")) - GetMesh()->GetSocketLocation(TEXT("lowerarm_r"))).GetSafeNormal();
+			const FVector Blade = Sword ? Sword->GetForwardVector() : FVector::ZeroVector;
+			const float GripAngle = FMath::RadiansToDegrees(FMath::Acos(FMath::Clamp(FVector::DotProduct(Fore, Blade), -1.f, 1.f)));
+			const float GripGap = Sword ? FVector::Dist(GetMesh()->GetSocketLocation(TEXT("weapon_r")), Sword->GetComponentTransform().TransformPosition(FVector(-8.f, 0.f, 0.f))) : -1.f;
+			UE_LOG(LogTemp, Display, TEXT("NAGARA_SWORD t=%.2f state=%d step=%s montage=%s section=%s attackW=%.2f follow=%.2f blockW=%.2f sink=%.2f cloth=%.1f grip_angle=%.0f grip_gap=%.1f"),
+				SwordT, int32(Combat->GetState()), *Combat->GetCurrentStepName().ToString(), Mon ? *Mon->GetName() : TEXT("none"),
+				(AI && Mon) ? *AI->Montage_GetCurrentSection().ToString() : TEXT("-"), M.X, M.Y, M.Z, M.W, Cloth, GripAngle, GripGap);
+		}
+		if (SwordT > 24.f) { FPlatformMisc::RequestExit(false, TEXT("NagaraSwordClip")); }
+	}
+
+	// debug (launch with -NagaraHeroDebug): once a second, where the hero's body really is
+	static float HeroDebugTimer = 0.f;
+	if (FParse::Param(FCommandLine::Get(), TEXT("NagaraHeroDebug")) && GetMesh())
+	{
+		HeroDebugTimer += DeltaSeconds;
+		if (HeroDebugTimer >= 1.f)
+		{
+			HeroDebugTimer = 0.f;
+			USkeletalMeshComponent* M = GetMesh();
+			const FBoxSphereBounds B = M->Bounds;
+			UE_LOG(LogTemp, Display, TEXT("NAGARA_HERO capsule %s speed %.0f | mesh at %s scale %s bounds centre %s extent %s visible %d | pelvis %s head %s weapon_r %s | anim %s"),
+				*GetActorLocation().ToCompactString(), GetVelocity().Size2D(), *M->GetComponentLocation().ToCompactString(), *M->GetComponentScale().ToCompactString(),
+				*B.Origin.ToCompactString(), *B.BoxExtent.ToCompactString(), M->IsVisible() ? 1 : 0,
+				*M->GetSocketLocation(TEXT("pelvis")).ToCompactString(), *M->GetSocketLocation(TEXT("head")).ToCompactString(), *M->GetSocketLocation(TEXT("weapon_r")).ToCompactString(),
+				M->GetAnimInstance() ? *M->GetAnimInstance()->GetClass()->GetName() : TEXT("NONE"));
+			UE_LOG(LogTemp, Display, TEXT("NAGARA_HEROLIMBS foot_l %s foot_r %s hand_l %s hand_r %s"),
+				*(M->GetSocketLocation(TEXT("foot_l")) - M->GetSocketLocation(TEXT("pelvis"))).ToCompactString(),
+				*(M->GetSocketLocation(TEXT("foot_r")) - M->GetSocketLocation(TEXT("pelvis"))).ToCompactString(),
+				*(M->GetSocketLocation(TEXT("hand_l")) - M->GetSocketLocation(TEXT("pelvis"))).ToCompactString(),
+				*(M->GetSocketLocation(TEXT("hand_r")) - M->GetSocketLocation(TEXT("pelvis"))).ToCompactString());
+			// what drives the locomotion blend: every simple variable of the anim blueprint
+			if (UAnimInstance* AI = M->GetAnimInstance())
+			{
+				FString Vars;
+				for (TFieldIterator<FProperty> It(AI->GetClass()); It; ++It)
+				{
+					if (It->GetOwnerClass() == UAnimInstance::StaticClass() || It->GetOwnerClass() == UObject::StaticClass()) { continue; }
+					const void* P = It->ContainerPtrToValuePtr<void>(AI);
+					if (const FFloatProperty* F = CastField<FFloatProperty>(*It)) { Vars += FString::Printf(TEXT("%s=%.1f "), *It->GetName(), F->GetPropertyValue(P)); }
+					else if (const FDoubleProperty* D = CastField<FDoubleProperty>(*It)) { Vars += FString::Printf(TEXT("%s=%.1f "), *It->GetName(), D->GetPropertyValue(P)); }
+					else if (const FBoolProperty* B2 = CastField<FBoolProperty>(*It)) { Vars += FString::Printf(TEXT("%s=%d "), *It->GetName(), B2->GetPropertyValue(P) ? 1 : 0); }
+				}
+				UE_LOG(LogTemp, Display, TEXT("NAGARA_HEROANIM %s"), *Vars);
+			}
+		}
+	}
+
+	TickLocomotionFeel(DeltaSeconds);
+
+	// camera punch / shake / glow run on undilated app time (a hit-stop must not freeze or stretch the camera)
+	TickCameraPunch(FMath::Min(float(FApp::GetDeltaTime()), 0.1f));
+
+	// Blend toward the zoom target (plus any Astra arm push). The spring arm still shortens itself on wall hits.
+	const float ArmTarget = DesiredCameraDistance + ArmOffset;
+	if (!FMath::IsNearlyEqual(CameraBoom->TargetArmLength, ArmTarget, 0.5f))
+	{
+		CameraBoom->TargetArmLength = FMath::FInterpTo(CameraBoom->TargetArmLength, ArmTarget,
+			DeltaSeconds, ArmOffset != 0.f ? CameraZoomInterpSpeed * 2.f : CameraZoomInterpSpeed);
+	}
+}
+
+void ANagaraCharacter::AddCameraPunch(float FOVKick, float InTime, float OutTime, float ArmPush, float ShakeAmplitude, float ShakeDuration, float ShakeFrequency)
+{
+	// a stronger punch replaces a weaker one in progress; a weaker one never cuts a stronger one short
+	const float Current = PunchFOV * NagaraAstra::PunchEnvelope(PunchTime, PunchIn, PunchOut);
+	if (FMath::Abs(FOVKick) >= FMath::Abs(Current) || FMath::Abs(ArmPush) > FMath::Abs(PunchArm))
+	{
+		PunchFOV = FMath::Clamp(FOVKick, -MaxFOVPunch, MaxFOVPunch);
+		PunchArm = ArmPush;
+		PunchIn = FMath::Max(InTime, 0.01f);
+		PunchOut = FMath::Max(OutTime, 0.01f);
+		PunchTime = 0.f;
+	}
+	const float ShakeNow = ShakeDur > 0.f ? ShakeAmp * FMath::Square(1.f - FMath::Clamp(ShakeTime / ShakeDur, 0.f, 1.f)) : 0.f;
+	if (ShakeAmplitude > ShakeNow && ShakeDuration > 0.f)
+	{
+		ShakeAmp = FMath::Min(ShakeAmplitude, MaxShakeOffset);
+		ShakeDur = ShakeDuration;
+		ShakeHz = FMath::Max(ShakeFrequency, 1.f);
+		ShakeTime = 0.f;
+	}
+}
+
+void ANagaraCharacter::AddAstraGlow(float Intensity)
+{
+	AstraGlow = FMath::Max(AstraGlow, Intensity);
+}
+
+void ANagaraCharacter::TickCameraPunch(float Dt)
+{
+	// FOV kick and arm push share one eased envelope
+	PunchTime += Dt;
+	const float Env = NagaraAstra::PunchEnvelope(PunchTime, PunchIn, PunchOut);
+	if (Env > 0.f || bFOVApplied)
+	{
+		FollowCamera->SetFieldOfView(BaseFOV + PunchFOV * Env);
+		bFOVApplied = Env > 0.f;
+	}
+	ArmOffset = PunchArm * Env;
+
+	// shake: smooth noise, amplitude decays quadratically to exactly zero
+	FVector Offset = FVector::ZeroVector;
+	float Roll = 0.f;
+	if (ShakeDur > 0.f && ShakeTime < ShakeDur)
+	{
+		ShakeTime += Dt;
+		const float Decay = FMath::Square(1.f - FMath::Clamp(ShakeTime / ShakeDur, 0.f, 1.f));
+		const float X = ShakeSeed + ShakeTime * ShakeHz;
+		Offset = FVector(0.f, FMath::PerlinNoise1D(X), FMath::PerlinNoise1D(X + 37.3f)) * (ShakeAmp * Decay);
+		Roll = FMath::PerlinNoise1D(X + 71.9f) * ShakeAmp * Decay * 0.08f;
+	}
+	const bool bShaking = !Offset.IsZero() || Roll != 0.f;
+	if (bShaking || bShakeApplied)
+	{
+		FollowCamera->SetRelativeLocationAndRotation(BaseCameraLocation + Offset, BaseCameraRotation + FRotator(0.f, 0.f, Roll));
+		bShakeApplied = bShaking;
+	}
+
+	// eye / forehead glow hook
+	if (AstraGlow > 0.f)
+	{
+		AstraGlow = FMath::Max(0.f, AstraGlow - Dt * AstraGlowFadeRate * FMath::Max(AstraGlow, 0.4f));
+	}
+	if (!FMath::IsNearlyEqual(AstraGlow, AppliedGlow, 0.01f))
+	{
+		AppliedGlow = AstraGlow;
+		TArray<UMeshComponent*> Prims;
+		GetComponents(Prims);
+		for (UMeshComponent* Prim : Prims)
+		{
+			if (Prim->ComponentHasTag(TEXT("NagaraAstraGlow")))
+			{
+				Prim->SetScalarParameterValueOnMaterials(TEXT("AstraGlow"), AstraGlow);
+			}
+		}
 	}
 }
 
@@ -181,6 +565,22 @@ void ANagaraCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputCom
 		if (AstraAction)
 		{
 			EnhancedInputComponent->BindAction(AstraAction, ETriggerEvent::Started, this, &ANagaraCharacter::DoAstra);
+		}
+		if (AstraVajraBreakerAction)
+		{
+			EnhancedInputComponent->BindAction(AstraVajraBreakerAction, ETriggerEvent::Started, this, &ANagaraCharacter::DoAstraVajraBreaker);
+		}
+		if (AstraSerpentsReachAction)
+		{
+			EnhancedInputComponent->BindAction(AstraSerpentsReachAction, ETriggerEvent::Started, this, &ANagaraCharacter::DoAstraSerpentsReach);
+		}
+		if (AstraDivineBastionAction)
+		{
+			EnhancedInputComponent->BindAction(AstraDivineBastionAction, ETriggerEvent::Started, this, &ANagaraCharacter::DoAstraDivineBastion);
+		}
+		if (AstraVajraStormAction)
+		{
+			EnhancedInputComponent->BindAction(AstraVajraStormAction, ETriggerEvent::Started, this, &ANagaraCharacter::DoAstraVajraStorm);
 		}
 	}
 	else
@@ -287,6 +687,13 @@ void ANagaraCharacter::DoBlockStart() { Combat->BlockStart(); }
 void ANagaraCharacter::DoBlockEnd() { Combat->BlockEnd(); }
 void ANagaraCharacter::DoDodge() { Combat->Dodge(); }
 void ANagaraCharacter::DoAstra() { Combat->Astra(); }
+void ANagaraCharacter::DoAstraSlot(int32 Slot)
+{
+	if (Slot >= 0 && Slot < int32(ENagaraAstraType::Count))
+	{
+		Combat->CastAstra(ENagaraAstraType(Slot));
+	}
+}
 
 void ANagaraCharacter::DoAttackTrace(FName DamageSourceBone) { Combat->HandleAttackTrace(); }
 void ANagaraCharacter::CheckCombo() { Combat->HandleCheckCombo(); }
@@ -322,4 +729,88 @@ bool ANagaraCharacter::CanJumpInternal_Implementation() const
 {
 	const ENagaraCombatState S = Combat->GetState();
 	return Super::CanJumpInternal_Implementation() && (S == ENagaraCombatState::Idle || S == ENagaraCombatState::Blocking);
+}
+
+// ---------------------------------------------------------------- humanized locomotion feel
+
+void ANagaraCharacter::Landed(const FHitResult& Hit)
+{
+	Super::Landed(Hit);
+	// the movement component has not zeroed the vertical speed yet; FallSpeedZ is the last falling frame as a backup
+	const float Impact = FMath::Max(-GetVelocity().Z, -FallSpeedZ);
+	if (Impact > LandSpeedSoft)
+	{
+		const float Alpha = FMath::Clamp((Impact - LandSpeedSoft) / FMath::Max(LandSpeedHard - LandSpeedSoft, 1.f), 0.f, 1.f);
+		LandDipTarget = FMath::Lerp(LandDipMin, LandDipMax, Alpha);
+		LandTime = 0.f;
+	}
+	FallSpeedZ = 0.f;
+}
+
+void ANagaraCharacter::TickLocomotionFeel(float DeltaSeconds)
+{
+	USkeletalMeshComponent* M = GetMesh();
+	if (!M || DeltaSeconds <= 0.f)
+	{
+		return;
+	}
+	if (!bMeshBaseCaptured)
+	{
+		MeshBaseLocation = M->GetRelativeLocation();
+		MeshBaseRotation = M->GetRelativeRotation().Quaternion();
+		LastFeelVelocity = GetVelocity();
+		LastFeelYaw = GetActorRotation().Yaw;
+		bMeshBaseCaptured = true;
+	}
+	if (M->IsSimulatingPhysics())
+	{
+		return; // ragdoll owns the mesh
+	}
+	const UCharacterMovementComponent* Move = GetCharacterMovement();
+	const FVector Vel = GetVelocity();
+	const float Dt = FMath::Min(DeltaSeconds, 0.1f);
+
+	float TargetRoll = 0.f;
+	float TargetPitch = 0.f;
+	if (bLocomotionFeel && Move && Move->IsMovingOnGround())
+	{
+		// lean into the turn by the centripetal acceleration (speed x turn rate), and forward/back by the speed change
+		const float Yaw = GetActorRotation().Yaw;
+		const float YawRate = FMath::FindDeltaAngleDegrees(LastFeelYaw, Yaw) / Dt;
+		const float Centripetal = Vel.Size2D() * FMath::DegreesToRadians(YawRate);
+		const FVector LocalAccel = GetActorTransform().InverseTransformVectorNoScale((Vel - LastFeelVelocity) / Dt);
+		TargetRoll = FMath::Clamp(Centripetal / LeanFullAcceleration, -1.f, 1.f) * MaxLeanRoll;
+		TargetPitch = FMath::Clamp(LocalAccel.X / LeanFullAcceleration, -1.f, 1.f) * MaxLeanPitch;
+	}
+	if (Move && Move->IsFalling())
+	{
+		FallSpeedZ = FMath::Min(FallSpeedZ, Vel.Z);
+	}
+	LastFeelVelocity = Vel;
+	LastFeelYaw = GetActorRotation().Yaw;
+	LeanRoll = FMath::FInterpTo(LeanRoll, TargetRoll, Dt, LeanInterpSpeed);
+	LeanPitch = FMath::FInterpTo(LeanPitch, TargetPitch, Dt, LeanInterpSpeed);
+
+	// landing compression: eased-out dip over the first quarter, smoothstep recovery over the rest
+	CurrentLandDip = 0.f;
+	if (LandTime >= 0.f)
+	{
+		LandTime += Dt;
+		const float T = LandTime / LandDuration;
+		if (T >= 1.f || !bLocomotionFeel)
+		{
+			LandTime = -1.f;
+		}
+		else
+		{
+			const float Curve = T < 0.25f ? FMath::Sin(T / 0.25f * HALF_PI) : 1.f - FMath::SmoothStep(0.f, 1.f, (T - 0.25f) / 0.75f);
+			CurrentLandDip = LandDipTarget * Curve;
+		}
+	}
+
+	// tilt the mesh about its feet (the mesh origin): up vector leans toward the turn / the acceleration
+	const FVector Up = FVector(FMath::Tan(FMath::DegreesToRadians(LeanPitch + CurrentLandDip * 0.35f)),
+		FMath::Tan(FMath::DegreesToRadians(LeanRoll)), 1.f).GetSafeNormal();
+	const FQuat Tilt = FQuat::FindBetweenNormals(FVector::UpVector, Up);
+	M->SetRelativeLocationAndRotation(MeshBaseLocation - FVector(0.f, 0.f, CurrentLandDip), Tilt * MeshBaseRotation);
 }

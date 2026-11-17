@@ -69,9 +69,25 @@ protected:
 	UPROPERTY(EditAnywhere, Category="Input|Combat")
 	UInputAction* DodgeAction;
 
-	/** Astra ability (E / RB) */
+	/** Astra ability: casts the selected Astra (E / RB) */
 	UPROPERTY(EditAnywhere, Category="Input|Combat")
 	UInputAction* AstraAction;
+
+	/** Vajra Breaker (1 / D-pad up) */
+	UPROPERTY(EditAnywhere, Category="Input|Combat")
+	UInputAction* AstraVajraBreakerAction;
+
+	/** Serpent's Reach (2 / D-pad right) */
+	UPROPERTY(EditAnywhere, Category="Input|Combat")
+	UInputAction* AstraSerpentsReachAction;
+
+	/** Divine Bastion (3 / D-pad down) */
+	UPROPERTY(EditAnywhere, Category="Input|Combat")
+	UInputAction* AstraDivineBastionAction;
+
+	/** Vajra Storm, the ultimate (4 / D-pad left) */
+	UPROPERTY(EditAnywhere, Category="Input|Combat")
+	UInputAction* AstraVajraStormAction;
 
 
 	/** Jump Input Action */
@@ -147,6 +163,19 @@ protected:
 	/** Inverts vertical look on all devices */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Camera|Sensitivity")
 	bool bInvertLookY = false;
+
+	// ---------------- Astra feel ----------------
+
+	/** Largest FOV change a punch may add (deg), and the camera offset cap for shakes (cm) */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Camera|Punch", meta=(ClampMin=0))
+	float MaxFOVPunch = 20.f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Camera|Punch", meta=(ClampMin=0, Units="cm"))
+	float MaxShakeOffset = 30.f;
+
+	/** How fast the eye / forehead glow fades (1/s) */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Camera|Punch", meta=(ClampMin=0.1))
+	float AstraGlowFadeRate = 2.5f;
 
 public:
 
@@ -227,6 +256,23 @@ public:
 	UFUNCTION(BlueprintCallable, Category="Input|Combat") virtual void DoBlockEnd();
 	UFUNCTION(BlueprintCallable, Category="Input|Combat") virtual void DoDodge();
 	UFUNCTION(BlueprintCallable, Category="Input|Combat") virtual void DoAstra();
+	/** Casts Astra slot 0..3 (keys 1-4, D-pad, touch buttons) */
+	UFUNCTION(BlueprintCallable, Category="Input|Combat") virtual void DoAstraSlot(int32 Slot);
+	void DoAstraVajraBreaker() { DoAstraSlot(0); }
+	void DoAstraSerpentsReach() { DoAstraSlot(1); }
+	void DoAstraDivineBastion() { DoAstraSlot(2); }
+	void DoAstraVajraStorm() { DoAstraSlot(3); }
+
+	/**
+	 *  Eased camera punch: FOV kick (rises over InTime, eases back over OutTime), spring-arm push, and a decaying
+	 *  noise shake. Overlapping punches combine by taking the stronger one. Time-based, so frame-rate independent.
+	 */
+	void AddCameraPunch(float FOVKick, float InTime, float OutTime, float ArmPush, float ShakeAmplitude, float ShakeDuration, float ShakeFrequency);
+
+	/** Eye / forehead glow: sets the "AstraGlow" scalar on components tagged NagaraAstraGlow, then fades */
+	void AddAstraGlow(float Intensity);
+
+	UFUNCTION(BlueprintPure, Category="Combat") float GetAstraGlow() const { return AstraGlow; }
 
 	// ICombatAttacker (template montage notifies)
 	virtual void DoAttackTrace(FName DamageSourceBone) override;
@@ -247,6 +293,66 @@ public:
 	/** Combat component (never null) */
 	UNagaraCombatComponent* GetCombat() const { return Combat; }
 
+	/** Sword mesh component (may have no mesh) */
+	UStaticMeshComponent* GetSword() const { return Sword; }
+
+	/** Slides EW_Sword along its blade axis so the middle of the grip (mesh x = -8 cm) sits in the fist instead of the
+	 *  crossguard's lower edge (mesh origin). Applied in BeginPlay on top of the Blueprint's attach rotation. (Grok Bot) */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Combat|Sword", meta=(Units="cm"))
+	float SwordGripSlide = 8.f;
+
+	/** Roll of the sword about its blade axis after the Blueprint rotation (edge alignment with the knuckles) */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Combat|Sword", meta=(Units="deg"))
+	float SwordGripRoll = 0.f;
+
+public:
+
+	// ---- humanized locomotion feel (Grok Bot, 2026-11-17). Procedural, layered on top of the anim blueprint: the mesh
+	// leans into turns and accelerations around its feet, and dips on landing in proportion to the fall speed.
+
+	/** Master switch for lean and landing compression */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Movement|Feel")
+	bool bLocomotionFeel = true;
+
+	/** Largest sideways lean into a turn (degrees) */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Movement|Feel", meta=(ClampMin=0, ClampMax=20, Units="deg"))
+	float MaxLeanRoll = 6.f;
+
+	/** Largest forward/back lean when speeding up or braking (degrees) */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Movement|Feel", meta=(ClampMin=0, ClampMax=20, Units="deg"))
+	float MaxLeanPitch = 4.f;
+
+	/** Acceleration (turn or speed change) that gives the full lean (cm/s^2) */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Movement|Feel", meta=(ClampMin=1))
+	float LeanFullAcceleration = 1800.f;
+
+	/** How fast the lean eases toward its target (higher = quicker) */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Movement|Feel", meta=(ClampMin=0.1))
+	float LeanInterpSpeed = 6.f;
+
+	/** Landing dip for a soft landing / a hard landing (cm) */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Movement|Feel", meta=(ClampMin=0, Units="cm"))
+	float LandDipMin = 2.f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Movement|Feel", meta=(ClampMin=0, Units="cm"))
+	float LandDipMax = 12.f;
+
+	/** Fall speeds mapped to LandDipMin..LandDipMax (cm/s); below the first there is no dip */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Movement|Feel", meta=(ClampMin=0, Units="cm/s"))
+	float LandSpeedSoft = 300.f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Movement|Feel", meta=(ClampMin=0, Units="cm/s"))
+	float LandSpeedHard = 1100.f;
+
+	/** Whole landing compression: quick eased dip, then a smooth recovery (s) */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Movement|Feel", meta=(ClampMin=0.05, Units="s"))
+	float LandDuration = 0.34f;
+
+	virtual void Landed(const FHitResult& Hit) override;
+
+	/** Current procedural landing dip (cm, >= 0) and lean (deg), for tests and debugging */
+	float GetLandDip() const { return CurrentLandDip; }
+	float GetLeanRoll() const { return LeanRoll; }
+	float GetLeanPitch() const { return LeanPitch; }
+
 protected:
 
 	virtual bool CanJumpInternal_Implementation() const override;
@@ -265,4 +371,41 @@ private:
 	bool bIsSprinting = false;
 	float SprintHoldTimer = 0.f;
 	float DesiredCameraDistance = 350.f;
+
+	void TickCameraPunch(float DeltaSeconds);
+
+	// camera punch state
+	float BaseFOV = 90.f;
+	FVector BaseCameraLocation = FVector::ZeroVector;
+	FRotator BaseCameraRotation = FRotator::ZeroRotator;
+	bool bShakeApplied = false;
+	bool bFOVApplied = false;
+	float PunchTime = 0.f;
+	float PunchFOV = 0.f;
+	float PunchArm = 0.f;
+	float PunchIn = 0.06f;
+	float PunchOut = 0.4f;
+	float ShakeTime = 0.f;
+	float ShakeAmp = 0.f;
+	float ShakeDur = 0.f;
+	float ShakeHz = 18.f;
+	float ShakeSeed = 0.f;
+	float ArmOffset = 0.f;
+
+	float AstraGlow = 0.f;
+	float AppliedGlow = -1.f;
+
+	// locomotion feel state
+	void TickLocomotionFeel(float DeltaSeconds);
+	bool bMeshBaseCaptured = false;
+	FVector MeshBaseLocation = FVector::ZeroVector;
+	FQuat MeshBaseRotation = FQuat::Identity;
+	FVector LastFeelVelocity = FVector::ZeroVector;
+	float LastFeelYaw = 0.f;
+	float LeanRoll = 0.f;
+	float LeanPitch = 0.f;
+	float FallSpeedZ = 0.f;
+	float LandTime = -1.f;
+	float LandDipTarget = 0.f;
+	float CurrentLandDip = 0.f;
 };

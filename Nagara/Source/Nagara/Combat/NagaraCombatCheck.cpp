@@ -3,6 +3,7 @@
 #include "NagaraCombatCheck.h"
 #include "NagaraCharacter.h"
 #include "NagaraCombatComponent.h"
+#include "NagaraAstraTypes.h"
 #include "NagaraEnemy.h"
 #include "NagaraPhysicsSubsystem.h"
 #include "Engine/World.h"
@@ -28,7 +29,9 @@ ANagaraCombatCheck::ANagaraCombatCheck()
 void ANagaraCombatCheck::BeginPlay()
 {
 	Super::BeginPlay();
-	bLaunchedFromCommandLine = FParse::Param(FCommandLine::Get(), TEXT("NagaraCombatCheck"));
+	const bool bAstraCmd = FParse::Param(FCommandLine::Get(), TEXT("NagaraAstraCheck"));
+	bAstraOnly = bAstraOnly || bAstraCmd;
+	bLaunchedFromCommandLine = FParse::Param(FCommandLine::Get(), TEXT("NagaraCombatCheck")) || bAstraCmd;
 	bActive = bLaunchedFromCommandLine || bRunInPlay;
 	SetActorTickEnabled(bActive);
 	if (bActive)
@@ -99,6 +102,49 @@ void ANagaraCombatCheck::FacePlayerToward(const FVector& Target)
 	{
 		C->SetControlRotation(FRotator(-15.f, Rot.Yaw, 0.f));
 	}
+}
+
+void ANagaraCombatCheck::PrepareAstra(float Distance)
+{
+	ANagaraCharacter* P = Player.Get();
+	ANagaraEnemy* E = Enemy.Get();
+	if (!P || !E)
+	{
+		return;
+	}
+	UNagaraCombatComponent* C = P->GetCombat();
+	C->ResetCombat();
+	C->AddAstraEnergy(C->GetMaxAstraEnergy());
+	C->ReduceAstraCooldown(1000.f);
+	E->ResetForTest(); E->CurrentHP = 1000.f;
+	PlaceEnemyInFront(E, Distance);
+	FacePlayerToward(E->GetActorLocation());
+	EnemyHPBefore = E->CurrentHP;
+	Mark = E->GetActorLocation();
+	PropStart.Reset();
+	for (AActor* A : AstraProps) { PropStart.Add(A ? A->GetActorLocation() : FVector::ZeroVector); }
+}
+
+float ANagaraCombatCheck::ExpectedAstraDamage(int32 Slot, bool bSecondary) const
+{
+	const UNagaraCombatComponent* C = Player.IsValid() ? Player->GetCombat() : nullptr;
+	const FNagaraAstraSpec* Spec = C ? C->FindAstraSpec(ENagaraAstraType(Slot)) : nullptr;
+	if (!Spec)
+	{
+		return -1.f;
+	}
+	const float Empower = C->GetEmpoweredRemaining() > 0.f ? Spec->EmpowerDamageMultiplier : 1.f;
+	return (bSecondary ? Spec->SecondaryDamage : Spec->Damage) * NagaraAstra::LevelDamageScale(Spec->Level) * C->DamageMultiplier * (bSecondary ? Empower : 1.f);
+}
+
+int32 ANagaraCombatCheck::CountMovedProps() const
+{
+	int32 Moved = 0;
+	for (int32 i = 0; i < AstraProps.Num() && i < PropStart.Num(); ++i)
+	{
+		if (AstraProps[i] && FVector::Dist(PropStart[i], AstraProps[i]->GetActorLocation()) > 50.f) { ++Moved; }
+	}
+	return Moved;
 }
 
 bool ANagaraCombatCheck::PlayerIdle() const
@@ -182,7 +228,7 @@ void ANagaraCombatCheck::Tick(float DeltaSeconds)
 			}
 			FacePlayerToward(Enemy->GetActorLocation());
 			PlaceEnemyInFront(Enemy.Get(), 160.f);
-			EnterStage(EStage::LightCombo);
+			EnterStage(bAstraOnly ? EStage::Astra : EStage::LightCombo);
 		}
 		break;
 
@@ -448,7 +494,7 @@ void ANagaraCombatCheck::Tick(float DeltaSeconds)
 		}
 		break;
 
-	case EStage::Astra:
+	case EStage::Astra: // 1. Vajra Breaker: cone shockwave, damage, launch, props fly
 		if (Step == 0)
 		{
 			C->ResetCombat();
@@ -461,40 +507,113 @@ void ANagaraCombatCheck::Tick(float DeltaSeconds)
 				Spot.Z = StartLocation.Z;
 			}
 			P->SetActorLocation(Spot, false, nullptr, ETeleportType::TeleportPhysics);
-			E->ResetForTest(); E->CurrentHP = 1000.f;
-			PlaceEnemyInFront(E, 220.f);
-			FacePlayerToward(E->GetActorLocation());
-			EnemyHPBefore = E->CurrentHP;
-			Mark = E->GetActorLocation();
-			PropStart.Reset();
-			for (AActor* A : AstraProps) { PropStart.Add(A ? A->GetActorLocation() : FVector::ZeroVector); }
+			PrepareAstra(220.f);
 			Step = 1;
 		}
 		else if (Step == 1 && T > 0.5)
 		{
-			P->DoAstra();
+			P->DoAstraSlot(0);
 			Step = 2;
 		}
-		else if (Step == 2 && T > 0.85)
+		else if (Step == 2 && T > 1.0)
 		{
-			Screenshot(TEXT("Astra"));
+			Screenshot(TEXT("Astra_VajraBreaker"));
 			Step = 3;
 		}
-		else if (Step == 3 && T > 2.5)
+		else if (Step == 3 && T > 2.8)
 		{
-			int32 Moved = 0;
-			for (int32 i = 0; i < AstraProps.Num(); ++i)
-			{
-				if (AstraProps[i] && FVector::Dist(PropStart[i], AstraProps[i]->GetActorLocation()) > 50.f) { ++Moved; }
-			}
+			const int32 Moved = CountMovedProps();
 			const float Dmg = EnemyHPBefore - E->CurrentHP;
+			const float Want = ExpectedAstraDamage(0, false);
 			const float Push = FVector::Dist2D(Mark, E->GetActorLocation());
-			const bool bProps = AstraProps.Num() == 0 || Moved * 2 >= AstraProps.Num();
-			Record(TEXT("Astra"), FMath::IsNearlyEqual(Dmg, C->AstraDamage) && Push > 100.f && bProps && C->GetAstraCooldownRemaining() > 0.f,
-				FString::Printf(TEXT("enemy damage %.0f, enemy pushed %.0f cm, props moved %d/%d, cooldown %.1fs"),
-					Dmg, Push, Moved, AstraProps.Num(), C->GetAstraCooldownRemaining()));
+			const bool bProps = AstraProps.Num() == 0 || Moved >= 1; // a forward cone: the props ring is all around the player
+			const float CD = C->GetAstraSlotCooldown(ENagaraAstraType::VajraBreaker);
+			Record(TEXT("AstraBreaker"), FMath::IsNearlyEqual(Dmg, Want, 0.5f) && Push > 100.f && bProps && CD > 0.f,
+				FString::Printf(TEXT("enemy damage %.1f (want %.1f), pushed %.0f cm, props moved %d/%d, cooldown %.1fs"),
+					Dmg, Want, Push, Moved, AstraProps.Num(), CD));
+			EnterStage(EStage::AstraSerpent);
+		}
+		break;
+
+	case EStage::AstraSerpent: // 2. Serpent's Reach: long piercing crescent that knocks sideways
+		if (Step == 0 && T > 0.3)
+		{
+			PrepareAstra(450.f);
+			Step = 1;
+		}
+		else if (Step == 1 && T > 0.8)
+		{
+			P->DoAstraSlot(1);
+			Step = 2;
+		}
+		else if (Step == 2 && T > 1.2)
+		{
+			Screenshot(TEXT("Astra_SerpentsReach"));
+			Step = 3;
+		}
+		else if (Step == 3 && T > 2.8)
+		{
+			const float Dmg = EnemyHPBefore - E->CurrentHP;
+			const float Want = ExpectedAstraDamage(1, false);
+			const FVector Delta = E->GetActorLocation() - Mark;
+			const float Side = FMath::Abs(FVector::DotProduct(Delta, P->GetActorRightVector()));
+			Record(TEXT("AstraSerpent"), FMath::IsNearlyEqual(Dmg, Want, 0.5f) && Side > 60.f,
+				FString::Printf(TEXT("enemy damage %.1f (want %.1f), sideways push %.0f cm, total %.0f cm"), Dmg, Want, Side, Delta.Size2D()));
+			EnterStage(EStage::AstraBastion);
+		}
+		break;
+
+	case EStage::AstraBastion: // 3. Divine Bastion: the dome soaks a hit that would otherwise land in full
+		if (Step == 0 && T > 0.3)
+		{
+			PrepareAstra(300.f);
+			P->DoAstraSlot(2);
+			Step = 1;
+		}
+		else if (Step == 1 && T > 1.2)
+		{
+			Screenshot(TEXT("Astra_DivineBastion"));
+			PlaceEnemyInFront(E, 160.f);
+			BarrierBefore = C->GetBarrierHP();
+			const bool bUp = C->IsBarrierActive();
+			PlayerHPBefore = C->GetHP();
+			const ENagaraHitResult R = E->DeliverSwingTo(P, false);
+			const float Dmg = PlayerHPBefore - C->GetHP();
+			Record(TEXT("AstraBastion"), bUp && Dmg < E->SwingDamage * 0.5f && C->GetBarrierHP() < BarrierBefore,
+				FString::Printf(TEXT("barrier %s, %s, player damage %.1f of %.0f, barrier HP %.0f -> %.0f"),
+					bUp ? TEXT("up") : TEXT("DOWN"), *UEnum::GetValueAsString(R), Dmg, E->SwingDamage, BarrierBefore, C->GetBarrierHP()));
+			Step = 2;
+		}
+		else if (Step == 2 && T > 2.0)
+		{
+			EnterStage(EStage::AstraStorm);
+		}
+		break;
+
+	case EStage::AstraStorm: // 4. Vajra Storm: hover, slam, shockwave, divine strikes, empowered state
+		if (Step == 0 && T > 0.3)
+		{
+			PrepareAstra(450.f);
+			P->DoAstraSlot(3);
+			Step = 1;
+		}
+		else if (Step == 1 && T > 1.6)
+		{
+			Screenshot(TEXT("Astra_VajraStorm"));
+			Step = 2;
+		}
+		else if (Step == 2 && T > 6.0)
+		{
+			const float Dmg = EnemyHPBefore - E->CurrentHP;
+			const float Want = ExpectedAstraDamage(3, false);
+			const float Emp = C->GetEmpoweredRemaining();
+			const int32 Moved = CountMovedProps();
+			Record(TEXT("AstraStorm"), Dmg + 0.5f >= Want && Emp > 0.f && (AstraProps.Num() == 0 || Moved * 2 >= AstraProps.Num()),
+				FString::Printf(TEXT("enemy damage %.1f (shockwave alone %.1f), empowered %.1fs left, props moved %d/%d"),
+					Dmg, Want, Emp, Moved, AstraProps.Num()));
 			Mark = FVector::ZeroVector;
-			EnterStage(EStage::Death);
+			C->ResetCombat();
+			EnterStage(bAstraOnly ? EStage::Done : EStage::Death);
 		}
 		break;
 

@@ -1,0 +1,601 @@
+// NAGARA - procedural humanize layer for the hero (see header).
+#include "NagaraHeroAnimInstance.h"
+#include "GameFramework/Character.h"
+#include "GameFramework/CharacterMovementComponent.h"
+#include "Components/SkeletalMeshComponent.h"
+#include "BonePose.h"
+#include "TwoBoneIK.h"
+#include "NagaraCharacter.h"
+#include "NagaraCombatComponent.h"
+#include "Components/StaticMeshComponent.h"
+
+FVector4 UNagaraHeroAnimInstance::GetHumanizeDebug()
+{
+	const FNagaraHeroAnimProxy& P = GetProxyOnGameThread<FNagaraHeroAnimProxy>();
+	return FVector4(P.DebugSway, P.DebugCounter, P.DebugSpread, P.DebugPhase);
+}
+
+FVector4 UNagaraHeroAnimInstance::GetIdleDebug()
+{
+	const FNagaraHeroAnimProxy& P = GetProxyOnGameThread<FNagaraHeroAnimProxy>();
+	return FVector4(P.DebugBreath, P.DebugShift, P.IdleW, P.HandW);
+}
+
+FVector4 UNagaraHeroAnimInstance::GetMeleeDebug()
+{
+	const FNagaraHeroAnimProxy& P = GetProxyOnGameThread<FNagaraHeroAnimProxy>();
+	return FVector4(P.AttackW, P.DebugFollow, P.BlockW, P.DebugSink);
+}
+
+float UNagaraHeroAnimInstance::GetClothPush()
+{
+	return GetProxyOnGameThread<FNagaraHeroAnimProxy>().DebugClothPush;
+}
+
+void UNagaraHeroAnimInstance::NativeUpdateAnimation(float DeltaSeconds)
+{
+	Super::NativeUpdateAnimation(DeltaSeconds);
+	FNagaraHumanizeInputs& I = HumanizeInputs;
+	const ACharacter* Char = Cast<ACharacter>(TryGetPawnOwner());
+	const USkeletalMeshComponent* Mesh = GetSkelMeshComponent();
+	if (!Char || !Mesh || DeltaSeconds <= 0.f)
+	{
+		I = FNagaraHumanizeInputs();
+		return;
+	}
+	const FVector Vel = Char->GetVelocity();
+	const float Yaw = Char->GetActorRotation().Yaw;
+	if (!bHasLast) { LastVelocity = Vel; LastYaw = Yaw; bHasLast = true; }
+	const float Dt = FMath::Min(DeltaSeconds, 0.1f);
+	I.Speed = Vel.Size2D();
+	I.ForwardAccel = FVector::DotProduct((Vel - LastVelocity) / Dt, Char->GetActorForwardVector());
+	I.YawRate = FMath::FindDeltaAngleDegrees(LastYaw, Yaw) / Dt;
+	LastVelocity = Vel;
+	LastYaw = Yaw;
+	I.MontageWeight = FMath::Clamp(GetSlotMontageGlobalWeight(TEXT("DefaultSlot")), 0.f, 1.f);
+	I.bGrounded = Char->GetCharacterMovement() ? Char->GetCharacterMovement()->IsMovingOnGround() : true;
+	const FTransform& C2W = Mesh->GetComponentTransform();
+	I.ForwardCS = C2W.InverseTransformVectorNoScale(Char->GetActorForwardVector()).GetSafeNormal();
+	I.RightCS = C2W.InverseTransformVectorNoScale(Char->GetActorRightVector()).GetSafeNormal();
+	I.ComponentToWorld = C2W;
+	I.GravityZ = Char->GetCharacterMovement() ? Char->GetCharacterMovement()->GetGravityZ() : -980.f;
+
+	// combat state: a new swing starts when attacking begins or the combo step changes
+	I.bAttacking = false;
+	I.bBlocking = false;
+	if (const ANagaraCharacter* Hero = Cast<ANagaraCharacter>(Char))
+	{
+		if (const UNagaraCombatComponent* Combat = Hero->GetCombat())
+		{
+			const ENagaraCombatState St = Combat->GetState();
+			I.bAttacking = St == ENagaraCombatState::Attacking;
+			I.bBlocking = St == ENagaraCombatState::Blocking;
+			const FName Step = I.bAttacking ? Combat->GetCurrentStepName() : NAME_None;
+			if (I.bAttacking && (!bWasAttacking || Step != LastStepName))
+			{
+				++AttackCounter;
+				AttackClock = 0.f;
+			}
+			LastStepName = Step;
+		}
+		if (const UStaticMeshComponent* Sw = Hero->GetSword())
+		{
+			I.BladeLocal = Sw->GetRelativeRotation().RotateVector(FVector::ForwardVector);
+		}
+	}
+	bWasAttacking = I.bAttacking;
+	AttackClock += Dt;
+	I.AttackIndex = AttackCounter;
+	I.AttackTime = AttackClock;
+}
+
+void FNagaraHeroAnimProxy::PreUpdate(UAnimInstance* InAnimInstance, float DeltaSeconds)
+{
+	FAnimInstanceProxy::PreUpdate(InAnimInstance, DeltaSeconds);
+	if (const UNagaraHeroAnimInstance* Inst = Cast<UNagaraHeroAnimInstance>(InAnimInstance))
+	{
+		In = Inst->HumanizeInputs;
+		Settings = Inst->Humanize;
+	}
+	Dt = FMath::Clamp(DeltaSeconds, 0.f, 0.1f);
+}
+
+bool FNagaraHeroAnimProxy::Evaluate_WithRoot(FPoseContext& Output, FAnimNode_Base* InRootNode)
+{
+	EvaluateAnimationNode_WithRoot(Output, InRootNode);   // the anim blueprint's own graph, unchanged
+	if (InRootNode == GetRootNode() && Settings.bEnabled)
+	{
+		ApplyHumanize(Output);
+	}
+	return true;
+}
+
+namespace
+{
+	void SetCS(FCSPose<FCompactPose>& CS, std::initializer_list<FBoneTransform> List)
+	{
+		TArray<FBoneTransform, TInlineAllocator<3>> Arr(List);
+		CS.SafeSetCSBoneTransforms(Arr);
+	}
+	FQuat AxisAngle(const FVector& Axis, float Deg) { return FQuat(Axis, FMath::DegreesToRadians(Deg)); }
+	float Ease(float Current, float Target, float Dt, float Speed) { return FMath::FInterpTo(Current, Target, Dt, Speed); }
+}
+
+void FNagaraHeroAnimProxy::ApplyHumanize(FPoseContext& Output)
+{
+	const FBoneContainer& BC = Output.Pose.GetBoneContainer();
+	const FReferenceSkeleton& Ref = BC.GetReferenceSkeleton();
+	auto Idx = [&](const TCHAR* Name) -> FCompactPoseBoneIndex
+	{
+		const int32 I = Ref.FindBoneIndex(FName(Name));
+		return I == INDEX_NONE ? FCompactPoseBoneIndex(INDEX_NONE) : BC.MakeCompactPoseIndex(FMeshPoseBoneIndex(I));
+	};
+	const FCompactPoseBoneIndex Pelvis = Idx(TEXT("pelvis")), Spine1 = Idx(TEXT("spine_01")), Spine2 = Idx(TEXT("spine_02")),
+		Spine3 = Idx(TEXT("spine_03")), Neck = Idx(TEXT("neck_01")), Head = Idx(TEXT("head")),
+		UpperL = Idx(TEXT("upperarm_l")), UpperR = Idx(TEXT("upperarm_r")),
+		LowerL = Idx(TEXT("lowerarm_l")), HandL = Idx(TEXT("hand_l")), HandR = Idx(TEXT("hand_r")), LowerR = Idx(TEXT("lowerarm_r")),
+		ThighL = Idx(TEXT("thigh_l")), CalfL = Idx(TEXT("calf_l")), FootL = Idx(TEXT("foot_l")),
+		ThighR = Idx(TEXT("thigh_r")), CalfR = Idx(TEXT("calf_r")), FootR = Idx(TEXT("foot_r"));
+	const FCompactPoseBoneIndex Needed[] = { Pelvis, Spine1, Spine3, Head, UpperL, UpperR, ThighL, CalfL, FootL, ThighR, CalfR, FootR };
+	for (const FCompactPoseBoneIndex& B : Needed) { if (B.GetInt() == INDEX_NONE) { return; } }
+
+	const FVector F = In.ForwardCS, R = In.RightCS, U = FVector::CrossProduct(F, R).GetSafeNormal();
+	const float S = Settings.FullGaitSpeed > 1.f ? In.Speed / Settings.FullGaitSpeed : 1.f;
+	const float NotMontage = 1.f - In.MontageWeight;
+	GaitW = Ease(GaitW, In.bGrounded ? FMath::SmoothStep(0.05f, 1.f, S) * NotMontage : 0.f, Dt, Settings.EaseSpeed);
+	MoveW = Ease(MoveW, FMath::SmoothStep(0.f, 1.f, S), Dt, Settings.EaseSpeed);
+
+	FCSPose<FCompactPose> CS;
+	CS.InitPose(Output.Pose);
+	const FVector FootLPos = CS.GetComponentSpaceTransform(FootL).GetLocation();
+	const FVector FootRPos = CS.GetComponentSpaceTransform(FootR).GetLocation();
+	const FQuat FootLRot = CS.GetComponentSpaceTransform(FootL).GetRotation();
+	const FQuat FootRRot = CS.GetComponentSpaceTransform(FootR).GetRotation();
+	const FVector KneeL = CS.GetComponentSpaceTransform(CalfL).GetLocation();
+	const FVector KneeR = CS.GetComponentSpaceTransform(CalfR).GetLocation();
+
+	// gait phase from the pose itself: s = how far the left foot is ahead of the right, normalised (-1..1).
+	// Feet pass each other (s = 0) at mid-stance, so the stance side comes from which way s is moving.
+	const float RawS = FVector::DotProduct(FootLPos - FootRPos, F);
+	SAmp = FMath::Max3(FMath::Lerp(SAmp, FMath::Abs(RawS), Dt * 0.5f), FMath::Abs(RawS), 10.f);
+	const float Sn = FMath::Clamp(RawS / SAmp, -1.f, 1.f);
+	const float dS = Dt > 0.f ? (Sn - PrevS) / Dt : 0.f;
+	PrevS = Sn;
+	const float Omega = FMath::Lerp(8.4f, 10.9f, FMath::Clamp((In.Speed - 300.f) / 300.f, 0.f, 1.f));   // walk / jog cycle, rad/s
+	Quad = Ease(Quad, FMath::Clamp(dS / Omega, -1.f, 1.f), Dt, 18.f);     // + while the left foot swings forward
+	const bool bPos = Sn > 0.f;
+	if (bPos && !bPrevSPositive) { Cycles += 1.f; }
+	bPrevSPositive = bPos;
+	DebugPhase = FMath::Frac(Cycles + (FMath::Atan2(Quad, Sn) / (2.f * PI)));
+
+	// seeded per-cycle variation (smooth across the cycle, never frame jitter)
+	const float Seed = float(Settings.NoiseSeed % 1000) * 0.137f;
+	const float Var = 1.f + Settings.CycleVariation * FMath::PerlinNoise1D(Cycles * 0.73f + Seed);
+	const float VarL = 1.f + Settings.CycleVariation * FMath::PerlinNoise1D(Cycles * 0.61f + Seed + 17.f);
+	const float VarR = 1.f + Settings.CycleVariation * FMath::PerlinNoise1D(Cycles * 0.59f + Seed + 41.f);
+
+	// 0) idle life: slow, seeded weight shift between the legs and breathing (feet stay planted via the leg IK below)
+	const bool bStill = In.Speed < 10.f && In.MontageWeight < 0.05f && In.bGrounded && !In.bBlocking && !In.bAttacking;
+	StillTime = bStill ? StillTime + Dt : 0.f;
+	IdleW = Ease(IdleW, (Settings.bIdleLife && In.bGrounded && !In.bBlocking && !In.bAttacking) ? (1.f - MoveW) * NotMontage : 0.f, Dt, 2.5f);
+	IdleTime += Dt;
+	const float Breath = FMath::Sin(2.f * PI * Settings.BreathRate * IdleTime);
+	const float BreathW = Settings.bIdleLife ? FMath::Lerp(Settings.BreathWhileMoving, 1.f, IdleW) * NotMontage : 0.f;
+	const float ShiftN = FMath::Clamp(FMath::Sin(2.f * PI * Settings.IdleShiftRate * IdleTime) * 0.8f
+		+ 0.6f * FMath::PerlinNoise1D(IdleTime * Settings.IdleShiftRate * 1.7f + Seed + 5.f), -1.f, 1.f);
+	const float Shift = Settings.IdleShift * ShiftN * IdleW;
+	DebugBreath = Breath * BreathW;
+	DebugShift = Shift;
+	if (IdleW > 0.001f)
+	{
+		FTransform T = CS.GetComponentSpaceTransform(Pelvis);
+		// weight onto the right leg (Shift > 0) drops the left hip: roll the pelvis about F
+		T.SetRotation(AxisAngle(F, -Settings.IdleHipDrop * ShiftN * IdleW) * T.GetRotation());
+		T.AddToTranslation(R * Shift - U * FMath::Abs(Shift) * 0.25f);
+		SetCS(CS, { FBoneTransform(Pelvis, T) });
+		FTransform T1 = CS.GetComponentSpaceTransform(Spine1);   // spine re-centres the shoulders over the feet
+		T1.SetRotation(AxisAngle(F, Settings.IdleHipDrop * 1.2f * ShiftN * IdleW) * T1.GetRotation());
+		SetCS(CS, { FBoneTransform(Spine1, T1) });
+	}
+
+	// 1) pelvis weight shift: toward the stance leg (left foot swinging -> right leg stance -> shift right), lowest at contact
+	const float Sway = -Settings.PelvisSway * Quad * GaitW * Var;
+	const float Bob = -Settings.PelvisBob * (Sn * Sn - 0.5f) * 2.f * GaitW * Var;
+	{
+		FTransform T = CS.GetComponentSpaceTransform(Pelvis);
+		T.AddToTranslation(R * Sway + U * Bob);
+		SetCS(CS, { FBoneTransform(Pelvis, T) });
+	}
+	DebugSway = Sway;
+
+	// 2) torso: side tilt over the stance leg, lean, counter-rotation against the hips
+	const float TargetLean = (Settings.SpeedLean * FMath::Clamp(In.Speed / 600.f, 0.f, 1.2f) +
+		Settings.AccelLean * FMath::Clamp(In.ForwardAccel / 1000.f, -1.f, 1.f)) * (In.bGrounded ? NotMontage : 0.f);
+	LeanDeg = Ease(LeanDeg, TargetLean, Dt, Settings.EaseSpeed);
+	const float SideTilt = Settings.SpineSideTilt * Quad * GaitW;            // lean toward the stance (right when Quad > 0)
+	const float Counter = -Settings.TorsoCounterYaw * Sn * GaitW * Var;     // left foot ahead -> shoulders turn left
+	DebugCounter = Counter;
+	{
+		// R x U = F, so +angle about R pitches forward; +angle about F rolls the top toward R; +angle about U yaws right
+		FTransform T = CS.GetComponentSpaceTransform(Spine1);
+		T.SetRotation(AxisAngle(R, LeanDeg * 0.6f) * AxisAngle(F, SideTilt) * AxisAngle(U, Counter * 0.4f) * T.GetRotation());
+		SetCS(CS, { FBoneTransform(Spine1, T) });
+		FTransform T3 = CS.GetComponentSpaceTransform(Spine3);
+		T3.SetRotation(AxisAngle(R, LeanDeg * 0.4f) * AxisAngle(U, Counter * 0.6f) * T3.GetRotation());
+		SetCS(CS, { FBoneTransform(Spine3, T3) });
+	}
+
+	// 2b) breathing: chest opens on the in-breath, shoulders rise a little
+	if (BreathW > 0.001f)
+	{
+		FTransform T3 = CS.GetComponentSpaceTransform(Spine3);
+		T3.SetRotation(AxisAngle(R, -Settings.BreathChest * Breath * BreathW) * T3.GetRotation());
+		SetCS(CS, { FBoneTransform(Spine3, T3) });
+		const FVector Lift = U * (Settings.BreathShoulder * FMath::Max(Breath, 0.f) * BreathW);
+		FTransform TL = CS.GetComponentSpaceTransform(UpperL); TL.AddToTranslation(Lift); SetCS(CS, { FBoneTransform(UpperL, TL) });
+		FTransform TR = CS.GetComponentSpaceTransform(UpperR); TR.AddToTranslation(Lift); SetCS(CS, { FBoneTransform(UpperR, TR) });
+	}
+
+	// 3) head: cancel most of the added torso motion, then look into the turn
+	LookYaw = Ease(LookYaw, FMath::Clamp(In.YawRate / 100.f, -2.f, 2.f) * Settings.HeadLookAhead * MoveW * NotMontage, Dt, 4.f);
+	{
+		const FCompactPoseBoneIndex HeadBone = Neck.GetInt() != INDEX_NONE ? Neck : Head;
+		FTransform T = CS.GetComponentSpaceTransform(HeadBone);
+		T.SetRotation(AxisAngle(U, -Counter * Settings.HeadStabilize + LookYaw) * AxisAngle(R, -LeanDeg * Settings.HeadStabilize)
+			* AxisAngle(F, -SideTilt * Settings.HeadStabilize) * T.GetRotation());
+		SetCS(CS, { FBoneTransform(HeadBone, T) });
+	}
+
+	// 4) arms: spread away from the body (clears the cape/skirt), plus a little asymmetric, varying swing
+	const float Spread = FMath::Lerp(Settings.ArmSpreadIdle, Settings.ArmSpreadMoving, MoveW) * (1.f - 0.5f * In.MontageWeight);
+	DebugSpread = Spread;
+	const float SwingL = Settings.ArmSwingExtra * Sn * GaitW * (1.f + Settings.ArmAsymmetry) * VarL;    // right foot ahead -> left arm forward
+	const float SwingR = -Settings.ArmSwingExtra * Settings.SwordArmSwingScale * Sn * GaitW * (1.f - Settings.ArmAsymmetry) * VarR;
+	{
+		// about F: + moves a hanging arm toward R (so the left arm spreads with -); about R: + swings it back
+		FTransform TL = CS.GetComponentSpaceTransform(UpperL);
+		TL.SetRotation(AxisAngle(F, -Spread) * AxisAngle(R, SwingL) * TL.GetRotation());
+		SetCS(CS, { FBoneTransform(UpperL, TL) });
+		FTransform TR = CS.GetComponentSpaceTransform(UpperR);
+		TR.SetRotation(AxisAngle(F, Spread) * AxisAngle(R, SwingR) * TR.GetRotation());
+		SetCS(CS, { FBoneTransform(UpperR, TR) });
+	}
+
+	// 4a) sword carry: while moving, the sword hand follows a smoothed version of its clip pose (relative to the chest),
+	// so the greatsword is carried steadily instead of whipping through big arcs every stride
+	if (LowerR.GetInt() != INDEX_NONE && HandR.GetInt() != INDEX_NONE)
+	{
+		const FTransform Chest = CS.GetComponentSpaceTransform(Spine3);
+		const FTransform HandCS = CS.GetComponentSpaceTransform(HandR);
+		const FTransform Rel = HandCS.GetRelativeTransform(Chest);
+		const float A = 1.f - FMath::Exp(-Settings.SwordCarrySmooth * Dt);
+		if (!bCarryInit) { CarryPos = Rel.GetLocation(); CarryRot = Rel.GetRotation(); bCarryInit = true; }
+		CarryPos = FMath::Lerp(CarryPos, Rel.GetLocation(), A);
+		CarryRot = FQuat::Slerp(CarryRot, Rel.GetRotation(), A).GetNormalized();
+		const float Wc = Settings.SwordCarryDamp * MoveW * NotMontage * (In.bAttacking || In.bBlocking ? 0.f : 1.f);
+		CarryW = Ease(CarryW, Wc, Dt, 6.f);
+		if (CarryW > 0.001f)
+		{
+			const FVector Goal = Chest.TransformPosition(FMath::Lerp(Rel.GetLocation(), CarryPos, CarryW));
+			const FQuat GoalRot = Chest.GetRotation() * FQuat::Slerp(Rel.GetRotation(), CarryRot, CarryW);
+			FTransform A2 = CS.GetComponentSpaceTransform(UpperR), B2 = CS.GetComponentSpaceTransform(LowerR), C2 = HandCS;
+			const FVector Pole = B2.GetLocation() + R * 20.f - U * 10.f;
+			AnimationCore::SolveTwoBoneIK(A2, B2, C2, Pole, Goal, false, 1.f, 1.f);
+			C2.SetRotation(GoalRot);
+			SetCS(CS, { FBoneTransform(UpperR, A2), FBoneTransform(LowerR, B2), FBoneTransform(HandR, C2) });
+		}
+	}
+
+	// 4b) hand on sword: after standing a moment, the left hand comes to rest on the grip just below the sword hand
+	HandW = Ease(HandW, (StillTime > Settings.HandOnSwordDelay) ? Settings.HandOnSword * IdleW : 0.f, Dt, 3.f);
+	if (HandW > 0.001f && LowerL.GetInt() != INDEX_NONE && HandL.GetInt() != INDEX_NONE && HandR.GetInt() != INDEX_NONE)
+	{
+		FTransform A = CS.GetComponentSpaceTransform(UpperL), B = CS.GetComponentSpaceTransform(LowerL), C = CS.GetComponentSpaceTransform(HandL);
+		const FVector Grip = CS.GetComponentSpaceTransform(HandR).GetLocation() - U * 7.f - R * 2.5f + F * 2.f;
+		const FVector Goal = FMath::Lerp(C.GetLocation(), Grip, HandW);
+		const FVector Pole = B.GetLocation() - R * 25.f - F * 10.f;
+		const FQuat HandRot = C.GetRotation();
+		AnimationCore::SolveTwoBoneIK(A, B, C, Pole, Goal, false, 1.f, 1.f);
+		C.SetRotation(HandRot);
+		SetCS(CS, { FBoneTransform(UpperL, A), FBoneTransform(LowerL, B), FBoneTransform(HandL, C) });
+	}
+
+	// 6) melee and block layers (before the leg IK, so the feet stay planted through sink and drive)
+	ApplyMeleeAndGuard(CS, BC, F, R, U);
+
+	// 5) legs: two-bone IK back to the clip's foot positions, so the pelvis shift never slides the feet
+	if (Settings.bLegIK)
+	{
+		auto Leg = [&](FCompactPoseBoneIndex Thigh, FCompactPoseBoneIndex Calf, FCompactPoseBoneIndex Foot, const FVector& Target, const FQuat& FootRot, const FVector& Knee)
+		{
+			FTransform A = CS.GetComponentSpaceTransform(Thigh), B = CS.GetComponentSpaceTransform(Calf), C = CS.GetComponentSpaceTransform(Foot);
+			const FVector Pole = Knee + F * 30.f;
+			AnimationCore::SolveTwoBoneIK(A, B, C, Pole, Target, false, 1.f, 1.f);
+			C.SetRotation(FootRot);
+			SetCS(CS, { FBoneTransform(Thigh, A), FBoneTransform(Calf, B), FBoneTransform(Foot, C) });
+		};
+		Leg(ThighL, CalfL, FootL, FootLPos, FootLRot, KneeL);
+		Leg(ThighR, CalfR, FootR, FootRPos, FootRRot, KneeR);
+	}
+
+	if (Settings.bClothChains)
+	{
+		SimulateCloth(CS, BC);
+	}
+
+	FCSPose<FCompactPose>::ConvertComponentPosesToLocalPoses(MoveTemp(CS), Output.Pose);
+}
+
+void FNagaraHeroAnimProxy::ApplyMeleeAndGuard(FCSPose<FCompactPose>& CS, const FBoneContainer& BC, const FVector& F, const FVector& R, const FVector& U)
+{
+	const FReferenceSkeleton& Ref = BC.GetReferenceSkeleton();
+	auto Idx = [&](const TCHAR* Name) -> FCompactPoseBoneIndex
+	{
+		const int32 I = Ref.FindBoneIndex(FName(Name));
+		return I == INDEX_NONE ? FCompactPoseBoneIndex(INDEX_NONE) : BC.MakeCompactPoseIndex(FMeshPoseBoneIndex(I));
+	};
+	const FCompactPoseBoneIndex Pelvis = Idx(TEXT("pelvis")), Spine1 = Idx(TEXT("spine_01")), Spine3 = Idx(TEXT("spine_03")),
+		Neck = Idx(TEXT("neck_01")), UpperL = Idx(TEXT("upperarm_l")), UpperR = Idx(TEXT("upperarm_r")),
+		LowerL = Idx(TEXT("lowerarm_l")), LowerR = Idx(TEXT("lowerarm_r")), HandL = Idx(TEXT("hand_l")), HandR = Idx(TEXT("hand_r")),
+		Weapon = Idx(TEXT("weapon_r"));
+	const FCompactPoseBoneIndex Need[] = { Pelvis, Spine1, Spine3, UpperL, UpperR, LowerL, LowerR, HandL, HandR };
+	for (const FCompactPoseBoneIndex& B : Need) { if (B.GetInt() == INDEX_NONE) { return; } }
+
+	auto Rot = [&](FCompactPoseBoneIndex B, const FQuat& Q)
+	{
+		FTransform T = CS.GetComponentSpaceTransform(B);
+		T.SetRotation(Q * T.GetRotation());
+		SetCS(CS, { FBoneTransform(B, T) });
+	};
+
+	// ---- melee ----
+	const bool bSwing = Settings.bMeleeLife && In.bAttacking && In.MontageWeight > 0.1f;
+	AttackW = Ease(AttackW, bSwing ? 1.f : 0.f, Dt, bSwing ? Settings.AttackEaseIn : Settings.AttackEaseOut);
+	const float Seed = float(Settings.NoiseSeed % 1000) * 0.291f;
+	const float Ai = float(In.AttackIndex);
+	const float VarDepth = 1.f + Settings.SwingVariation * FMath::PerlinNoise1D(Ai * 0.71f + Seed + 3.f) * 2.f;
+	const float VarGain = 1.f + Settings.SwingVariation * 0.6f * FMath::PerlinNoise1D(Ai * 1.13f + Seed + 11.f) * 2.f;
+	const float VarPitch = Settings.SwingPitchVariation * FMath::PerlinNoise1D(Ai * 1.37f + Seed + 29.f) * 2.f;
+
+	// shoulder-line yaw of the clip (axis-convention free): the spring follows it, so the torso drags then overshoots
+	const FVector Shoulders = CS.GetComponentSpaceTransform(UpperR).GetLocation() - CS.GetComponentSpaceTransform(UpperL).GetLocation();
+	const float ClipYaw = FMath::RadiansToDegrees(FMath::Atan2(-FVector::DotProduct(Shoulders, F), FVector::DotProduct(Shoulders, R)));
+	if (!bSpringInit || (In.AttackIndex != LastAttackIndex && AttackW < 0.05f)) { SpringYaw = ClipYaw; SpringVel = 0.f; bSpringInit = true; }
+	LastAttackIndex = In.AttackIndex;
+	{
+		const int32 Sub = 4;
+		const float H = Dt / Sub, W = Settings.FollowThroughFreq, Z = Settings.FollowThroughDamping;
+		for (int32 i = 0; i < Sub; ++i)
+		{
+			const float Err = FMath::FindDeltaAngleDegrees(SpringYaw, ClipYaw);
+			SpringVel += (W * W * Err - 2.f * Z * W * SpringVel) * H;
+			SpringYaw += SpringVel * H;
+		}
+	}
+	const float Follow = FMath::Clamp(FMath::FindDeltaAngleDegrees(ClipYaw, SpringYaw) * Settings.FollowThroughGain * VarGain,
+		-Settings.FollowThroughMax, Settings.FollowThroughMax) * AttackW;
+	DebugFollow = Follow;
+
+	const float T = In.AttackTime;
+	const float Anticip = (T < Settings.AnticipationTime) ? FMath::Sin(PI * T / FMath::Max(Settings.AnticipationTime, 0.01f)) : 0.f;
+	const float Drive = FMath::SmoothStep(Settings.AnticipationTime * 0.6f, Settings.AnticipationTime + 0.15f, T);
+	const float Sink = Settings.AttackSink * VarDepth * FMath::SmoothStep(0.f, 0.12f, T) * AttackW;
+	DebugSink = Sink;
+	if (AttackW > 0.001f)
+	{
+		FTransform P = CS.GetComponentSpaceTransform(Pelvis);
+		P.AddToTranslation(-U * Sink + F * (Settings.AttackDrive * VarDepth * Drive * AttackW));
+		SetCS(CS, { FBoneTransform(Pelvis, P) });
+		const float Pitch = (-Settings.AnticipationPitch * Anticip + (Settings.DrivePitch + VarPitch) * Drive) * AttackW;
+		Rot(Spine1, AxisAngle(U, Follow * 0.4f) * AxisAngle(R, Pitch * 0.5f));
+		Rot(Spine3, AxisAngle(U, Follow * 0.6f) * AxisAngle(R, Pitch * 0.5f));
+		if (Neck.GetInt() != INDEX_NONE) { Rot(Neck, AxisAngle(U, -Follow * 0.5f) * AxisAngle(R, -Pitch * 0.6f)); }
+	}
+
+	// ---- block guard ----
+	const bool bGuard = Settings.bGuardPose && In.bBlocking;
+	BlockW = Ease(BlockW, bGuard ? 1.f : 0.f, Dt, bGuard ? Settings.GuardRaiseSpeed : Settings.GuardLowerSpeed);
+	if (BlockW > 0.001f)
+	{
+		const float Bw = FMath::SmoothStep(0.f, 1.f, BlockW);
+		FTransform P = CS.GetComponentSpaceTransform(Pelvis);
+		P.AddToTranslation(-U * Settings.GuardSink * Bw);
+		SetCS(CS, { FBoneTransform(Pelvis, P) });
+		Rot(Spine1, AxisAngle(R, Settings.GuardPitch * 0.5f * Bw));
+		Rot(Spine3, AxisAngle(R, Settings.GuardPitch * 0.5f * Bw));
+		if (Neck.GetInt() != INDEX_NONE) { Rot(Neck, AxisAngle(R, -Settings.GuardPitch * 0.8f * Bw)); }
+
+		const FVector Chest = CS.GetComponentSpaceTransform(Spine3).GetLocation();
+		const FVector GuardPos = Chest + F * Settings.GuardHandOffset.X + R * Settings.GuardHandOffset.Y + U * Settings.GuardHandOffset.Z;
+		const FVector BladeDir = (F * Settings.GuardBladeDir.X + R * Settings.GuardBladeDir.Y + U * Settings.GuardBladeDir.Z).GetSafeNormal();
+
+		// sword arm: hand to the guard point, then turn the hand so the blade lies along BladeDir
+		{
+			FTransform A = CS.GetComponentSpaceTransform(UpperR), B = CS.GetComponentSpaceTransform(LowerR), C = CS.GetComponentSpaceTransform(HandR);
+			const FQuat HandRot = C.GetRotation();
+			const FVector Goal = FMath::Lerp(C.GetLocation(), GuardPos, Bw);
+			const FVector Pole = B.GetLocation() + R * 25.f - U * 20.f;
+			AnimationCore::SolveTwoBoneIK(A, B, C, Pole, Goal, false, 1.f, 1.f);
+			C.SetRotation(HandRot);
+			SetCS(CS, { FBoneTransform(UpperR, A), FBoneTransform(LowerR, B), FBoneTransform(HandR, C) });
+			const FCompactPoseBoneIndex BladeBone = Weapon.GetInt() != INDEX_NONE ? Weapon : HandR;
+			const FVector CurBlade = CS.GetComponentSpaceTransform(BladeBone).GetRotation().RotateVector(In.BladeLocal).GetSafeNormal();
+			if (!CurBlade.IsNearlyZero())
+			{
+				const FQuat Turn = FQuat::Slerp(FQuat::Identity, FQuat::FindBetweenNormals(CurBlade, BladeDir), Bw);
+				FTransform HC = CS.GetComponentSpaceTransform(HandR);
+				HC.SetRotation(Turn * HC.GetRotation());
+				SetCS(CS, { FBoneTransform(HandR, HC) });
+			}
+		}
+		// off hand braces the flat of the blade
+		if (Settings.GuardOffHand > 0.f)
+		{
+			const FCompactPoseBoneIndex BladeBone = Weapon.GetInt() != INDEX_NONE ? Weapon : HandR;
+			const FTransform WB = CS.GetComponentSpaceTransform(BladeBone);
+			const FVector Brace = WB.GetLocation() + WB.GetRotation().RotateVector(In.BladeLocal).GetSafeNormal() * Settings.GuardOffHandAlongBlade - F * 3.f;
+			FTransform A = CS.GetComponentSpaceTransform(UpperL), B = CS.GetComponentSpaceTransform(LowerL), C = CS.GetComponentSpaceTransform(HandL);
+			const FQuat HandRot = C.GetRotation();
+			const FVector Goal = FMath::Lerp(C.GetLocation(), Brace, Bw * Settings.GuardOffHand);
+			const FVector Pole = B.GetLocation() - R * 25.f - U * 20.f;
+			AnimationCore::SolveTwoBoneIK(A, B, C, Pole, Goal, false, 1.f, 1.f);
+			C.SetRotation(HandRot);
+			SetCS(CS, { FBoneTransform(UpperL, A), FBoneTransform(LowerL, B), FBoneTransform(HandL, C) });
+		}
+	}
+}
+
+void FNagaraHeroAnimProxy::SimulateCloth(FCSPose<FCompactPose>& CS, const FBoneContainer& BC)
+{
+	const FReferenceSkeleton& Ref = BC.GetReferenceSkeleton();
+	auto Idx = [&](const FString& Name) -> FCompactPoseBoneIndex
+	{
+		const int32 I = Ref.FindBoneIndex(FName(*Name));
+		return I == INDEX_NONE ? FCompactPoseBoneIndex(INDEX_NONE) : BC.MakeCompactPoseIndex(FMeshPoseBoneIndex(I));
+	};
+	if (Chains.Num() == 0)
+	{
+		const TCHAR* Prefix[] = { TEXT("cape_c_"), TEXT("cape_l_"), TEXT("cape_r_"), TEXT("skirt_f_") };
+		for (const TCHAR* P : Prefix)
+		{
+			FChain Ch;
+			for (int32 N = 1; N <= 5; ++N)
+			{
+				const FCompactPoseBoneIndex B = Idx(FString::Printf(TEXT("%s%02d"), P, N));
+				if (B.GetInt() == INDEX_NONE) { break; }
+				Ch.Bones.Add(B);
+			}
+			if (Ch.Bones.Num() >= 2) { Chains.Add(MoveTemp(Ch)); }
+		}
+		if (Chains.Num() == 0) { Settings.bClothChains = false; return; }
+	}
+	const FTransform& C2W = In.ComponentToWorld;
+	auto W = [&](FCompactPoseBoneIndex B) { return C2W.TransformPosition(CS.GetComponentSpaceTransform(B).GetLocation()); };
+
+	// body capsules in world space from the final (humanized) pose
+	struct FCap { FVector A, B; float R; };
+	TArray<FCap, TInlineAllocator<16>> Caps;
+	auto AddCap = [&](const TCHAR* A, const TCHAR* B, float R)
+	{
+		const FCompactPoseBoneIndex IA = Idx(A), IB = Idx(B);
+		if (IA.GetInt() != INDEX_NONE && IB.GetInt() != INDEX_NONE) { Caps.Add({ W(IA), W(IB), R + Settings.ClothThickness }); }
+	};
+	AddCap(TEXT("thigh_l"), TEXT("calf_l"), Settings.RadiusThigh);   AddCap(TEXT("thigh_r"), TEXT("calf_r"), Settings.RadiusThigh);
+	AddCap(TEXT("calf_l"), TEXT("foot_l"), Settings.RadiusCalf);     AddCap(TEXT("calf_r"), TEXT("foot_r"), Settings.RadiusCalf);
+	AddCap(TEXT("upperarm_l"), TEXT("lowerarm_l"), Settings.RadiusUpperArm); AddCap(TEXT("upperarm_r"), TEXT("lowerarm_r"), Settings.RadiusUpperArm);
+	AddCap(TEXT("lowerarm_l"), TEXT("hand_l"), Settings.RadiusForearm);      AddCap(TEXT("lowerarm_r"), TEXT("hand_r"), Settings.RadiusForearm);
+	AddCap(TEXT("hand_l"), TEXT("hand_l"), Settings.RadiusHand);     AddCap(TEXT("hand_r"), TEXT("hand_r"), Settings.RadiusHand);
+	AddCap(TEXT("pelvis"), TEXT("pelvis"), Settings.RadiusPelvis);   AddCap(TEXT("spine_01"), TEXT("spine_03"), Settings.RadiusTorso);
+	{
+		const FCompactPoseBoneIndex WB = Idx(TEXT("weapon_r"));
+		if (WB.GetInt() != INDEX_NONE && Settings.RadiusBlade > 0.f)
+		{
+			const FTransform WT = CS.GetComponentSpaceTransform(WB);
+			const FVector Dir = WT.GetRotation().RotateVector(In.BladeLocal).GetSafeNormal();
+			Caps.Add({ C2W.TransformPosition(WT.GetLocation() + Dir * 10.f), C2W.TransformPosition(WT.GetLocation() + Dir * Settings.BladeLength),
+				Settings.RadiusBlade + Settings.ClothThickness });
+		}
+	}
+
+	// fixed-rate simulation (60 Hz) with an accumulator, so damping / stiffness feel the same at any frame rate
+	const float H = 1.f / 60.f;
+	ClothAccum = FMath::Min(ClothAccum + Dt, 4.f * H);
+	const int32 Substeps = FMath::FloorToInt(ClothAccum / H);
+	ClothAccum -= Substeps * H;
+	const FVector Gravity(0.f, 0.f, In.GravityZ * Settings.ClothGravityScale);
+	float MaxPush = 0.f;
+	// floor: the hem never goes below the lower foot
+	float FloorZ = -BIG_NUMBER;
+	{
+		const FCompactPoseBoneIndex FL = Idx(TEXT("foot_l")), FR = Idx(TEXT("foot_r"));
+		if (FL.GetInt() != INDEX_NONE && FR.GetInt() != INDEX_NONE) { FloorZ = FMath::Min(W(FL).Z, W(FR).Z) - 6.f; }
+	}
+
+	for (FChain& Ch : Chains)
+	{
+		const int32 N = Ch.Bones.Num();
+		// animated targets: every chain bone plus an extrapolated tip
+		TArray<FVector, TInlineAllocator<6>> Target;
+		for (FCompactPoseBoneIndex B : Ch.Bones) { Target.Add(W(B)); }
+		Target.Add(Target[N - 1] + (Target[N - 1] - Target[N - 2]));
+		TArray<float, TInlineAllocator<6>> Rest;
+		for (int32 i = 1; i <= N; ++i) { Rest.Add(FVector::Dist(Target[i], Target[i - 1])); }
+
+		bool bReset = !Ch.bInit || Ch.Pos.Num() != N + 1;
+		if (!bReset) { for (int32 i = 0; i <= N; ++i) { if (FVector::DistSquared(Ch.Pos[i], Target[i]) > FMath::Square(150.f)) { bReset = true; break; } } }
+		if (bReset) { Ch.Pos = TArray<FVector>(Target.GetData(), Target.Num()); Ch.Prev = Ch.Pos; Ch.bInit = true; }
+		if (Substeps <= 0) { /* no step this frame: keep last simulated positions */ }
+
+		for (int32 Step = 0; Step < Substeps; ++Step)
+		{
+			Ch.Pos[0] = Target[0]; Ch.Prev[0] = Target[0];   // pinned at the attachment
+			for (int32 i = 1; i <= N; ++i)
+			{
+				const FVector Vel = (Ch.Pos[i] - Ch.Prev[i]) * Settings.ClothDamping;
+				Ch.Prev[i] = Ch.Pos[i];
+				Ch.Pos[i] += Vel + Gravity * H * H;
+				const float K = FMath::Lerp(Settings.ClothStiffnessRoot, Settings.ClothStiffnessHem, float(i) / N);
+				Ch.Pos[i] = FMath::Lerp(Ch.Pos[i], Target[i], K);
+			}
+			for (int32 Iter = 0; Iter < 2; ++Iter)
+			{
+				for (int32 i = 1; i <= N; ++i)
+				{
+					const FVector D = Ch.Pos[i] - Ch.Pos[i - 1];
+					const float Len = D.Size();
+					if (Len > KINDA_SMALL_NUMBER) { Ch.Pos[i] = Ch.Pos[i - 1] + D * (Rest[i - 1] / Len); }
+					for (const FCap& C : Caps)
+					{
+						// node vs capsule
+						{
+							const FVector Closest = FMath::ClosestPointOnSegment(Ch.Pos[i], C.A, C.B);
+							const FVector Off = Ch.Pos[i] - Closest;
+							const float Dist = Off.Size();
+							if (Dist < C.R)
+							{
+								const FVector Dir = Dist > KINDA_SMALL_NUMBER ? Off / Dist : (Target[i] - Closest).GetSafeNormal();
+								Ch.Pos[i] = Closest + Dir * C.R;
+								MaxPush = FMath::Max(MaxPush, C.R - Dist);
+							}
+						}
+						// segment vs capsule: a thin limb or the blade can't slip between two nodes
+						{
+							FVector PSeg, PCap;
+							FMath::SegmentDistToSegmentSafe(Ch.Pos[i - 1], Ch.Pos[i], C.A, C.B, PSeg, PCap);
+							const FVector Off = PSeg - PCap;
+							const float Dist = Off.Size();
+							if (Dist < C.R)
+							{
+								const FVector Dir = Dist > KINDA_SMALL_NUMBER ? Off / Dist : (Target[i] - PCap).GetSafeNormal();
+								// move the free end so the contact point clears the capsule (pinned root never moves)
+								const float SegLen = FVector::Dist(Ch.Pos[i - 1], Ch.Pos[i]);
+								const float Alpha = SegLen > KINDA_SMALL_NUMBER ? FMath::Clamp(FVector::Dist(Ch.Pos[i - 1], PSeg) / SegLen, 0.25f, 1.f) : 1.f;
+								Ch.Pos[i] += Dir * FMath::Min((C.R - Dist) / Alpha, 10.f);
+								MaxPush = FMath::Max(MaxPush, C.R - Dist);
+							}
+						}
+					}
+					if (Ch.Pos[i].Z < FloorZ) { Ch.Pos[i].Z = FloorZ; }
+				}
+			}
+		}
+
+		// write back: each bone keeps its animated twist and is swung from its animated direction to the simulated one
+		for (int32 i = 0; i < N; ++i)
+		{
+			FTransform T = CS.GetComponentSpaceTransform(Ch.Bones[i]);
+			const FVector AnimDir = C2W.InverseTransformVectorNoScale(Target[i + 1] - Target[i]).GetSafeNormal();
+			const FVector SimDir = C2W.InverseTransformVectorNoScale(Ch.Pos[i + 1] - Ch.Pos[i]).GetSafeNormal();
+			if (!AnimDir.IsNearlyZero() && !SimDir.IsNearlyZero())
+			{
+				T.SetRotation(FQuat::FindBetweenNormals(AnimDir, SimDir) * T.GetRotation());
+			}
+			T.SetLocation(C2W.InverseTransformPosition(Ch.Pos[i]));
+			TArray<FBoneTransform, TInlineAllocator<1>> One;
+			One.Add(FBoneTransform(Ch.Bones[i], T));
+			CS.SafeSetCSBoneTransforms(One);
+			// later bones were moved with their parent; re-read their animated targets is not needed: targets are cached
+		}
+	}
+	DebugClothPush = MaxPush;
+}

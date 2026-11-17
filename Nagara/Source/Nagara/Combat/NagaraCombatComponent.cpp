@@ -1,9 +1,12 @@
 // NAGARA - player combat component.
 
 #include "NagaraCombatComponent.h"
+#include "AlphaBlend.h"
 #include "NagaraComboData.h"
 #include "NagaraCombatTarget.h"
 #include "NagaraAstraBurst.h"
+#include "NagaraAstraEffect.h"
+#include "NagaraCharacter.h"
 #include "NagaraPhysicsInterfaces.h"
 #include "CombatDamageable.h"
 #include "Animation/AnimInstance.h"
@@ -15,6 +18,11 @@
 #include "Engine/World.h"
 #include "GameFramework/Character.h"
 #include "GameFramework/CharacterMovementComponent.h"
+#include "GameFramework/PlayerController.h"
+#include "GameFramework/ForceFeedbackEffect.h"
+#include "Camera/CameraShakeBase.h"
+#include "Kismet/GameplayStatics.h"
+#include "HAL/PlatformTime.h"
 #include "HAL/IConsoleManager.h"
 #include "DrawDebugHelpers.h"
 #include "TimerManager.h"
@@ -31,6 +39,8 @@ UNagaraCombatComponent::UNagaraCombatComponent()
 {
 	PrimaryComponentTick.bCanEverTick = true;
 	PrimaryComponentTick.TickGroup = TG_PrePhysics;
+	NagaraAstra::MakeDefaultSpecs(AstraSpecs);
+	AstraSlotReadyTime.Init(0.0, int32(ENagaraAstraType::Count));
 }
 
 ACharacter* UNagaraCombatComponent::GetCharacter() const
@@ -55,6 +65,8 @@ void UNagaraCombatComponent::BeginPlay()
 
 	HP = MaxHP;
 	RespawnTransform = GetOwner()->GetActorTransform();
+	AstraEnergy = FMath::Min(StartAstraEnergy, MaxAstraEnergy);
+	AstraSlotReadyTime.Init(0.0, int32(ENagaraAstraType::Count));
 
 	if (const ACharacter* Char = GetCharacter())
 	{
@@ -90,8 +102,11 @@ void UNagaraCombatComponent::SetState(ENagaraCombatState NewState)
 	ACharacter* Char = GetCharacter();
 	UCharacterMovementComponent* Move = Char ? Char->GetCharacterMovement() : nullptr;
 
-	const bool bWasManualFacing = State == ENagaraCombatState::Blocking || State == ENagaraCombatState::Attacking;
-	const bool bManualFacing = NewState == ENagaraCombatState::Blocking || NewState == ENagaraCombatState::Attacking;
+	// while attacking, blocking or casting an Astra this component turns the character
+	const bool bWasManualFacing = State == ENagaraCombatState::Blocking || State == ENagaraCombatState::Attacking
+		|| (State == ENagaraCombatState::CastingAstra && !bUseLegacyAgniAstra);
+	const bool bManualFacing = NewState == ENagaraCombatState::Blocking || NewState == ENagaraCombatState::Attacking
+		|| (NewState == ENagaraCombatState::CastingAstra && !bUseLegacyAgniAstra);
 
 	if (State == ENagaraCombatState::Blocking && GuardVisual.IsValid())
 	{
@@ -142,7 +157,7 @@ bool UNagaraCombatComponent::BlocksMovementInput() const
 
 float UNagaraCombatComponent::GetAstraCooldownRemaining() const
 {
-	return FMath::Max(0.f, float(AstraReadyTime - Now()));
+	return bUseLegacyAgniAstra ? FMath::Max(0.f, float(AstraReadyTime - Now())) : GetAstraSlotCooldown(SelectedAstra);
 }
 
 FName UNagaraCombatComponent::GetCurrentStepName() const
@@ -167,6 +182,24 @@ void UNagaraCombatComponent::ResetCombat()
 	bAstraBurstPending = false;
 	AstraReadyTime = 0.0;
 	LastAttackInputTime = 0.0;
+	// Astras: energy back to the run start, cooldowns cleared, barrier / empowered state / hit-stop ended
+	EndAstraMotion();
+	EndAstraHitStop();
+	bAstraImpactPending = false;
+	AstraEnergy = FMath::Min(StartAstraEnergy, MaxAstraEnergy);
+	AstraSlotReadyTime.Init(0.0, int32(ENagaraAstraType::Count));
+	if (ANagaraAstraEffect* Barrier = ActiveBarrier.Get())
+	{
+		Barrier->Destroy(); // silently: a reset must not shove or damage anything
+	}
+	ActiveBarrier = nullptr;
+	BarrierHP = 0.f;
+	if (EmpoweredEndTime > 0.0)
+	{
+		EmpoweredEndTime = -1.0;
+		EmpowerMultiplier = 1.f;
+		OnVajraStormChanged.Broadcast(false);
+	}
 	if (ACharacter* Char = GetCharacter())
 	{
 		if (Char->GetCharacterMovement()->MovementMode == MOVE_None)
@@ -197,6 +230,34 @@ void UNagaraCombatComponent::TickComponent(float DeltaTime, ELevelTick TickType,
 	if (bAstraBurstPending && T >= AstraBurstTime)
 	{
 		DoAstraBurst();
+	}
+
+	// ---- Astras: hit-stop (real time), energy regen, empowered timer, procedural cast motion, impact
+	TickAstraHitStop();
+	if (State != ENagaraCombatState::Dead)
+	{
+		AstraEnergy = NagaraAstra::AddEnergy(AstraEnergy, AstraEnergyRegen * DeltaTime, MaxAstraEnergy);
+	}
+	if (EmpoweredEndTime > 0.0 && T >= EmpoweredEndTime)
+	{
+		EmpoweredEndTime = -1.0;
+		EmpowerMultiplier = 1.f;
+		SetFeedback(TEXT("VAJRA STORM FADES"), FLinearColor(0.6f, 0.8f, 0.6f));
+		OnVajraStormChanged.Broadcast(false);
+	}
+	if (State == ENagaraCombatState::CastingAstra && !bUseLegacyAgniAstra)
+	{
+		TickAstraMotion(float(T - AstraCastStart) - DeltaTime, DeltaTime);
+		// the Storm's slam lands when the feet do (ImpactDelay is only the latest it can happen)
+		const ACharacter* Char = GetCharacter();
+		if (bAstraSlamming && bAstraImpactPending && Char && Char->GetCharacterMovement()->IsMovingOnGround())
+		{
+			AstraImpactTime = FMath::Min(AstraImpactTime, T);
+		}
+	}
+	if (bAstraImpactPending && T >= AstraImpactTime)
+	{
+		DoAstraImpact();
 	}
 
 	// guard tracks the nearest threat; with none around it follows the camera
@@ -231,8 +292,8 @@ void UNagaraCombatComponent::TickComponent(float DeltaTime, ELevelTick TickType,
 		}
 	}
 
-	// smooth turn toward the attack / block target
-	if (bHasDesiredYaw && (State == ENagaraCombatState::Attacking || State == ENagaraCombatState::Blocking))
+	// smooth turn toward the attack / block / Astra target
+	if (bHasDesiredYaw && (State == ENagaraCombatState::Attacking || State == ENagaraCombatState::Blocking || State == ENagaraCombatState::CastingAstra))
 	{
 		if (ACharacter* Char = GetCharacter())
 		{
@@ -260,9 +321,25 @@ void UNagaraCombatComponent::TickComponent(float DeltaTime, ELevelTick TickType,
 		break;
 
 	case ENagaraCombatState::Staggered:
+		if (T >= StateEndTime)
+		{
+			ReturnToNeutral();
+		}
+		break;
+
 	case ENagaraCombatState::CastingAstra:
 		if (T >= StateEndTime)
 		{
+			EndAstraMotion();
+			if (UAnimInstance* AnimInst = GetAnim())
+			{
+				// a long sequence is blended out at the end of the cast, never cut
+				if (UAnimMontage* M = AstraMontage.Get(); M && AnimInst->Montage_IsPlaying(M))
+				{
+					const FNagaraAstraSpec* Spec = FindAstraSpec(CastingType);
+					AnimInst->Montage_Stop(Spec ? Spec->BlendOut : 0.22f, M);
+				}
+			}
 			ReturnToNeutral();
 		}
 		break;
@@ -755,7 +832,7 @@ void UNagaraCombatComponent::ApplyStepToActor(AActor* Target, UPrimitiveComponen
 		if (CT->IsCombatAlive())
 		{
 			FNagaraHit Hit;
-			Hit.Damage = Step.Damage * DamageMultiplier;
+			Hit.Damage = Step.Damage * DamageMultiplier * GetEmpowerScale();
 			Hit.PoiseDamage = Step.PoiseDamage;
 			Hit.Knockback = Step.Knockback;
 			Hit.Launch = Step.Launch;
@@ -781,7 +858,7 @@ void UNagaraCombatComponent::ApplyStepToActor(AActor* Target, UPrimitiveComponen
 	}
 	else if (ICombatDamageable* D = Cast<ICombatDamageable>(Target))
 	{
-		D->ApplyDamage(Step.Damage * DamageMultiplier, Owner, ImpactPoint, Dir * Step.Knockback + FVector::UpVector * Step.Launch);
+		D->ApplyDamage(Step.Damage * DamageMultiplier * GetEmpowerScale(), Owner, ImpactPoint, Dir * Step.Knockback + FVector::UpVector * Step.Launch);
 		bLanded = true;
 	}
 
@@ -799,6 +876,7 @@ void UNagaraCombatComponent::ApplyStepToActor(AActor* Target, UPrimitiveComponen
 	if (bLanded)
 	{
 		HitStop(Target);
+		AddAstraEnergy(AstraEnergyPerHit); // Astra energy is charged through attacks (bible §16)
 	}
 }
 
@@ -883,6 +961,29 @@ ENagaraHitResult UNagaraCombatComponent::ReceiveHit(const FNagaraHit& Hit)
 	const FVector ToAttacker = (Hit.Origin - Owner->GetActorLocation()).GetSafeNormal2D();
 	D.FacingDot = ToAttacker.IsNearlyZero() ? 1.f : FVector::DotProduct(Owner->GetActorForwardVector().GetSafeNormal2D(), ToAttacker);
 
+	// Divine Bastion: the dome soaks the hit before block / dodge rules (only a sliver leaks through)
+	if (!D.bDead && IsBarrierActive() && !(D.bDodging && NagaraCombat::IsDodgeInvulnerable(D.DodgeElapsed, Defense)))
+	{
+		const float Passed = NagaraAstra::AbsorbBarrierDamage(BarrierHP, Hit.Damage * DamageTakenMultiplier, BarrierLeak);
+		LastHitResult = ENagaraHitResult::Blocked;
+		SetFeedback(TEXT("DIVINE BASTION HOLDS"), FLinearColor(0.2f, 1.f, 0.55f));
+		ApplyDamageAmount(Passed);
+		if (ANagaraAstraEffect* Barrier = ActiveBarrier.Get())
+		{
+			Barrier->OnBarrierAbsorb(Hit.Origin);
+			if (const FNagaraAstraSpec* Spec = FindAstraSpec(ENagaraAstraType::DivineBastion))
+			{
+				PlayAstraFeel(Spec->HitFeel, Hit.ImpactPoint, 1.f, Hit.Instigator);
+			}
+			if (BarrierHP <= 0.f)
+			{
+				Barrier->BreakBarrier();
+			}
+		}
+		OnHitReceived.Broadcast(LastHitResult);
+		return LastHitResult;
+	}
+
 	const FNagaraHitOutcome Out = NagaraCombat::ResolveIncomingHit(D, Hit.Damage * DamageTakenMultiplier, Hit.bGuardBreak, Defense);
 	LastHitResult = Out.Result;
 
@@ -898,6 +999,7 @@ ENagaraHitResult UNagaraCombatComponent::ReceiveHit(const FNagaraHit& Hit)
 	case ENagaraHitResult::PerfectBlocked:
 		SetFeedback(TEXT("PERFECT BLOCK!  LMB = RIPOSTE"), FLinearColor(1.f, 0.85f, 0.3f));
 		LastPerfectBlockTime = Now();
+		AddAstraEnergy(AstraEnergyPerPerfectBlock);
 		SpawnFX(PerfectBlockFXClass, Owner->GetActorLocation() + Owner->GetActorForwardVector() * 60.f, 120.f);
 		if (INagaraCombatTarget* Attacker = Cast<INagaraCombatTarget>(Hit.Instigator))
 		{
@@ -908,6 +1010,7 @@ ENagaraHitResult UNagaraCombatComponent::ReceiveHit(const FNagaraHit& Hit)
 	case ENagaraHitResult::Blocked:
 		SetFeedback(TEXT("BLOCKED"), FLinearColor(0.9f, 0.9f, 0.9f));
 		ApplyDamageAmount(Out.Damage);
+		AddAstraEnergy(AstraEnergyPerBlock); // ...and through successful blocks
 		if (Char && State != ENagaraCombatState::Dead)
 		{
 			Char->LaunchCharacter(Away * Hit.Knockback * 0.4f, true, false);
@@ -977,6 +1080,8 @@ void UNagaraCombatComponent::Stagger(float Duration, bool bHeavy)
 	StopAttackAnims();
 	CurrentStep = INDEX_NONE;
 	bAstraBurstPending = false;
+	bAstraImpactPending = false; // a staggered cast fizzles (energy and cooldown stay spent)
+	EndAstraMotion();
 	StateEndTime = Now() + Duration;
 
 	UAnimSequenceBase* Anim = bHeavy ? HeavyHitReact.Get() : nullptr;
@@ -989,10 +1094,12 @@ void UNagaraCombatComponent::Stagger(float Duration, bool bHeavy)
 
 void UNagaraCombatComponent::Die()
 {
+	EndAstraMotion(); // before the movement is disabled below
 	SetState(ENagaraCombatState::Dead);
 	StopAttackAnims();
 	CurrentStep = INDEX_NONE;
 	bAstraBurstPending = false;
+	bAstraImpactPending = false;
 	StateEndTime = Now() + RespawnDelay;
 
 	if (ACharacter* Char = GetCharacter())
@@ -1026,6 +1133,10 @@ void UNagaraCombatComponent::SetHealth(float NewHP)
 void UNagaraCombatComponent::ReduceAstraCooldown(float Seconds)
 {
 	AstraReadyTime = FMath::Max(Now(), AstraReadyTime - FMath::Max(Seconds, 0.f));
+	for (double& Ready : AstraSlotReadyTime)
+	{
+		Ready = FMath::Max(Now(), Ready - FMath::Max(Seconds, 0.f));
+	}
 }
 
 void UNagaraCombatComponent::Respawn()
@@ -1041,6 +1152,16 @@ void UNagaraCombatComponent::Respawn()
 // ------------------------------------------------------------------ Astra
 
 void UNagaraCombatComponent::Astra()
+{
+	if (!bUseLegacyAgniAstra)
+	{
+		CastAstra(SelectedAstra);
+		return;
+	}
+	LegacyAgniAstra();
+}
+
+void UNagaraCombatComponent::LegacyAgniAstra()
 {
 	const bool bCanCast = State == ENagaraCombatState::Idle || State == ENagaraCombatState::Attacking || State == ENagaraCombatState::Blocking;
 	if (!bCanCast || Now() < AstraReadyTime)
@@ -1191,4 +1312,452 @@ void UNagaraCombatComponent::SpawnFX(TSubclassOf<ANagaraAstraBurst> FXClass, con
 	{
 		FX->Play(Radius);
 	}
+}
+
+// ------------------------------------------------------------------ the four Astras
+
+namespace
+{
+	const TCHAR* AstraDisplayName(ENagaraAstraType Type)
+	{
+		switch (Type)
+		{
+		case ENagaraAstraType::VajraBreaker: return TEXT("VAJRA BREAKER");
+		case ENagaraAstraType::SerpentsReach: return TEXT("SERPENT'S REACH");
+		case ENagaraAstraType::DivineBastion: return TEXT("DIVINE BASTION");
+		case ENagaraAstraType::VajraStorm: return TEXT("VAJRA STORM");
+		default: return TEXT("ASTRA");
+		}
+	}
+
+	const FLinearColor AstraEmerald(0.15f, 1.f, 0.5f);
+	const FLinearColor AstraGold(1.f, 0.78f, 0.3f);
+}
+
+int32 UNagaraCombatComponent::AstraIndex(ENagaraAstraType Type) const
+{
+	const int32 Index = int32(Type);
+	return (Index >= 0 && Index < int32(ENagaraAstraType::Count)) ? Index : INDEX_NONE;
+}
+
+const FNagaraAstraSpec* UNagaraCombatComponent::FindAstraSpec(ENagaraAstraType Type) const
+{
+	return AstraSpecs.FindByPredicate([Type](const FNagaraAstraSpec& S) { return S.Type == Type; });
+}
+
+float UNagaraCombatComponent::GetAstraSlotCooldown(ENagaraAstraType Type) const
+{
+	const int32 Index = AstraIndex(Type);
+	return AstraSlotReadyTime.IsValidIndex(Index) ? FMath::Max(0.f, float(AstraSlotReadyTime[Index] - Now())) : 0.f;
+}
+
+float UNagaraCombatComponent::GetAstraSlotCooldownFraction(ENagaraAstraType Type) const
+{
+	const int32 Index = AstraIndex(Type);
+	const FNagaraAstraSpec* Spec = FindAstraSpec(Type);
+	return (Spec && AstraSlotReadyTime.IsValidIndex(Index)) ? NagaraAstra::CooldownFraction(Now(), AstraSlotReadyTime[Index], Spec->Cooldown) : 0.f;
+}
+
+bool UNagaraCombatComponent::CanCastAstra(ENagaraAstraType Type) const
+{
+	const int32 Index = AstraIndex(Type);
+	const FNagaraAstraSpec* Spec = FindAstraSpec(Type);
+	return Spec && AstraSlotReadyTime.IsValidIndex(Index) && NagaraAstra::CanCast(AstraEnergy, Spec->EnergyCost, Now(), AstraSlotReadyTime[Index]);
+}
+
+bool UNagaraCombatComponent::IsBarrierActive() const
+{
+	return ActiveBarrier.IsValid() && BarrierHP > 0.f;
+}
+
+float UNagaraCombatComponent::GetEmpoweredRemaining() const
+{
+	return EmpoweredEndTime > 0.0 ? FMath::Max(0.f, float(EmpoweredEndTime - Now())) : 0.f;
+}
+
+float UNagaraCombatComponent::GetEmpowerScale() const
+{
+	return GetEmpoweredRemaining() > 0.f ? EmpowerMultiplier : 1.f;
+}
+
+void UNagaraCombatComponent::AddAstraEnergy(float Amount)
+{
+	AstraEnergy = NagaraAstra::AddEnergy(AstraEnergy, Amount, MaxAstraEnergy);
+}
+
+void UNagaraCombatComponent::SetAstraLevel(ENagaraAstraType Type, int32 Level)
+{
+	if (FNagaraAstraSpec* Spec = AstraSpecs.FindByPredicate([Type](const FNagaraAstraSpec& S) { return S.Type == Type; }))
+	{
+		Spec->Level = FMath::Clamp(Level, 1, 3);
+	}
+}
+
+void UNagaraCombatComponent::SelectAstra(ENagaraAstraType Type)
+{
+	if (AstraIndex(Type) != INDEX_NONE && FindAstraSpec(Type))
+	{
+		SelectedAstra = Type;
+	}
+}
+
+void UNagaraCombatComponent::CycleAstra(int32 Direction)
+{
+	const int32 Count = int32(ENagaraAstraType::Count);
+	const int32 Next = ((int32(SelectedAstra) + (Direction >= 0 ? 1 : -1)) % Count + Count) % Count;
+	SelectAstra(ENagaraAstraType(Next));
+	SetFeedback(AstraDisplayName(SelectedAstra), AstraEmerald);
+}
+
+bool UNagaraCombatComponent::CastAstra(ENagaraAstraType Type)
+{
+	const bool bCanAct = State == ENagaraCombatState::Idle || State == ENagaraCombatState::Attacking || State == ENagaraCombatState::Blocking;
+	const int32 Index = AstraIndex(Type);
+	const FNagaraAstraSpec* Spec = FindAstraSpec(Type);
+	ACharacter* Char = GetCharacter();
+	if (!bCanAct || !Spec || !Char || !AstraSlotReadyTime.IsValidIndex(Index))
+	{
+		return false;
+	}
+	SelectAstra(Type);
+	if (!NagaraAstra::CanCast(AstraEnergy, Spec->EnergyCost, Now(), AstraSlotReadyTime[Index]))
+	{
+		const float CD = GetAstraSlotCooldown(Type);
+		SetFeedback(CD > 0.f ? FString::Printf(TEXT("%s  %.1fs"), AstraDisplayName(Type), CD)
+			: FString::Printf(TEXT("%s NEEDS %.0f ENERGY"), AstraDisplayName(Type), Spec->EnergyCost), FLinearColor(0.7f, 0.75f, 0.7f));
+		return false;
+	}
+	AstraEnergy -= Spec->EnergyCost;
+	AstraSlotReadyTime[Index] = Now() + Spec->Cooldown;
+
+	StopAttackAnims();
+	CurrentStep = INDEX_NONE;
+
+	// aim: the camera's direction, bent toward an enemy inside it
+	FVector Aim = Char->GetActorForwardVector().GetSafeNormal2D();
+	if (const AController* Ctrl = Char->GetController())
+	{
+		Aim = FRotator(0.f, Ctrl->GetControlRotation().Yaw, 0.f).Vector();
+	}
+	const float LockRange = Spec->Range > 0.f ? FMath::Min(Spec->Range, 1200.f) : SoftLockRadius * 2.f;
+	if (const AActor* Target = FindTarget(Aim, LockRange, 70.f))
+	{
+		const FVector To = (Target->GetActorLocation() - Char->GetActorLocation()).GetSafeNormal2D();
+		Aim = To.IsNearlyZero() ? Aim : To;
+	}
+	AstraAimDir = Aim;
+	DesiredYaw = float(Aim.Rotation().Yaw);
+	bHasDesiredYaw = true; // eased turn in TickComponent, no snap
+
+	CastingType = Type;
+	SetState(ENagaraCombatState::CastingAstra);
+	AstraCastStart = Now();
+	StateEndTime = AstraCastStart + Spec->CastTime;
+	bAstraImpactPending = true;
+	AstraImpactTime = AstraCastStart + Spec->ImpactDelay;
+	bAstraHovering = false;
+	bAstraSlamming = false;
+
+	AstraMontage = nullptr;
+	if (UAnimInstance* AnimInst = GetAnim())
+	{
+		if (Spec->Anim)
+		{
+			// eased (cubic Hermite) blend in and out instead of linear, so the cast never snaps in or out of locomotion
+			FAlphaBlendArgs In(Spec->BlendIn), Out(Spec->BlendOut);
+			In.BlendOption = EAlphaBlendOption::HermiteCubic;
+			Out.BlendOption = EAlphaBlendOption::HermiteCubic;
+			AstraMontage = AnimInst->PlaySlotAnimationAsDynamicMontage_WithBlendArgs(Spec->Anim, Spec->SlotName, In, Out,
+				Spec->PlayRate, 1, -1.f, Spec->AnimStartTime);
+		}
+	}
+
+	PlayAstraFeel(Spec->CastFeel, Char->GetActorLocation(), 1.f, nullptr); // anticipation
+	SetFeedback(AstraDisplayName(Type), Type == ENagaraAstraType::VajraStorm ? AstraGold : AstraEmerald);
+	StepHistory.Add(Spec->Name);
+	OnStepStarted.Broadcast(Spec->Name);
+	OnAstraCast.Broadcast(Type);
+	return true;
+}
+
+void UNagaraCombatComponent::TickAstraMotion(float E0, float DeltaTime)
+{
+	ACharacter* Char = GetCharacter();
+	const FNagaraAstraSpec* Spec = FindAstraSpec(CastingType);
+	if (!Char || !Spec || DeltaTime <= 0.f)
+	{
+		return;
+	}
+	UCharacterMovementComponent* Move = Char->GetCharacterMovement();
+	const float E1 = E0 + DeltaTime;
+
+	// exact eased displacement for this frame's slice of the curve: same total at 30, 60 or 120 fps
+	FVector Delta = FVector::ZeroVector;
+	if (!FMath::IsNearlyZero(Spec->LungeDistance))
+	{
+		Delta += AstraAimDir * NagaraAstra::SmoothTravelDelta(Spec->LungeDistance, Spec->LungeTime, E0 - Spec->LungeStart, E1 - Spec->LungeStart);
+	}
+	if (Spec->HoverHeight > 0.f)
+	{
+		if (E0 < Spec->HoverTime && !bAstraSlamming)
+		{
+			if (!bAstraHovering)
+			{
+				Move->SetMovementMode(MOVE_Flying); // no gravity while rising
+				bAstraHovering = true;
+			}
+			Delta.Z += NagaraAstra::SmoothTravelDelta(Spec->HoverHeight, Spec->HoverTime, E0, E1);
+			Move->Velocity = FVector::ZeroVector;
+		}
+		else if (bAstraHovering)
+		{
+			bAstraHovering = false;
+			bAstraSlamming = true;
+			Move->SetMovementMode(MOVE_Falling);
+			Move->Velocity = FVector(0.f, 0.f, -Spec->SlamSpeed);
+		}
+	}
+	if (!Delta.IsNearlyZero())
+	{
+		FHitResult Hit;
+		Move->SafeMoveUpdatedComponent(Delta, Char->GetActorQuat(), true, Hit);
+		Move->Velocity.X = 0.f;
+		Move->Velocity.Y = 0.f;
+	}
+}
+
+void UNagaraCombatComponent::EndAstraMotion()
+{
+	ACharacter* Char = GetCharacter();
+	if (Char && Char->GetCharacterMovement()->MovementMode == MOVE_Flying && (bAstraHovering || State == ENagaraCombatState::CastingAstra))
+	{
+		Char->GetCharacterMovement()->SetMovementMode(MOVE_Falling);
+	}
+	bAstraHovering = false;
+	bAstraSlamming = false;
+}
+
+void UNagaraCombatComponent::DoAstraImpact()
+{
+	bAstraImpactPending = false;
+	ACharacter* Char = GetCharacter();
+	const FNagaraAstraSpec* Spec = FindAstraSpec(CastingType);
+	if (!Char || !Spec)
+	{
+		return;
+	}
+	const float HalfHeight = Char->GetCapsuleComponent() ? Char->GetCapsuleComponent()->GetScaledCapsuleHalfHeight() : 90.f;
+	const FVector Feet = Char->GetActorLocation() - FVector(0.f, 0.f, HalfHeight - 2.f);
+
+	if (UClass* FXClass = Spec->EffectClass.Get())
+	{
+		FActorSpawnParameters P;
+		P.Owner = Char;
+		P.Instigator = Char;
+		P.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+		const FTransform Xf(FRotator(0.f, float(AstraAimDir.Rotation().Yaw), 0.f), Feet);
+		if (ANagaraAstraEffect* FX = GetWorld()->SpawnActor<ANagaraAstraEffect>(FXClass, Xf, P))
+		{
+			if (CastingType == ENagaraAstraType::DivineBastion)
+			{
+				if (ANagaraAstraEffect* Old = ActiveBarrier.Get())
+				{
+					Old->Destroy();
+				}
+				ActiveBarrier = FX;
+				BarrierHP = Spec->BarrierHP * NagaraAstra::LevelDamageScale(Spec->Level);
+				BarrierLeak = Spec->BarrierLeak;
+			}
+			FX->StartAstra(this, *Spec, AstraAimDir);
+		}
+	}
+
+	if (CastingType == ENagaraAstraType::VajraStorm && Spec->EmpowerTime > 0.f)
+	{
+		const bool bWasEmpowered = GetEmpoweredRemaining() > 0.f;
+		EmpoweredEndTime = Now() + Spec->EmpowerTime;
+		EmpowerMultiplier = Spec->EmpowerDamageMultiplier;
+		SetFeedback(TEXT("VAJRA STORM - EMPOWERED"), AstraGold);
+		if (!bWasEmpowered)
+		{
+			OnVajraStormChanged.Broadcast(true);
+		}
+	}
+
+	PlayAstraFeel(Spec->ImpactFeel, Feet, 1.f, nullptr);
+	OnAstraImpact.Broadcast(CastingType);
+
+	if (CVarCombatDebug.GetValueOnGameThread() > 0)
+	{
+		const float R = CastingType == ENagaraAstraType::SerpentsReach || CastingType == ENagaraAstraType::VajraBreaker ? Spec->Range : Spec->Radius;
+		DrawDebugSphere(GetWorld(), Feet, R, 24, FColor::Green, false, 1.5f);
+	}
+	UE_LOG(LogNagaraCombat, Log, TEXT("Astra %s impact (energy left %.0f)"), *Spec->Name.ToString(), AstraEnergy);
+}
+
+bool UNagaraCombatComponent::ApplyAstraHit(AActor* Target, UPrimitiveComponent* HitComponent, const FNagaraAstraSpec& Spec, float BaseDamage,
+	float ForceScale, const FVector& PushDir, const FVector& ImpactPoint)
+{
+	AActor* Owner = GetOwner();
+	if (!Target || Target == Owner)
+	{
+		return false;
+	}
+	FVector Push = PushDir.GetSafeNormal2D();
+	if (Push.IsNearlyZero())
+	{
+		Push = Owner->GetActorForwardVector().GetSafeNormal2D();
+	}
+	const float Damage = BaseDamage * NagaraAstra::LevelDamageScale(Spec.Level) * DamageMultiplier * GetEmpowerScale();
+	bool bFighter = false;
+
+	if (INagaraCombatTarget* CT = Cast<INagaraCombatTarget>(Target))
+	{
+		if (CT->IsCombatAlive())
+		{
+			FNagaraHit Hit;
+			Hit.Damage = Damage;
+			Hit.PoiseDamage = Spec.PoiseDamage;
+			Hit.Knockback = Spec.Knockback * ForceScale;
+			Hit.Launch = Spec.Launch * ForceScale;
+			Hit.bGuardBreak = Spec.bGuardBreak;
+			Hit.Instigator = Owner;
+			// targets knock back away from Origin, so placing it behind the target along Push steers the knockback
+			Hit.Origin = Target->GetActorLocation() - Push * 100.f;
+			Hit.ImpactPoint = ImpactPoint;
+			CT->ReceiveCombatHit(Hit);
+			bFighter = true;
+		}
+	}
+	else if (ICombatDamageable* D = Cast<ICombatDamageable>(Target))
+	{
+		D->ApplyDamage(Damage, Owner, ImpactPoint, Push * Spec.Knockback * ForceScale + FVector::UpVector * Spec.Launch * ForceScale);
+		bFighter = true;
+	}
+
+	if (Spec.ImpactImpulse > 0.f && Target->Implements<UNagaraImpactReceiver>())
+	{
+		INagaraImpactReceiver::Execute_ReceiveImpact(Target, (Push + FVector(0.f, 0.f, 0.3f)).GetSafeNormal() * Spec.ImpactImpulse * ForceScale, ImpactPoint, Owner);
+		bFighter = true;
+	}
+
+	if (HitComponent && HitComponent->IsSimulatingPhysics() && !Cast<INagaraCombatTarget>(Target))
+	{
+		// loose props fly along the push with an arc and a tumble
+		const FVector Vel = (Push + FVector(0.f, 0.f, Spec.PropLift)).GetSafeNormal() * Spec.PropSpeed * ForceScale;
+		HitComponent->AddImpulse(Vel, NAME_None, true);
+		HitComponent->AddAngularImpulseInDegrees(FMath::VRand() * Spec.PropSpin * ForceScale, NAME_None, true);
+	}
+	return bFighter;
+}
+
+void UNagaraCombatComponent::PlayAstraFeel(const FNagaraAstraFeel& Feel, const FVector& Location, float Scale, AActor* HitActor)
+{
+	if (Feel.HitStopDuration > 0.f)
+	{
+		StartAstraHitStop(Feel, HitActor);
+	}
+	const float Cam = FMath::Max(Scale, 0.f) * AstraCameraShakeScale;
+	ACharacter* Char = GetCharacter();
+	if (ANagaraCharacter* Hero = Cast<ANagaraCharacter>(Char))
+	{
+		Hero->AddCameraPunch(Feel.FOVKick * Cam, Feel.FOVKickIn, Feel.FOVKickOut, Feel.CameraArmPush * Cam,
+			Feel.ShakeAmplitude * Cam, Feel.ShakeDuration, Feel.ShakeFrequency);
+		Hero->AddAstraGlow(Feel.Glow);
+	}
+	if (APlayerController* PC = Char ? Cast<APlayerController>(Char->GetController()) : nullptr)
+	{
+		if (Feel.CameraShakeClass && Cam > 0.f)
+		{
+			PC->ClientStartCameraShake(Feel.CameraShakeClass, Cam);
+		}
+		if (Feel.ForceFeedback)
+		{
+			PC->ClientPlayForceFeedback(Feel.ForceFeedback);
+		}
+	}
+	if (Feel.RumbleIntensity > 0.f)
+	{
+		OnAstraRumble.Broadcast(FMath::Clamp(Feel.RumbleIntensity * Scale, 0.f, 1.f), Feel.RumbleDuration);
+	}
+	if (Feel.Sound)
+	{
+		UGameplayStatics::PlaySoundAtLocation(this, Feel.Sound, Location);
+	}
+	if (Feel.Glow > 0.f)
+	{
+		OnAstraGlow.Broadcast(Feel.Glow);
+	}
+}
+
+void UNagaraCombatComponent::StartAstraHitStop(const FNagaraAstraFeel& Feel, AActor* HitActor)
+{
+	const float Dilation = FMath::Clamp(Feel.HitStopDilation, 0.01f, 1.f);
+	HitStopEndReal = FMath::Max(HitStopEndReal, FPlatformTime::Seconds() + Feel.HitStopDuration);
+	if (Feel.bGlobalHitStop)
+	{
+		if (!bGlobalHitStopActive)
+		{
+			SavedGlobalDilation = UGameplayStatics::GetGlobalTimeDilation(this);
+			bGlobalHitStopActive = true;
+		}
+		UGameplayStatics::SetGlobalTimeDilation(this, Dilation);
+	}
+	else
+	{
+		AActor* Owner = GetOwner();
+		Owner->CustomTimeDilation = Dilation;
+		HitStopActors.AddUnique(Owner);
+		if (HitActor && HitActor != Owner)
+		{
+			HitActor->CustomTimeDilation = Dilation;
+			HitStopActors.AddUnique(HitActor);
+		}
+	}
+	bAstraHitStopActive = true;
+}
+
+void UNagaraCombatComponent::TickAstraHitStop()
+{
+	if (bAstraHitStopActive && FPlatformTime::Seconds() >= HitStopEndReal)
+	{
+		EndAstraHitStop();
+	}
+}
+
+void UNagaraCombatComponent::EndAstraHitStop()
+{
+	for (const TWeakObjectPtr<AActor>& A : HitStopActors)
+	{
+		if (A.IsValid())
+		{
+			A->CustomTimeDilation = 1.f;
+		}
+	}
+	HitStopActors.Reset();
+	if (bGlobalHitStopActive)
+	{
+		bGlobalHitStopActive = false;
+		if (UWorld* World = GetWorld())
+		{
+			UGameplayStatics::SetGlobalTimeDilation(World, SavedGlobalDilation > 0.f ? SavedGlobalDilation : 1.f);
+		}
+	}
+	bAstraHitStopActive = false;
+	HitStopEndReal = 0.0;
+}
+
+void UNagaraCombatComponent::NotifyBarrierEnded(ANagaraAstraEffect* Barrier)
+{
+	if (ActiveBarrier.Get() == Barrier)
+	{
+		ActiveBarrier = nullptr;
+		BarrierHP = 0.f;
+	}
+}
+
+void UNagaraCombatComponent::EndPlay(const EEndPlayReason::Type EndPlayReason)
+{
+	EndAstraHitStop(); // never leave the world or an actor slowed down
+	Super::EndPlay(EndPlayReason);
 }

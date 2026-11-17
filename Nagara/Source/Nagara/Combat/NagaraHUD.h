@@ -43,6 +43,8 @@ private:
 	// ---- panels
 	void DrawVitals(const UNagaraCombatComponent* Combat, float Dt);
 	void DrawBuffs(float X, float Y);
+	/** The four Astra slots (keys 1-4) to the right of the health bar */
+	void DrawAstraSlots(const UNagaraCombatComponent* Combat, float X, float CY);
 	void DrawObjective(const UNagaraRouteSubsystem* Route);
 	void DrawBanner(const UNagaraRouteSubsystem* Route);
 	void DrawRunPanel(const UNagaraCombatComponent* Combat);

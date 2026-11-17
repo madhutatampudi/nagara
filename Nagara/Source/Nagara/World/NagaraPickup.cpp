@@ -140,6 +140,7 @@ void ANagaraPickup::OnTriggerOverlap(UPrimitiveComponent* OverlappedComp, AActor
 		break;
 	case ENagaraPickupType::AstraCharge:
 		Combat->ReduceAstraCooldown(1000.f);
+		Combat->AddAstraEnergy(Combat->GetMaxAstraEnergy()); // the four Astras also need energy
 		Title = TEXT("ASTRA CHARGED");
 		Detail = TEXT("Astra is ready");
 		break;

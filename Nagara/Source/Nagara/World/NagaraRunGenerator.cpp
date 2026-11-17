@@ -43,7 +43,7 @@ namespace
 {
 	constexpr float WallThickness = 100.f;
 
-	void DisableNavOn(AActor* Actor)
+	void DisableNavOnRunGen(AActor* Actor)
 	{
 		if (!Actor)
 		{
@@ -324,7 +324,7 @@ ANagaraGate* ANagaraRunGenerator::SpawnGate(const FVector& Location, int32 Dir)
 		return nullptr;
 	}
 	ANagaraGate* Gate = GetWorld()->SpawnActor<ANagaraGate>(GateClass, Location, FRotator(0.f, Dir % 2 == 0 ? 0.f : 90.f, 0.f));
-	DisableNavOn(Gate); // the navmesh shows the run as it is once gates are open
+	DisableNavOnRunGen(Gate); // the navmesh shows the run as it is once gates are open
 	return Gate;
 }
 
@@ -644,7 +644,7 @@ void ANagaraRunGenerator::BuildTrapPuzzle(int32 RoomIndex, FRandomStream& Rng)
 			{
 				Plate->AddTarget(Gate, true);
 			}
-			DisableNavOn(GetWorld()->SpawnActor<ANagaraPushableBlock>(BlockClass, C + FVector(-300.f, 350.f, 76.f), FRotator::ZeroRotator));
+			DisableNavOnRunGen(GetWorld()->SpawnActor<ANagaraPushableBlock>(BlockClass, C + FVector(-300.f, 350.f, 76.f), FRotator::ZeroRotator));
 		}
 		break;
 	}
@@ -674,7 +674,7 @@ void ANagaraRunGenerator::BuildBranch(int32 RoomIndex, FRandomStream& Rng, bool 
 		// hidden behind a cracked wall that a charged heavy breaks
 		if (BreakableClass)
 		{
-			DisableNavOn(GetWorld()->SpawnActor<ANagaraBreakableActor>(BreakableClass, DoorLocation(RoomIndex, In) + FVector(0.f, 0.f, 150.f),
+			DisableNavOnRunGen(GetWorld()->SpawnActor<ANagaraBreakableActor>(BreakableClass, DoorLocation(RoomIndex, In) + FVector(0.f, 0.f, 150.f),
 				FRotator(0.f, In % 2 == 0 ? 0.f : 90.f, 0.f)));
 		}
 	}

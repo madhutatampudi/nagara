@@ -5,6 +5,7 @@
 #include "CoreMinimal.h"
 #include "Components/ActorComponent.h"
 #include "NagaraCombatTypes.h"
+#include "NagaraAstraTypes.h"
 #include "NagaraCombatComponent.generated.h"
 
 class ACharacter;
@@ -14,10 +15,15 @@ class UAnimSequenceBase;
 class UNagaraComboData;
 class UPrimitiveComponent;
 class ANagaraAstraBurst;
+class ANagaraAstraEffect;
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FNagaraCombatStepEvent, FName, StepName);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FNagaraCombatHitEvent, ENagaraHitResult, Result);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FNagaraCombatHealthEvent, float, CurrentHP, float, MaxHP);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FNagaraAstraEvent, ENagaraAstraType, Astra);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FNagaraAstraGlowEvent, float, Intensity);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FNagaraAstraRumbleEvent, float, Intensity, float, Duration);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FNagaraVajraStormEvent, bool, bEmpowered);
 
 UCLASS(ClassGroup=(Nagara), meta=(BlueprintSpawnableComponent))
 class UNagaraCombatComponent : public UActorComponent
@@ -123,7 +129,7 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Combat|Feel")
 	TSubclassOf<ANagaraAstraBurst> PerfectBlockFXClass;
 
-	// ---------------- Astra (Agni-inspired prototype) ----------------
+	// ---------------- Legacy Agni burst (orange prototype; kept working, used only if bUseLegacyAgniAstra) ----------------
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Combat|Astra", meta=(ClampMin=0, Units="s"))
 	float AstraCooldown = 8.f;
@@ -164,6 +170,60 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Combat|Astra")
 	TSubclassOf<ANagaraAstraBurst> AstraFXClass;
 
+	// ---------------- The four Astras (story bible §16.1; emerald with gold accents) ----------------
+
+	/** true = E fires the old orange Agni burst above instead of the four Astras (bible §2A.2: prototype, not canon) */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Combat|Astras")
+	bool bUseLegacyAgniAstra = false;
+
+	/** Vajra Breaker, Serpent's Reach, Divine Bastion, Vajra Storm (slots 1..4) */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Combat|Astras", meta=(TitleProperty="Name"))
+	TArray<FNagaraAstraSpec> AstraSpecs;
+
+	/** Astra energy: charged by landing attacks and blocking, slow regeneration (bible §16) */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Combat|Astras|Energy", meta=(ClampMin=1))
+	float MaxAstraEnergy = 100.f;
+
+	/** Energy at the start of a run / after a respawn */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Combat|Astras|Energy", meta=(ClampMin=0))
+	float StartAstraEnergy = 50.f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Combat|Astras|Energy", meta=(ClampMin=0))
+	float AstraEnergyPerHit = 5.f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Combat|Astras|Energy", meta=(ClampMin=0))
+	float AstraEnergyPerBlock = 6.f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Combat|Astras|Energy", meta=(ClampMin=0))
+	float AstraEnergyPerPerfectBlock = 15.f;
+
+	/** Energy per second, always on (slow) */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Combat|Astras|Energy", meta=(ClampMin=0))
+	float AstraEnergyRegen = 1.5f;
+
+	/** Scales every Astra camera shake and FOV punch (accessibility / reduced motion; 0 = off) */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Combat|Astras|Feel", meta=(ClampMin=0, ClampMax=2))
+	float AstraCameraShakeScale = 1.f;
+
+	/** Fired when an Astra is cast (press) and when it lands (impact) */
+	UPROPERTY(BlueprintAssignable, Category="Combat|Events")
+	FNagaraAstraEvent OnAstraCast;
+
+	UPROPERTY(BlueprintAssignable, Category="Combat|Events")
+	FNagaraAstraEvent OnAstraImpact;
+
+	/** Eye / forehead / armour-gem glow hook (bible §7.3): Intensity eases back to 0 by itself */
+	UPROPERTY(BlueprintAssignable, Category="Combat|Events")
+	FNagaraAstraGlowEvent OnAstraGlow;
+
+	/** Controller / phone haptics hook, fired with every Astra feel moment */
+	UPROPERTY(BlueprintAssignable, Category="Combat|Events")
+	FNagaraAstraRumbleEvent OnAstraRumble;
+
+	/** Vajra Storm empowered state began / ended: hook for the divine-warrior armour and helmet (needs art) */
+	UPROPERTY(BlueprintAssignable, Category="Combat|Events")
+	FNagaraVajraStormEvent OnVajraStormChanged;
+
 	// ---------------- Events ----------------
 
 	UPROPERTY(BlueprintAssignable, Category="Combat|Events")
@@ -183,7 +243,19 @@ public:
 	void BlockStart();
 	void BlockEnd();
 	void Dodge();
+	/** E / RB: casts the selected Astra (or the legacy Agni burst) */
 	void Astra();
+
+	/** Casts one Astra (keys 1-4, D-pad, touch buttons) and selects it. Returns false if not ready / not enough energy. */
+	UFUNCTION(BlueprintCallable, Category="Combat|Astras")
+	bool CastAstra(ENagaraAstraType Type);
+
+	UFUNCTION(BlueprintCallable, Category="Combat|Astras")
+	void SelectAstra(ENagaraAstraType Type);
+
+	/** Steps the selection by +1 / -1 */
+	UFUNCTION(BlueprintCallable, Category="Combat|Astras")
+	void CycleAstra(int32 Direction);
 
 	// ---------------- Montage notify hooks (ICombatAttacker on the owner) ----------------
 
@@ -204,6 +276,46 @@ public:
 	UFUNCTION(BlueprintPure, Category="Combat") bool IsAlive() const { return State != ENagaraCombatState::Dead; }
 	UFUNCTION(BlueprintPure, Category="Combat") float GetAstraCooldownRemaining() const;
 	UFUNCTION(BlueprintPure, Category="Combat") FName GetCurrentStepName() const;
+
+	// ---------------- Astra queries ----------------
+
+	UFUNCTION(BlueprintPure, Category="Combat|Astras") ENagaraAstraType GetSelectedAstra() const { return SelectedAstra; }
+	UFUNCTION(BlueprintPure, Category="Combat|Astras") float GetAstraEnergy() const { return AstraEnergy; }
+	UFUNCTION(BlueprintPure, Category="Combat|Astras") float GetMaxAstraEnergy() const { return MaxAstraEnergy; }
+	UFUNCTION(BlueprintPure, Category="Combat|Astras") float GetAstraSlotCooldown(ENagaraAstraType Type) const;
+	/** 1 = just cast, 0 = ready */
+	UFUNCTION(BlueprintPure, Category="Combat|Astras") float GetAstraSlotCooldownFraction(ENagaraAstraType Type) const;
+	UFUNCTION(BlueprintPure, Category="Combat|Astras") bool CanCastAstra(ENagaraAstraType Type) const;
+	UFUNCTION(BlueprintPure, Category="Combat|Astras") bool IsBarrierActive() const;
+	UFUNCTION(BlueprintPure, Category="Combat|Astras") float GetBarrierHP() const { return IsBarrierActive() ? BarrierHP : 0.f; }
+	UFUNCTION(BlueprintPure, Category="Combat|Astras") float GetEmpoweredRemaining() const;
+	/** Type of the Astra being cast right now (valid while GetState() == CastingAstra) */
+	UFUNCTION(BlueprintPure, Category="Combat|Astras") ENagaraAstraType GetCastingAstra() const { return CastingType; }
+
+	/** Spec for a type, or null */
+	const FNagaraAstraSpec* FindAstraSpec(ENagaraAstraType Type) const;
+
+	UFUNCTION(BlueprintCallable, Category="Combat|Astras")
+	void AddAstraEnergy(float Amount);
+
+	/** Upgrade level 1..3 */
+	UFUNCTION(BlueprintCallable, Category="Combat|Astras")
+	void SetAstraLevel(ENagaraAstraType Type, int32 Level);
+
+	// ---------------- called by the Astra effect actors ----------------
+
+	/**
+	 *  Applies one Astra hit: damage (level, run and empower multipliers applied here), poise, knockback along PushDir,
+	 *  impact impulse for breakables / ragdolls, and a tumbling impulse for loose props. Returns true if a fighter was hit.
+	 */
+	bool ApplyAstraHit(AActor* Target, UPrimitiveComponent* HitComponent, const FNagaraAstraSpec& Spec, float BaseDamage, float ForceScale,
+		const FVector& PushDir, const FVector& ImpactPoint);
+
+	/** Hit-stop, camera punch and shake, rumble hook, sound, glow. Scale multiplies the camera parts. */
+	void PlayAstraFeel(const FNagaraAstraFeel& Feel, const FVector& Location, float Scale, AActor* HitActor);
+
+	/** The Divine Bastion dome went away (shattered or destroyed) */
+	void NotifyBarrierEnded(ANagaraAstraEffect* Barrier);
 
 	/** Movement speed multiplier for the current state (the character applies it) */
 	float GetMoveSpeedScale() const;
@@ -262,6 +374,7 @@ public:
 protected:
 
 	virtual void BeginPlay() override;
+	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 
 private:
 
@@ -290,6 +403,15 @@ private:
 	void Die();
 	void Respawn();
 	void DoAstraBurst();
+	void LegacyAgniAstra();
+	int32 AstraIndex(ENagaraAstraType Type) const;
+	void DoAstraImpact();
+	void TickAstraMotion(float ElapsedBefore, float DeltaTime);
+	void EndAstraMotion();
+	void StartAstraHitStop(const FNagaraAstraFeel& Feel, AActor* HitActor);
+	void TickAstraHitStop();
+	void EndAstraHitStop();
+	float GetEmpowerScale() const;
 	void HitStop(AActor* Other);
 	void PlayReact(UAnimSequenceBase* Anim, float Rate = 1.f);
 	void SpawnFX(TSubclassOf<ANagaraAstraBurst> FXClass, const FVector& Location, float Radius);
@@ -331,6 +453,33 @@ private:
 	double AstraReadyTime = 0.0;
 	bool bAstraBurstPending = false;
 	double AstraBurstTime = 0.0;
+
+	// four Astras
+	TArray<double> AstraSlotReadyTime;
+	float AstraEnergy = 50.f;
+	ENagaraAstraType SelectedAstra = ENagaraAstraType::VajraBreaker;
+	ENagaraAstraType CastingType = ENagaraAstraType::VajraBreaker;
+	bool bAstraImpactPending = false;
+	double AstraImpactTime = 0.0;
+	double AstraCastStart = 0.0;
+	FVector AstraAimDir = FVector::ForwardVector;
+	bool bAstraHovering = false;
+	bool bAstraSlamming = false;
+	TWeakObjectPtr<UAnimMontage> AstraMontage;
+
+	double EmpoweredEndTime = -1.0;
+	float EmpowerMultiplier = 1.f;
+
+	TWeakObjectPtr<ANagaraAstraEffect> ActiveBarrier;
+	float BarrierHP = 0.f;
+	float BarrierLeak = 0.f;
+
+	// Astra hit-stop runs on real time so the freeze itself cannot stretch it
+	double HitStopEndReal = 0.0;
+	bool bAstraHitStopActive = false;
+	bool bGlobalHitStopActive = false;
+	float SavedGlobalDilation = 1.f;
+	TArray<TWeakObjectPtr<AActor>> HitStopActors;
 
 	ENagaraHitResult LastHitResult = ENagaraHitResult::Ignored;
 	FTransform RespawnTransform;
