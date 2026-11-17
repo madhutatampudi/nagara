@@ -2,6 +2,9 @@
 // NAGARA: extended with GTA-style camera tuning, sprint, zoom and per-device look sensitivity.
 
 #include "NagaraCharacter.h"
+#include "Misc/Paths.h"
+#include "HAL/FileManager.h"
+#include "UnrealClient.h"
 #include "Engine/LocalPlayer.h"
 #include "Camera/CameraComponent.h"
 #include "Components/CapsuleComponent.h"
@@ -180,6 +183,19 @@ void ANagaraCharacter::Tick(float DeltaSeconds)
 				GetActorTransform().InverseTransformVectorNoScale(M->GetSocketLocation(TEXT("foot_l")) - P).X, GetActorTransform().InverseTransformVectorNoScale(M->GetSocketLocation(TEXT("foot_r")) - P).X,
 				GetActorTransform().InverseTransformVectorNoScale(M->GetSocketLocation(TEXT("hand_l")) - P).X, GetActorTransform().InverseTransformVectorNoScale(M->GetSocketLocation(TEXT("hand_r")) - P).X,
 				FVector::Dist2D(P, GetActorLocation()));
+		}
+		// -NagaraHeroQAShots: screenshots of the moments that matter (running, mid light swings, heavy) to Saved/Screenshots/Hero
+		if (FParse::Param(FCommandLine::Get(), TEXT("NagaraHeroQAShots")))
+		{
+			static const float ShotTimes[] = { 3.0f, 4.5f, 6.9f, 7.8f, 8.7f, 10.2f };
+			static int32 ShotIdx = 0;
+			if (ShotIdx < UE_ARRAY_COUNT(ShotTimes) && HeroQATime > ShotTimes[ShotIdx])
+			{
+				const FString Dir = FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir() / TEXT("Screenshots/Hero"));
+				IFileManager::Get().MakeDirectory(*Dir, true);
+				FScreenshotRequest::RequestScreenshot(Dir / FString::Printf(TEXT("qa_%d.png"), ShotIdx), false, false);
+				++ShotIdx;
+			}
 		}
 		if (HeroQATime > 12.f) { FPlatformMisc::RequestExit(false, TEXT("NagaraHeroQA")); }
 	}

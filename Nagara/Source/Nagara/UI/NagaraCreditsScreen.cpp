@@ -17,7 +17,7 @@
 
 #define LOCTEXT_NAMESPACE "NagaraMenu"
 
-namespace { constexpr int32 IdBack = 1001; }
+namespace { constexpr int32 CreditsIdBack = 1001; }
 
 void UNagaraCreditsScreen::BuildTree()
 {
@@ -76,7 +76,7 @@ void UNagaraCreditsScreen::BuildTree()
 		S->SetVerticalAlignment(VAlign_Bottom);
 		S->SetPadding(FMargin(TrunkX + 44.f, 0.f, 64.f, 28.f));
 	}
-	UNagaraButton* Back = MakeButton(ENagaraButtonKind::Word, LOCTEXT("Back", "BACK"), IdBack, 20.f);
+	UNagaraButton* Back = MakeButton(ENagaraButtonKind::Word, LOCTEXT("Back", "BACK"), CreditsIdBack, 20.f);
 	if (Back) { Back->SetAccent(true); Foot->AddChildToHorizontalBox(Back); }
 	PromptText = MakeText(FText::GetEmpty(), 16.f, NagaraUI::Muted());
 	if (UHorizontalBoxSlot* S = Foot->AddChildToHorizontalBox(PromptText)) { S->SetSize(FSlateChildSize(ESlateSizeRule::Fill)); S->SetHorizontalAlignment(HAlign_Right); S->SetVerticalAlignment(VAlign_Center); }
@@ -91,7 +91,7 @@ void UNagaraCreditsScreen::OnScreenActivated()
 
 void UNagaraCreditsScreen::OnButtonClicked(int32 Id)
 {
-	if (Id == IdBack) { OnBack(); }
+	if (Id == CreditsIdBack) { OnBack(); }
 }
 
 void UNagaraCreditsScreen::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
