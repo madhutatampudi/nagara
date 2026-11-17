@@ -37,6 +37,13 @@ try:
 except Exception as e:
     log("set_ik_rig SOURCE failed: %s" % e)
 try:
+    # the TARGET rig must be set on the retargeter itself. Without it every FK chain is silently skipped and only the pelvis
+    # animates (a fresh retargeter has no target rig; an old one kept it, which hid this).
+    ctrl.set_ik_rig(unreal.RetargetSourceOrTarget.TARGET, dst_rig)
+    log("target rig set")
+except Exception as e:
+    log("set_ik_rig TARGET failed: %s" % e)
+try:
     ctrl.remove_all_ops()
     ctrl.add_default_ops()
 except Exception as e:
@@ -55,10 +62,29 @@ for mode_name in ("EXACT", "FUZZY"):
             break
         except Exception as e:
             log("auto_map_chains %s failed: %s" % (mode_name, e))
+# align the target's retarget pose (arms, legs, spine) to the source's so the motion lands in the right places
+align = getattr(unreal, "RetargetAutoAlignMethod", None)
+if align is not None:
+    log("align methods: " + ", ".join(n for n in dir(align) if n.isupper()))
+    for nm in ("CHAIN_TO_CHAIN", "DIRECT"):
+        m = getattr(align, nm, None)
+        if m is not None:
+            try:
+                ctrl.auto_align_all_bones(unreal.RetargetSourceOrTarget.TARGET, m)
+                log("auto_align_all_bones " + nm)
+                break
+            except Exception as e:
+                log("auto_align " + nm + " failed: " + str(e)[:120])
+for _i in range(ctrl.get_num_retarget_ops()):          # every op needs its initial setup (the Root Motion op binds the target root here)
+    try:
+        ctrl.run_op_initial_setup(_i)
+    except Exception as e:
+        log("run_op_initial_setup(%d): %s" % (_i, e))
 try:
-    ctrl.run_op_initial_setup(0)
+    _rm = ctrl.get_op_controller(3)
+    log("root motion op: source %s target root %s target pelvis %s" % (_rm.get_source_root_bone(), _rm.get_target_root_bone(), _rm.get_target_pelvis_bone()))
 except Exception as e:
-    log("run_op_initial_setup: %s" % e)
+    log("root motion op unreadable: %s" % e)
 try:
     ctrl.set_preview_mesh(unreal.RetargetSourceOrTarget.SOURCE, assets.load_asset(SRC_MESH))
     ctrl.set_preview_mesh(unreal.RetargetSourceOrTarget.TARGET, assets.load_asset(DST_MESH))
@@ -95,6 +121,18 @@ result = unreal.IKRetargetBatchOperation.duplicate_and_retarget(
     sources, src_mesh, dst_mesh, rtg, "", "", "EW_", "", BASE + "/Anims", False, True, True)
 log("retargeted assets: %d" % len(result))
 assets.save_directory(BASE + "/Anims", False, True)
+# self-check: a retargeted jog must move many bones, not just the pelvis (the silent failure above)
+_E = unreal.AnimPoseExtensions
+_an = assets.load_asset(BASE + "/Anims/EW_MF_Unarmed_Jog_Fwd")
+if _an:
+    _T = _an.get_editor_property("sequence_length")
+    _poses = [_E.get_anim_pose_at_time(_an, _T * k / 12.0, unreal.AnimPoseEvaluationOptions()) for k in range(13)]
+    _mv = 0
+    for _b in _E.get_bone_names(_poses[0]):
+        _q = [_E.get_bone_pose(p, _b, unreal.AnimPoseSpaces.LOCAL).rotation for p in _poses]
+        if max(max(abs(x.x - _q[0].x), abs(x.y - _q[0].y), abs(x.z - _q[0].z)) for x in _q) > 0.02:
+            _mv += 1
+    log("SELFCHECK jog moving bones: %d (%s)" % (_mv, "OK" if _mv >= 12 else "FAIL: limbs are not animated"))
 for r in result[:60]:
     log("  " + str(r.package_name))
 log("DONE")

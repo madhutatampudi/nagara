@@ -126,6 +126,9 @@ def build(name, part, boost, sat, rough_scale, glow):
     mel.connect_material_property(gr, "", OUT.MP_ROUGHNESS)
     mel.connect_material_property(gm, "", OUT.MP_METALLIC)
     mel.connect_material_property(norm, "RGB", OUT.MP_NORMAL)
+    # the game (not the editor) needs the usage flag set and saved, or it falls back to the default material
+    m.set_editor_property("used_with_skeletal_mesh", True)
+    m.set_editor_property("used_with_static_lighting", False)
     mel.recompile_material(m)
     assets.save_loaded_asset(m, False)
     log("material " + path)

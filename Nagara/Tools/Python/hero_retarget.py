@@ -26,6 +26,13 @@ def make_rig(name, mesh_path):
     for ch in ctrl.get_retarget_chains():
         log("  chain %s: %s -> %s" % (ch.chain_name, ctrl.get_retarget_chain_start_bone(ch.chain_name), ctrl.get_retarget_chain_end_bone(ch.chain_name)))
     log("%s retarget root: %s" % (name, ctrl.get_retarget_root()))
+    # the Mannequin clips keep their forward travel in the root bone; without this the retargeter moves it into the pelvis
+    # and the mesh runs ahead of the capsule (rubber-band loop)
+    try:
+        log("%s set root motion bone: %s" % (name, ctrl.set_root_motion_bone("root")))
+        log("%s root motion bone now: %s" % (name, ctrl.get_root_motion_bone()))
+    except Exception as e:
+        log("%s root motion bone failed: %s" % (name, str(e)[:120]))
     assets.save_loaded_asset(rig, False)
     return rig
 
