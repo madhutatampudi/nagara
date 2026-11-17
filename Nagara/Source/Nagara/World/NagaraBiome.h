@@ -71,6 +71,26 @@ struct FNagaraBiomeProfile
 	/** Sunlight colour and brightness */
 	FLinearColor SunColor = FLinearColor(1.f, 0.89f, 0.71f);
 	float SunIntensity = 5.f;
+
+	// ---- mood (dark forest look, 2026-11-16; values PROPOSED, tuned from screenshots) ----
+	/** Sun height above the horizon in degrees: low sun gives long shadows and raking shafts through the canopy */
+	float SunElevation = 34.f;
+	/** How strongly the sun lights the volumetric fog (light shafts); 0 = none */
+	float SunShafts = 0.4f;
+	/** Volumetric fog thickness (extinction scale) and how far it is drawn (cm): the main frame-rate cost of the mood */
+	float VolumetricThickness = 1.f;
+	float VolumetricDistance = 6000.f;
+	/** Sky: blue (Rayleigh) and haze (Mie) multipliers on the atmosphere's defaults; less blue and more haze reads misty */
+	float SkyBlue = 1.f;
+	float SkyHaze = 1.f;
+	/** Ambient sky light brightness */
+	float SkyLightIntensity = 0.8f;
+	/** Grading: overall saturation (1 = unchanged), a tint for shadows and one for highlights, edge darkening, exposure */
+	float Saturation = 1.f;
+	FLinearColor ShadowTint = FLinearColor(1.f, 1.f, 1.f);
+	FLinearColor HighlightTint = FLinearColor(1.f, 1.f, 1.f);
+	float Vignette = 0.4f;
+	float ExposureBias = -0.9f;
 	/** How far past the goal the Great Tree's hazy silhouette stands (cm); it nears through the journey */
 	float HorizonTreeDistance = 230000.f;
 };

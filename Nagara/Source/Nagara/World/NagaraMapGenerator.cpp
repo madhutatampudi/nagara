@@ -13,12 +13,20 @@
 #include "NagaraRunSubsystem.h"
 #include "NagaraPerfGoal.h"
 #include "NagaraTerrainActor.h"
+#include "ContentStreaming.h"
+#include "DynamicRHI.h"
+#include "RHIStats.h"
+#include "UObject/UObjectIterator.h"
 #include "NagaraTraps.h"
 #include "Camera/CameraActor.h"
 #include "Components/ExponentialHeightFogComponent.h"
 #include "Components/LightComponent.h"
 #include "Engine/DirectionalLight.h"
 #include "Engine/ExponentialHeightFog.h"
+#include "Components/SkyAtmosphereComponent.h"
+#include "Components/SkyLightComponent.h"
+#include "Engine/PostProcessVolume.h"
+#include "Engine/SkyLight.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Components/HierarchicalInstancedStaticMeshComponent.h"
 #include "Components/PointLightComponent.h"
@@ -1668,6 +1676,32 @@ void ANagaraMapGenerator::CheckRecord(const FString& Name, bool bPass, const FSt
 	(bPass ? Run->CheckPassed : Run->CheckFailed)++;
 	Run->CheckRows.Add(FString::Printf(TEXT("%d,%d,%d,%s,%s,\"%s\""), Run->GetLoop(), Run->GetLevel(), Layout.Seed, *Name, bPass ? TEXT("PASS") : TEXT("FAIL"), *Detail.Replace(TEXT("\""), TEXT("'"))));
 	UE_LOG(LogNagaraMap, Display, TEXT("NAGARA_CHECK L%d seed %-11d %-10s %s  %s"), Run->GetLevel(), Layout.Seed, *Name, bPass ? TEXT("PASS") : TEXT("FAIL"), *Detail);
+
+	// video memory at every stage, so a loop that leaves memory behind shows as growth from loop to loop (C30)
+	FRHIMemoryStats Mem;
+	RHIGetMemoryStats(Mem);
+	FTextureMemoryStats Tex;
+	RHIGetTextureMemoryStats(Tex);
+	FStreamingManagerCollection& Streaming = IStreamingManager::Get();
+	const double MB = 1024.0 * 1024.0;
+	// every instanced mesh component alive in the process, not only this world's: an old world left behind shows here
+	const float UsedMB = float(Mem.UsedLocal / MB);
+	float& Peak = Run->GetLoop() <= 1 ? Run->CheckGpuPeakLoop1MB : Run->CheckGpuPeakLaterMB;
+	Peak = FMath::Max(Peak, UsedMB);
+	Run->CheckGpuWorstOverMB = FMath::Max(Run->CheckGpuWorstOverMB, float(Mem.DemotedLocal / MB));
+	int32 AllInstances = 0, AllComponents = 0;
+	for (TObjectIterator<UInstancedStaticMeshComponent> It; It; ++It)
+	{
+		if (!It->IsTemplate())
+		{
+			AllInstances += It->GetInstanceCount();
+			++AllComponents;
+		}
+	}
+	UE_LOG(LogNagaraMap, Display, TEXT("NAGARA_MEM loop %d L%d %-10s gpu used %.0f of budget %.0f MB, over budget %.1f MB; textures streamed %.0f + fixed %.0f MB, pool %.0f MB; %d instances in %d components (this world built %d)"),
+		Run->GetLoop(), Run->GetLevel(), *Name, Mem.UsedLocal / MB, Mem.BudgetLocal / MB, Mem.DemotedLocal / MB,
+		Tex.StreamingMemorySize / MB, Tex.NonStreamingMemorySize / MB, Streaming.IsTextureStreamingEnabled() ? Streaming.GetTextureStreamingManager().GetPoolSize() / MB : 0.0,
+		AllInstances, AllComponents, NumInstances);
 }
 
 void ANagaraMapGenerator::CheckTeleport(const FVector& Location)
@@ -1728,6 +1762,11 @@ void ANagaraMapGenerator::TickCheck(float DeltaSeconds)
 		{
 			CheckRecord(TEXT("DeathLoop"), Run->GetLoop() == Run->CheckExpectLoopAfterDeath && Run->GetLevel() == 1 && FMath::IsNearlyEqual(Combat->DamageMultiplier, 1.f),
 				FString::Printf(TEXT("after death: loop %d (expected %d), level %d, damage x%.2f, new seed %d"), Run->GetLoop(), Run->CheckExpectLoopAfterDeath, Run->GetLevel(), Combat->DamageMultiplier, Run->GetSeed()));
+			// video memory (C30): never over the budget Windows gives the game, and a new loop leaves nothing behind
+			// (loop 2 is read a few seconds after loading, before it streams in fully, so it should be at or below loop 1)
+			const float Loop1 = Run->CheckGpuPeakLoop1MB, Later = Run->CheckGpuPeakLaterMB;
+			CheckRecord(TEXT("VideoMem"), Run->CheckGpuWorstOverMB <= 0.f && Loop1 > 0.f && Later <= Loop1 * 1.1f,
+				FString::Printf(TEXT("peak %.0f MB in loop 1, %.0f MB in loop 2 (limit +10%%); worst over budget %.1f MB (limit 0)"), Loop1, Later, Run->CheckGpuWorstOverMB));
 			Finish();
 			return;
 		}
@@ -2258,6 +2297,12 @@ void ANagaraMapGenerator::TickCheck(float DeltaSeconds)
 			{
 				const float Depth = Terrain->WaterDepthAt(P->GetActorLocation());
 				const float Feet = float(P->GetActorLocation().Z - P->GetSimpleCollisionHalfHeight() - Terrain->GroundZAt(P->GetActorLocation()));
+				if (FParse::Param(FCommandLine::Get(), TEXT("NagaraMemReport")))
+				{
+					// -NagaraMemReport: every texture and GPU resource, at the moment memory peaks in the check (C30)
+					GEngine->Exec(World, TEXT("ListTextures"));
+					GEngine->Exec(World, TEXT("rhi.DumpResourceMemory 40"));
+				}
 				CheckRecord(TEXT("Ford"), Combat->EnvironmentSpeedScale < 1.f && Depth > 10.f && Depth <= TV.Spec.WadeDepth && FMath::Abs(Feet) < 60.f,
 					FString::Printf(TEXT("standing in %.0f cm of water, feet %.0f cm from the bed, speed x%.2f"), Depth, Feet, Combat->EnvironmentSpeedScale));
 				Shot(FString::Printf(TEXT("Loop%d_Ford"), Run->GetLoop()));
@@ -2929,14 +2974,76 @@ void ANagaraMapGenerator::ApplyAtmosphere(const FVector& At)
 		Fog->SetFogHeightFalloff(FMath::Lerp(Here.FogFalloff, Other.FogFalloff, A));
 		Fog->SetFogInscatteringColor(FMath::Lerp(Here.FogColor, Other.FogColor, A));
 	}
+
+	// the rest of the mood changes only when the biome blend moves: setting render state every update is not free
+	const float SignedBlend = B >= 0.f ? A : -A;
+	if (FMath::Abs(SignedBlend - AppliedMoodBlend) < 0.02f)
+	{
+		return;
+	}
+	AppliedMoodBlend = SignedBlend;
+	auto Mix = [&](float FNagaraBiomeProfile::* Field) { return FMath::Lerp(Here.*Field, Other.*Field, A); };
+	auto MixColor = [&](FLinearColor FNagaraBiomeProfile::* Field) { return FMath::Lerp(Here.*Field, Other.*Field, A); };
+	for (TActorIterator<AExponentialHeightFog> It(GetWorld()); It; ++It)
+	{
+		UExponentialHeightFogComponent* Fog = It->GetComponent();
+		Fog->SetVolumetricFog(true);
+		Fog->SetVolumetricFogExtinctionScale(Mix(&FNagaraBiomeProfile::VolumetricThickness));
+		Fog->SetVolumetricFogDistance(Mix(&FNagaraBiomeProfile::VolumetricDistance));
+		// the mist scatters light in the biome's fog hue, brightened so its strongest channel is 0.9
+		const FLinearColor Hue = MixColor(&FNagaraBiomeProfile::FogColor);
+		const float Peak = FMath::Max3(Hue.R, Hue.G, Hue.B);
+		Fog->SetVolumetricFogAlbedo(Peak > 0.f ? (Hue * (0.9f / Peak)).GetClamped().ToFColor(true) : FColor::White);
+	}
 	for (TActorIterator<ADirectionalLight> It(GetWorld()); It; ++It)
 	{
 		if (ULightComponent* Sun = It->GetLightComponent())
 		{
-			Sun->SetLightColor(FMath::Lerp(Here.SunColor, Other.SunColor, A));
-			Sun->SetIntensity(FMath::Lerp(Here.SunIntensity, Other.SunIntensity, A));
+			Sun->SetLightColor(MixColor(&FNagaraBiomeProfile::SunColor));
+			Sun->SetIntensity(Mix(&FNagaraBiomeProfile::SunIntensity));
+			Sun->SetVolumetricScatteringIntensity(Mix(&FNagaraBiomeProfile::SunShafts));
+			// a low sun from the side: long shadows and raking shafts through the canopy
+			FRotator R = It->GetActorRotation();
+			R.Pitch = -Mix(&FNagaraBiomeProfile::SunElevation);
+			It->SetActorRotation(R);
 		}
 	}
+	for (TActorIterator<ASkyLight> It(GetWorld()); It; ++It)
+	{
+		if (USkyLightComponent* Sky = It->GetLightComponent())
+		{
+			Sky->SetIntensity(Mix(&FNagaraBiomeProfile::SkyLightIntensity));
+		}
+	}
+	for (TObjectIterator<USkyAtmosphereComponent> It; It; ++It)
+	{
+		if (It->GetWorld() == GetWorld())
+		{
+			const USkyAtmosphereComponent* Default = GetDefault<USkyAtmosphereComponent>();
+			It->SetRayleighScatteringScale(Default->RayleighScatteringScale * Mix(&FNagaraBiomeProfile::SkyBlue));
+			It->SetMieScatteringScale(Default->MieScatteringScale * Mix(&FNagaraBiomeProfile::SkyHaze));
+		}
+	}
+	for (TActorIterator<APostProcessVolume> It(GetWorld()); It; ++It)
+	{
+		FPostProcessSettings& S = It->Settings;
+		const float Sat = Mix(&FNagaraBiomeProfile::Saturation);
+		S.bOverride_ColorSaturation = true;
+		S.ColorSaturation = FVector4(Sat, Sat, Sat, 1.f);
+		const FLinearColor Shadow = MixColor(&FNagaraBiomeProfile::ShadowTint);
+		S.bOverride_ColorGainShadows = true;
+		S.ColorGainShadows = FVector4(Shadow.R, Shadow.G, Shadow.B, 1.f);
+		const FLinearColor High = MixColor(&FNagaraBiomeProfile::HighlightTint);
+		S.bOverride_ColorGainHighlights = true;
+		S.ColorGainHighlights = FVector4(High.R, High.G, High.B, 1.f);
+		S.bOverride_VignetteIntensity = true;
+		S.VignetteIntensity = Mix(&FNagaraBiomeProfile::Vignette);
+		S.bOverride_AutoExposureBias = true;
+		S.AutoExposureBias = Mix(&FNagaraBiomeProfile::ExposureBias);
+	}
+	UE_LOG(LogNagaraMap, Display, TEXT("NAGARA_ATMOS mood %s (blend %+.2f): sun %.0f deg, shafts %.1f, saturation %.2f, sky blue x%.2f haze x%.1f"),
+		Here.Name, SignedBlend, Mix(&FNagaraBiomeProfile::SunElevation), Mix(&FNagaraBiomeProfile::SunShafts), Mix(&FNagaraBiomeProfile::Saturation),
+		Mix(&FNagaraBiomeProfile::SkyBlue), Mix(&FNagaraBiomeProfile::SkyHaze));
 }
 
 void ANagaraMapGenerator::UpdateStreamingV2(const FVector& PlayerLocation)

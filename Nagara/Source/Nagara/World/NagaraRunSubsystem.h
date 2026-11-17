@@ -65,6 +65,10 @@ public:
 	float CheckExpectDamageMultiplier = 0.f;
 	/** Loop number expected after the scripted death, 0 = not waiting for one */
 	int32 CheckExpectLoopAfterDeath = 0;
+	/** Video memory seen by the map check (C30): the highest use in loop 1, the highest in later loops, the worst overflow */
+	float CheckGpuPeakLoop1MB = 0.f;
+	float CheckGpuPeakLaterMB = 0.f;
+	float CheckGpuWorstOverMB = 0.f;
 
 private:
 

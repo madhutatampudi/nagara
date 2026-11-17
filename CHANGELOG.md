@@ -1,5 +1,26 @@
 # NAGARA — Change Log
 
+## 2026-11-17 — C42: video-memory fix committed and proven; the dark-forest mood is written but does NOT yet match the target
+- **Root cause (from 2026-11-16):** no leak. The warning prints MB with three decimals ("52.317" was 52 MB). The game ran 30-87 MB over the 3.1 GB budget; scanned tree textures were drawn at full 4K. `Tools/Python/cap_model_textures.py` caps 18 model textures at 2K (assets changed).
+- **Written and built:** the `VideoMem` check line (fails if ever over budget, or loop 2 above loop 1 by more than 10%), `NAGARA_MEM` lines at every stage, and the mood step (biome fog, light shafts, low sun, hazy sky, grading in `NagaraBiome` and `ApplyAtmosphere`).
+- **Verified:**
+  - build succeeded; unit tests 65 of 65; Blueprints 0 errors, 0 warnings, 0 failed to load (the 2 log errors are C38);
+  - **VideoMem proven to fail:** with the cap off (`NAGARA_MODEL_MAX=0`), level 1 peaked at 3183 MB and ran 106.4 MB over budget (FAIL); re-capped at 2048 afterwards and `git status` shows the same 18 textures modified;
+  - map check, seed 1234, 1080p, capped: L2, L3 and L4 15/15; L1 15/15 on its second run; `VideoMem` passed in every capped run (peak 2.8-3.0 GB, 0 MB over budget, loop 2 never above loop 1 by more than 10%).
+- **Failed or intermittent (C41 again):** L1's first run was 11/14 (Perf 25 FPS, Camp raiders awake at 15 m, NextLevel damage x1.00 instead of x1.30) and then 15/15; L4's second run was 14/15 (Perf middle 21 FPS) after a 15/15 first run. Not explained.
+- **The mood does NOT match the target.** Screenshots (`Saved/Screenshots/2026-11-17-mood/L1-L4`, six looked at): L1 and L3 read as bright dry daylight (tan ground, blue sky, flat cloud shapes); L2's ruin shot has the camera inside a wall and stretched stone; L4 is close to the target (haze, light shafts). The sword shows as a flat white bar at the hip on every shot (placeholder, not re-socketed). No worn trail is readable. Tracked as C43 and C44.
+- **Not verified:** frame rate without the cap (C36); the ground material's own cost (C39).
+
+## 2026-11-16 — Canon: relics are the specialists' tools; rescued survivors stay rescued
+- **Owner's choices** (both option B): relics are the tools of the forest specialists; survivors the hero has reunited stay reunited when time returns after death, as a stated rule. Recorded as APPROVED CANON in Story Bible §2A.5, with the §17.1 table and §17.2 open list updated, and noted in `Docs/Decisions.md`.
+- **Kept OPEN on purpose:** why a specialist's tool carries Astra (Phase A lists any Astra–specialist link as open), why reunions survive the loop, whether survivors remember earlier cycles, the refuge, and all names.
+- **No code or assets changed;** nothing to build or test.
+
+## 2026-11-16 — Decision: loot structure is relics plus survivors
+- **Owner's choice** in a loot and story brainstorm: option A, relics plus survivors. Run relics change how moves work and come from bosses (one of three), elites, secrets and side quests. A run-only currency is spent at shrines. Permanent progress is Astra upgrades, gear, story records and reunited survivors. Recorded in `Docs/Decisions.md`.
+- **Still open:** what relics are in the world, why survivors persist through the loop, and what the refuge is. Nothing written into the story canon files.
+- **No code or assets changed;** nothing to build or test.
+
 
 ## 2026-11-16 — Game capped at 30 FPS; richer v2 world (denser plants, meadows, stones); ground material v2 with biome tints
 - **Owner's request:** cap the frame rate at 30 FPS and make the new map look rich.

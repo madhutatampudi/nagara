@@ -345,6 +345,8 @@ private:
 	void UpdateStreamingV2(const FVector& PlayerLocation);
 	/** Fog and sunlight for the biome at the hero, blended toward the next or previous one in the bands */
 	void ApplyAtmosphere(const FVector& At);
+	/** The biome blend the sun, sky and grading were last set for: they change only when it moves (render state is not free) */
+	float AppliedMoodBlend = -10.f;
 
 	// ---- level
 	void BuildLevel();

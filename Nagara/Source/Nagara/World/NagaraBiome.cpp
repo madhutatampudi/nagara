@@ -31,11 +31,22 @@ namespace
 		H.GrassTintB = FLinearColor(0.44f, 0.42f, 0.22f);
 		H.WaterColor = FLinearColor(0.03f, 0.09f, 0.11f);
 		H.WaterOpacity = 0.7f;
-		H.FogColor = FLinearColor(0.10f, 0.12f, 0.14f);
-		H.FogDensity = 0.004f;
-		H.FogFalloff = 0.05f;
-		H.SunColor = FLinearColor(1.f, 0.93f, 0.82f);
-		H.SunIntensity = 5.5f;
+		// mood (PROPOSED): cold grey-teal mist on the slopes, low gold sun
+		H.FogColor = FLinearColor(0.09f, 0.14f, 0.15f);
+		H.FogDensity = 0.012f;
+		H.FogFalloff = 0.08f;
+		H.SunColor = FLinearColor(1.f, 0.82f, 0.58f);
+		H.SunIntensity = 3.6f;
+		H.SunElevation = 18.f;
+		H.SunShafts = 1.2f;
+		H.VolumetricThickness = 1.5f;
+		H.SkyBlue = 0.55f;
+		H.SkyHaze = 3.f;
+		H.SkyLightIntensity = 0.55f;
+		H.Saturation = 0.8f;
+		H.ExposureBias = -1.1f;
+H.ShadowTint = FLinearColor(0.93f, 1.01f, 1.04f);   // teal shadows
+		H.HighlightTint = FLinearColor(1.06f, 1.0f, 0.88f);  // gold highlights
 		H.HorizonTreeDistance = 230000.f;
 
 		// Wetlands (picture 5): low flat land at a water table, dark water, big-root trees, low mist, soft light
@@ -63,11 +74,22 @@ namespace
 		W.GrassTintB = FLinearColor(0.30f, 0.30f, 0.19f);
 		W.WaterColor = FLinearColor(0.025f, 0.03f, 0.02f);
 		W.WaterOpacity = 0.9f;
-		W.FogColor = FLinearColor(0.26f, 0.29f, 0.28f); // pale ground mist
+		// mood (PROPOSED): thick, low, green fog over the water
+		W.FogColor = FLinearColor(0.12f, 0.19f, 0.16f);
 		W.FogDensity = 0.06f;
 		W.FogFalloff = 0.6f;
-		W.SunColor = FLinearColor(0.86f, 0.88f, 0.86f);
-		W.SunIntensity = 3.8f;
+		W.SunColor = FLinearColor(0.95f, 0.84f, 0.64f);
+		W.SunIntensity = 3.f;
+		W.SunElevation = 16.f;
+		W.SunShafts = 1.5f;
+		W.VolumetricThickness = 2.f;
+		W.SkyBlue = 0.45f;
+		W.SkyHaze = 4.f;
+		W.SkyLightIntensity = 0.5f;
+		W.Saturation = 0.72f;
+		W.ExposureBias = -1.1f;
+W.ShadowTint = FLinearColor(0.93f, 1.01f, 1.04f);   // teal shadows
+		W.HighlightTint = FLinearColor(1.06f, 1.0f, 0.88f);  // gold highlights
 		W.HorizonTreeDistance = 190000.f;
 
 		// Riverlands (picture 4): a valley falling toward the goal, turquoise water, green slopes, bright day
@@ -91,11 +113,22 @@ namespace
 		R.GrassTintB = FLinearColor(0.36f, 0.52f, 0.20f);
 		R.WaterColor = FLinearColor(0.02f, 0.24f, 0.21f);
 		R.WaterOpacity = 0.72f;
-		R.FogColor = FLinearColor(0.09f, 0.12f, 0.13f);
-		R.FogDensity = 0.004f;
-		R.FogFalloff = 0.08f;
-		R.SunColor = FLinearColor(1.f, 0.95f, 0.86f);
-		R.SunIntensity = 6.f;
+		// mood (PROPOSED): lighter teal haze with shafts over the water
+		R.FogColor = FLinearColor(0.09f, 0.15f, 0.15f);
+		R.FogDensity = 0.01f;
+		R.FogFalloff = 0.09f;
+		R.SunColor = FLinearColor(1.f, 0.85f, 0.62f);
+		R.SunIntensity = 4.2f;
+		R.SunElevation = 22.f;
+		R.SunShafts = 1.2f;
+		R.VolumetricThickness = 1.3f;
+		R.SkyBlue = 0.6f;
+		R.SkyHaze = 2.5f;
+		R.SkyLightIntensity = 0.6f;
+		R.Saturation = 0.82f;
+		R.ExposureBias = -1.f;
+R.ShadowTint = FLinearColor(0.93f, 1.01f, 1.04f);   // teal shadows
+		R.HighlightTint = FLinearColor(1.06f, 1.0f, 0.88f);  // gold highlights
 		R.HorizonTreeDistance = 150000.f;
 
 		// Deepwood (pictures 1 and 2): rising forest, densest and tallest trees, dim blue-grey air
@@ -120,11 +153,23 @@ namespace
 		D.GrassTintB = FLinearColor(0.36f, 0.30f, 0.16f);
 		D.WaterColor = FLinearColor(0.04f, 0.09f, 0.10f);
 		D.WaterOpacity = 0.75f;
-		D.FogColor = FLinearColor(0.16f, 0.20f, 0.26f); // blue-grey forest haze
+		// mood (PROPOSED): the darkest, closest to the owner's concept picture: deep teal-green haze, shafts through the canopy
+		D.FogColor = FLinearColor(0.06f, 0.14f, 0.12f);
 		D.FogDensity = 0.035f;
 		D.FogFalloff = 0.2f;
-		D.SunColor = FLinearColor(0.92f, 0.90f, 0.82f);
-		D.SunIntensity = 4.5f;
+		D.SunColor = FLinearColor(0.95f, 0.80f, 0.55f);
+		D.SunIntensity = 3.2f;
+		D.SunElevation = 14.f;
+		D.SunShafts = 1.8f;
+		D.VolumetricThickness = 2.f;
+		D.SkyBlue = 0.4f;
+		D.SkyHaze = 4.f;
+		D.SkyLightIntensity = 0.45f;
+		D.Saturation = 0.68f;
+		D.Vignette = 0.55f;
+		D.ExposureBias = -1.2f;
+D.ShadowTint = FLinearColor(0.93f, 1.01f, 1.04f);   // teal shadows
+		D.HighlightTint = FLinearColor(1.06f, 1.0f, 0.88f);  // gold highlights
 		D.HorizonTreeDistance = 110000.f;
 		return P;
 	}
