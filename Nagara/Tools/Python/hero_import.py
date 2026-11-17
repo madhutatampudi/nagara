@@ -48,6 +48,15 @@ for name, srgb, comp, flip in (
         tex.set_editor_property("compression_settings", comp)
         tex.set_editor_property("flip_green_channel", flip)
         tex.set_editor_property("mip_gen_settings", unreal.TextureMipGenSettings.TMGS_FROM_TEXTURE_GROUP)
+        # crisp hero textures (owner: "textures are blurry"): never stream them down to blurry mips, sharpen the mip chain
+        # of the colour maps, and use the higher-quality BC7 compression for colour.
+        tex.set_editor_property("never_stream", True)
+        tex.set_editor_property("lod_bias", 0)
+        if srgb:
+            tex.set_editor_property("mip_gen_settings", unreal.TextureMipGenSettings.TMGS_SHARPEN5)
+            bc7 = getattr(unreal.TextureCompressionSettings, "TC_BC7", None)
+            if bc7 is not None:
+                tex.set_editor_property("compression_settings", bc7)
         assets.save_loaded_asset(tex, False)
     log("texture " + name + ": " + (got[0] if got else "FAILED"))
 
