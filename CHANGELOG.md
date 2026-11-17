@@ -1,5 +1,19 @@
 # NAGARA — Change Log
 
+## 2026-11-18 — Hero in play, four Astras and Astra HUD: verified by build, tests and scripted checks
+- **State found:** uncommitted code on top of the hero commits: the Eternal Warrior is the player character with the sword in hand; four Astras (Vajra Breaker, Serpent's Reach, Divine Bastion, Vajra Storm) with an energy meter and selection (`NagaraAstraTypes/Effect/Effects`, `NagaraCombatComponent`); HUD Astra emblem, energy line and four slots (`NagaraHUD`); test map `Lvl_AstraArena`; Astra check in `NagaraCombatCheck` (`-NagaraAstraCheck`). The old Agni burst stays behind `bUseLegacyAgniAstra`.
+- **Verified:** build succeeded; unit tests 70 of 70; Blueprints 0 errors, 0 warnings, 0 failed to load (only the known C38 log error); Astra check in `Lvl_AstraArena` 4 of 4: Breaker 40 damage, pushed 801 cm, props moved 1/8; Serpent 28 damage, sideways 252 cm; Bastion blocked 12 down to 1.2, barrier 90 to 79; Storm 50 damage, empowered 9.9 s, props moved 7/8. HUD screenshot (`Saved/Screenshots/NagaraHUD_LowHealth.png`) looked at: health, Astra emblem, energy, four slots, objective, power-up chips all draw; hero in the game with the sword in hand.
+- **Intermittent:** (re-run later: 4 of 4 again, no crash) the first Astra check launch crashed 3 s into startup (engine assertion `InheritedContext.cpp:130` on the DDC and HTTP threads, before any Nagara code); the retry passed. Treated as an engine startup race, seen once.
+- **NOT verified:** how the Astra effects look (no effect screenshots); Astra cast animations (none exist); slot 4 shows greyed in the HUD (meaning not checked); combat check on `Lvl_CombatArena` and the map check after the hero swap; sword is still a flat white bar (C44); Breaker moved only 1 of 8 props.
+- **Also changed:** `DefaultEditor.ini` gained an editor preview-scene profile (written by the editor, not by hand).
+
+
+## 2026-11-17 Hero: limbs were never animated (retargeter had no target rig)
+- Cause: the rebuilt RTG_Mannequin_to_EW had no TARGET IK rig, so the FK chains were skipped and only the pelvis animated (stiff hero, rubber-band travel). `hero_retarget_anims.py` now sets the target rig and self-checks that a jog moves >= 12 bones.
+- Clips rebuilt (45). New `hero_lock_root.py` holds the root in place in clips whose root travels (capsule moves him).
+- Verified by `-NagaraHeroQA` + `Tools/hero_qa_check.py` (running, 3 light attacks, heavy): feet swing 95/85 cm, hands 56/59 cm, pelvis drift <= 8 cm, light and heavy montages play. PASS.
+- NOT verified: how it looks (no screenshot review yet); sword attacks still use the retargeted Variant_Combat clips (punches), real sword animations not authored; sword grip pose; cloth; unit tests/Blueprint compile after the hero swap.
+
 ## 2026-11-17 — Hero polish pass 1: 4K re-bake, richer material, cape weights, no sword on the body, showcase map
 - **Owner feedback (seeing him in the editor):** sword area wrong, cloth and armour look low-resolution, colours dull, dress clips, animation feels stiff, dress needs cloth physics, he must look like a real character; then "the sword is still there, remove it".
 - **Changed:** body re-baked at 88k triangles (was 48.5k) with 4K base colour and normal and 2K roughness and metallic, better UV packing, 16 bake samples; sword at 12k triangles with 2K maps (separate asset `EW_Sword`, pivot at the grip); cape and front skirt weights rewritten so the cloth follows its own chains and not the legs (a stride test in Blender showed no leg-through-cape); `M_EW_Body` and `M_EW_Sword` gained ColorBoost (1.45), Saturation (1.35), RoughnessScale and an emerald-glow emissive; the hero carries no sword on his body (a back sword was tried and removed at the owner's request); new test map `Lvl_HeroShowcase` (`hero_showcase.py`, `hero_view.py`); the render-scale code (C45) is still uncommitted.
