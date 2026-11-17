@@ -98,7 +98,7 @@ def build(name, part, boost, sat, rough_scale, glow):
     gold_out = mulN(vparam("GoldTint", 1.0, 0.72, 0.12, -1500, -700), addN(param(m, "GoldBase", 0.35, -1700, -750), mulN(lum, param(m, "GoldLumScale", 3.0, -1700, -650), -1500, -650), -1300, -700), -1100, -700)
     # emerald mask: green clearly above red and blue
     gmax = node(m, unreal.MaterialExpressionMax, -2150, -300); link(r_, "", gmax, "A"); link(b_, "", gmax, "B")
-    emer_mask = satN(mulN(subN(g_, gmax, -1950, -300), param(m, "EmeraldMaskGain", 8.0, -1950, -200), -1750, -300), -1550, -300)
+    emer_mask = satN(mulN(subN(subN(g_, gmax, -1950, -300), k(0.025, -1950, -250), -1850, -280), param(m, "EmeraldMaskGain", 50.0, -1950, -200), -1750, -300), -1550, -300)   # faint speckles (diff < 0.025) must not glow green
     emer_out = mulN(vparam("EmeraldTint", 0.0, 0.85, 0.32, -1500, -350), addN(param(m, "EmeraldBase", 0.30, -1700, -400), mulN(lum, param(m, "EmeraldLumScale", 4.0, -1700, -300), -1500, -300), -1300, -350), -1100, -350)
     # colour: brightness x saturation first, then the gold and emerald remaps
     mul = node(m, unreal.MaterialExpressionMultiply, -1100, -400)
