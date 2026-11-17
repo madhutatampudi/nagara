@@ -43,17 +43,17 @@ else:
 hero.set_actor_label("EW_Hero")
 # lights: key (warm, side), fill (cool, weak), rim (emerald-teal, behind), soft sky
 key = spawn(unreal.DirectionalLight, (0, 0, 400), (-35, 40, 0))
-key.light_component.set_editor_property("intensity", 9.0)
+key.light_component.set_editor_property("intensity", 5.0)
 key.light_component.set_mobility(unreal.ComponentMobility.MOVABLE)
 key.light_component.set_editor_property("light_color", unreal.Color(255, 226, 190, 255))
-for loc, color, inten in (((-250, -250, 200), unreal.Color(140, 190, 255, 255), 2500.0), ((200, 300, 220), unreal.Color(120, 255, 210, 255), 4000.0)):
+for loc, color, inten in (((-250, -250, 200), unreal.Color(140, 190, 255, 255), 600.0), ((200, 300, 220), unreal.Color(255, 235, 200, 255), 900.0)):
     pl = spawn(unreal.PointLight, loc)
     pl.light_component.set_editor_property("intensity", inten)
     pl.light_component.set_editor_property("light_color", color)
     pl.light_component.set_mobility(unreal.ComponentMobility.MOVABLE)
     pl.light_component.set_editor_property("attenuation_radius", 1200.0)
 sky = spawn(unreal.SkyLight, (0, 0, 300))
-sky.light_component.set_editor_property("intensity", 1.5)
+sky.light_component.set_editor_property("intensity", 1.0)
 sky.light_component.set_mobility(unreal.ComponentMobility.MOVABLE)
 # fixed exposure so the lights do not auto-brighten the scene
 ppv = spawn(unreal.PostProcessVolume, (0, 0, 0))
@@ -62,15 +62,15 @@ st = ppv.settings
 for flag, val in (("override_auto_exposure_method", None), ("override_auto_exposure_min_brightness", None), ("override_auto_exposure_max_brightness", None), ("override_auto_exposure_bias", None)):
     st.set_editor_property(flag, True)
 st.set_editor_property("auto_exposure_method", unreal.AutoExposureMethod.AEM_HISTOGRAM)
-st.set_editor_property("auto_exposure_min_brightness", 0.6)
-st.set_editor_property("auto_exposure_max_brightness", 1.6)
-st.set_editor_property("auto_exposure_bias", 1.0)
+st.set_editor_property("auto_exposure_min_brightness", 1.0)
+st.set_editor_property("auto_exposure_max_brightness", 1.0)
+st.set_editor_property("auto_exposure_bias", 0.0)
 ppv.settings = st
 # camera: in front, slightly below the face, looking at the chest
-cam = spawn(unreal.CameraActor, (-330, 0, 140), (0, 0, 0))
+cam = spawn(unreal.CameraActor, (0, 330, 140), (0, 0, -90))
 cam.camera_component.set_editor_property("field_of_view", 40.0)
 cam.set_editor_property("auto_activate_for_player", unreal.AutoReceiveInput.PLAYER0)
-cam.set_actor_rotation(unreal.Rotator(0, 0, 0), False)
+cam.set_actor_rotation(unreal.Rotator(0, 0, -90), False)
 spawn(unreal.PlayerStart, (-3000, 0, 100))   # far away so the default pawn is out of the shot
 lvl.save_current_level()
 log("DONE " + MAP)

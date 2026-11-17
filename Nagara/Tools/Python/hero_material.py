@@ -49,34 +49,82 @@ def build(name, part, boost, sat, rough_scale, glow):
     rough = tex("roughness", -1400, 0, unreal.MaterialSamplerType.SAMPLERTYPE_MASKS)
     metal = tex("metallic", -1400, 300, unreal.MaterialSamplerType.SAMPLERTYPE_MASKS)
     norm = tex("normal", -1400, 600, unreal.MaterialSamplerType.SAMPLERTYPE_NORMAL)
-    # colour: brightness, then saturation (lerp from grey)
+    # ---- palette remap (owner's reference sheets, 2026-11-17: bright glowing gold and vivid emerald, not dull brown)
+    def c3(r, g, b, x, y):
+        n = node(m, unreal.MaterialExpressionConstant3Vector, x, y)
+        n.set_editor_property("constant", unreal.LinearColor(r, g, b, 1.0))
+        return n
+
+    def vparam(name, r, g, b, x, y):
+        n = node(m, unreal.MaterialExpressionVectorParameter, x, y)
+        n.set_editor_property("parameter_name", name)
+        n.set_editor_property("default_value", unreal.LinearColor(r, g, b, 1.0))
+        return n
+
+    def k(v, x, y):
+        n = node(m, unreal.MaterialExpressionConstant, x, y)
+        n.set_editor_property("r", v)
+        return n
+
+    def cmask(ch, x, y):
+        c = node(m, unreal.MaterialExpressionComponentMask, x, y)
+        for k in ("r", "g", "b", "a"):
+            c.set_editor_property(k, k == ch)
+        link(base, "RGB", c, "")
+        return c
+
+    def mulN(a, b, x, y):
+        n = node(m, unreal.MaterialExpressionMultiply, x, y); link(a, "", n, "A"); link(b, "", n, "B"); return n
+
+    def subN(a, b, x, y):
+        n = node(m, unreal.MaterialExpressionSubtract, x, y); link(a, "", n, "A"); link(b, "", n, "B"); return n
+
+    def addN(a, b, x, y):
+        n = node(m, unreal.MaterialExpressionAdd, x, y); link(a, "", n, "A"); link(b, "", n, "B"); return n
+
+    def satN(a, x, y):
+        n = node(m, unreal.MaterialExpressionSaturate, x, y); link(a, "", n, ""); return n
+
+    r_, g_, b_ = cmask("r", -2400, -600), cmask("g", -2400, -500), cmask("b", -2400, -400)
+    lum = node(m, unreal.MaterialExpressionDotProduct, -2400, -250)
+    link(base, "RGB", lum, "A"); link(c3(0.30, 0.59, 0.11, -2600, -200), "", lum, "B")
+    # gold mask: red clearly above blue relative to red (saturated warm), and not black
+    rb = subN(r_, b_, -2150, -600)
+    dv = node(m, unreal.MaterialExpressionDivide, -1950, -600); link(rb, "", dv, "A"); link(addN(r_, k(0.01, -2150, -520), -2150, -540), "", dv, "B")
+    # (the constant above is 0 by default; give it a tiny value to avoid dividing by zero)
+    sat_gold = satN(mulN(subN(dv, k(0.64, -1950, -520), -1800, -560), param(m, "GoldGain", 14.0, -1950, -450), -1650, -560), -1500, -560)
+    lum_gate = satN(mulN(subN(lum, k(0.05, -2300, -120), -2150, -180), param(m, "GoldLumGate", 14.0, -2200, -150), -2000, -200), -1800, -200)   # dark warm blacks (hair, plain plate) must not count as gold
+    gold_mask = mulN(sat_gold, lum_gate, -1350, -450)
+    gold_out = mulN(vparam("GoldTint", 1.0, 0.72, 0.12, -1500, -700), addN(param(m, "GoldBase", 0.35, -1700, -750), mulN(lum, param(m, "GoldLumScale", 3.0, -1700, -650), -1500, -650), -1300, -700), -1100, -700)
+    # emerald mask: green clearly above red and blue
+    gmax = node(m, unreal.MaterialExpressionMax, -2150, -300); link(r_, "", gmax, "A"); link(b_, "", gmax, "B")
+    emer_mask = satN(mulN(subN(g_, gmax, -1950, -300), param(m, "EmeraldMaskGain", 8.0, -1950, -200), -1750, -300), -1550, -300)
+    emer_out = mulN(vparam("EmeraldTint", 0.0, 0.85, 0.32, -1500, -350), addN(param(m, "EmeraldBase", 0.30, -1700, -400), mulN(lum, param(m, "EmeraldLumScale", 4.0, -1700, -300), -1500, -300), -1300, -350), -1100, -350)
+    # colour: brightness x saturation first, then the gold and emerald remaps
     mul = node(m, unreal.MaterialExpressionMultiply, -1100, -400)
     link(base, "RGB", mul, "A"); link(param(m, "ColorBoost", boost, -1300, -250), "", mul, "B")
     grey = node(m, unreal.MaterialExpressionDesaturation, -900, -450)
     link(mul, "", grey, "")
     lerp = node(m, unreal.MaterialExpressionLinearInterpolate, -700, -400)
     link(grey, "", lerp, "A"); link(mul, "", lerp, "B"); link(param(m, "Saturation", sat, -900, -300), "", lerp, "Alpha")
-    mel.connect_material_property(lerp, "", OUT.MP_BASE_COLOR)
-    # emerald glow: texels where green clearly beats red and blue
-    def mask(ch, y):
-        c = node(m, unreal.MaterialExpressionComponentMask, -1100, y)
-        for k in ("r", "g", "b", "a"):
-            c.set_editor_property(k, k == ch)
-        link(base, "RGB", c, "")
-        return c
-    r_, g_, b_ = mask("r", -150), mask("g", -50), mask("b", 50)
-    mx = node(m, unreal.MaterialExpressionMax, -900, 0); link(r_, "", mx, "A"); link(b_, "", mx, "B")
-    sub = node(m, unreal.MaterialExpressionSubtract, -750, -50); link(g_, "", sub, "A"); link(mx, "", sub, "B")
-    m8 = node(m, unreal.MaterialExpressionMultiply, -600, -50); link(sub, "", m8, "A"); link(param(m, "EmeraldMaskGain", 8.0, -750, 50), "", m8, "B")
-    sat_ = node(m, unreal.MaterialExpressionSaturate, -450, -50); link(m8, "", sat_, "")
-    em1 = node(m, unreal.MaterialExpressionMultiply, -300, -150); link(lerp, "", em1, "A"); link(sat_, "", em1, "B")
-    em2 = node(m, unreal.MaterialExpressionMultiply, -150, -150); link(em1, "", em2, "A"); link(param(m, "EmeraldGlow", glow, -300, 0), "", em2, "B")
-    mel.connect_material_property(em2, "", OUT.MP_EMISSIVE_COLOR)
+    lg = node(m, unreal.MaterialExpressionLinearInterpolate, -500, -400)
+    link(lerp, "", lg, "A"); link(gold_out, "", lg, "B"); link(gold_mask, "", lg, "Alpha")
+    le = node(m, unreal.MaterialExpressionLinearInterpolate, -300, -400)
+    link(lg, "", le, "A"); link(emer_out, "", le, "B"); link(emer_mask, "", le, "Alpha")
+    mel.connect_material_property(le, "", OUT.MP_BASE_COLOR)
+    # emissive: emerald glows strongly, gold a little
+    e1 = mulN(mulN(emer_out, emer_mask, -300, -150), param(m, "EmeraldGlow", glow, -300, 0), -150, -150)
+    e2 = mulN(mulN(gold_out, gold_mask, -300, 100), param(m, "GoldGlow", 0.25, -300, 200), -150, 100)
+    mel.connect_material_property(addN(e1, e2, 0, -50), "", OUT.MP_EMISSIVE_COLOR)
     # roughness and metallic
     rs = node(m, unreal.MaterialExpressionMultiply, -1100, 0)
     link(rough, "R", rs, "A"); link(param(m, "RoughnessScale", rough_scale, -1300, 100), "", rs, "B")
-    mel.connect_material_property(rs, "", OUT.MP_ROUGHNESS)
-    mel.connect_material_property(metal, "R", OUT.MP_METALLIC)
+    gr = node(m, unreal.MaterialExpressionLinearInterpolate, -900, 100)
+    link(rs, "", gr, "A"); link(param(m, "GoldRoughness", 0.22, -1000, 200), "", gr, "B"); link(gold_mask, "", gr, "Alpha")
+    gm = node(m, unreal.MaterialExpressionLinearInterpolate, -900, 350)
+    link(mulN(metal, param(m, "NonGoldMetal", 0.6, -1150, 350), -1000, 330), "", gm, "A"); link(param(m, "GoldMetallic", 1.0, -1000, 450), "", gm, "B"); link(gold_mask, "", gm, "Alpha")
+    mel.connect_material_property(gr, "", OUT.MP_ROUGHNESS)
+    mel.connect_material_property(gm, "", OUT.MP_METALLIC)
     mel.connect_material_property(norm, "RGB", OUT.MP_NORMAL)
     mel.recompile_material(m)
     assets.save_loaded_asset(m, False)
