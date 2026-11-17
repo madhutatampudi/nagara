@@ -2958,7 +2958,9 @@ void ANagaraMapGenerator::ApplyAtmosphere(const FVector& At)
 	static int32 Logged = 0;
 	if (Logged++ == 0)
 	{
-		int32 Fogs = 0, Suns = 0;
+		int32 Fogs = 0, Suns = 0, Grades = 0;
+		for (TActorIterator<APostProcessVolume> It(GetWorld()); It; ++It) { ++Grades; }
+		UE_LOG(LogNagaraMap, Display, TEXT("NAGARA_ATMOS post-process volumes: %d"), Grades);
 		for (TActorIterator<AExponentialHeightFog> It(GetWorld()); It; ++It) { ++Fogs; }
 		for (TActorIterator<ADirectionalLight> It(GetWorld()); It; ++It) { ++Suns; }
 		UE_LOG(LogNagaraMap, Display, TEXT("NAGARA_ATMOS %s: fog density %.3f falloff %.2f on %d fog actor(s), sun %.1f on %d light(s)"),

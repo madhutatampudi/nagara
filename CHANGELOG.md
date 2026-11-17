@@ -1,5 +1,11 @@
 # NAGARA — Change Log
 
+## 2026-11-17 — Mood strengthened on Highland (L1) and Riverlands (L3); L1 still reads dry
+- **Why:** the first mood shots (see the C42 entry) showed bright tan ground and a blue sky on L1 and L3.
+- **Changed** (`NagaraBiome.cpp`, PROPOSED values): Highland and Riverlands get a lower sun (12 and 15 degrees), thicker teal fog, far less blue sky and more haze, lower saturation (0.60 and 0.65), darker exposure, and muted olive ground tints in place of gold and bright green. A log line now counts post-process volumes (the map has 4, so the grade does apply).
+- **Verified:** build succeeded; shots of L1 and L3 (`Saved/Screenshots/2026-11-17-mood2/`) looked at. The sky is now a pale grey-teal and the light is lower and hazier; L3 reads close to the target.
+- **Not fixed:** L1 still reads as dry ground: its ground material is a brown gravel set and its trees are sparse scrub, so the grade alone cannot make it a misty forest (C43 stays open). Shadows are still crisp. L2 and L4 not re-shot; unit tests, Blueprint compile and the map check were not re-run after this change (values only).
+
 ## 2026-11-17 — C42: video-memory fix committed and proven; the dark-forest mood is written but does NOT yet match the target
 - **Root cause (from 2026-11-16):** no leak. The warning prints MB with three decimals ("52.317" was 52 MB). The game ran 30-87 MB over the 3.1 GB budget; scanned tree textures were drawn at full 4K. `Tools/Python/cap_model_textures.py` caps 18 model textures at 2K (assets changed).
 - **Written and built:** the `VideoMem` check line (fails if ever over budget, or loop 2 above loop 1 by more than 10%), `NAGARA_MEM` lines at every stage, and the mood step (biome fog, light shafts, low sun, hazy sky, grading in `NagaraBiome` and `ApplyAtmosphere`).
