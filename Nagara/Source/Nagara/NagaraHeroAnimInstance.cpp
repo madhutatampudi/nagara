@@ -21,6 +21,12 @@ FVector4 UNagaraHeroAnimInstance::GetIdleDebug()
 	return FVector4(P.DebugBreath, P.DebugShift, P.IdleW, P.HandW);
 }
 
+FVector4 UNagaraHeroAnimInstance::GetArmClearanceDebug()
+{
+	const FNagaraHeroAnimProxy& P = GetProxyOnGameThread<FNagaraHeroAnimProxy>();
+	return FVector4(P.DebugHandDistL, P.DebugHandDistR, P.ClearDegL, P.ClearDegR);
+}
+
 FVector4 UNagaraHeroAnimInstance::GetMeleeDebug()
 {
 	const FNagaraHeroAnimProxy& P = GetProxyOnGameThread<FNagaraHeroAnimProxy>();
@@ -259,6 +265,47 @@ void FNagaraHeroAnimProxy::ApplyHumanize(FPoseContext& Output)
 		FTransform TR = CS.GetComponentSpaceTransform(UpperR);
 		TR.SetRotation(AxisAngle(F, Spread) * AxisAngle(R, SwingR) * TR.GetRotation());
 		SetCS(CS, { FBoneTransform(UpperR, TR) });
+	}
+
+	// 4c) torso clearance: a hand closer than ArmClearanceRadius to the pelvis->spine_03 line (measured across the torso)
+	// is inside the armour/cloak, so the upper arm swings away from the body at the shoulder until it clears. Runs before
+	// the sword carry and hand-on-sword IK, so their goals start from a hand that is already outside the body.
+	{
+		const FVector TorsoA = CS.GetComponentSpaceTransform(Pelvis).GetLocation();
+		const FVector TorsoB = CS.GetComponentSpaceTransform(Spine3).GetLocation();
+		const FVector Axis = (TorsoB - TorsoA).GetSafeNormal();
+		const float Wclr = (Settings.bArmClearance && !In.bBlocking) ? NotMontage : 0.f;
+		auto Across = [&](const FVector& P) { const FVector D = P - TorsoA; return D - Axis * FVector::DotProduct(D, Axis); };
+		auto Clear = [&](FCompactPoseBoneIndex Upper, FCompactPoseBoneIndex Hand, float& EasedDeg, float& DebugDist)
+		{
+			if (Hand.GetInt() == INDEX_NONE) { EasedDeg = 0.f; return; }
+			const FVector Sh = CS.GetComponentSpaceTransform(Upper).GetLocation();
+			const FVector Hp = CS.GetComponentSpaceTransform(Hand).GetLocation();
+			DebugDist = Across(Hp).Size();
+			float TargetDeg = 0.f;
+			FVector RotAxis = FVector::ZeroVector;
+			const FVector Out = Across(Sh).GetSafeNormal();          // from the torso line out to this shoulder
+			const FVector Arm = Hp - Sh;
+			const bool bLowEnough = FVector::DotProduct(Hp - TorsoA, Axis) < -Settings.ArmClearanceBelowPelvis;
+			if (Wclr > 0.f && !bLowEnough && !Out.IsNearlyZero() && Arm.SizeSquared() > 1.f)
+			{
+				const float Deficit = Settings.ArmClearanceRadius - DebugDist;
+				if (Deficit > 0.f)
+				{
+					TargetDeg = FMath::Min(FMath::RadiansToDegrees(Deficit / Arm.Size()), Settings.ArmClearanceMaxDeg) * Wclr;
+				}
+			}
+			EasedDeg = Ease(EasedDeg, TargetDeg, Dt, Settings.ArmClearanceSpeed);
+			RotAxis = FVector::CrossProduct(Arm, Out).GetSafeNormal();  // turning Arm about Arm x Out moves the hand toward Out
+			if (EasedDeg > 0.01f && !RotAxis.IsNearlyZero())
+			{
+				FTransform T = CS.GetComponentSpaceTransform(Upper);
+				T.SetRotation(AxisAngle(RotAxis, EasedDeg) * T.GetRotation());
+				SetCS(CS, { FBoneTransform(Upper, T) });
+			}
+		};
+		Clear(UpperL, HandL, ClearDegL, DebugHandDistL);
+		Clear(UpperR, HandR, ClearDegR, DebugHandDistR);
 	}
 
 	// 4a) sword carry: while moving, the sword hand follows a smoothed version of its clip pose (relative to the chest),

@@ -248,6 +248,31 @@ void ANagaraCharacter::Tick(float DeltaSeconds)
 		}
 	}
 
+	// -NagaraIdleShot (with -NagaraCam=front|side): stand still, log the hands' distance from the torso line and the
+	// clearance guard's swing, screenshot Saved/Screenshots/Hero/idle_<cam>.png at 4 s and quit at 5 s (arm-clearance check)
+	if (GetMesh() && FParse::Param(FCommandLine::Get(), TEXT("NagaraIdleShot")))
+	{
+		static float IdleShotT = 0.f;
+		static bool bIdleShotTaken = false;
+		IdleShotT += DeltaSeconds;
+		FString Cam = TEXT("front");
+		FParse::Value(FCommandLine::Get(), TEXT("NagaraCam="), Cam);
+		if (IdleShotT > 3.5f && !bIdleShotTaken)
+		{
+			bIdleShotTaken = true;
+			if (UNagaraHeroAnimInstance* HAI = Cast<UNagaraHeroAnimInstance>(GetMesh()->GetAnimInstance()))
+			{
+				const FVector4 C = HAI->GetArmClearanceDebug();
+				UE_LOG(LogTemp, Display, TEXT("NAGARA_IDLE cam=%s handDistL=%.1f handDistR=%.1f guardDegL=%.1f guardDegR=%.1f radius=%.1f"),
+					*Cam, C.X, C.Y, C.Z, C.W, HAI->Humanize.ArmClearanceRadius);
+			}
+			const FString Dir = FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir() / TEXT("Screenshots/Hero"));
+			IFileManager::Get().MakeDirectory(*Dir, true);
+			FScreenshotRequest::RequestScreenshot(Dir / FString::Printf(TEXT("idle_%s.png"), *Cam), false, false);
+		}
+		if (IdleShotT > 5.f) { FPlatformMisc::RequestExit(false, TEXT("NagaraIdleShot")); }
+	}
+
 	// planted-foot slide (any clip mode): a foot counts as planted while it is within 2.5 cm of its recent lowest height and
 	// moving < 60 cm/s; the horizontal drift from plant start to plant end is logged (checklist: <= 2 cm)
 	if (GetMesh() && (FParse::Param(FCommandLine::Get(), TEXT("NagaraGaitClip")) || FParse::Param(FCommandLine::Get(), TEXT("NagaraSwordClip"))))

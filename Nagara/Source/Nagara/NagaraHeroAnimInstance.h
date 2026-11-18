@@ -61,6 +61,17 @@ struct FNagaraHumanizeSettings
 	/** extra arm swing (deg), left/right asymmetry (fraction) and per-cycle variation (fraction) */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Humanize", meta=(Units="deg")) float ArmSwingExtra = 3.f;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Humanize") float ArmAsymmetry = 0.08f;
+	/** torso clearance (2026-11-18): the armour and cloak are much wider than the Mannequin the clips came from, so a hand
+	 *  that ends up closer than ArmClearanceRadius to the pelvis->spine_03 line (measured across the torso) is swung out at
+	 *  the shoulder just far enough to clear it. Off during montages (attacks) and while blocking. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Humanize") bool bArmClearance = true;
+	/** armour half-width plus the hand (cm), from the torso line to the hand bone */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Humanize", meta=(Units="cm")) float ArmClearanceRadius = 22.f;
+	/** hands lower than this below the pelvis are left alone (cm) */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Humanize", meta=(Units="cm")) float ArmClearanceBelowPelvis = 30.f;
+	/** largest extra swing the guard may add per arm (deg), and how fast it eases (1/s) */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Humanize", meta=(Units="deg")) float ArmClearanceMaxDeg = 20.f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Humanize") float ArmClearanceSpeed = 10.f;
 	/** sword arm: extra swing scale (0 = none) and how much of the clip's stride-to-stride sword whip is smoothed away */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Humanize") float SwordArmSwingScale = 0.f;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Humanize") float SwordCarryDamp = 0.7f;
@@ -163,6 +174,8 @@ struct FNagaraHeroAnimProxy : public FAnimInstanceProxy
 	float DebugFollow = 0.f, DebugSink = 0.f;
 	float ClothAccum = 0.f;
 	float CarryW = 0.f;
+	// torso clearance: eased extra swing per arm (deg) and the hands' distance from the torso line before it (cm)
+	float ClearDegL = 0.f, ClearDegR = 0.f, DebugHandDistL = 0.f, DebugHandDistR = 0.f;
 	// sword carry damping while moving (smoothed hand pose relative to the chest)
 	FVector CarryPos = FVector::ZeroVector;
 	FQuat CarryRot = FQuat::Identity;
@@ -201,6 +214,8 @@ public:
 	UFUNCTION(BlueprintCallable, Category="Humanize") FVector4 GetMeleeDebug();
 	/** idle layer debug: X breath (-1..1), Y weight shift (cm), Z idle weight, W hand-on-sword weight */
 	UFUNCTION(BlueprintCallable, Category="Humanize") FVector4 GetIdleDebug();
+	/** torso clearance debug: X/Y left/right hand distance from the torso line (cm, before the guard), Z/W guard swing (deg) */
+	UFUNCTION(BlueprintCallable, Category="Humanize") FVector4 GetArmClearanceDebug();
 
 	/** latest layer values (sway cm, counter-yaw deg, arm spread deg, gait phase 0..1) for logs/tests */
 	UFUNCTION(BlueprintPure, Category="Humanize")
