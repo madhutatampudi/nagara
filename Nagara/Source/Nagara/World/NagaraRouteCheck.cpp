@@ -530,6 +530,8 @@ void ANagaraRouteCheck::Tick(float DeltaSeconds)
 			}
 			const FVector Dir = (Plate - Block).GetSafeNormal2D();
 			Teleport(FVector(Block.X, Block.Y, PuzzleBlock->GetActorLocation().Z + 25.f) - Dir * 170.f, Block);
+			StartBlockDist = FVector::Dist2D(Block, Plate);
+			StartHeroPos = P->GetActorLocation();
 			Step = 1;
 			StepTime = Now;
 		}
@@ -549,7 +551,8 @@ void ANagaraRouteCheck::Tick(float DeltaSeconds)
 			}
 			else if (Now - StepTime > 15.0)
 			{
-				Record(TEXT("Puzzle"), false, FString::Printf(TEXT("block still %.0f cm from the plate after 15 s"), FVector::Dist2D(Block, Plate)));
+				Record(TEXT("Puzzle"), false, FString::Printf(TEXT("block still %.0f cm from the plate after 15 s (block started %.0f cm away; hero %.0f cm from block, hero moved %.0f cm)"),
+					FVector::Dist2D(Block, Plate), StartBlockDist, FVector::Dist2D(P->GetActorLocation(), Block), FVector::Dist2D(P->GetActorLocation(), StartHeroPos)));
 				EnterStage(EStage::Shrine);
 			}
 		}

@@ -86,6 +86,9 @@ private:
 
 	float HPBefore = 0.f;
 	float ClosestEnemy = 1.0e9f;
+	// puzzle diagnostics: block-to-plate distance and hero position when the push starts
+	float StartBlockDist = 0.f;
+	FVector StartHeroPos = FVector::ZeroVector;
 	int32 RoomCursor = 0;
 	int32 RoomsOk = 0;
 	FString RoomsDetail;

@@ -665,7 +665,8 @@ AActor* UNagaraCombatComponent::FindTarget(const FVector& Desired, float Radius,
 		return nullptr;
 	}
 	const FVector Origin = Char->GetActorLocation();
-	const float MinDot = ConeDegrees >= 360.f ? -2.f : FMath::Cos(FMath::DegreesToRadians(ConeDegrees * 0.5f));
+	const bool bFullCircle = ConeDegrees >= 360.f;
+	const float MinDot = bFullCircle ? -2.f : FMath::Cos(FMath::DegreesToRadians(ConeDegrees * 0.5f));
 
 	TArray<FOverlapResult> Overlaps;
 	FCollisionQueryParams Params(SCENE_QUERY_STAT(NagaraSoftLock), false, Char);
@@ -677,21 +678,28 @@ AActor* UNagaraCombatComponent::FindTarget(const FVector& Desired, float Radius,
 	for (const FOverlapResult& O : Overlaps)
 	{
 		AActor* A = O.GetActor();
+		if (!A || A == Char)
+		{
+			continue;
+		}
 		const INagaraCombatTarget* Target = Cast<INagaraCombatTarget>(A);
-		if (!A || A == Char || !Target || !Target->IsCombatAlive())
+		if (!Target || !Target->IsCombatAlive())
 		{
 			continue;
 		}
 		const FVector To = A->GetActorLocation() - Origin;
-		if (FVector::DotProduct(To.GetSafeNormal2D(), Desired) < MinDot)
+		const float DistSq = To.SizeSquared2D();
+		// Skip normalization and cone checks if already farther than current best
+		if (DistSq >= BestDistSq)
 		{
 			continue;
 		}
-		if (To.SizeSquared2D() < BestDistSq)
+		if (!bFullCircle && FVector::DotProduct(To.GetSafeNormal2D(), Desired) < MinDot)
 		{
-			BestDistSq = To.SizeSquared2D();
-			Best = A;
+			continue;
 		}
+		BestDistSq = DistSq;
+		Best = A;
 	}
 	return Best;
 }
@@ -797,7 +805,6 @@ void UNagaraCombatComponent::HandleAttackTrace()
 	Objects.AddObjectTypesToQuery(ECC_Pawn);
 	Objects.AddObjectTypesToQuery(ECC_PhysicsBody);
 	Objects.AddObjectTypesToQuery(ECC_WorldDynamic);
-	Objects.AddObjectTypesToQuery(ECC_WorldStatic);
 	FCollisionQueryParams Params(SCENE_QUERY_STAT(NagaraSwordTrace), false, Char);
 
 	TArray<FHitResult> Hits;
@@ -952,6 +959,10 @@ void UNagaraCombatComponent::Dodge()
 ENagaraHitResult UNagaraCombatComponent::ReceiveHit(const FNagaraHit& Hit)
 {
 	AActor* Owner = GetOwner();
+	if (!Owner)
+	{
+		return ENagaraHitResult::Ignored;
+	}
 	FNagaraDefenseState D;
 	D.bDead = State == ENagaraCombatState::Dead;
 	D.bBlocking = State == ENagaraCombatState::Blocking;

@@ -185,6 +185,34 @@ struct FNagaraHeroAnimProxy : public FAnimInstanceProxy
 	struct FChain { TArray<FCompactPoseBoneIndex> Bones; TArray<FVector> Pos, Prev; bool bInit = false; };
 	TArray<FChain> Chains;
 
+	// Cached bone indices to avoid 50+ string lookups per frame
+	struct FBoneCache
+	{
+		uint16 SerialNumber = 0;
+		bool bValid = false;
+		FCompactPoseBoneIndex Pelvis = FCompactPoseBoneIndex(INDEX_NONE);
+		FCompactPoseBoneIndex Spine1 = FCompactPoseBoneIndex(INDEX_NONE);
+		FCompactPoseBoneIndex Spine2 = FCompactPoseBoneIndex(INDEX_NONE);
+		FCompactPoseBoneIndex Spine3 = FCompactPoseBoneIndex(INDEX_NONE);
+		FCompactPoseBoneIndex Neck = FCompactPoseBoneIndex(INDEX_NONE);
+		FCompactPoseBoneIndex Head = FCompactPoseBoneIndex(INDEX_NONE);
+		FCompactPoseBoneIndex UpperL = FCompactPoseBoneIndex(INDEX_NONE);
+		FCompactPoseBoneIndex UpperR = FCompactPoseBoneIndex(INDEX_NONE);
+		FCompactPoseBoneIndex LowerL = FCompactPoseBoneIndex(INDEX_NONE);
+		FCompactPoseBoneIndex LowerR = FCompactPoseBoneIndex(INDEX_NONE);
+		FCompactPoseBoneIndex HandL = FCompactPoseBoneIndex(INDEX_NONE);
+		FCompactPoseBoneIndex HandR = FCompactPoseBoneIndex(INDEX_NONE);
+		FCompactPoseBoneIndex ThighL = FCompactPoseBoneIndex(INDEX_NONE);
+		FCompactPoseBoneIndex CalfL = FCompactPoseBoneIndex(INDEX_NONE);
+		FCompactPoseBoneIndex FootL = FCompactPoseBoneIndex(INDEX_NONE);
+		FCompactPoseBoneIndex ThighR = FCompactPoseBoneIndex(INDEX_NONE);
+		FCompactPoseBoneIndex CalfR = FCompactPoseBoneIndex(INDEX_NONE);
+		FCompactPoseBoneIndex FootR = FCompactPoseBoneIndex(INDEX_NONE);
+		FCompactPoseBoneIndex Weapon = FCompactPoseBoneIndex(INDEX_NONE);
+	};
+	FBoneCache BoneCache;
+	void EnsureBoneCache(const FBoneContainer& BC);
+
 protected:
 	virtual void PreUpdate(UAnimInstance* InAnimInstance, float DeltaSeconds) override;
 	virtual bool Evaluate_WithRoot(FPoseContext& Output, FAnimNode_Base* InRootNode) override;

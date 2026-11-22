@@ -127,21 +127,52 @@ namespace
 	float Ease(float Current, float Target, float Dt, float Speed) { return FMath::FInterpTo(Current, Target, Dt, Speed); }
 }
 
-void FNagaraHeroAnimProxy::ApplyHumanize(FPoseContext& Output)
+void FNagaraHeroAnimProxy::EnsureBoneCache(const FBoneContainer& BC)
 {
-	const FBoneContainer& BC = Output.Pose.GetBoneContainer();
+	const uint16 CurrentSerial = BC.GetSerialNumber();
+	if (BoneCache.bValid && BoneCache.SerialNumber == CurrentSerial)
+	{
+		return;
+	}
 	const FReferenceSkeleton& Ref = BC.GetReferenceSkeleton();
-	auto Idx = [&](const TCHAR* Name) -> FCompactPoseBoneIndex
+	auto Resolve = [&](const TCHAR* Name) -> FCompactPoseBoneIndex
 	{
 		const int32 I = Ref.FindBoneIndex(FName(Name));
 		return I == INDEX_NONE ? FCompactPoseBoneIndex(INDEX_NONE) : BC.MakeCompactPoseIndex(FMeshPoseBoneIndex(I));
 	};
-	const FCompactPoseBoneIndex Pelvis = Idx(TEXT("pelvis")), Spine1 = Idx(TEXT("spine_01")), Spine2 = Idx(TEXT("spine_02")),
-		Spine3 = Idx(TEXT("spine_03")), Neck = Idx(TEXT("neck_01")), Head = Idx(TEXT("head")),
-		UpperL = Idx(TEXT("upperarm_l")), UpperR = Idx(TEXT("upperarm_r")),
-		LowerL = Idx(TEXT("lowerarm_l")), HandL = Idx(TEXT("hand_l")), HandR = Idx(TEXT("hand_r")), LowerR = Idx(TEXT("lowerarm_r")),
-		ThighL = Idx(TEXT("thigh_l")), CalfL = Idx(TEXT("calf_l")), FootL = Idx(TEXT("foot_l")),
-		ThighR = Idx(TEXT("thigh_r")), CalfR = Idx(TEXT("calf_r")), FootR = Idx(TEXT("foot_r"));
+	BoneCache.Pelvis = Resolve(TEXT("pelvis"));
+	BoneCache.Spine1 = Resolve(TEXT("spine_01"));
+	BoneCache.Spine2 = Resolve(TEXT("spine_02"));
+	BoneCache.Spine3 = Resolve(TEXT("spine_03"));
+	BoneCache.Neck = Resolve(TEXT("neck_01"));
+	BoneCache.Head = Resolve(TEXT("head"));
+	BoneCache.UpperL = Resolve(TEXT("upperarm_l"));
+	BoneCache.UpperR = Resolve(TEXT("upperarm_r"));
+	BoneCache.LowerL = Resolve(TEXT("lowerarm_l"));
+	BoneCache.LowerR = Resolve(TEXT("lowerarm_r"));
+	BoneCache.HandL = Resolve(TEXT("hand_l"));
+	BoneCache.HandR = Resolve(TEXT("hand_r"));
+	BoneCache.ThighL = Resolve(TEXT("thigh_l"));
+	BoneCache.CalfL = Resolve(TEXT("calf_l"));
+	BoneCache.FootL = Resolve(TEXT("foot_l"));
+	BoneCache.ThighR = Resolve(TEXT("thigh_r"));
+	BoneCache.CalfR = Resolve(TEXT("calf_r"));
+	BoneCache.FootR = Resolve(TEXT("foot_r"));
+	BoneCache.Weapon = Resolve(TEXT("weapon_r"));
+	BoneCache.SerialNumber = CurrentSerial;
+	BoneCache.bValid = true;
+}
+
+void FNagaraHeroAnimProxy::ApplyHumanize(FPoseContext& Output)
+{
+	const FBoneContainer& BC = Output.Pose.GetBoneContainer();
+	EnsureBoneCache(BC);
+	const FCompactPoseBoneIndex Pelvis = BoneCache.Pelvis, Spine1 = BoneCache.Spine1, Spine2 = BoneCache.Spine2,
+		Spine3 = BoneCache.Spine3, Neck = BoneCache.Neck, Head = BoneCache.Head,
+		UpperL = BoneCache.UpperL, UpperR = BoneCache.UpperR,
+		LowerL = BoneCache.LowerL, HandL = BoneCache.HandL, HandR = BoneCache.HandR, LowerR = BoneCache.LowerR,
+		ThighL = BoneCache.ThighL, CalfL = BoneCache.CalfL, FootL = BoneCache.FootL,
+		ThighR = BoneCache.ThighR, CalfR = BoneCache.CalfR, FootR = BoneCache.FootR;
 	const FCompactPoseBoneIndex Needed[] = { Pelvis, Spine1, Spine3, Head, UpperL, UpperR, ThighL, CalfL, FootL, ThighR, CalfR, FootR };
 	for (const FCompactPoseBoneIndex& B : Needed) { if (B.GetInt() == INDEX_NONE) { return; } }
 
@@ -375,16 +406,11 @@ void FNagaraHeroAnimProxy::ApplyHumanize(FPoseContext& Output)
 
 void FNagaraHeroAnimProxy::ApplyMeleeAndGuard(FCSPose<FCompactPose>& CS, const FBoneContainer& BC, const FVector& F, const FVector& R, const FVector& U)
 {
-	const FReferenceSkeleton& Ref = BC.GetReferenceSkeleton();
-	auto Idx = [&](const TCHAR* Name) -> FCompactPoseBoneIndex
-	{
-		const int32 I = Ref.FindBoneIndex(FName(Name));
-		return I == INDEX_NONE ? FCompactPoseBoneIndex(INDEX_NONE) : BC.MakeCompactPoseIndex(FMeshPoseBoneIndex(I));
-	};
-	const FCompactPoseBoneIndex Pelvis = Idx(TEXT("pelvis")), Spine1 = Idx(TEXT("spine_01")), Spine3 = Idx(TEXT("spine_03")),
-		Neck = Idx(TEXT("neck_01")), UpperL = Idx(TEXT("upperarm_l")), UpperR = Idx(TEXT("upperarm_r")),
-		LowerL = Idx(TEXT("lowerarm_l")), LowerR = Idx(TEXT("lowerarm_r")), HandL = Idx(TEXT("hand_l")), HandR = Idx(TEXT("hand_r")),
-		Weapon = Idx(TEXT("weapon_r"));
+	EnsureBoneCache(BC);
+	const FCompactPoseBoneIndex Pelvis = BoneCache.Pelvis, Spine1 = BoneCache.Spine1, Spine3 = BoneCache.Spine3,
+		Neck = BoneCache.Neck, UpperL = BoneCache.UpperL, UpperR = BoneCache.UpperR,
+		LowerL = BoneCache.LowerL, LowerR = BoneCache.LowerR, HandL = BoneCache.HandL, HandR = BoneCache.HandR,
+		Weapon = BoneCache.Weapon;
 	const FCompactPoseBoneIndex Need[] = { Pelvis, Spine1, Spine3, UpperL, UpperR, LowerL, LowerR, HandL, HandR };
 	for (const FCompactPoseBoneIndex& B : Need) { if (B.GetInt() == INDEX_NONE) { return; } }
 
@@ -516,25 +542,25 @@ void FNagaraHeroAnimProxy::SimulateCloth(FCSPose<FCompactPose>& CS, const FBoneC
 		}
 		if (Chains.Num() == 0) { Settings.bClothChains = false; return; }
 	}
+	EnsureBoneCache(BC);
 	const FTransform& C2W = In.ComponentToWorld;
 	auto W = [&](FCompactPoseBoneIndex B) { return C2W.TransformPosition(CS.GetComponentSpaceTransform(B).GetLocation()); };
 
 	// body capsules in world space from the final (humanized) pose
 	struct FCap { FVector A, B; float R; };
 	TArray<FCap, TInlineAllocator<16>> Caps;
-	auto AddCap = [&](const TCHAR* A, const TCHAR* B, float R)
+	auto AddCap = [&](FCompactPoseBoneIndex IA, FCompactPoseBoneIndex IB, float R)
 	{
-		const FCompactPoseBoneIndex IA = Idx(A), IB = Idx(B);
 		if (IA.GetInt() != INDEX_NONE && IB.GetInt() != INDEX_NONE) { Caps.Add({ W(IA), W(IB), R + Settings.ClothThickness }); }
 	};
-	AddCap(TEXT("thigh_l"), TEXT("calf_l"), Settings.RadiusThigh);   AddCap(TEXT("thigh_r"), TEXT("calf_r"), Settings.RadiusThigh);
-	AddCap(TEXT("calf_l"), TEXT("foot_l"), Settings.RadiusCalf);     AddCap(TEXT("calf_r"), TEXT("foot_r"), Settings.RadiusCalf);
-	AddCap(TEXT("upperarm_l"), TEXT("lowerarm_l"), Settings.RadiusUpperArm); AddCap(TEXT("upperarm_r"), TEXT("lowerarm_r"), Settings.RadiusUpperArm);
-	AddCap(TEXT("lowerarm_l"), TEXT("hand_l"), Settings.RadiusForearm);      AddCap(TEXT("lowerarm_r"), TEXT("hand_r"), Settings.RadiusForearm);
-	AddCap(TEXT("hand_l"), TEXT("hand_l"), Settings.RadiusHand);     AddCap(TEXT("hand_r"), TEXT("hand_r"), Settings.RadiusHand);
-	AddCap(TEXT("pelvis"), TEXT("pelvis"), Settings.RadiusPelvis);   AddCap(TEXT("spine_01"), TEXT("spine_03"), Settings.RadiusTorso);
+	AddCap(BoneCache.ThighL, BoneCache.CalfL, Settings.RadiusThigh);   AddCap(BoneCache.ThighR, BoneCache.CalfR, Settings.RadiusThigh);
+	AddCap(BoneCache.CalfL, BoneCache.FootL, Settings.RadiusCalf);     AddCap(BoneCache.CalfR, BoneCache.FootR, Settings.RadiusCalf);
+	AddCap(BoneCache.UpperL, BoneCache.LowerL, Settings.RadiusUpperArm); AddCap(BoneCache.UpperR, BoneCache.LowerR, Settings.RadiusUpperArm);
+	AddCap(BoneCache.LowerL, BoneCache.HandL, Settings.RadiusForearm);      AddCap(BoneCache.LowerR, BoneCache.HandR, Settings.RadiusForearm);
+	AddCap(BoneCache.HandL, BoneCache.HandL, Settings.RadiusHand);     AddCap(BoneCache.HandR, BoneCache.HandR, Settings.RadiusHand);
+	AddCap(BoneCache.Pelvis, BoneCache.Pelvis, Settings.RadiusPelvis);   AddCap(BoneCache.Spine1, BoneCache.Spine3, Settings.RadiusTorso);
 	{
-		const FCompactPoseBoneIndex WB = Idx(TEXT("weapon_r"));
+		const FCompactPoseBoneIndex WB = BoneCache.Weapon;
 		if (WB.GetInt() != INDEX_NONE && Settings.RadiusBlade > 0.f)
 		{
 			const FTransform WT = CS.GetComponentSpaceTransform(WB);
@@ -554,7 +580,7 @@ void FNagaraHeroAnimProxy::SimulateCloth(FCSPose<FCompactPose>& CS, const FBoneC
 	// floor: the hem never goes below the lower foot
 	float FloorZ = -BIG_NUMBER;
 	{
-		const FCompactPoseBoneIndex FL = Idx(TEXT("foot_l")), FR = Idx(TEXT("foot_r"));
+		const FCompactPoseBoneIndex FL = BoneCache.FootL, FR = BoneCache.FootR;
 		if (FL.GetInt() != INDEX_NONE && FR.GetInt() != INDEX_NONE) { FloorZ = FMath::Min(W(FL).Z, W(FR).Z) - 6.f; }
 	}
 

@@ -502,32 +502,34 @@ void ANagaraTerrain::UpdateAround(const FVector& HeroLocation)
 	}
 
 	// work out what every tile should be, nearest first; a few changes per call keep frames smooth
-	struct FChange { int32 TX, TY; float Dist; };
+	struct FChange { int32 TX, TY; float DistSq; };
 	TArray<FChange> Changes;
+	const float HighDetailRadiusSq = FMath::Square(HighDetailRadius);
+	const float CollisionRadiusSq = FMath::Square(CollisionRadius);
 	for (int32 TY = 0; TY < TilesY; ++TY)
 	{
 		for (int32 TX = 0; TX < TilesX; ++TX)
 		{
 			const FVector2D Lo(TX * Span, -Terrain.SizeY * 0.5f + TY * Span);
 			const FVector2D Near(FMath::Clamp(L.X, Lo.X, Lo.X + Span), FMath::Clamp(L.Y, Lo.Y, Lo.Y + Span));
-			const float Dist = FVector2D::Distance(L, Near);
+			const float DistSq = FVector2D::DistSquared(L, Near);
 			const FTile& Tile = Tiles[TY * TilesX + TX];
-			const int32 WantStep = Dist < HighDetailRadius || bNoStream ? 1 : FarStep;
-			const bool bWantCollision = Dist < CollisionRadius || bNoStream;
+			const int32 WantStep = DistSq < HighDetailRadiusSq || bNoStream ? 1 : FarStep;
+			const bool bWantCollision = DistSq < CollisionRadiusSq || bNoStream;
 			if (Tile.Step != WantStep || Tile.bCollision != bWantCollision)
 			{
-				Changes.Add({ TX, TY, bNoStream ? 0.f : Dist });
+				Changes.Add({ TX, TY, bNoStream ? 0.f : DistSq });
 			}
 		}
 	}
-	Changes.Sort([](const FChange& A, const FChange& B) { return A.Dist < B.Dist; });
+	Changes.Sort([](const FChange& A, const FChange& B) { return A.DistSq < B.DistSq; });
 	const int32 Budget = bFirst ? Changes.Num() : 2;
 	for (int32 k = 0; k < Changes.Num() && k < Budget; ++k)
 	{
 		const FChange& Ch = Changes[k];
 		FTile& Tile = Tiles[Ch.TY * TilesX + Ch.TX];
-		const int32 WantStep = Ch.Dist < HighDetailRadius ? 1 : FarStep;
-		const bool bWantCollision = Ch.Dist < CollisionRadius;
+		const int32 WantStep = Ch.DistSq < HighDetailRadiusSq ? 1 : FarStep;
+		const bool bWantCollision = Ch.DistSq < CollisionRadiusSq;
 		if (Tile.Step != WantStep)
 		{
 			BuildTileGround(Ch.TX, Ch.TY, WantStep);

@@ -3057,34 +3057,39 @@ void ANagaraMapGenerator::UpdateStreamingV2(const FVector& PlayerLocation)
 		const FVector2D L = Terrain->ToLocal(PlayerLocation);
 		const int32 R = FMath::CeilToInt(6000.f / SeenCell);
 		const int32 CX = FMath::FloorToInt(L.X / SeenCell), CY = FMath::FloorToInt((L.Y + SeenHalfY) / SeenCell);
+		const float MaxDistSq = FMath::Square(6000.f + SeenCell);
+		const float CellSq = SeenCell * SeenCell;
 		for (int32 DY = -R; DY <= R; ++DY)
 		{
 			for (int32 DX = -R; DX <= R; ++DX)
 			{
 				const int32 X = CX + DX, Y = CY + DY;
-				if (X >= 0 && Y >= 0 && X < SeenNX && Y < SeenNY && FVector2D(DX, DY).Size() * SeenCell <= 6000.f + SeenCell)
+				if (X >= 0 && Y >= 0 && X < SeenNX && Y < SeenNY && (float)(DX * DX + DY * DY) * CellSq <= MaxDistSq)
 				{
 					SeenV2[Y * SeenNX + X] = 1;
 				}
 			}
 		}
 	}
+	const float RevealDistSq = 4500.f * 4500.f;
+	const float ActiveDistSq = SiteActiveDistance * SiteActiveDistance;
 	for (int32 Index = 0; Index < SiteCenters.Num(); ++Index)
 	{
-		const float D = FVector::Dist2D(SiteCenters[Index], PlayerLocation);
-		if (D < 4500.f)
+		const float DSq = FVector::DistSquared2D(SiteCenters[Index], PlayerLocation);
+		if (DSq < RevealDistSq)
 		{
 			Runtime[Index].bRevealed = true;
 		}
-		if (D < SiteActiveDistance && !Runtime[Index].bActive)
+		if (DSq < ActiveDistSq && !Runtime[Index].bActive)
 		{
 			ActivateChunk(Index);
 			ActiveChunks.Add(Index);
 		}
 	}
+	const float DeactiveDistSq = FMath::Square(SiteActiveDistance + 2000.f);
 	for (auto It = ActiveChunks.CreateIterator(); It; ++It)
 	{
-		if (FVector::Dist2D(SiteCenters[*It], PlayerLocation) > SiteActiveDistance + 2000.f)
+		if (FVector::DistSquared2D(SiteCenters[*It], PlayerLocation) > DeactiveDistSq)
 		{
 			DeactivateChunk(*It);
 			It.RemoveCurrent();
@@ -3097,7 +3102,7 @@ void ANagaraMapGenerator::UpdateStreamingV2(const FVector& PlayerLocation)
 
 	// name a place the first time the hero walks onto its pad
 	const int32 Here = PlayerCell.X;
-	if (SiteCenters.IsValidIndex(Here) && !Runtime[Here].bAnnounced && FVector::Dist2D(SiteCenters[Here], PlayerLocation) < Terrain->GetTerrain().Spec.PadRadius)
+	if (SiteCenters.IsValidIndex(Here) && !Runtime[Here].bAnnounced && FVector::DistSquared2D(SiteCenters[Here], PlayerLocation) < FMath::Square(Terrain->GetTerrain().Spec.PadRadius))
 	{
 		Runtime[Here].bAnnounced = true;
 		const TCHAR* Name = nullptr;

@@ -73,10 +73,12 @@ void ANagaraEnemy::Tick(float DeltaSeconds)
 	}
 	// the template shows every life bar all the time, through walls: only show it for enemies that are
 	// awake (or already hurt) and close to the player
+	APawn* PlayerPawn = nullptr;
 	if (LifeBarComp && IsCombatAlive())
 	{
-		const APawn* PlayerPawn = UGameplayStatics::GetPlayerPawn(this, 0);
-		const bool bNear = PlayerPawn && FVector::DistSquared(PlayerPawn->GetActorLocation(), GetActorLocation()) < FMath::Square(LifeBarShowDistance);
+		PlayerPawn = UGameplayStatics::GetPlayerPawn(this, 0);
+		const float ShowDistSq = FMath::Square(LifeBarShowDistance);
+		const bool bNear = PlayerPawn && FVector::DistSquared(PlayerPawn->GetActorLocation(), GetActorLocation()) < ShowDistSq;
 		const bool bAsleepAndUnhurt = bPassive && CurrentHP >= MaxHP;
 		LifeBarComp->SetHiddenInGame(!bNear || bAsleepAndUnhurt);
 	}
@@ -109,7 +111,7 @@ void ANagaraEnemy::Tick(float DeltaSeconds)
 			AttackMontageEnded(nullptr, true);
 		}
 
-		APawn* Target = UGameplayStatics::GetPlayerPawn(this, 0);
+		APawn* Target = PlayerPawn ? PlayerPawn : UGameplayStatics::GetPlayerPawn(this, 0);
 		const INagaraCombatTarget* TargetCombat = Cast<INagaraCombatTarget>(Target);
 		const float Reach = GetSimpleCollisionRadius() + 34.f + AttackReach;
 		const bool bInReach = TargetCombat && TargetCombat->IsCombatAlive()
@@ -149,7 +151,10 @@ void ANagaraEnemy::Tick(float DeltaSeconds)
 
 	if (bPassive && IsCombatAlive())
 	{
-		LockAI();
+		if (!bAILocked)
+		{
+			LockAI();
+		}
 		// the StateTree may start after BeginPlay (on possession); keep it paused
 		UBrainComponent* Brain = FindBrain(this);
 		if (Brain && Brain->IsRunning() && !Brain->IsPaused())

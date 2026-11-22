@@ -154,12 +154,24 @@ void ANagaraCharacter::Tick(float DeltaSeconds)
 		SprintHoldTimer, MovementTuning);
 	GetCharacterMovement()->MaxWalkSpeed = NagaraMovement::GetMaxSpeed(bIsSprinting, MovementTuning) * Combat->GetMoveSpeedScale();
 
+	// Cache command-line flags statically on first tick to avoid expensive string scanning every frame
+	static const bool bCmdHeroQA = FParse::Param(FCommandLine::Get(), TEXT("NagaraHeroQA"));
+	static const bool bCmdHeroQAShots = FParse::Param(FCommandLine::Get(), TEXT("NagaraHeroQAShots"));
+	static const bool bCmdSwordClip = FParse::Param(FCommandLine::Get(), TEXT("NagaraSwordClip"));
+	static const bool bCmdIdleShot = FParse::Param(FCommandLine::Get(), TEXT("NagaraIdleShot"));
+	static const bool bCmdGaitClip = FParse::Param(FCommandLine::Get(), TEXT("NagaraGaitClip"));
+	static const bool bCmdIdleClip = FParse::Param(FCommandLine::Get(), TEXT("NagaraIdleClip"));
+	static const bool bCmdHeroDebug = FParse::Param(FCommandLine::Get(), TEXT("NagaraHeroDebug"));
+	static const bool bCmdHasCamParam = FCString::Strstr(FCommandLine::Get(), TEXT("-NagaraCam=")) != nullptr;
+	static FString CachedCamMode;
+	static const bool bHasCamMode = FParse::Value(FCommandLine::Get(), TEXT("NagaraCam="), CachedCamMode);
+
 	// QA script (launch with -NagaraHeroQA): run forward, then light attacks, then a heavy attack, logging the animation every
 	// quarter second, then quit. Used by Tools/hero_qa.ps1 to assert on numbers (limb swing, which montage plays).
 	static float HeroQATime = 0.f;
 	static float HeroQALog = 0.f;
 	static int32 HeroQAStep = 0;
-	if (FParse::Param(FCommandLine::Get(), TEXT("NagaraHeroQA")) && GetMesh())
+	if (bCmdHeroQA && GetMesh())
 	{
 		HeroQATime += DeltaSeconds;
 		HeroQALog += DeltaSeconds;
@@ -185,7 +197,7 @@ void ANagaraCharacter::Tick(float DeltaSeconds)
 				FVector::Dist2D(P, GetActorLocation()));
 		}
 		// -NagaraHeroQAShots: screenshots of the moments that matter (running, mid light swings, heavy) to Saved/Screenshots/Hero
-		if (FParse::Param(FCommandLine::Get(), TEXT("NagaraHeroQAShots")))
+		if (bCmdHeroQAShots)
 		{
 			static const float ShotTimes[] = { 3.0f, 4.5f, 6.9f, 7.8f, 8.7f, 10.2f };
 			static int32 ShotIdx = 0;
@@ -205,9 +217,8 @@ void ANagaraCharacter::Tick(float DeltaSeconds)
 	{
 		static float ClipCamT = 0.f;
 		static bool bClipCamSet = false;
-		FString CamMode;
-		const bool bSwordClip = FParse::Param(FCommandLine::Get(), TEXT("NagaraSwordClip"));
-		if (FParse::Value(FCommandLine::Get(), TEXT("NagaraCam="), CamMode) || bSwordClip)
+		FString CamMode = CachedCamMode;
+		if (bHasCamMode || bCmdSwordClip)
 		{
 			if (CamMode.IsEmpty()) { CamMode = TEXT("front"); }
 			ClipCamT += DeltaSeconds;
@@ -224,7 +235,7 @@ void ANagaraCharacter::Tick(float DeltaSeconds)
 					CameraBoom->SetWorldRotation(Want);
 					float Dist = 0.f;
 					if (FParse::Value(FCommandLine::Get(), TEXT("NagaraCamDist="), Dist) && Dist > 50.f) { DesiredCameraDistance = Dist; }
-					else if (bSwordClip) { DesiredCameraDistance = 270.f; }
+					else if (bCmdSwordClip) { DesiredCameraDistance = 270.f; }
 				}
 				else
 				{
@@ -250,13 +261,12 @@ void ANagaraCharacter::Tick(float DeltaSeconds)
 
 	// -NagaraIdleShot (with -NagaraCam=front|side): stand still, log the hands' distance from the torso line and the
 	// clearance guard's swing, screenshot Saved/Screenshots/Hero/idle_<cam>.png at 4 s and quit at 5 s (arm-clearance check)
-	if (GetMesh() && FParse::Param(FCommandLine::Get(), TEXT("NagaraIdleShot")))
+	if (bCmdIdleShot && GetMesh())
 	{
 		static float IdleShotT = 0.f;
 		static bool bIdleShotTaken = false;
 		IdleShotT += DeltaSeconds;
-		FString Cam = TEXT("front");
-		FParse::Value(FCommandLine::Get(), TEXT("NagaraCam="), Cam);
+		const FString& Cam = CachedCamMode.IsEmpty() ? TEXT("front") : CachedCamMode;
 		if (IdleShotT > 3.5f && !bIdleShotTaken)
 		{
 			bIdleShotTaken = true;
@@ -275,7 +285,7 @@ void ANagaraCharacter::Tick(float DeltaSeconds)
 
 	// planted-foot slide (any clip mode): a foot counts as planted while it is within 2.5 cm of its recent lowest height and
 	// moving < 60 cm/s; the horizontal drift from plant start to plant end is logged (checklist: <= 2 cm)
-	if (GetMesh() && (FParse::Param(FCommandLine::Get(), TEXT("NagaraGaitClip")) || FParse::Param(FCommandLine::Get(), TEXT("NagaraSwordClip"))))
+	if (GetMesh() && (bCmdGaitClip || bCmdSwordClip))
 	{
 		struct FPlant { FVector Prev = FVector::ZeroVector; FVector Start = FVector::ZeroVector; float MinZ = BIG_NUMBER; float Dur = 0.f; bool bOn = false; bool bInit = false; };
 		static FPlant Plants[2];
@@ -313,7 +323,7 @@ void ANagaraCharacter::Tick(float DeltaSeconds)
 	static float GaitT = 0.f;
 	static float GaitLog = 0.f;
 	static int32 GaitStep = 0;
-	if (FParse::Param(FCommandLine::Get(), TEXT("NagaraGaitClip")) && GetMesh())
+	if (bCmdGaitClip && GetMesh())
 	{
 		GaitT += DeltaSeconds;
 		GaitLog += DeltaSeconds;
@@ -351,14 +361,14 @@ void ANagaraCharacter::Tick(float DeltaSeconds)
 	// layer every half second, quit after 16 s. For recordings and QA.
 	static float IdleT = 0.f;
 	static float IdleLog = 0.f;
-	if (FParse::Param(FCommandLine::Get(), TEXT("NagaraIdleClip")) && GetMesh())
+	if (bCmdIdleClip && GetMesh())
 	{
 		IdleT += DeltaSeconds;
 		IdleLog += DeltaSeconds;
 		// turn to face the camera with a short, slow step toward it, then stand; three light attacks at the end show the
 		// arms against the cape from the front
 		static FVector IdleFaceDir = FVector::ZeroVector;
-		if (IdleFaceDir.IsZero() && IdleT > 0.6f && !FString(FCommandLine::Get()).Contains(TEXT("-NagaraCam="))) { IdleFaceDir = -GetActorForwardVector(); }
+		if (IdleFaceDir.IsZero() && IdleT > 0.6f && !bCmdHasCamParam) { IdleFaceDir = -GetActorForwardVector(); }
 		if (!IdleFaceDir.IsZero() && IdleT < 1.3f) { AddMovementInput(IdleFaceDir, 0.2f); }
 		static int32 IdleStep = 0;
 		const float IdleAttacks[] = { 12.f, 12.9f, 13.8f };
@@ -379,7 +389,7 @@ void ANagaraCharacter::Tick(float DeltaSeconds)
 	static float SwordT = 0.f;
 	static float SwordLog = 0.f;
 	static int32 SwordStep = 0;
-	if (FParse::Param(FCommandLine::Get(), TEXT("NagaraSwordClip")) && GetMesh())
+	if (bCmdSwordClip && GetMesh())
 	{
 		SwordT += DeltaSeconds;
 		SwordLog += DeltaSeconds;
@@ -387,7 +397,8 @@ void ANagaraCharacter::Tick(float DeltaSeconds)
 		{
 			++SwordStep;
 			// clip only: the guard disc would hide the guard pose from the front (camera handled by the clip camera above)
-			if (GuardShield && !FParse::Param(FCommandLine::Get(), TEXT("NagaraShowGuardDisc"))) { GuardShield->SetHiddenInGame(true); }
+			static const bool bShowGuardDisc = FParse::Param(FCommandLine::Get(), TEXT("NagaraShowGuardDisc"));
+			if (GuardShield && !bShowGuardDisc) { GuardShield->SetHiddenInGame(true); }
 		}
 		struct FCue { float T; int32 Act; };   // 0 light, 1 heavy press, 2 heavy release, 3 block on, 4 block off
 		static const FCue Cues[] = { {3.0f, 0}, {3.6f, 0}, {4.2f, 0}, {7.5f, 1}, {7.65f, 2}, {10.5f, 3}, {13.5f, 4},
@@ -426,7 +437,7 @@ void ANagaraCharacter::Tick(float DeltaSeconds)
 
 	// debug (launch with -NagaraHeroDebug): once a second, where the hero's body really is
 	static float HeroDebugTimer = 0.f;
-	if (FParse::Param(FCommandLine::Get(), TEXT("NagaraHeroDebug")) && GetMesh())
+	if (bCmdHeroDebug && GetMesh())
 	{
 		HeroDebugTimer += DeltaSeconds;
 		if (HeroDebugTimer >= 1.f)
