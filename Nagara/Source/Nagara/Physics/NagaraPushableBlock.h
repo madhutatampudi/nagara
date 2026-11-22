@@ -30,5 +30,15 @@ protected:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Block", meta=(ClampMin=1, Units="kg"))
 	float MassKg = 300.f;
 
+	/** Speed the stone slides while the hero pushes it, in cm/s. Scripted, not physics force: a 300 kg body does
+	 *  not move from an 80 kg walk (route check 2026-11-22). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Block", meta=(ClampMin=0, Units="cm/s"))
+	float PushSpeed = 150.f;
+
+	/** Distance from the stone's centre at which the hero can push it, in cm. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Block", meta=(ClampMin=0, Units="cm"))
+	float PushReach = 170.f;
+
 	virtual void BeginPlay() override;
+	virtual void Tick(float DeltaSeconds) override;
 };
