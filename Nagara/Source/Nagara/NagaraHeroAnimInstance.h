@@ -30,6 +30,7 @@ struct FNagaraHumanizeInputs
 	// combat (from the owner's UNagaraCombatComponent)
 	bool bAttacking = false;
 	bool bBlocking = false;
+	bool bSwordInHand = false;
 	int32 AttackIndex = 0;      // increments on every new swing (combo step or fresh attack)
 	float AttackTime = 0.f;     // seconds since the current swing started
 	FVector BladeLocal = FVector(0, -1, 0);  // blade direction in weapon_r space (from the Sword component's relative rotation)
@@ -113,8 +114,8 @@ struct FNagaraHumanizeSettings
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Cloth") float RadiusUpperArm = 6.5f;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Cloth") float RadiusForearm = 6.f;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Cloth") float RadiusHand = 8.f;
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Cloth") float RadiusPelvis = 15.f;
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Cloth") float RadiusTorso = 14.f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Cloth") float RadiusPelvis = 12.f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Cloth") float RadiusTorso = 12.f;
 	/** the sword blade also pushes cape/skirt bones away (grip to tip, cm) */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Cloth") float RadiusBlade = 3.f;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Cloth", meta=(Units="cm")) float BladeLength = 115.f;
@@ -126,19 +127,19 @@ struct FNagaraHumanizeSettings
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Melee", meta=(Units="deg")) float AnticipationPitch = 2.5f; // brief lean back before the drive
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Melee", meta=(Units="s")) float AnticipationTime = 0.14f;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Melee", meta=(Units="deg")) float DrivePitch = 3.f;        // chest over the front foot
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Melee") float FollowThroughGain = 0.45f;   // torso lags the shoulder twist, then overshoots
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Melee") float FollowThroughFreq = 16.f;   // spring, rad/s
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Melee") float FollowThroughDamping = 0.6f;
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Melee", meta=(Units="deg")) float FollowThroughMax = 8.f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Melee") float FollowThroughGain = 0.55f;   // torso lags the shoulder twist, then overshoots
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Melee") float FollowThroughFreq = 22.f;   // spring, rad/s
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Melee") float FollowThroughDamping = 0.65f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Melee", meta=(Units="deg")) float FollowThroughMax = 14.f;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Melee") float SwingVariation = 0.25f;    // per-swing depth / gain spread (seeded)
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Melee", meta=(Units="deg")) float SwingPitchVariation = 2.f;
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Melee") float AttackEaseIn = 10.f;
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Melee") float AttackEaseOut = 4.f;      // recovery back to idle / locomotion
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Melee") float AttackEaseIn = 14.f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Melee") float AttackEaseOut = 6.f;      // recovery back to idle / locomotion
 
-	// block: procedural guard (there is no block animation): sword raised in a high diagonal, off hand braces the blade
+	// block: procedural guard fallback when no Block montage is playing (disabled while deflect/block montages own the upper body)
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Block") bool bGuardPose = true;
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Block") float GuardRaiseSpeed = 12.f;
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Block") float GuardLowerSpeed = 6.f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Block") float GuardRaiseSpeed = 14.f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Block") float GuardLowerSpeed = 8.f;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Block") FVector GuardHandOffset = FVector(34.f, 10.f, 6.f);  // sword hand vs chest: forward, right, up (cm)
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Block") FVector GuardBladeDir = FVector(0.15f, -0.65f, 0.75f); // blade: forward, right, up
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Block") float GuardOffHand = 0.7f;       // off hand on the blade (0 = off)
@@ -184,6 +185,9 @@ struct FNagaraHeroAnimProxy : public FAnimInstanceProxy
 	// cloth chain state (world space)
 	struct FChain { TArray<FCompactPoseBoneIndex> Bones; TArray<FVector> Pos, Prev; bool bInit = false; };
 	TArray<FChain> Chains;
+	// cloth diagnostics (2026-11-23): resets (a chain snapped to its target) and collision pushes, logged once a second
+	int32 DbgWinResets = 0;
+	float DbgWinMaxPush = 0.f, DbgLogTimer = 0.f;
 
 	// Cached bone indices to avoid 50+ string lookups per frame
 	struct FBoneCache

@@ -1,16 +1,23 @@
-// NAGARA - open level generator.
+﻿// NAGARA - open level generator.
 
 #include "NagaraMapGenerator.h"
 #include "NagaraBreakableActor.h"
 #include "NagaraCharacter.h"
+#include "NagaraCheckpoint.h"
 #include "NagaraCombatComponent.h"
+#include "NagaraEncounter.h"
 #include "NagaraEnemy.h"
 #include "NagaraGate.h"
+#include "NagaraInteractable.h"
+#include "NagaraPickup.h"
 #include "NagaraPressurePlate.h"
 #include "NagaraPushableBlock.h"
 #include "NagaraRouteGoal.h"
 #include "NagaraRouteSubsystem.h"
 #include "NagaraRunSubsystem.h"
+#include "NagaraStorySubsystem.h"
+#include "NagaraStoryCheck.h"
+#include "NagaraStoryTrigger.h"
 #include "NagaraPerfGoal.h"
 #include "NagaraTerrainActor.h"
 #include "ContentStreaming.h"
@@ -19,6 +26,7 @@
 #include "UObject/UObjectIterator.h"
 #include "NagaraTraps.h"
 #include "Camera/CameraActor.h"
+#include "Components/BoxComponent.h"
 #include "Components/ExponentialHeightFogComponent.h"
 #include "Components/LightComponent.h"
 #include "Engine/DirectionalLight.h"
@@ -409,6 +417,10 @@ void ANagaraMapGenerator::BeginPlay()
 
 	GetWorldTimerManager().SetTimerForNextTick(this, &ANagaraMapGenerator::SetUpPlayer);
 	CheckStageTime = GetWorld()->GetTimeSeconds();
+	if (bStoryMode && FParse::Param(FCommandLine::Get(), TEXT("NagaraStoryCheck")) && GetWorld())
+	{
+		GetWorld()->SpawnActor<ANagaraStoryCheck>();
+	}
 }
 
 void ANagaraMapGenerator::SetUpPlayer()
@@ -426,13 +438,18 @@ void ANagaraMapGenerator::SetUpPlayer()
 	{
 		PC->SetControlRotation(FRotator(-10.f, 0.f, 0.f));
 	}
+	UNagaraStorySubsystem* Story = GetGameInstance() ? GetGameInstance()->GetSubsystem<UNagaraStorySubsystem>() : nullptr;
+	if (bStoryMode && !FParse::Param(FCommandLine::Get(), TEXT("NagaraTutorialCheck")) && Story && !Story->IsStoryActive())
+	{
+		Story->StartStorySession(1);
+	}
 	const UNagaraRunSubsystem* Run = GetGameInstance()->GetSubsystem<UNagaraRunSubsystem>();
 	if (UNagaraCombatComponent* Combat = P->GetCombat())
 	{
-		Combat->bRespawnOnDeath = false; // death ends the loop
+		Combat->bRespawnOnDeath = false; // death ends the loop in Open World or opens quiet retry in Story Mode
 		Combat->OnDied.AddUObject(this, &ANagaraMapGenerator::OnPlayerDied);
 		const UNagaraRunSubsystem::FCarry& Carry = Run->GetCarry();
-		if (Carry.bValid)
+		if (!bStoryMode && Carry.bValid)
 		{
 			Combat->DamageMultiplier = Carry.DamageMultiplier;
 			Combat->DamageTakenMultiplier = Carry.DamageTakenMultiplier;
@@ -442,15 +459,36 @@ void ANagaraMapGenerator::SetUpPlayer()
 	}
 	if (UNagaraRouteSubsystem* Route = GetWorld()->GetSubsystem<UNagaraRouteSubsystem>())
 	{
-		Route->ShowBanner(FText::FromString(FString::Printf(TEXT("LEVEL %d"), Run->GetLevel())),
-			FText::FromString(FString::Printf(TEXT("Loop %d   Seed %d"), Run->GetLoop(), Run->GetSeed())), 4.5f);
-		Route->SetObjective(NSLOCTEXT("Nagara", "MapObjective", "Cross the forest to the flame on the high ground"));
+		if (bStoryMode)
+		{
+			if (Story)
+			{
+				Story->TrySetCheckpoint(TEXT("M1_Trailhead"), 1, 0, FTransform(FRotator::ZeroRotator, Spawn), false, false);
+			}
+			if (StoryRouteLocal.Num() > 1 && Terrain)
+			{
+				const FVector2D L1 = StoryRouteLocal[1];
+				Route->SetGuideTarget(Terrain->ToWorld(L1, NagaraTerrain::SampleHeight(Terrain->GetTerrain(), L1)), true);
+			}
+		}
+		else
+		{
+			Route->ShowBanner(FText::FromString(FString::Printf(TEXT("LEVEL %d"), Run->GetLevel())),
+				FText::FromString(FString::Printf(TEXT("Loop %d   Seed %d"), Run->GetLoop(), Run->GetSeed())), 4.5f);
+			Route->SetObjective(NSLOCTEXT("Nagara", "MapObjective", "Cross the forest to the flame on the high ground"));
+		}
 	}
 	UpdateStreaming();
 }
 
 void ANagaraMapGenerator::OnPlayerDied()
 {
+	const UNagaraStorySubsystem* Story = GetGameInstance() ? GetGameInstance()->GetSubsystem<UNagaraStorySubsystem>() : nullptr;
+	if (bStoryMode || (Story && Story->IsStoryActive()))
+	{
+		// Story Mode uses quiet retry via UNagaraDeathScreen â€” never show loop resets or EndRun
+		return;
+	}
 	if (UNagaraRouteSubsystem* Route = GetWorld()->GetSubsystem<UNagaraRouteSubsystem>())
 	{
 		Route->ShowBanner(NSLOCTEXT("Nagara", "Fell", "YOU FELL"), NSLOCTEXT("Nagara", "TimeTurns", "Time turns back..."), 10.f);
@@ -488,13 +526,36 @@ void ANagaraMapGenerator::Tick(float DeltaSeconds)
 	}
 	else if (bShots && P)
 	{
-		// -NagaraShot: capture the start, a high point looking toward the horizon, and the goal, then quit
+		// -NagaraShot: capture key world / Story beats and quit
 		const double T = Now - CheckStageTime;
 		auto Shot = [](const TCHAR* Name) { FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / TEXT("Screenshots") / Name, true, false); };
-		auto Look = [&](float Pitch) { if (APlayerController* PC = Cast<APlayerController>(P->GetController())) { PC->SetControlRotation(FRotator(Pitch, 0.f, 0.f)); } };
-		if (CheckStage == 0 && T > 6.0) { Shot(TEXT("NagaraWorld_Start.png")); CheckStage = 1; }
-		else if (CheckStage == 1 && T > 7.0)
+		auto Look = [&](float Pitch, float Yaw = 0.f) { if (APlayerController* PC = Cast<APlayerController>(P->GetController())) { PC->SetControlRotation(FRotator(Pitch, Yaw, 0.f)); } };
+		auto StoryView = [&](int32 Beat, float BackDist, float Pitch, float SideOffset = 0.f)
 		{
+			if (StoryRouteLocal.IsValidIndex(Beat) && Terrain)
+			{
+				const int32 Next = FMath::Min(Beat + 1, StoryRouteLocal.Num() - 1);
+				const int32 Prev = FMath::Max(Beat - 1, 0);
+				FVector2D Dir = StoryRouteLocal[Next] - StoryRouteLocal[Prev];
+				if (Dir.IsNearlyZero()) { Dir = FVector2D(1.f, 0.f); }
+				Dir.Normalize();
+				const FVector2D Side(-Dir.Y, Dir.X);
+				const FVector2D Pt = StoryRouteLocal[Beat] - Dir * BackDist + Side * SideOffset;
+				const float Yaw = float(FVector(Dir.X, Dir.Y, 0.f).Rotation().Yaw);
+				CheckTeleport(Terrain->ToWorld(Pt, NagaraTerrain::SampleHeight(Terrain->GetTerrain(), Pt) + 110.f));
+				P->SetActorRotation(FRotator(0.f, Yaw, 0.f));
+				Look(Pitch, Yaw);
+			}
+		};
+		if (CheckStage == 0 && T > 6.0) { Look(-4.f, float(P->GetActorRotation().Yaw)); Shot(TEXT("NagaraWorld_Start.png")); CheckStage = 1; }
+		if (CheckStage == 1 && T > 7.0)
+		{
+			if (bStoryMode && StoryRouteLocal.Num() >= 6)
+			{
+				StoryView(4, 480.f, -2.f, -120.f);
+				CheckStage = 2;
+				return;
+			}
 			if (IsWorldV2())
 			{
 				// v2 (picture 3's viewpoint): a clear site about half way along, looking on toward the goal's pass
@@ -523,10 +584,49 @@ void ANagaraMapGenerator::Tick(float DeltaSeconds)
 			CheckStage = 2;
 		}
 		else if (CheckStage == 2 && T > 11.0) { Shot(TEXT("NagaraWorld_Highland.png")); CheckStage = 3; }
-		else if (CheckStage == 3 && T > 12.0) { CheckTeleport(ChunkCenter(Layout.Goal) + FVector(-1400.f, -450.f, 110.f)); Look(12.f); CheckStage = 4; }
+		else if (CheckStage == 3 && T > 12.0)
+		{
+			if (bStoryMode && StoryRouteLocal.Num() >= 6) { StoryView(5, 530.f, -6.f, 165.f); }
+			else { CheckTeleport(ChunkCenter(Layout.Goal) + FVector(-1400.f, -450.f, 110.f)); Look(12.f); }
+			CheckStage = 4;
+		}
 		else if (CheckStage == 4 && T > 16.0) { Shot(TEXT("NagaraWorld_Goal.png")); CheckStage = 5; }
 		else if (CheckStage >= 5)
 		{
+			if (bStoryMode && StoryRouteLocal.Num() >= 6)
+			{
+				static const int32 StoryBeats[] = { 1, 2, 3, -12 };
+				static const TCHAR* StoryNames[] = { TEXT("NagaraWorld_Clearing.png"), TEXT("NagaraWorld_Ruin.png"), TEXT("NagaraWorld_Cache.png"), TEXT("NagaraWorld_CanyonPass.png") };
+				const int32 Stop = (CheckStage - 5) / 2;
+				const double Base = 17.0 + Stop * 5.0;
+				if (Stop >= int32(UE_ARRAY_COUNT(StoryBeats)))
+				{
+					if (T > Base + 1.0) { CheckStage = 1000; FPlatformMisc::RequestExit(false, TEXT("NagaraShot")); }
+				}
+				else if ((CheckStage - 5) % 2 == 0 && T > Base)
+				{
+					const int32 BeatIdx = StoryBeats[Stop];
+					if (BeatIdx == -12)
+					{
+						// Carved mountain gorge stretch right after Torvan's Forge heading east toward the bridge
+						const FVector2D PassDir = (StoryRouteLocal[2] - StoryRouteLocal[1]).GetSafeNormal();
+						const FVector2D PassPt = FMath::Lerp(StoryRouteLocal[1], StoryRouteLocal[2], 0.28f);
+						const float Yaw = float(FVector(PassDir.X, PassDir.Y, 0.f).Rotation().Yaw);
+						CheckTeleport(Terrain->ToWorld(PassPt, NagaraTerrain::SampleHeight(Terrain->GetTerrain(), PassPt) + 110.f));
+						P->SetActorRotation(FRotator(0.f, Yaw, 0.f));
+						Look(-4.f, Yaw);
+					}
+					else if (BeatIdx == 2) { StoryView(2, 540.f, -3.f, 155.f); }
+					else { StoryView(BeatIdx, 440.f, -5.f); }
+					++CheckStage;
+				}
+				else if ((CheckStage - 5) % 2 == 1 && T > Base + 4.0)
+				{
+					Shot(StoryNames[Stop]);
+					++CheckStage;
+				}
+				return;
+			}
 			// then one of each kind of place, the nearest to the start, seen from its western side
 			static const ENagaraChunkType Tour[] = { ENagaraChunkType::Clearing, ENagaraChunkType::Forest, ENagaraChunkType::Ruin, ENagaraChunkType::Camp, ENagaraChunkType::Elite, ENagaraChunkType::Ford, ENagaraChunkType::Cache, ENagaraChunkType::Clearing };
 			static const TCHAR* TourNames[] = { TEXT("NagaraWorld_Clearing.png"), TEXT("NagaraWorld_Forest.png"), TEXT("NagaraWorld_Ruin.png"), TEXT("NagaraWorld_Camp.png"), TEXT("NagaraWorld_Elite.png"), TEXT("NagaraWorld_Ford.png"), TEXT("NagaraWorld_Cache.png"), TEXT("NagaraWorld_House.png") };
@@ -538,6 +638,24 @@ void ANagaraMapGenerator::Tick(float DeltaSeconds)
 			}
 			else if ((CheckStage - 5) % 2 == 0 && T > Base)
 			{
+				if (IsWorldV2() && Tour[Stop] == ENagaraChunkType::Ford && Terrain && Terrain->GetTerrain().Crossings.Num() > 0)
+				{
+					const FNagaraTerrain& VT = Terrain->GetTerrain();
+					const FVector2D FordPt = VT.Crossings[0];
+					FVector2D Bank = FordPt + FVector2D(-2200.f, 0.f);
+					for (int32 k = 0; k < 16; ++k)
+					{
+						const FVector2D Try = FordPt + FVector2D(FMath::Cos(k * PI / 8.f), FMath::Sin(k * PI / 8.f)) * 2200.f;
+						if (NagaraTerrain::SampleWaterDepth(VT, Try) <= 0.f && NagaraTerrain::SlopeDegAt(VT, Try) < 20.f) { Bank = Try; break; }
+					}
+					const FVector2D ToFord = FordPt - Bank;
+					const float BankYaw = FMath::RadiansToDegrees(FMath::Atan2(ToFord.Y, ToFord.X));
+					CheckTeleport(Terrain->ToWorld(Bank, NagaraTerrain::SampleHeight(VT, Bank) + 120.f));
+					P->SetActorRotation(FRotator(0.f, BankYaw, 0.f));
+					Look(-10.f, BankYaw);
+					++CheckStage;
+					return;
+				}
 				int32 Best = INDEX_NONE;
 				for (int32 i = 0; i < Layout.Chunks.Num(); ++i)
 				{
@@ -570,11 +688,6 @@ void ANagaraMapGenerator::Tick(float DeltaSeconds)
 								Stand = Try;
 							}
 						}
-					}
-					if (Tour[Stop] == ENagaraChunkType::Ruin)
-					{
-						// a ruin is seen best from its own floor, looking out at the walls around it
-						Stand = Middle + FVector(-200.f, 0.f, 0.f);
 					}
 					CheckTeleport(Stand + FVector(0.f, 0.f, 110.f));
 					Look(-4.f);
@@ -621,6 +734,7 @@ void ANagaraMapGenerator::BuildLevel()
 		// the ground, water and walls come from the terrain; trees and plants cover the land between sites
 		ScatterForestV2();
 		BuildBorderV2();
+		BuildScenicLandmarksV2();
 	}
 	else
 	{
@@ -629,6 +743,12 @@ void ANagaraMapGenerator::BuildLevel()
 	}
 	BuildHorizon();
 	FlushBatches();
+
+	if (bStoryMode)
+	{
+		BuildStoryAct1Route();
+		return;
+	}
 
 	// the goal exists for the whole level so its flame can be seen from afar
 	// with the temple the relic waits on its forecourt, before the steps
@@ -946,6 +1066,18 @@ void ANagaraMapGenerator::BuildContent(int32 Index)
 	auto RingPoint = [&](float Radius, float AngleDeg) { return C + FVector(FMath::Cos(FMath::DegreesToRadians(AngleDeg)), FMath::Sin(FMath::DegreesToRadians(AngleDeg)), 0.f) * Radius; };
 	auto RandomPickup = [&](bool bRare) { return int32(ANagaraPickup::RollType(Rng, bRare)); };
 
+	if (bStoryMode && Chunk.Type != ENagaraChunkType::Start)
+	{
+		if (Chunk.Type == ENagaraChunkType::Goal)
+		{
+			// Keep the Goal clearing unobstructed in Story Mode for Act I Beat 5 (Ember Camp, Maren, East Arch)
+			ScatterTrees(Index, Rng, 2, 1300.f);
+			return;
+		}
+		ScatterTrees(Index, Rng, 3, 900.f);
+		return;
+	}
+
 	switch (Chunk.Type)
 	{
 	case ENagaraChunkType::Blocked:
@@ -1148,8 +1280,17 @@ void ANagaraMapGenerator::BuildContent(int32 Index)
 			AddSpec(Index, ESpawn::Spikes, P, 0.f, 0, false, Rng.FRandRange(0.f, 3.4f));
 		}
 		const float SwingAngle = Rng.FRandRange(0.f, 180.f);
-		AddSpec(Index, ESpawn::Swing, RingPoint(250.f, SwingAngle), SwingAngle + 90.f, 0, false, Rng.FRand());
-		AddSpec(Index, ESpawn::Swing, RingPoint(250.f, SwingAngle + 180.f), SwingAngle + 90.f, 0, false, Rng.FRand());
+		const float SwingYaw = SwingAngle + 90.f;
+		const FVector SwingFwd(FMath::Cos(FMath::DegreesToRadians(SwingYaw)), FMath::Sin(FMath::DegreesToRadians(SwingYaw)), 0.f);
+		for (float OffsetAng : { 0.f, 180.f })
+		{
+			const FVector SwingBase = RingPoint(250.f, SwingAngle + OffsetAng);
+			AddSpec(Index, ESpawn::Swing, SwingBase, SwingYaw, 0, false, Rng.FRand());
+			// Timber A-frame uprights & crossbeam ground the swinging pendulum trap visibly so nothing floats in open sky
+			AddCylinder(SwingBase + SwingFwd * 165.f, 20.f, 675.f, BarkMat, false);
+			AddCylinder(SwingBase - SwingFwd * 165.f, 20.f, 675.f, BarkMat, false);
+			AddShape(CylinderMesh, BarkMat, FTransform(FRotator(90.f, SwingYaw, 0.f).Quaternion(), SwingBase + FVector(0.f, 0.f, 655.f), FVector(0.36f, 0.36f, 3.8f)), true, true, false);
+		}
 		AddSpec(Index, ESpawn::Pickup, C + FVector(0.f, 0.f, 90.f), 0.f, RandomPickup(false));
 		break;
 	}
@@ -1197,7 +1338,7 @@ void ANagaraMapGenerator::BuildContent(int32 Index)
 		AddBox(Base + FVector(-200.f, -200.f, 0.f), Base + FVector(200.f, 200.f, 80.f), RuinMat);
 		AddCylinder(Base + FVector(0.f, 0.f, 80.f), 30.f, 360.f, RuinMat);
 		AddShape(SphereMesh, GoldMat, FTransform(FQuat::Identity, Base + FVector(0.f, 0.f, 470.f), FVector(0.45f)), false);
-		AddLight(Base + FVector(120.f, 0.f, 480.f), 2500.f, FLinearColor(1.f, 0.62f, 0.25f), 1600.f);
+		AddLight(Base + FVector(120.f, 0.f, 480.f), 1350.f, FLinearColor(1.f, 0.62f, 0.25f), 1150.f);
 		RT.KeepOut.Add(FVector(Base.X, Base.Y, 420.f));
 		if (RockMeshes.Num() > 0)
 		{
@@ -1316,20 +1457,37 @@ void ANagaraMapGenerator::BuildBorder()
 
 void ANagaraMapGenerator::BuildHorizon()
 {
-	// The Great Tree, far beyond the goal and always in the same direction. Scenery only, and kept hazy:
-	// what has become of it is open canon, so nothing about its condition may be readable.
+	// The Great Tree, far beyond the goal and always in the same direction.
 	const FVector Origin = GetActorLocation();
 	// v2: the Great Tree nears through the journey, 2.3 km past the goal in a Highland down to 1.1 km in a Deepwood
 	const FVector Base = IsWorldV2() ? Terrain->ToWorld(FVector2D(Terrain->GetTerrain().SizeX + NagaraBiome::Profile(Terrain->GetTerrain().Biome).HorizonTreeDistance, 0.f), -2000.f)
 		: FVector(Origin.X + (Layout.Length - Layout.Start.X) * ChunkSize + 230000.f, Origin.Y + (Layout.Width * 0.5f - Layout.Start.Y) * ChunkSize, Origin.Z - 2000.f);
-	AddShape(CylinderMesh, SilhouetteMat, FTransform(FQuat::Identity, Base + FVector(0.f, 0.f, 42000.f), FVector(160.f, 160.f, 840.f)), false, true, false);
-	AddShape(CylinderMesh, SilhouetteMat, FTransform(FQuat::Identity, Base + FVector(0.f, 0.f, 6000.f), FVector(260.f, 260.f, 120.f)), false, true, false);
-	const FVector Crowns[] = { FVector(0.f, 0.f, 96000.f), FVector(-6000.f, 34000.f, 84000.f), FVector(4000.f, -36000.f, 86000.f),
-		FVector(0.f, 16000.f, 112000.f), FVector(0.f, -15000.f, 108000.f), FVector(-3000.f, 58000.f, 72000.f), FVector(2000.f, -60000.f, 74000.f) };
-	const float Sizes[] = { 560.f, 460.f, 480.f, 420.f, 400.f, 330.f, 340.f };
+	if (CathedralTrunkMeshes.Num() > 0)
+	{
+		// Place misty distant ancient tree silhouettes in Fog instead of huge 62x SacredTree blossom polygons
+		UStaticMesh* HorizonTrunk = CathedralTrunkMeshes.Num() > 1 ? CathedralTrunkMeshes[1].Get() : CathedralTrunkMeshes[0].Get();
+		for (int32 h = -2; h <= 2; ++h)
+		{
+			const FVector HPos = Base + FVector(h * 1800.f, h * 3600.f, -240.f);
+			AddShape(HorizonTrunk, nullptr, FTransform(FRotator(0.f, h * 47.f - 35.f, 0.f).Quaternion(), HPos, FVector(16.f, 16.f, 18.f)), false, true, false);
+		}
+		return;
+	}
+	if (SacredTreeMesh)
+	{
+		return;
+	}
+	AddShape(CylinderMesh, BarkMat, FTransform(FQuat::Identity, Base + FVector(0.f, 0.f, 44000.f), FVector(190.f, 190.f, 880.f)), false, true, false);
+	AddShape(CylinderMesh, BarkMat, FTransform(FQuat::Identity, Base + FVector(0.f, 0.f, 7000.f), FVector(280.f, 280.f, 140.f)), false, true, false);
+	AddShape(CylinderMesh, BarkMat, FTransform(FRotator(0.f, 0.f, 34.f).Quaternion(), Base + FVector(0.f, 13000.f, 70000.f), FVector(110.f, 110.f, 420.f)), false, true, false);
+	AddShape(CylinderMesh, BarkMat, FTransform(FRotator(0.f, 0.f, -34.f).Quaternion(), Base + FVector(0.f, -13000.f, 70000.f), FVector(110.f, 110.f, 420.f)), false, true, false);
+	const FVector Crowns[] = { FVector(0.f, 0.f, 92000.f), FVector(-5000.f, 21000.f, 84000.f), FVector(4000.f, -22000.f, 85000.f),
+		FVector(0.f, 11000.f, 108000.f), FVector(0.f, -11000.f, 105000.f), FVector(-3000.f, 26000.f, 77000.f), FVector(2000.f, -26000.f, 78000.f) };
+	const float Sizes[] = { 620.f, 520.f, 530.f, 460.f, 450.f, 400.f, 410.f };
+	UMaterialInterface* CanopyMat = LeafDarkMat ? LeafDarkMat.Get() : SilhouetteMat.Get();
 	for (int32 i = 0; i < int32(UE_ARRAY_COUNT(Crowns)); ++i)
 	{
-		AddShape(SphereMesh, SilhouetteMat, FTransform(FQuat::Identity, Base + Crowns[i], FVector(Sizes[i], Sizes[i], Sizes[i] * 0.55f)), false, true, false);
+		AddShape(SphereMesh, CanopyMat, FTransform(FQuat::Identity, Base + Crowns[i], FVector(Sizes[i], Sizes[i], Sizes[i] * 0.55f)), false, true, false);
 	}
 }
 
@@ -2405,20 +2563,28 @@ void ANagaraMapGenerator::AddPlantCluster(const FVector& P, FRandomStream& Rng, 
 	{
 		return;
 	}
+	const FString MeshName = Mesh->GetName();
+	const bool bCarpetGrass = MeshName.Contains(TEXT("GrassClump")) || MeshName.Contains(TEXT("WildGrass")) || MeshName.Contains(TEXT("KikuyuGrass"));
+	const bool bFlower = MeshName.Contains(TEXT("Poppy")) || MeshName.Contains(TEXT("Lupin")) || MeshName.Contains(TEXT("YellowArchangel")) || MeshName.Contains(TEXT("RedLachenalia"));
+	const bool bFern = MeshName.Contains(TEXT("Fern"));
+	const float CullDist = (bCarpetGrass || bFlower) ? FMath::Max(UndergrowthCullDistance * 0.78f, 5200.f) : UndergrowthCullDistance;
 	const float Tall = float(Mesh->GetBoundingBox().GetSize().Z);
-	if (Tall > 100.f)
+	if (Tall > 110.f)
 	{
-		// bushes: fewer, further apart
-		Count = FMath::Max(1, Count / 3);
-		Radius *= 1.6f;
+		Count = FMath::Max(1, Count / 2);
+		Radius *= 1.3f;
 	}
+	const float ClampSmall = FMath::Clamp(SmallPlantScale, 0.85f, 1.15f);
 	for (int32 i = 0; i < Count; ++i)
 	{
 		const float Angle = Rng.FRandRange(0.f, 2.f * PI);
 		const float Dist = Radius * FMath::Sqrt(Rng.FRand());
-		// the smallest scans read as lawn at their real size, so they are grown into knee-high tufts
-		const float Scale = Rng.FRandRange(0.9f, 1.5f) * (Tall < 45.f ? SmallPlantScale : 1.f);
-		AddModelScaled(Mesh, P + FVector(FMath::Cos(Angle) * Dist, FMath::Sin(Angle) * Dist, -2.f), FRotator(0.f, Rng.FRandRange(0.f, 360.f), 0.f), Scale, false, UndergrowthCullDistance);
+		// Rich lush 32-48 cm grasses & visible 32-48 cm blooms sweeping valleys while keeping shrubs compact
+		const float TargetH = bFlower ? Rng.FRandRange(32.f, 48.f)
+			: (bCarpetGrass ? Rng.FRandRange(32.f, 48.f)
+			: (bFern ? Rng.FRandRange(38.f, 56.f) : Rng.FRandRange(56.f, 86.f)));
+		const float Scale = FMath::Clamp(TargetH / FMath::Max(Tall, 8.f), 0.30f, 1.95f) * ClampSmall;
+		AddModelScaled(Mesh, P + FVector(FMath::Cos(Angle) * Dist, FMath::Sin(Angle) * Dist, -3.f), FRotator(0.f, Rng.FRandRange(0.f, 360.f), 0.f), Scale, false, CullDist);
 	}
 }
 
@@ -2443,14 +2609,23 @@ void ANagaraMapGenerator::AddRubble(const FVector& P, FRandomStream& Rng, int32 
 
 void ANagaraMapGenerator::AddOutcrop(int32 Index, const FVector& P, FRandomStream& Rng, float Size)
 {
+	if (StratifiedCliffMeshes.Num() > 0 && Rng.FRand() < 0.55f)
+	{
+		const float CliffScale = FMath::Clamp(Size * Rng.FRandRange(0.62f, 0.92f), 0.58f, 1.15f);
+		AddStratifiedCliffWall(P, Rng.FRandRange(0.f, 360.f), CliffScale, Rng);
+		AddRubble(P, Rng, 4, 340.f * CliffScale);
+		AddPlantCluster(P + FVector(220.f * CliffScale, 0.f, 0.f), Rng, 5, 130.f);
+		Runtime[Index].KeepOut.Add(FVector(P.X, P.Y, 360.f * CliffScale));
+		return;
+	}
 	UStaticMesh* Main = PickMesh(RockMeshes, Rng);
 	if (!Main)
 	{
 		return;
 	}
-	// one large mossy rock half sunk in the ground, smaller ones leaning against it, plants in its lee
+	// Grounded mossy boulders (capped to natural boulder heights so outcrops never look like giant boxy cubes)
 	const FVector MainSize = Main->GetBoundingBox().GetSize();
-	const float Scale = Rng.FRandRange(300.f, 470.f) * Size / FMath::Max(float(FMath::Max(MainSize.X, MainSize.Y)), 1.f);
+	const float Scale = Rng.FRandRange(220.f, 330.f) * Size / FMath::Max(float(FMath::Max(MainSize.X, MainSize.Y)), 1.f);
 	const float Yaw = Rng.FRandRange(0.f, 360.f);
 	const float Tall = float(MainSize.Z) * Scale;
 	AddModelScaled(Main, P - FVector(0.f, 0.f, Tall * 0.2f), FRotator(Rng.FRandRange(-8.f, 8.f), Yaw, Rng.FRandRange(-8.f, 8.f)), Scale);
@@ -2517,6 +2692,207 @@ void ANagaraMapGenerator::AddStandingStone(int32 Index, const FVector& P, float 
 	AddShape(CylinderMesh, nullptr, FTransform(FQuat::Identity, P + FVector(0.f, 0.f, Height * 0.5f), FVector(1.1f, 1.1f, Height / 100.f)), true, false, false);
 	AddRubble(P, Rng, 3, 120.f);
 	Runtime[Index].KeepOut.Add(FVector(P.X, P.Y, 170.f));
+}
+
+void ANagaraMapGenerator::AddHandcraftedWalkway(const TArray<FVector2D>& Route, float SampleSpacing, int32 SeedOffset, bool bMainTrail)
+{
+	if (!Terrain || Route.Num() < 2 || WalkwayPaverMeshes.Num() == 0)
+	{
+		return;
+	}
+	FRandomStream Rng(Layout.Seed * 71 + SeedOffset * 13);
+	const FNagaraTerrain& T = Terrain->GetTerrain();
+	const float StepSpacing = FMath::Clamp(SampleSpacing, 380.f, 700.f);
+
+	for (int32 s = 0; s + 1 < Route.Num(); ++s)
+	{
+		const FVector2D A = Route[s];
+		const FVector2D B = Route[s + 1];
+		const FVector2D Delta = B - A;
+		const float SegLen = float(Delta.Size());
+		if (SegLen < 220.f)
+		{
+			continue;
+		}
+		const FVector2D Dir = Delta / SegLen;
+		const float Yaw = FMath::RadiansToDegrees(FMath::Atan2(Dir.Y, Dir.X));
+		const int32 Steps = FMath::Max(1, FMath::FloorToInt(SegLen / StepSpacing));
+		const float HalfPaver = 210.f;
+		for (int32 i = 0; i < Steps; ++i)
+		{
+			const float Dist0 = (i + 0.5f) * (SegLen / Steps);
+			const FVector2D P = A + Dir * Dist0;
+			if (NagaraTerrain::SampleWaterDepth(T, P) > 6.f)
+			{
+				continue;
+			}
+			const float ZBack = NagaraTerrain::SampleHeight(T, P - Dir * HalfPaver);
+			const float ZFwd = NagaraTerrain::SampleHeight(T, P + Dir * HalfPaver);
+			const float ZCenter = 0.5f * (ZBack + ZFwd);
+			const float SlopeAngle = FMath::RadiansToDegrees(FMath::Atan2(ZFwd - ZBack, HalfPaver * 2.f));
+
+			const bool bUseSteps = FMath::Abs(SlopeAngle) >= 9.5f && FMath::Abs(SlopeAngle) <= 23.f && WalkwayStepMeshes.Num() > 0;
+			UStaticMesh* Mesh = bUseSteps ? PickMesh(WalkwayStepMeshes, Rng) : PickMesh(WalkwayPaverMeshes, Rng);
+			if (!Mesh)
+			{
+				continue;
+			}
+
+			const float Scale = bMainTrail ? Rng.FRandRange(0.92f, 1.06f) : Rng.FRandRange(0.76f, 0.90f);
+			const float LatJitter = Rng.FRandRange(-28.f, 28.f);
+			const FVector2D Lat(-Dir.Y, Dir.X);
+			const FVector2D PlacedLocal = P + Lat * LatJitter;
+			const FVector WorldPos(PlacedLocal.X, PlacedLocal.Y, ZCenter + (bUseSteps ? -46.f : -2.f));
+
+			// Steps rise along +X in local mesh space, so flip 180 deg when climbing in -Dir
+			float UseYaw = Yaw + Rng.FRandRange(-5.f, 5.f);
+			float UsePitch = -FMath::Clamp(SlopeAngle, -14.f, 14.f);
+			if (bUseSteps)
+			{
+				if (ZFwd < ZBack)
+				{
+					UseYaw += 180.f;
+				}
+				UsePitch = 0.f; // stepped risers already encode a ~13 deg climb cleanly
+			}
+			// Always non-colliding or gentle terrain-flush pavers so feet & navmesh stay velvety smooth
+			AddShape(Mesh, nullptr, FTransform(FRotator(UsePitch, UseYaw, 0.f).Quaternion(), WorldPos, FVector(Scale, Scale, Scale)),
+				false, true, true, bMainTrail ? 16000.f : 12000.f);
+		}
+	}
+}
+
+void ANagaraMapGenerator::AddHandcraftedCaveSegment(const FVector2D& A, const FVector2D& B, float YawDeg, bool bTempleMouth, FRandomStream& Rng)
+{
+	if (!Terrain || CaveMeshes.Num() == 0)
+	{
+		return;
+	}
+	const FNagaraTerrain& T = Terrain->GetTerrain();
+	const FVector2D Mid = (A + B) * 0.5f;
+	const float MidZ = NagaraTerrain::SampleHeight(T, Mid);
+	const float ZA = NagaraTerrain::SampleHeight(T, A);
+	const float ZB = NagaraTerrain::SampleHeight(T, B);
+	const float Grade = FMath::Clamp(FMath::RadiansToDegrees(FMath::Atan2(ZB - ZA, FMath::Max(float(FVector2D::Distance(A, B)), 300.f))), -10.f, 10.f);
+
+	UStaticMesh* Cave = nullptr;
+	for (UStaticMesh* M : CaveMeshes)
+	{
+		if (M && M->GetName().Contains(bTempleMouth ? TEXT("Cave_Temple") : TEXT("Cave_Grotto")))
+		{
+			Cave = M;
+			break;
+		}
+	}
+	if (!Cave)
+	{
+		Cave = PickMesh(CaveMeshes, Rng);
+	}
+	if (!Cave)
+	{
+		return;
+	}
+
+	const float Scale = 1.12f;
+	const FRotator Rot(-Grade, YawDeg, 0.f);
+	AddShape(Cave, nullptr, FTransform(Rot.Quaternion(), FVector(Mid.X, Mid.Y, MidZ - 26.f), FVector(Scale)),
+		true, true, true, 20000.f);
+
+	// Anchor massive stratified rock shelves wide enough to avoid crowding narrow trail viewpoints
+	if (StratifiedCliffMeshes.Num() > 0)
+	{
+		const float Rad = FMath::DegreesToRadians(YawDeg);
+		const FVector2D Side(-FMath::Sin(Rad), FMath::Cos(Rad));
+		for (float S : { -1.f, 1.f })
+		{
+			const FVector2D Flank = Mid + Side * (S * 920.f);
+			const float FlankZ = NagaraTerrain::SampleHeight(T, Flank) - 90.f;
+			AddStratifiedCliffWall(FVector(Flank.X, Flank.Y, FlankZ), YawDeg + (S > 0.f ? 85.f : -95.f), Rng.FRandRange(1.02f, 1.28f), Rng);
+		}
+	}
+
+	// Subtle amber cave lantern light inside the vault so silhouettes shine against the emerald mist
+	AddLight(FVector(Mid.X, Mid.Y, MidZ + 290.f), 3200.f, FLinearColor(1.0f, 0.72f, 0.36f), 850.f);
+}
+
+void ANagaraMapGenerator::AddStratifiedCliffWall(const FVector& Base, float YawDeg, float Scale, FRandomStream& Rng)
+{
+	if (StratifiedCliffMeshes.Num() == 0)
+	{
+		return;
+	}
+	UStaticMesh* Mesh = PickMesh(StratifiedCliffMeshes, Rng);
+	if (!Mesh)
+	{
+		return;
+	}
+	// Sink deep into earth so sculpted cliff bases never overhang or hover above trails
+	const FVector GroundedBase = Base - FVector(0.f, 0.f, 110.f * Scale);
+	AddModelScaled(Mesh, GroundedBase, FRotator(Rng.FRandRange(-4.f, 4.f), YawDeg, Rng.FRandRange(-4.f, 4.f)), Scale, true, 22000.f);
+}
+
+void ANagaraMapGenerator::AddCathedralColonnade(const TArray<FVector2D>& Route, int32 SeedOffset)
+{
+	if (!Terrain || Route.Num() < 2 || CathedralTrunkMeshes.Num() == 0)
+	{
+		return;
+	}
+	FRandomStream Rng(Layout.Seed * 97 + SeedOffset * 29);
+	const FNagaraTerrain& T = Terrain->GetTerrain();
+
+	for (int32 s = 0; s + 1 < Route.Num(); ++s)
+	{
+		const FVector2D A = Route[s];
+		const FVector2D B = Route[s + 1];
+		const float SegLen = float(FVector2D::Distance(A, B));
+		if (SegLen < 500.f)
+		{
+			continue;
+		}
+		const FVector2D Dir = (B - A) / SegLen;
+		const FVector2D Lat(-Dir.Y, Dir.X);
+		const float SegYaw = FMath::RadiansToDegrees(FMath::Atan2(Dir.Y, Dir.X));
+		const int32 Pairs = FMath::Max(1, FMath::FloorToInt(SegLen / 1350.f));
+
+		for (int32 i = 0; i < Pairs; ++i)
+		{
+			const float Along = (i + 0.5f) * (SegLen / Pairs) + Rng.FRandRange(-280.f, 280.f);
+			const FVector2D Mid = A + Dir * Along;
+			if (NagaraTerrain::SampleWaterDepth(T, Mid) > 6.f)
+			{
+				continue;
+			}
+			for (float Side : { -1.f, 1.f })
+			{
+				if (Rng.FRand() < 0.18f) { continue; }
+				const float WallRise = NagaraTerrain::SampleHeight(T, Mid + Lat * (Side * 450.f)) - NagaraTerrain::SampleHeight(T, Mid);
+				// Push canyon rim trees up onto upper ridge shoulders so gorges open skyward between rock walls
+				const float Offset = (WallRise > 95.f) ? Rng.FRandRange(1020.f, 1380.f) : Rng.FRandRange(680.f, 1080.f);
+				const FVector2D Pos2D = Mid + Lat * (Side * Offset);
+				if (NagaraTerrain::SampleEdgeDistance(T, Pos2D) <= 0.f || NagaraTerrain::SampleWaterDepth(T, Pos2D) > 8.f)
+				{
+					continue;
+				}
+				const float Z = NagaraTerrain::SampleHeight(T, Pos2D);
+				UStaticMesh* Trunk = PickMesh(CathedralTrunkMeshes, Rng);
+				const float Scale = Rng.FRandRange(1.05f, 1.42f);
+				AddShape(Trunk, nullptr, FTransform(FRotator(0.f, Rng.FRandRange(0.f, 360.f), 0.f).Quaternion(),
+					FVector(Pos2D.X, Pos2D.Y, Z - 24.f), FVector(Scale)), false, true, true, 24000.f);
+				AddShape(CylinderMesh, nullptr, FTransform(FQuat::Identity, FVector(Pos2D.X, Pos2D.Y, Z + 260.f),
+					FVector(0.9f * Scale, 0.9f * Scale, 5.2f)), true, false, false);
+			}
+
+			// Exposed mossy roots sprawling beside trail bends
+			if (RootArchMeshes.Num() > 0 && Rng.FRand() < 0.28f)
+			{
+				UStaticMesh* RootM = PickMesh(RootArchMeshes, Rng);
+				const FVector2D RootPt = Mid + Lat * ((Rng.FRand() < 0.5f ? -1.f : 1.f) * Rng.FRandRange(440.f, 640.f));
+				const float Z = NagaraTerrain::SampleHeight(T, RootPt);
+				AddShape(RootM, nullptr, FTransform(FRotator(0.f, SegYaw + Rng.FRandRange(-45.f, 45.f), 0.f).Quaternion(),
+					FVector(RootPt.X, RootPt.Y, Z - 28.f), FVector(Rng.FRandRange(0.95f, 1.25f))), false, true, true, 16000.f);
+			}
+		}
+	}
 }
 
 void ANagaraMapGenerator::AddElderTree(int32 Index, const FVector& P, FRandomStream& Rng)
@@ -2588,6 +2964,9 @@ void ANagaraMapGenerator::BuildTempleGoal(int32 Index, const FVector& C, FRandom
 	AddLight(C + FVector(-300.f, 0.f, 520.f), 5000.f, FLinearColor(1.f, 0.55f, 0.2f), 3000.f);
 	Runtime[Index].KeepOut.Add(FVector(At.X, At.Y, 950.f));
 	Runtime[Index].KeepOut.Add(FVector(C.X - 300.f, C.Y, 560.f));
+	Runtime[Index].KeepOut.Add(FVector(C.X - 950.f, C.Y, 750.f));
+	Runtime[Index].KeepOut.Add(FVector(C.X - 180.f, C.Y - 520.f, 520.f));
+	Runtime[Index].KeepOut.Add(FVector(C.X - 180.f, C.Y + 520.f, 520.f));
 	ScatterTrees(Index, Rng, 4, 850.f);
 }
 
@@ -2648,7 +3027,14 @@ UMaterialInterface* ANagaraMapGenerator::PickBiomeMaterial(const TArray<TObjectP
 
 void ANagaraMapGenerator::BuildWorldV2(int32 Seed, int32 Level)
 {
-	const FNagaraTerrain T = NagaraTerrain::Generate(Seed, Level);
+	FNagaraTerrain T = NagaraTerrain::Generate(Seed, Level);
+	StoryRouteLocal.Reset();
+	if (bFixedRoute || bStoryMode)
+	{
+		StoryRouteLocal = NagaraTerrain::Mission1Route(T);
+		// Story mode opens a comfortable 7 m corridor with smooth 4.5 m shoulders
+		NagaraTerrain::CarvePath(T, StoryRouteLocal, bStoryMode ? 350.f : 200.f, bStoryMode ? 450.f : 400.f);
+	}
 	// the world is placed so the start pad sits where the generator stands, as the start chunk did
 	const FNagaraSite& StartSite = T.Sites[T.StartSite];
 	const FVector Origin = GetActorLocation() - FVector(StartSite.Local.X, StartSite.Local.Y, StartSite.Height);
@@ -2728,9 +3114,9 @@ void ANagaraMapGenerator::ScatterForestV2()
 		}
 		return Sum / 5.f;
 	};
-	auto Clear = [&](const FVector2D& L, float FromPads, float FromWater, bool bMayStandInWater = false)
+	auto Clear = [&](const FVector2D& L, float FromPads, float FromWater, bool bMayStandInWater = false, float MaxSlopeDeg = 30.f)
 	{
-		if (NagaraTerrain::SlopeDegAt(T, L) > 30.f)
+		if (NagaraTerrain::SlopeDegAt(T, L) > MaxSlopeDeg)
 		{
 			return false;
 		}
@@ -2757,6 +3143,49 @@ void ANagaraMapGenerator::ScatterForestV2()
 			if (FVector2D::DistSquared(Site.Local, L) < FMath::Square(FromPads))
 			{
 				return false;
+			}
+		}
+		if (FromPads >= S.PadRadius && T.Sites.IsValidIndex(T.GoalSite))
+		{
+			const FVector2D GoalApproach = T.Sites[T.GoalSite].Local - FVector2D(1100.f, 0.f);
+			if (FVector2D::DistSquared(GoalApproach, L) < FMath::Square(750.f))
+			{
+				return false;
+			}
+		}
+		if (StoryRouteLocal.Num() >= 2)
+		{
+			const float RouteClear = (FromPads >= S.PadRadius) ? 1080.f : 260.f;
+			const float RouteClearSq = FMath::Square(RouteClear);
+			for (int32 k = 0; k + 1 < StoryRouteLocal.Num(); ++k)
+			{
+				const FVector2D A = StoryRouteLocal[k], B = StoryRouteLocal[k + 1];
+				const FVector2D AB = B - A;
+				const float Len2 = FVector2D::DotProduct(AB, AB);
+				const float U = Len2 > KINDA_SMALL_NUMBER ? FMath::Clamp(FVector2D::DotProduct(L - A, AB) / Len2, 0.f, 1.f) : 0.f;
+				if (FVector2D::DistSquared(L, A + AB * U) < RouteClearSq)
+				{
+					return false;
+				}
+			}
+		}
+		if (T.ScenicLandmarks.Num() > 0)
+		{
+			const float BranchClear = (FromPads >= S.PadRadius) ? 440.f : 220.f;
+			const float BranchClearSq = FMath::Square(BranchClear);
+			for (const FNagaraScenicLandmark& Lm : T.ScenicLandmarks)
+			{
+				for (int32 k = 0; k + 1 < Lm.Trail.Num(); ++k)
+				{
+					const FVector2D A = Lm.Trail[k], B = Lm.Trail[k + 1];
+					const FVector2D AB = B - A;
+					const float Len2 = FVector2D::DotProduct(AB, AB);
+					const float U = Len2 > KINDA_SMALL_NUMBER ? FMath::Clamp(FVector2D::DotProduct(L - A, AB) / Len2, 0.f, 1.f) : 0.f;
+					if (FVector2D::DistSquared(L, A + AB * U) < BranchClearSq)
+					{
+						return false;
+					}
+				}
 			}
 		}
 		return true;
@@ -2807,21 +3236,22 @@ void ANagaraMapGenerator::ScatterForestV2()
 	const FVector2D ClumpOff(Rng.FRandRange(-100.f, 100.f), Rng.FRandRange(-100.f, 100.f));
 	auto HighlandShare = [&](const FVector2D& L)
 	{
-		// how much of a Highland tree stands here: clumped by noise, fading above the valley (gone 45 m up)
+		// Richly forest valley slopes and upper mountain ridges to skyline (dense even on upper peaks)
 		const float B = NagaraTerrain::SampleBiomeBlend(T, L);
 		if (!bHighland || B >= 0.5f)
 		{
 			return 1.f;
 		}
-		const float Clump = FMath::Clamp(0.35f + 1.6f * FMath::PerlinNoise2D(L / 6000.f + ClumpOff), 0.f, 1.6f);
+		const float Clump = FMath::Clamp(0.58f + 1.45f * FMath::PerlinNoise2D(L / 6500.f + ClumpOff), 0.38f, 1.55f);
 		const float Up = NagaraTerrain::SampleHeight(T, L) - ValleyHeight;
-		return Clump * (1.f - FMath::Clamp((Up - 1500.f) / 3000.f, 0.f, 1.f));
+		return Clump * FMath::Lerp(1.0f, 0.78f, FMath::Clamp((Up - 2500.f) / 6000.f, 0.f, 1.f));
 	};
 
-	// trees: a jittered grid at the densest spacing, thinned to the local density
+	// trees: a jittered grid sweeping across valleys and mountain ridges up to the horizon
 	int32 Trees = 0;
 	const float MaxTrees = FMath::Max(FMath::Max(ForestTreesPerHectare, OpenTreesPerHectare) * 1.4f, 1.f);
 	const float TreeCell = 10000.f / FMath::Sqrt(MaxTrees);
+	const float EffTreeCull = FMath::Max(TreeCullDistance, 95000.f);
 	if (TreeMeshes.Num() > 0)
 	{
 		for (float GX = 0.f; GX < T.SizeX; GX += TreeCell)
@@ -2832,23 +3262,18 @@ void ANagaraMapGenerator::ScatterForestV2()
 				const float Band = EdgeBand(L);
 				const float LocalForest = Mix(L, &FNagaraBiomeProfile::ForestTrees);
 				const float Share = HighlandShare(L);
-				const float Density = FMath::Lerp(FMath::Lerp(Mix(L, &FNagaraBiomeProfile::OpenTrees), LocalForest, Wooded(L)), LocalForest * 1.4f, Band) * Share;
+				const float Density = FMath::Lerp(FMath::Lerp(Mix(L, &FNagaraBiomeProfile::OpenTrees), LocalForest, Wooded(L)), LocalForest * 1.35f, Band) * Share;
 				const bool bWetlandTree = T.Biome == ENagaraBiome::Wetlands && FMath::Abs(NagaraTerrain::SampleBiomeBlend(T, L)) < 0.5f;
-				if (Rng.FRand() * MaxTrees > Density || !Clear(L, S.PadRadius + 400.f, 400.f, bWetlandTree))
+				if (Rng.FRand() * MaxTrees > Density || !Clear(L, S.PadRadius + 240.f, 380.f, bWetlandTree, 56.f))
 				{
 					continue;
 				}
 				const FVector P = Terrain->ToWorld(L, NagaraTerrain::SampleHeight(T, L));
-				float Height = Rng.FRandRange(800.f, 1350.f) * TreeHeightScale * MixRaw(L, &FNagaraBiomeProfile::TreeHeightScale);
-				// PLACEHOLDER pine: there are no conifer assets yet (asset phase), so Highland trees are the scanned
-				// broadleaf trees drawn narrow and tall
-				const bool bPine = bHighland && NagaraTerrain::SampleBiomeBlend(T, L) < 0.5f;
-				Height *= bPine ? 1.4f : 1.f;
-				AddModelByHeight(TreeMeshes[Rng.RandRange(0, TreeMeshes.Num() - 1)], P - FVector(0.f, 0.f, 12.f), Rng.FRandRange(0.f, 360.f), Height, true, TreeCullDistance, bPine ? 0.55f : 1.f);
+				const float Height = Rng.FRandRange(840.f, 1340.f) * TreeHeightScale * MixRaw(L, &FNagaraBiomeProfile::TreeHeightScale);
+				const float WidthScale = Rng.FRandRange(0.92f, 1.14f);
+				AddModelByHeight(TreeMeshes[Rng.RandRange(0, TreeMeshes.Num() - 1)], P - FVector(0.f, 0.f, 45.f), Rng.FRandRange(0.f, 360.f), Height, true, EffTreeCull, WidthScale);
 				if (bWetlandTree && RootMeshes.Num() > 0 && Rng.FRand() < WetlandRootChance)
 				{
-					// PLACEHOLDER big-root tree (picture 5): the scanned root cluster, enlarged, at the trunk's foot.
-					// Few and short-ranged: 45% drawn out to 300 m pushed seed 7's middle spot below 60 FPS (C20)
 					AddModelScaled(PickMesh(RootMeshes, Rng), P - FVector(0.f, 0.f, 20.f), FRotator(0.f, Rng.FRandRange(0.f, 360.f), 0.f), Rng.FRandRange(1.6f, 2.2f), true, WetlandRootCullDistance);
 				}
 				// the trunk blocks movement through an unseen post; the canopy does not
@@ -2859,51 +3284,237 @@ void ANagaraMapGenerator::ScatterForestV2()
 		}
 	}
 
-	// plants: the same way, thinner, and not drawn far off
+	// Keep Beat 2 Stone Bridge stone deck free of encroaching grass/plants across all scatter passes
+	const FVector2D BridgeFwd2D = (StoryRouteLocal.Num() >= 3) ? (StoryRouteLocal[2] - StoryRouteLocal[1]).GetSafeNormal() : FVector2D(1.f, 0.f);
+	const FVector2D BridgeSide2D(-BridgeFwd2D.Y, BridgeFwd2D.X);
+	auto OnBridgeDeck = [&](const FVector2D& L)
+	{
+		if (StoryRouteLocal.Num() < 3) { return false; }
+		const FVector2D Delta = L - StoryRouteLocal[2];
+		return FMath::Abs(FVector2D::DotProduct(Delta, BridgeFwd2D)) < 1220.f
+			&& FMath::Abs(FVector2D::DotProduct(Delta, BridgeSide2D)) < 480.f;
+	};
+
+	// Keep third-person gameplay / screenshot cameras unobstructed (clearing entrance & behind Start / Story beats)
+	auto NearShotCamera = [&](const FVector2D& L)
+	{
+		if (T.Sites.IsValidIndex(T.StartSite) && FVector2D::DistSquared(L, T.Sites[T.StartSite].Local - FVector2D(360.f, 0.f)) < FMath::Square(300.f))
+		{
+			return true;
+		}
+		for (const FNagaraSite& Site : T.Sites)
+		{
+			if ((Site.Chunk.Type == ENagaraChunkType::Clearing || Site.Chunk.Type == ENagaraChunkType::TrapGround)
+				&& FVector2D::DistSquared(L, Site.Local - FVector2D(1680.f, 0.f)) < FMath::Square(360.f))
+			{
+				return true;
+			}
+		}
+		for (int32 b = 0; b < StoryRouteLocal.Num(); ++b)
+		{
+			const int32 Next = FMath::Min(b + 1, StoryRouteLocal.Num() - 1);
+			const int32 Prev = FMath::Max(b - 1, 0);
+			FVector2D Dir = (StoryRouteLocal[Next] - StoryRouteLocal[Prev]).GetSafeNormal();
+			if (Dir.IsNearlyZero()) { Dir = FVector2D(1.f, 0.f); }
+			if (FVector2D::DistSquared(L, StoryRouteLocal[b] - Dir * 480.f) < FMath::Square(320.f))
+			{
+				return true;
+			}
+		}
+		return false;
+	};
+
+	// Low turf & wildflower subset (<50 cm bushes/flowers, excluding tall Elderberry shrubs near shrines/HUD/cameras)
+	TArray<TObjectPtr<UStaticMesh>> LowMeadowMeshes;
+	for (const TObjectPtr<UStaticMesh>& M : UndergrowthMeshes)
+	{
+		if (M && !M->GetName().Contains(TEXT("Elderberry")) && !M->GetName().Contains(TEXT("Taro")))
+		{
+			LowMeadowMeshes.Add(M);
+		}
+	}
+	auto AddLowMeadowCluster = [&](const FVector& Pos, int32 Count, float Radius)
+	{
+		const TArray<TObjectPtr<UStaticMesh>>& Pool = LowMeadowMeshes.Num() > 0 ? LowMeadowMeshes : UndergrowthMeshes;
+		UStaticMesh* Mesh = PickMesh(Pool, Rng);
+		if (!Mesh) { return; }
+		const FString MeshName = Mesh->GetName();
+		const bool bFlower = MeshName.Contains(TEXT("Poppy")) || MeshName.Contains(TEXT("Lupin")) || MeshName.Contains(TEXT("YellowArchangel")) || MeshName.Contains(TEXT("RedLachenalia"));
+		const bool bFern = MeshName.Contains(TEXT("Fern"));
+		const float Tall = FMath::Max(float(Mesh->GetBoundingBox().GetSize().Z), 8.f);
+		const float ClampSmall = FMath::Clamp(SmallPlantScale, 0.85f, 1.15f);
+		const float CullDist = FMath::Max(UndergrowthCullDistance * 0.78f, 5200.f);
+		for (int32 i = 0; i < Count; ++i)
+		{
+			const float Ang = Rng.FRandRange(0.f, 2.f * PI);
+			const float Dist = Radius * FMath::Sqrt(Rng.FRand());
+			const float TargetH = bFlower ? Rng.FRandRange(30.f, 44.f) : (bFern ? Rng.FRandRange(34.f, 50.f) : Rng.FRandRange(30.f, 44.f));
+			const float Scale = FMath::Clamp(TargetH / Tall, 0.30f, 1.95f) * ClampSmall;
+			AddModelScaled(Mesh, Pos + FVector(FMath::Cos(Ang) * Dist, FMath::Sin(Ang) * Dist, -3.f), FRotator(0.f, Rng.FRandRange(0.f, 360.f), 0.f), Scale, false, CullDist);
+		}
+	};
+
+	// plants: dense grass carpets, shrubs & wildflowers growing right into clearings while trimming outer unused map border for <4s builds
 	int32 Clumps = 0;
-	const float MaxPlants = FMath::Max(FMath::Max(ForestUndergrowthPerHectare, OpenUndergrowthPerHectare) * PlantRichness, 1.f);
+	const float EffPlantRichness = PlantRichness * FMath::Clamp(GrassDensityBoost * 0.48f, 1.1f, 1.9f);
+	const float MaxPlants = FMath::Min(385.f, FMath::Max(FMath::Max(ForestUndergrowthPerHectare, OpenUndergrowthPerHectare) * EffPlantRichness, 1.f));
 	const float PlantCell = 10000.f / FMath::Sqrt(MaxPlants);
 	if (UndergrowthMeshes.Num() > 0)
 	{
 		for (float GX = 0.f; GX < T.SizeX; GX += PlantCell)
 		{
-			for (float GY = -T.SizeY * 0.5f; GY < T.SizeY * 0.5f; GY += PlantCell)
+			for (float GY = -T.SizeY * 0.42f; GY < T.SizeY * 0.42f; GY += PlantCell)
 			{
 				const FVector2D L(GX + Rng.FRandRange(0.f, PlantCell), GY + Rng.FRandRange(0.f, PlantCell));
-				const float Density = PlantRichness * FMath::Lerp(Mix(L, &FNagaraBiomeProfile::OpenPlants), Mix(L, &FNagaraBiomeProfile::ForestPlants), Wooded(L));
-				if (Rng.FRand() * MaxPlants > Density || !Clear(L, S.PadRadius - 200.f, 200.f))
+				if (EdgeBand(L) > 0.25f || OnBridgeDeck(L) || NearShotCamera(L))
 				{
 					continue;
 				}
-				AddPlantCluster(Terrain->ToWorld(L, NagaraTerrain::SampleHeight(T, L)), Rng, Rng.RandRange(3, 6), Rng.FRandRange(80.f, 180.f));
+				const float Density = EffPlantRichness * FMath::Lerp(Mix(L, &FNagaraBiomeProfile::OpenPlants), Mix(L, &FNagaraBiomeProfile::ForestPlants), Wooded(L));
+				if (Rng.FRand() * MaxPlants > Density || NagaraTerrain::SampleWaterDepth(T, L) > 0.f || !Clear(L, 380.f, 90.f, false, 45.f))
+				{
+					continue;
+				}
+				AddPlantCluster(Terrain->ToWorld(L, NagaraTerrain::SampleHeight(T, L)), Rng, Rng.RandRange(6, 9), Rng.FRandRange(165.f, 290.f));
 				++Clumps;
 			}
 		}
 	}
 
-	// meadows: open ground breaks into patches thick with flowers and grass, so the plains are not an even lawn
+	// meadows: thick emerald flower and lush grass sweeps directly around valleys, hills, and clearings
 	const float Hectares = T.SizeX * T.SizeY / 1e8f;
-	const int32 WantMeadows = FMath::RoundToInt(Hectares * MeadowsPerHectare);
+	const int32 WantMeadows = FMath::Clamp(FMath::RoundToInt(Hectares * MeadowsPerHectare * 1.15f), 22, 72);
 	int32 Meadows = 0;
 	for (int32 Try = 0; Try < WantMeadows * 6 && Meadows < WantMeadows && UndergrowthMeshes.Num() > 0; ++Try)
 	{
-		const FVector2D C(Rng.FRandRange(0.f, T.SizeX), Rng.FRandRange(-T.SizeY * 0.5f, T.SizeY * 0.5f));
-		if (Wooded(C) > 0.45f || EdgeBand(C) > 0.f || !Clear(C, S.PadRadius + 300.f, 300.f))
+		const FVector2D C(Rng.FRandRange(0.f, T.SizeX), Rng.FRandRange(-T.SizeY * 0.44f, T.SizeY * 0.44f));
+		if (Wooded(C) > 0.72f || EdgeBand(C) > 0.25f || OnBridgeDeck(C) || NearShotCamera(C) || !Clear(C, 540.f, 150.f, false, 42.f))
 		{
 			continue;
 		}
-		const float Radius = Rng.FRandRange(350.f, 600.f);
-		const int32 Patches = Rng.RandRange(4, 7);
+		const float Radius = Rng.FRandRange(620.f, 1080.f);
+		const int32 Patches = Rng.RandRange(10, 14);
 		for (int32 k = 0; k < Patches; ++k)
 		{
 			const float Angle = Rng.FRandRange(0.f, 2.f * PI);
 			const FVector2D L = C + FVector2D(FMath::Cos(Angle), FMath::Sin(Angle)) * Radius * FMath::Sqrt(Rng.FRand());
-			if (Clear(L, S.PadRadius, 150.f))
+			if (!OnBridgeDeck(L) && !NearShotCamera(L) && Clear(L, 340.f, 90.f, false, 45.f))
 			{
-				AddPlantCluster(Terrain->ToWorld(L, NagaraTerrain::SampleHeight(T, L)), Rng, Rng.RandRange(5, 8), Rng.FRandRange(120.f, 200.f));
+				AddPlantCluster(Terrain->ToWorld(L, NagaraTerrain::SampleHeight(T, L)), Rng, Rng.RandRange(7, 11), Rng.FRandRange(175.f, 305.f));
 			}
 		}
 		++Meadows;
+	}
+	// Guarantee thick low grass & multi-color wildflower carpets right into clearings & Start while keeping camera/HUD clear
+	if (UndergrowthMeshes.Num() > 0)
+	{
+		for (const FNagaraSite& Site : T.Sites)
+		{
+			const ENagaraChunkType SType = Site.Chunk.Type;
+			if (SType != ENagaraChunkType::Start && SType != ENagaraChunkType::Clearing && SType != ENagaraChunkType::TrapGround && SType != ENagaraChunkType::Camp)
+			{
+				continue;
+			}
+			const int32 RingClusters = (SType == ENagaraChunkType::Start) ? 56 : 52;
+			for (int32 k = 0; k < RingClusters; ++k)
+			{
+				const float Ang = (2.f * PI * k) / RingClusters + Rng.FRandRange(-0.22f, 0.22f);
+				const float Rad = (k % 3 == 0) ? Rng.FRandRange(180.f, 520.f) : Rng.FRandRange(520.f, 2150.f);
+				const FVector2D L = Site.Local + FVector2D(FMath::Cos(Ang), FMath::Sin(Ang)) * Rad;
+				if (!OnBridgeDeck(L) && !NearShotCamera(L) && NagaraTerrain::SampleWaterDepth(T, L) <= 0.f && NagaraTerrain::SlopeDegAt(T, L) <= 44.f)
+				{
+					AddLowMeadowCluster(Terrain->ToWorld(L, NagaraTerrain::SampleHeight(T, L)), Rng.RandRange(8, 12), Rng.FRandRange(165.f, 285.f));
+				}
+			}
+		}
+	}
+
+	// path-verge grass & flower borders + rocky canyon pass cliff/scree lining along carved routes and scenic trails
+	if (T.CarvedRoute.Num() >= 2)
+	{
+		AddHandcraftedWalkway(T.CarvedRoute, 470.f, 101, true);
+		AddCathedralColonnade(T.CarvedRoute, 201);
+		AddPathVergeFoliage(T.CarvedRoute, T.CarvedHalfWidth > 0.f ? T.CarvedHalfWidth : 260.f, 101);
+		AddMountainPassDressing(T.CarvedRoute, T.CarvedHalfWidth > 0.f ? T.CarvedHalfWidth : 260.f, 199);
+	}
+	for (int32 li = 0; li < T.ScenicLandmarks.Num(); ++li)
+	{
+		AddHandcraftedWalkway(T.ScenicLandmarks[li].Trail, 510.f, 401 + li * 37, false);
+		if (T.CarvedRoute.Num() == 0)
+		{
+			AddCathedralColonnade(T.ScenicLandmarks[li].Trail, 501 + li * 41);
+		}
+		AddPathVergeFoliage(T.ScenicLandmarks[li].Trail, 190.f, 307 + li * 73);
+		AddMountainPassDressing(T.ScenicLandmarks[li].Trail, 190.f, 419 + li * 53);
+	}
+	// Clothe steep mountain slopes across BOTH Story mode and Open World in sculpted cliffs & scree boulders
+	ScatterSlopeCliffsAndBoulders(T, Rng);
+
+	// Handcrafted stratified mossy cliff faces along steep hills & ancient cathedral tree pillars across Open World valleys
+	if (T.CarvedRoute.Num() == 0)
+	{
+		// Precompute landmark bounds quickly instead of nested polyline loops inside try-loops
+		auto FarFromScenicTrails = [&](const FVector2D& Pt, float MinDist) -> bool
+		{
+			const float MinSq = MinDist * MinDist;
+			for (const FNagaraScenicLandmark& Lm : T.ScenicLandmarks)
+			{
+				if (FVector2D::DistSquared(Pt, Lm.Point) < MinSq)
+				{
+					return false;
+				}
+				const int32 Step = FMath::Max(1, Lm.Trail.Num() / 8);
+				for (int32 ti = 0; ti < Lm.Trail.Num(); ti += Step)
+				{
+					if (FVector2D::DistSquared(Pt, Lm.Trail[ti]) < MinSq)
+					{
+						return false;
+					}
+				}
+			}
+			return true;
+		};
+
+		if (StratifiedCliffMeshes.Num() > 0)
+		{
+			const int32 WantCliffs = FMath::Clamp(FMath::RoundToInt(Hectares * 0.45f), 14, 24);
+			int32 Cliffs = 0;
+			for (int32 Try = 0; Try < WantCliffs * 8 && Cliffs < WantCliffs; ++Try)
+			{
+				const FVector2D L(Rng.FRandRange(1200.f, T.SizeX - 1200.f), Rng.FRandRange(-T.SizeY * 0.45f, T.SizeY * 0.45f));
+				const float Slope = NagaraTerrain::SlopeDegAt(T, L);
+				if (Slope < 19.f || Slope > 43.f || EdgeBand(L) > 0.f || !Clear(L, S.PadRadius + 620.f, 520.f) || !FarFromScenicTrails(L, 620.f))
+				{
+					continue;
+				}
+				const float Zx = NagaraTerrain::SampleHeight(T, L + FVector2D(150.f, 0.f)) - NagaraTerrain::SampleHeight(T, L - FVector2D(150.f, 0.f));
+				const float Zy = NagaraTerrain::SampleHeight(T, L + FVector2D(0.f, 150.f)) - NagaraTerrain::SampleHeight(T, L - FVector2D(0.f, 150.f));
+				const float Yaw = FMath::RadiansToDegrees(FMath::Atan2(-Zy, -Zx)) + 90.f + Rng.FRandRange(-18.f, 18.f);
+				AddStratifiedCliffWall(Terrain->ToWorld(L, NagaraTerrain::SampleHeight(T, L)), Yaw, Rng.FRandRange(1.05f, 1.48f), Rng);
+				++Cliffs;
+			}
+		}
+
+		// Populate Open World valleys heavily with buttressed cathedral trunks + lacy Fab foliage canopies blocking open sky
+		if (CathedralTrunkMeshes.Num() > 0)
+		{
+			const int32 WantTrunks = FMath::Clamp(FMath::RoundToInt(Hectares * 1.15f), 75, 145);
+			int32 Trunks = 0;
+			for (int32 Try = 0; Try < WantTrunks * 5 && Trunks < WantTrunks; ++Try)
+			{
+				const FVector2D L(Rng.FRandRange(1100.f, T.SizeX - 1100.f), Rng.FRandRange(-T.SizeY * 0.46f, T.SizeY * 0.46f));
+				if (EdgeBand(L) > 0.f || !Clear(L, S.PadRadius + 420.f, 380.f) || !FarFromScenicTrails(L, 480.f))
+				{
+					continue;
+				}
+				const FVector W = Terrain->ToWorld(L, NagaraTerrain::SampleHeight(T, L));
+				UStaticMesh* Trunk = PickMesh(CathedralTrunkMeshes, Rng);
+				const float Scale = Rng.FRandRange(1.05f, 1.52f);
+				AddShape(Trunk, nullptr, FTransform(FRotator(0.f, Rng.FRandRange(0.f, 360.f), 0.f).Quaternion(), W - FVector(0.f, 0.f, 22.f), FVector(Scale)), false, true, true, 24000.f);
+				AddShape(CylinderMesh, nullptr, FTransform(FQuat::Identity, W + FVector(0.f, 0.f, 260.f), FVector(1.55f * Scale, 1.55f * Scale, 5.2f)), true, false, false);
+				++Trunks;
+			}
+		}
 	}
 
 	// loose stones, a few together, on any flat dry ground
@@ -2919,7 +3530,759 @@ void ANagaraMapGenerator::ScatterForestV2()
 		AddRubble(Terrain->ToWorld(L, NagaraTerrain::SampleHeight(T, L)), Rng, Rng.RandRange(2, 5), Rng.FRandRange(80.f, 220.f));
 		++Stones;
 	}
+	AddKarstSpiresAndLogs(T, Rng);
 	UE_LOG(LogNagaraMap, Display, TEXT("NAGARA_RUN v2 forest: %d trees, %d plant clumps, %d meadows, %d stone groups over %.0f ha"), Trees, Clumps, Meadows, Stones, Hectares);
+}
+
+void ANagaraMapGenerator::AddKarstSpiresAndLogs(const FNagaraTerrain& T, FRandomStream& Rng)
+{
+	const float PadBlockSq = FMath::Square(T.Spec.PadRadius + 850.f);
+	auto AwayFromSitesAndRoutes = [&](const FVector2D& L, float RouteDist)
+	{
+		for (const FNagaraSite& Site : T.Sites)
+		{
+			if (FVector2D::DistSquared(Site.Local, L) < PadBlockSq)
+			{
+				return false;
+			}
+		}
+		const float RouteSq = RouteDist * RouteDist;
+		for (int32 k = 0; k + 1 < StoryRouteLocal.Num(); ++k)
+		{
+			const FVector2D A = StoryRouteLocal[k], B = StoryRouteLocal[k + 1];
+			const FVector2D AB = B - A;
+			const float Len2 = FVector2D::DotProduct(AB, AB);
+			const float U = Len2 > KINDA_SMALL_NUMBER ? FMath::Clamp(FVector2D::DotProduct(L - A, AB) / Len2, 0.f, 1.f) : 0.f;
+			if (FVector2D::DistSquared(L, A + AB * U) < RouteSq)
+			{
+				return false;
+			}
+		}
+		for (const FNagaraScenicLandmark& Lm : T.ScenicLandmarks)
+		{
+			for (int32 k = 0; k + 1 < Lm.Trail.Num(); ++k)
+			{
+				const FVector2D A = Lm.Trail[k], B = Lm.Trail[k + 1];
+				const FVector2D AB = B - A;
+				const float Len2 = FVector2D::DotProduct(AB, AB);
+				const float U = Len2 > KINDA_SMALL_NUMBER ? FMath::Clamp(FVector2D::DotProduct(L - A, AB) / Len2, 0.f, 1.f) : 0.f;
+				if (FVector2D::DistSquared(L, A + AB * U) < RouteSq)
+				{
+					return false;
+				}
+			}
+		}
+		return true;
+	};
+
+	// Electric Dreams karst spires jutting out above valley canopy & outer gorge rims
+	if (KarstSpireMeshes.Num() > 0)
+	{
+		int32 Placed = 0;
+		for (int32 Try = 0; Try < 70 && Placed < 12; ++Try)
+		{
+			const FVector2D L(Rng.FRandRange(2200.f, T.SizeX - 2200.f), Rng.FRandRange(-T.SizeY * 0.44f, T.SizeY * 0.44f));
+			if (NagaraTerrain::SlopeDegAt(T, L) < 16.f || NagaraTerrain::SampleWaterDepth(T, L) > 0.f || !AwayFromSitesAndRoutes(L, 950.f))
+			{
+				continue;
+			}
+			const FVector W = Terrain->ToWorld(L, NagaraTerrain::SampleHeight(T, L));
+			AddModelScaled(PickMesh(KarstSpireMeshes, Rng), W - FVector(0, 0, 260.f),
+				FRotator(0.f, Rng.FRandRange(0.f, 360.f), 0.f), Rng.FRandRange(1.0f, 1.55f), true, 55000.f);
+			++Placed;
+		}
+	}
+	// Undercut cliff overhangs with hanging vines on steep canyon walls
+	if (OverhangMeshes.Num() > 0)
+	{
+		int32 Placed = 0;
+		for (int32 Try = 0; Try < 50 && Placed < 6; ++Try)
+		{
+			const FVector2D L(Rng.FRandRange(2000.f, T.SizeX - 2000.f), Rng.FRandRange(-T.SizeY * 0.42f, T.SizeY * 0.42f));
+			const float Slope = NagaraTerrain::SlopeDegAt(T, L);
+			if (Slope < 22.f || Slope > 43.f || NagaraTerrain::SampleWaterDepth(T, L) > 0.f || !AwayFromSitesAndRoutes(L, 750.f))
+			{
+				continue;
+			}
+			const float Zx = NagaraTerrain::SampleHeight(T, L + FVector2D(150.f, 0.f)) - NagaraTerrain::SampleHeight(T, L - FVector2D(150.f, 0.f));
+			const float Zy = NagaraTerrain::SampleHeight(T, L + FVector2D(0.f, 150.f)) - NagaraTerrain::SampleHeight(T, L - FVector2D(0.f, 150.f));
+			const float Yaw = FMath::RadiansToDegrees(FMath::Atan2(-Zy, -Zx)) + 90.f;
+			const FVector OverW = Terrain->ToWorld(L, NagaraTerrain::SampleHeight(T, L)) - FVector(0, 0, 120.f);
+			AddModelScaled(PickMesh(OverhangMeshes, Rng), OverW, FRotator(0.f, Yaw, 0.f), Rng.FRandRange(1.0f, 1.35f), true, 26000.f);
+			if (HangingVineMeshes.Num() > 0)
+			{
+				const FVector FwdV = FRotator(0.f, Yaw - 90.f, 0.f).Vector();
+				const FVector RightV(-FwdV.Y, FwdV.X, 0.f);
+				for (int32 v = 0; v < 2; ++v)
+				{
+					AddShape(PickMesh(HangingVineMeshes, Rng), nullptr, FTransform(FRotator(0.f, Rng.FRandRange(0.f, 360.f), 0.f).Quaternion(),
+						OverW + FVector(0, 0, 360.f) + FwdV * Rng.FRandRange(120.f, 260.f) + RightV * Rng.FRandRange(-220.f, 220.f),
+						FVector(Rng.FRandRange(0.95f, 1.45f))), false, true, false, 24000.f);
+				}
+			}
+			++Placed;
+		}
+	}
+	// Remove floating standalone air vines; vines belong anchored directly below solid OverhangMeshes only (line 3497)
+	// Mossy fallen logs near stream banks & forest trail edges
+	if (FallenLogMeshes.Num() > 0)
+	{
+		int32 Placed = 0;
+		for (int32 Try = 0; Try < 80 && Placed < 14; ++Try)
+		{
+			const FVector2D L(Rng.FRandRange(1200.f, T.SizeX - 1200.f), Rng.FRandRange(-T.SizeY * 0.42f, T.SizeY * 0.42f));
+			const float Depth = NagaraTerrain::SampleWaterDepth(T, L);
+			if (Depth > 28.f || NagaraTerrain::SlopeDegAt(T, L) > 22.f || !AwayFromSitesAndRoutes(L, 420.f))
+			{
+				continue;
+			}
+			const bool NearWater = NagaraTerrain::SampleWaterDepth(T, L + FVector2D(280.f, 0.f)) > 5.f
+				|| NagaraTerrain::SampleWaterDepth(T, L - FVector2D(280.f, 0.f)) > 5.f
+				|| NagaraTerrain::SampleWaterDepth(T, L + FVector2D(0.f, 280.f)) > 5.f;
+			if (!NearWater && Rng.FRand() > 0.35f)
+			{
+				continue;
+			}
+			AddModelScaled(PickMesh(FallenLogMeshes, Rng), Terrain->ToWorld(L, NagaraTerrain::SampleHeight(T, L)) - FVector(0, 0, 10.f),
+				FRotator(Rng.FRandRange(-5.f, 5.f), Rng.FRandRange(0.f, 360.f), 0.f), Rng.FRandRange(0.85f, 1.25f), true, 16000.f);
+			++Placed;
+		}
+	}
+	// Mid-story broad-leafed jungle canopy clusters filling space between cathedral trunks and ground ferns
+	if (JungleCanopyMeshes.Num() > 0)
+	{
+		int32 Placed = 0;
+		for (int32 Try = 0; Try < 120 && Placed < 32; ++Try)
+		{
+			const FVector2D L(Rng.FRandRange(1000.f, T.SizeX - 1000.f), Rng.FRandRange(-T.SizeY * 0.43f, T.SizeY * 0.43f));
+			if (NagaraTerrain::SlopeDegAt(T, L) > 28.f || NagaraTerrain::SampleWaterDepth(T, L) > 0.f || !AwayFromSitesAndRoutes(L, 440.f))
+			{
+				continue;
+			}
+			AddShape(PickMesh(JungleCanopyMeshes, Rng), nullptr, FTransform(FRotator(0.f, Rng.FRandRange(0.f, 360.f), 0.f).Quaternion(),
+				Terrain->ToWorld(L, NagaraTerrain::SampleHeight(T, L)) - FVector(0, 0, 16.f), FVector(Rng.FRandRange(0.85f, 1.3f))),
+				false, true, true, 14000.f);
+			++Placed;
+		}
+	}
+}
+
+void ANagaraMapGenerator::AddWaterfallFeature(const FVector& LipWorld, const FVector& PoolWorld, const FVector2D& FlowDir2D, float FallWidth, float DropHeight, FRandomStream& Rng)
+{
+	FVector2D Dir = FlowDir2D.IsNearlyZero() ? FVector2D(1.f, 0.f) : FlowDir2D.GetSafeNormal();
+	const float OutYaw = FRotator(FVector(Dir.X, Dir.Y, 0.f).Rotation()).Yaw;
+	const FVector Side(-Dir.Y, Dir.X, 0.f);
+	const FVector Fwd(Dir.X, Dir.Y, 0.f);
+
+	// 1. Sculpt tiered stratified mossy cliff shelves & solid boulders framing the cascade gorge
+	if (StratifiedCliffMeshes.Num() > 0)
+	{
+		const float CliffWallYaw = OutYaw + 90.f;
+		AddStratifiedCliffWall(FVector(LipWorld.X, LipWorld.Y, PoolWorld.Z - 40.f) - Fwd * 220.f, CliffWallYaw, FMath::Clamp(DropHeight / 520.f, 1.05f, 1.75f), Rng);
+		for (float Sgn : { -1.f, 1.f })
+		{
+			const FVector SideBase = FVector(LipWorld.X, LipWorld.Y, PoolWorld.Z - 50.f)
+				+ Side * (Sgn * (FallWidth * 0.62f + 260.f)) - Fwd * 60.f;
+			AddStratifiedCliffWall(SideBase, CliffWallYaw + Sgn * 32.f, FMath::Clamp(DropHeight / 580.f, 0.95f, 1.55f), Rng);
+		}
+	}
+	const TArray<TObjectPtr<UStaticMesh>>& CliffSrc = StratifiedCliffMeshes.Num() > 0 ? StratifiedCliffMeshes : CliffMeshes;
+	if (CliffSrc.Num() > 0)
+	{
+		const float HalfWall = FMath::Max(FallWidth * 0.65f, 440.f);
+		for (int32 r = 0; r < 5; ++r)
+		{
+			UStaticMesh* Massif = PickMesh(CliffSrc, Rng);
+			const FBox Box = Massif->GetBoundingBox();
+			const FVector Size = Box.GetSize();
+			const float TSpan = (float(r) - 2.f) / 2.f; // -1..+1 across fall width + flanks
+			const float NeedH = DropHeight + (FMath::Abs(TSpan) < 0.6f ? 420.f : 280.f);
+			const float NeedW = FallWidth * 1.10f;
+			const FVector MassifScale(
+				FMath::Clamp(NeedW / FMath::Max(float(Size.X), 100.f), 1.4f, 8.5f),
+				FMath::Clamp(NeedW / FMath::Max(float(Size.Y), 100.f), 1.4f, 8.5f),
+				FMath::Clamp(NeedH / FMath::Max(float(Size.Z), 100.f), 1.6f, 9.5f));
+			const FVector MassifPos = FVector(LipWorld.X, LipWorld.Y, PoolWorld.Z - 220.f)
+				- Fwd * Rng.FRandRange(140.f, 300.f) + Side * (TSpan * HalfWall);
+			AddShape(Massif, nullptr, FTransform(FRotator(0.f, OutYaw + Rng.FRandRange(-28.f, 28.f), 0.f).Quaternion(), MassifPos, MassifScale), true, true, true);
+		}
+		// Overhanging rocky crest stone + side wing cliffs so waterfall edges never show open sky behind water sheet
+		UStaticMesh* Cap = PickMesh(CliffSrc, Rng);
+		const FBox CapBox = Cap->GetBoundingBox();
+		const FVector CapSize = CapBox.GetSize();
+		const FVector CapScale(
+			FMath::Clamp((FallWidth * 1.35f) / FMath::Max(float(CapSize.X), 100.f), 1.6f, 8.0f),
+			FMath::Clamp((FallWidth * 0.85f) / FMath::Max(float(CapSize.Y), 100.f), 1.4f, 6.5f),
+			FMath::Clamp(310.f / FMath::Max(float(CapSize.Z), 100.f), 1.2f, 4.0f));
+		AddShape(Cap, nullptr, FTransform(FRotator(0.f, OutYaw + 10.f, 0.f).Quaternion(), LipWorld - Fwd * 100.f - FVector(0.f, 0.f, 45.f), CapScale), true, true, true);
+	}
+
+	// 2. Boulders framing waterfall crest & splash bank, embedded firmly (no FLOAT)
+	for (int32 b = 0; b < 6 && RockMeshes.Num() > 0; ++b)
+	{
+		UStaticMesh* Rock = PickMesh(RockMeshes, Rng);
+		const float Sgn = (b % 2 == 0) ? 1.f : -1.f;
+		const float Tier = b / 2;
+		const float Along = (Tier < 1.f) ? -40.f : (Tier < 2.f ? 220.f : 480.f);
+		const float Lat = Sgn * (FallWidth * 0.46f + Rng.FRandRange(40.f, 240.f));
+		const FVector RockBase = FVector(LipWorld.X, LipWorld.Y, PoolWorld.Z - 45.f) + Fwd * Along + Side * Lat;
+		AddModelScaled(Rock, RockBase, FRotator(Rng.FRandRange(-8.f, 8.f), Rng.FRandRange(0.f, 360.f), Rng.FRandRange(-8.f, 8.f)),
+			Rng.FRandRange(1.25f, 2.2f), true, 18000.f);
+	}
+
+	// 3. Animated cascading water sheet (plus parallel twin side stream on tall falls like reference gorge)
+	const FVector ChuteBase(LipWorld.X, LipWorld.Y, PoolWorld.Z - 18.f);
+	if (WaterfallChuteMesh)
+	{
+		// Chute mesh overhang flows along local +Y; rotating by (OutYaw - 90) aims local +Y along FlowDir
+		const FRotator ChuteRot(0.f, OutYaw - 90.f, 0.f);
+		const float PlungeRun = FMath::Max(FVector2D::Distance(FVector2D(LipWorld.X, LipWorld.Y), FVector2D(PoolWorld.X, PoolWorld.Y)), 360.f);
+		const FVector ChuteScale(FallWidth / 100.f, FMath::Clamp(PlungeRun / 45.f, 3.8f, 12.f), (DropHeight + 65.f) / 100.f);
+		AddShape(WaterfallChuteMesh, nullptr, FTransform(ChuteRot.Quaternion(), ChuteBase + Fwd * 20.f, ChuteScale), false, true, false, 32000.f);
+		if (DropHeight >= 550.f)
+		{
+			const FVector TwinScale(ChuteScale.X * 0.42f, ChuteScale.Y * 0.92f, ChuteScale.Z * 0.92f);
+			AddShape(WaterfallChuteMesh, nullptr, FTransform(ChuteRot.Quaternion(), ChuteBase + Fwd * 10.f + Side * (FallWidth * 0.60f), TwinScale), false, true, false, 28000.f);
+		}
+	}
+	else if (WaterMat)
+	{
+		AddShape(CubeMesh, WaterMat, FTransform(FRotator(72.f, OutYaw, 0.f).Quaternion(),
+			FVector((LipWorld.X + PoolWorld.X) * 0.5f, (LipWorld.Y + PoolWorld.Y) * 0.5f, PoolWorld.Z + DropHeight * 0.45f),
+			FVector(DropHeight / 100.f, FallWidth / 100.f, 0.25f)), false, true, false, 32000.f);
+	}
+
+	// 4. Turbulent swirling splash foam rings at plunge base
+	const FVector PlungeAt = PoolWorld + FVector(0.f, 0.f, 5.f);
+	if (WaterfallFoamMesh)
+	{
+		const float RingRad = FMath::Max(FallWidth * 0.48f, 320.f) / 100.f;
+		AddShape(WaterfallFoamMesh, nullptr, FTransform(FRotator(0.f, OutYaw, 0.f).Quaternion(), PlungeAt + Fwd * 80.f, FVector(RingRad, RingRad, 1.f)), false, true, false, 24000.f);
+		AddShape(WaterfallFoamMesh, nullptr, FTransform(FRotator(0.f, OutYaw + 115.f, 0.f).Quaternion(), PlungeAt + Fwd * 180.f + FVector(0.f, 0.f, -1.5f), FVector(RingRad * 1.38f, RingRad * 1.38f, 1.f)), false, true, false, 24000.f);
+	}
+	AddLight(PlungeAt + Fwd * 160.f + FVector(0.f, 0.f, 180.f), 1100.f, FLinearColor(0.58f, 0.90f, 1.0f), 1300.f);
+
+	// 5. Lush riverbank ferns, tall grass & blue lupin framing the plunge shore
+	if (UndergrowthMeshes.Num() > 0)
+	{
+		for (int32 f = 0; f < 10; ++f)
+		{
+			const float SideSign = (f % 2 == 0) ? 1.f : -1.f;
+			const float BankDist = FallWidth * 0.58f + Rng.FRandRange(60.f, 420.f);
+			const float Ahead = Rng.FRandRange(180.f, 920.f);
+			const FVector BankPos = FVector(PoolWorld.X, PoolWorld.Y, PoolWorld.Z + 12.f) + Fwd * Ahead + Side * (SideSign * BankDist);
+			AddPlantCluster(BankPos, Rng, Rng.RandRange(4, 7), Rng.FRandRange(90.f, 170.f));
+		}
+	}
+}
+
+void ANagaraMapGenerator::AddPathVergeFoliage(const TArray<FVector2D>& Route, float HalfWidth, int32 SeedOffset)
+{
+	if (!Terrain || Route.Num() < 2 || UndergrowthMeshes.Num() == 0)
+	{
+		return;
+	}
+	const FNagaraTerrain& T = Terrain->GetTerrain();
+	FRandomStream Rng(T.Seed * 353 + T.Level * 67 + SeedOffset);
+	for (int32 i = 0; i + 1 < Route.Num(); ++i)
+	{
+		const FVector2D A = Route[i], B = Route[i + 1];
+		const FVector2D Seg = B - A;
+		const float SegLen = Seg.Size();
+		if (SegLen < 50.f)
+		{
+			continue;
+		}
+		const FVector2D Dir = Seg / SegLen;
+		const FVector2D Perp(-Dir.Y, Dir.X);
+		const float Step = 220.f;
+		for (float D = 0.f; D < SegLen; D += Step)
+		{
+			const FVector2D Center = A + Dir * (D + Rng.FRandRange(0.f, Step * 0.55f));
+			for (float SideSign : { -1.f, 1.f })
+			{
+				if (Rng.FRand() < 0.14f)
+				{
+					continue;
+				}
+				const FVector2D P2 = Center + Perp * (SideSign * (HalfWidth + Rng.FRandRange(22.f, 240.f)));
+				if (NagaraTerrain::SampleWaterDepth(T, P2) > 0.f || NagaraTerrain::SlopeDegAt(T, P2) > 52.f)
+				{
+					continue;
+				}
+				if (bStoryMode && StoryRouteLocal.Num() >= 3)
+				{
+					const FVector2D B2 = StoryRouteLocal[2];
+					const FVector2D BFwd = (B2 - StoryRouteLocal[1]).GetSafeNormal();
+					const FVector2D BSide(-BFwd.Y, BFwd.X);
+					const FVector2D DeltaB = P2 - B2;
+					if (FMath::Abs(FVector2D::DotProduct(DeltaB, BFwd)) < 1220.f && FMath::Abs(FVector2D::DotProduct(DeltaB, BSide)) < 480.f)
+					{
+						continue;
+					}
+				}
+				const FVector WorldP = Terrain->ToWorld(P2, NagaraTerrain::SampleHeight(T, P2));
+				AddPlantCluster(WorldP, Rng, Rng.RandRange(5, 8), Rng.FRandRange(85.f, 175.f));
+			}
+		}
+	}
+}
+
+void ANagaraMapGenerator::AddMountainPassDressing(const TArray<FVector2D>& Route, float HalfWidth, int32 SeedOffset)
+{
+	if (!Terrain || Route.Num() < 2)
+	{
+		return;
+	}
+	const FNagaraTerrain& T = Terrain->GetTerrain();
+	FRandomStream Rng(T.Seed * 613 + T.Level * 89 + SeedOffset);
+	const bool bIsStoryRoute = bStoryMode && StoryRouteLocal.Num() >= 6 && Route.Num() == StoryRouteLocal.Num();
+	const FVector2D GorgeMid2D = bIsStoryRoute ? FMath::Lerp(StoryRouteLocal[1], StoryRouteLocal[2], 0.44f) : FVector2D::ZeroVector;
+	const TArray<TObjectPtr<UStaticMesh>>& WallMeshes = StratifiedCliffMeshes.Num() > 0 ? StratifiedCliffMeshes : CliffMeshes;
+	const TArray<TObjectPtr<UStaticMesh>>& ScreeMeshes = RockMeshes.Num() > 0 ? RockMeshes : PebbleMeshes;
+
+	const FVector2D GateMouth2D = bIsStoryRoute ? (StoryRouteLocal[0] + (StoryRouteLocal[1] - StoryRouteLocal[0]).GetSafeNormal() * 750.f) : FVector2D::ZeroVector;
+	const FVector2D OverlookCam2D = bIsStoryRoute ? (StoryRouteLocal[4] - (StoryRouteLocal[5] - StoryRouteLocal[3]).GetSafeNormal() * 480.f) : FVector2D::ZeroVector;
+
+	auto NearProtectedHubOrBridge = [&](const FVector2D& Pt)
+	{
+		if (bIsStoryRoute)
+		{
+			for (int32 b = 0; b < StoryRouteLocal.Num(); ++b)
+			{
+				const float ClearR = (b == 4) ? 1850.f : ((b == 2) ? 1450.f : 1350.f); // Open Beat 4 overlook valley vista + keep hubs/bridge clear
+				if (FVector2D::DistSquared(Pt, StoryRouteLocal[b]) < ClearR * ClearR)
+				{
+					return true;
+				}
+			}
+			if (FVector2D::DistSquared(Pt, GorgeMid2D) < 540.f * 540.f
+				|| FVector2D::DistSquared(Pt, GateMouth2D) < 980.f * 980.f
+				|| FVector2D::DistSquared(Pt, OverlookCam2D) < 1150.f * 1150.f)
+			{
+				return true;
+			}
+		}
+		else
+		{
+			for (const FNagaraSite& Site : T.Sites)
+			{
+				if (FVector2D::DistSquared(Pt, Site.Local) < FMath::Square(T.Spec.PadRadius * 0.85f))
+				{
+					return true;
+				}
+			}
+		}
+		return false;
+	};
+
+	auto PlaceSizedRockWall = [&](UStaticMesh* Mesh, const FVector& FootPoint, const FVector2D& Inward2D, float TargetW, float TargetD, float TargetH, FRandomStream& LRng)
+	{
+		if (!Mesh)
+		{
+			return;
+		}
+		const FBox Box = Mesh->GetBoundingBox();
+		const FVector Size = Box.GetSize().ComponentMax(FVector(10.f));
+		const bool bAlignXAlongWall = Size.X >= Size.Y;
+		const float ModelW = bAlignXAlongWall ? Size.X : Size.Y;
+		const float ModelD = bAlignXAlongWall ? Size.Y : Size.X;
+		const float SAlong = FMath::Clamp(TargetW / ModelW, 0.35f, 4.2f);
+		const float SDepth = FMath::Clamp(TargetD / ModelD, 0.35f, 3.2f);
+		const float SZ = FMath::Clamp(TargetH / Size.Z, 0.35f, 4.5f);
+		const FVector Scale = bAlignXAlongWall ? FVector(SAlong, SDepth, SZ) : FVector(SDepth, SAlong, SZ);
+		const float BaseYaw = FVector(Inward2D.X, Inward2D.Y, 0.f).Rotation().Yaw + (bAlignXAlongWall ? 90.f : 0.f);
+		const FRotator Rot(0.f, BaseYaw + LRng.FRandRange(-12.f, 12.f), 0.f);
+		const FVector OutDir(-Inward2D.X, -Inward2D.Y, 0.f);
+		const FVector CenterPos = FootPoint + OutDir * (TargetD * 0.50f) - FVector(0.f, 0.f, TargetH * 0.36f);
+		const FVector Pivot(Box.GetCenter().X, Box.GetCenter().Y, Box.Min.Z);
+		const FQuat Q = Rot.Quaternion();
+		AddShape(Mesh, nullptr, FTransform(Q, CenterPos - Q.RotateVector(Pivot * Scale), Scale), false, true, true, 32000.f);
+	};
+
+	for (int32 i = 0; i + 1 < Route.Num(); ++i)
+	{
+		const FVector2D A = Route[i], B = Route[i + 1];
+		const FVector2D Seg = B - A;
+		const float SegLen = Seg.Size();
+		if (SegLen < 250.f)
+		{
+			continue;
+		}
+		const FVector2D Dir = Seg / SegLen;
+		const FVector2D Perp(-Dir.Y, Dir.X);
+		const float Step = 280.f;
+		const int32 NumSteps = FMath::Max(1, FMath::FloorToInt(SegLen / Step));
+
+		for (int32 s = 0; s < NumSteps; ++s)
+		{
+			const FVector2D Center = A + Dir * ((s + 0.5f) * (SegLen / NumSteps) + Rng.FRandRange(-45.f, 45.f));
+			if (NagaraTerrain::SampleWaterDepth(T, Center) > 2.f || NearProtectedHubOrBridge(Center))
+			{
+				continue;
+			}
+			const float PathZ = NagaraTerrain::SampleHeight(T, Center);
+
+			for (float SideSign : { -1.f, 1.f })
+			{
+				const FVector2D Out2D = Perp * SideSign;
+				const FVector2D In2D = -Out2D;
+				const FVector2D Shoulder2D = Center + Out2D * (HalfWidth + Rng.FRandRange(85.f, 175.f));
+				const FVector2D Upper2D = Center + Out2D * (HalfWidth + Rng.FRandRange(340.f, 520.f));
+				if (NagaraTerrain::SampleWaterDepth(T, Shoulder2D) > 2.f)
+				{
+					continue;
+				}
+				const float ShZ = NagaraTerrain::SampleHeight(T, Shoulder2D);
+				const float UpZ = NagaraTerrain::SampleHeight(T, Upper2D);
+				const float RiseSh = ShZ - PathZ;
+				const float RiseUp = UpZ - PathZ;
+				const float ShSlope = NagaraTerrain::SlopeDegAt(T, Shoulder2D);
+
+				// 1. Trail-edge scree boulders, rocky gravel & cobbles hugging shoulders (always leaves >= 5 m center clear)
+				if (ScreeMeshes.Num() > 0 && (RiseSh > 25.f || ShSlope > 10.f || Rng.FRand() < 0.85f))
+				{
+					const FVector2D Curb2D = Center + Out2D * (HalfWidth + Rng.FRandRange(12.f, 105.f));
+					const FVector CurbW = Terrain->ToWorld(Curb2D, NagaraTerrain::SampleHeight(T, Curb2D));
+					AddRubble(CurbW, Rng, Rng.RandRange(4, 7), Rng.FRandRange(65.f, 145.f));
+
+					UStaticMesh* BankRock = PickMesh(ScreeMeshes, Rng);
+					const FVector BankSize = BankRock->GetBoundingBox().GetSize().ComponentMax(FVector(20.f));
+					const float BankScale = FMath::Clamp(Rng.FRandRange(155.f, 280.f) / FMath::Max(float(BankSize.Z), 60.f), 0.48f, 1.85f);
+					AddModelScaled(BankRock, Terrain->ToWorld(Shoulder2D, ShZ) - FVector(0.f, 0.f, 34.f),
+						FRotator(Rng.FRandRange(-10.f, 10.f), FVector(In2D.X, In2D.Y, 0.f).Rotation().Yaw + Rng.FRandRange(-35.f, 35.f), Rng.FRandRange(-8.f, 8.f)),
+						BankScale, true, 18000.f);
+				}
+
+				// 2. Grounded upright sculpted mountain canyon cliff walls (always anchored cleanly to actual terrain Z so zero bottom corners float)
+				if (WallMeshes.Num() > 0 && (RiseSh >= 45.f || RiseUp >= 130.f || (bIsStoryRoute && ShSlope >= 10.f)))
+				{
+					const FVector2D WallFoot2D = Center + Out2D * (HalfWidth + Rng.FRandRange(175.f, 260.f));
+					if (!NearProtectedHubOrBridge(WallFoot2D))
+					{
+						const float FootZ = NagaraTerrain::SampleHeight(T, WallFoot2D);
+						const FVector WallFootW = Terrain->ToWorld(WallFoot2D, FootZ);
+						const float WallH = FMath::Clamp(FMath::Max(RiseUp * 0.90f, FMath::Max(RiseSh + 460.f, 780.f)), 760.f, 1280.f);
+						PlaceSizedRockWall(PickMesh(WallMeshes, Rng), WallFootW, In2D,
+							Rng.FRandRange(620.f, 820.f), Rng.FRandRange(340.f, 480.f), WallH, Rng);
+
+						const FVector2D Tier2D = Center + Out2D * (HalfWidth + Rng.FRandRange(380.f, 550.f));
+						if (RiseSh >= 85.f && RiseUp >= 150.f && !NearProtectedHubOrBridge(Tier2D))
+						{
+							const float Tier2Z = NagaraTerrain::SampleHeight(T, Tier2D);
+							PlaceSizedRockWall(PickMesh(WallMeshes, Rng), Terrain->ToWorld(Tier2D, Tier2Z), In2D,
+								Rng.FRandRange(760.f, 980.f), Rng.FRandRange(420.f, 580.f), FMath::Clamp(RiseUp + 560.f, 1050.f, 1750.f), Rng);
+
+							const FVector2D Tier3D = Center + Out2D * (HalfWidth + Rng.FRandRange(610.f, 820.f));
+							if (RiseUp >= 210.f && !NearProtectedHubOrBridge(Tier3D))
+							{
+								const float Tier3Z = NagaraTerrain::SampleHeight(T, Tier3D);
+								PlaceSizedRockWall(PickMesh(WallMeshes, Rng), Terrain->ToWorld(Tier3D, Tier3Z), In2D,
+									Rng.FRandRange(840.f, 1100.f), Rng.FRandRange(460.f, 640.f), FMath::Clamp(RiseUp + 780.f, 1300.f, 2050.f), Rng);
+							}
+
+							// Ridge rim trees pushed well back onto high canyon crest so sky channel stays bright and dramatic
+							if (TreeMeshes.Num() > 0 && (s % 2 == 0) && Rng.FRand() < 0.78f)
+							{
+								const FVector2D RimTree2D = Center + Out2D * (HalfWidth + Rng.FRandRange(940.f, 1300.f));
+								const float RimZ = NagaraTerrain::SampleHeight(T, RimTree2D);
+								if (NagaraTerrain::SampleEdgeDistance(T, RimTree2D) > 0.f && NagaraTerrain::SampleWaterDepth(T, RimTree2D) <= 0.f)
+								{
+									AddModelByHeight(PickMesh(TreeMeshes, Rng), Terrain->ToWorld(RimTree2D, RimZ) - FVector(0.f, 0.f, 35.f),
+										Rng.FRandRange(0.f, 360.f), Rng.FRandRange(1050.f, 1650.f), true, 95000.f, Rng.FRandRange(0.95f, 1.15f));
+								}
+							}
+						}
+					}
+				}
+
+				// 3. Hardy bushes, ferns & mountain grass tucked directly onto cliff ledges and trail scree rims (ignores normal 30-deg cutoff)
+				if (UndergrowthMeshes.Num() > 0 && Rng.FRand() < 0.85f)
+				{
+					const FVector2D LedgePt = Center + Out2D * (HalfWidth + Rng.FRandRange(45.f, 260.f));
+					if (NagaraTerrain::SampleWaterDepth(T, LedgePt) <= 0.f && NagaraTerrain::SlopeDegAt(T, LedgePt) <= 64.f)
+					{
+						AddPlantCluster(Terrain->ToWorld(LedgePt, NagaraTerrain::SampleHeight(T, LedgePt)), Rng, Rng.RandRange(4, 7), Rng.FRandRange(85.f, 160.f));
+					}
+				}
+			}
+		}
+	}
+}
+
+void ANagaraMapGenerator::ScatterSlopeCliffsAndBoulders(const FNagaraTerrain& T, FRandomStream& Rng)
+{
+	const TArray<TObjectPtr<UStaticMesh>>& CliffSrc = StratifiedCliffMeshes.Num() > 0 ? StratifiedCliffMeshes : CliffMeshes;
+	if (CliffSrc.Num() == 0 && RockMeshes.Num() == 0)
+	{
+		return;
+	}
+	const float Hectares = T.SizeX * T.SizeY / 1e8f;
+	const float SRadiusSq = FMath::Square(T.Spec.PadRadius + 520.f);
+
+	auto ClearSlopeSpot = [&](const FVector2D& L, float MinRouteDist)
+	{
+		if (NagaraTerrain::SampleEdgeDistance(T, L) <= 450.f || NagaraTerrain::SampleWaterDepth(T, L) > 0.f)
+		{
+			return false;
+		}
+		for (const FNagaraSite& Site : T.Sites)
+		{
+			if (FVector2D::DistSquared(Site.Local, L) < SRadiusSq)
+			{
+				return false;
+			}
+		}
+		const float RouteSq = MinRouteDist * MinRouteDist;
+		for (int32 b = 0; b < StoryRouteLocal.Num(); ++b)
+		{
+			if (FVector2D::DistSquared(StoryRouteLocal[b], L) < FMath::Square(1500.f))
+			{
+				return false;
+			}
+		}
+		for (int32 k = 0; k + 1 < StoryRouteLocal.Num(); ++k)
+		{
+			const FVector2D A = StoryRouteLocal[k], B = StoryRouteLocal[k + 1];
+			const FVector2D AB = B - A;
+			const float Len2 = FVector2D::DotProduct(AB, AB);
+			const float U = Len2 > KINDA_SMALL_NUMBER ? FMath::Clamp(FVector2D::DotProduct(L - A, AB) / Len2, 0.f, 1.f) : 0.f;
+			if (FVector2D::DistSquared(L, A + AB * U) < RouteSq)
+			{
+				return false;
+			}
+		}
+		for (const FNagaraScenicLandmark& Lm : T.ScenicLandmarks)
+		{
+			for (int32 k = 0; k + 1 < Lm.Trail.Num(); ++k)
+			{
+				const FVector2D A = Lm.Trail[k], B = Lm.Trail[k + 1];
+				const FVector2D AB = B - A;
+				const float Len2 = FVector2D::DotProduct(AB, AB);
+				const float U = Len2 > KINDA_SMALL_NUMBER ? FMath::Clamp(FVector2D::DotProduct(L - A, AB) / Len2, 0.f, 1.f) : 0.f;
+				if (FVector2D::DistSquared(L, A + AB * U) < RouteSq)
+				{
+					return false;
+				}
+			}
+		}
+		return true;
+	};
+
+	const int32 WantSlopeCliffs = FMath::Clamp(FMath::RoundToInt(Hectares * 1.4f), 42, 110);
+	int32 PlacedCliffs = 0;
+	for (int32 Try = 0; Try < WantSlopeCliffs * 9 && PlacedCliffs < WantSlopeCliffs && CliffSrc.Num() > 0; ++Try)
+	{
+		const FVector2D L(Rng.FRandRange(1000.f, T.SizeX - 1000.f), Rng.FRandRange(-T.SizeY * 0.46f, T.SizeY * 0.46f));
+		const float Slope = NagaraTerrain::SlopeDegAt(T, L);
+		if (Slope < 19.f || Slope > 62.f || !ClearSlopeSpot(L, 1450.f))
+		{
+			continue;
+		}
+		const float Zx = NagaraTerrain::SampleHeight(T, L + FVector2D(150.f, 0.f)) - NagaraTerrain::SampleHeight(T, L - FVector2D(150.f, 0.f));
+		const float Zy = NagaraTerrain::SampleHeight(T, L + FVector2D(0.f, 150.f)) - NagaraTerrain::SampleHeight(T, L - FVector2D(0.f, 150.f));
+		const float Yaw = FMath::RadiansToDegrees(FMath::Atan2(-Zy, -Zx)) + 90.f + Rng.FRandRange(-18.f, 18.f);
+		UStaticMesh* Mesh = PickMesh(CliffSrc, Rng);
+		const FVector Size = Mesh->GetBoundingBox().GetSize().ComponentMax(FVector(20.f));
+		const float Scale = Rng.FRandRange(560.f, 960.f) / FMath::Max(float(FMath::Max(Size.X, Size.Z)), 100.f);
+		AddModelScaled(Mesh, Terrain->ToWorld(L, NagaraTerrain::SampleHeight(T, L)) - FVector(0.f, 0.f, 140.f * Scale),
+			FRotator(0.f, Yaw, 0.f), FMath::Clamp(Scale, 0.45f, 1.85f), true, 65000.f);
+		++PlacedCliffs;
+	}
+
+	const int32 WantSlopeBoulders = FMath::Clamp(FMath::RoundToInt(Hectares * 1.4f), 36, 90);
+	int32 PlacedRocks = 0;
+	for (int32 Try = 0; Try < WantSlopeBoulders * 8 && PlacedRocks < WantSlopeBoulders && RockMeshes.Num() > 0; ++Try)
+	{
+		const FVector2D L(Rng.FRandRange(900.f, T.SizeX - 900.f), Rng.FRandRange(-T.SizeY * 0.45f, T.SizeY * 0.45f));
+		const float Slope = NagaraTerrain::SlopeDegAt(T, L);
+		if (Slope < 12.f || Slope > 46.f || !ClearSlopeSpot(L, 1150.f))
+		{
+			continue;
+		}
+		const FVector W = Terrain->ToWorld(L, NagaraTerrain::SampleHeight(T, L));
+		UStaticMesh* RockMesh = PickMesh(RockMeshes, Rng);
+		const float MaxDim = float(RockMesh->GetBoundingBox().GetSize().GetMax());
+		const float RockScale = FMath::Clamp(Rng.FRandRange(220.f, 440.f) / FMath::Max(MaxDim, 80.f), 0.45f, 1.55f);
+		AddModelScaled(RockMesh, W - FVector(0.f, 0.f, 24.f),
+			FRotator(Rng.FRandRange(-10.f, 10.f), Rng.FRandRange(0.f, 360.f), Rng.FRandRange(-10.f, 10.f)), RockScale, true, 20000.f);
+		if (UndergrowthMeshes.Num() > 0 && Rng.FRand() < 0.7f)
+		{
+			AddPlantCluster(W, Rng, Rng.RandRange(3, 6), Rng.FRandRange(110.f, 200.f));
+		}
+		++PlacedRocks;
+	}
+
+	// Distant broad craggy mountain massifs (width ~2x height, zero chimney spires) + foothill tree clusters (closed-3D Nanite)
+	if (CliffSrc.Num() > 0)
+	{
+		TArray<TObjectPtr<UStaticMesh>> MountainMeshes;
+		for (const TObjectPtr<UStaticMesh>& M : CliffSrc)
+		{
+			if (M && !M->GetName().Contains(TEXT("Quarry")))
+			{
+				MountainMeshes.Add(M);
+			}
+		}
+		const TArray<TObjectPtr<UStaticMesh>>& PeakPool = MountainMeshes.Num() > 0 ? MountainMeshes : CliffSrc;
+		const int32 Peaks = 56;
+		for (int32 p = 0; p < Peaks; ++p)
+		{
+			const bool bEastVista = (p < 26);
+			const float Px = bEastVista ? Rng.FRandRange(T.SizeX + 200.f, T.SizeX + 5400.f) : Rng.FRandRange(1000.f, T.SizeX + 3200.f);
+			const float SignY = (p % 2 == 0) ? 1.f : -1.f;
+			const float Py = bEastVista ? Rng.FRandRange(-T.SizeY * 0.50f, T.SizeY * 0.50f) : SignY * Rng.FRandRange(T.SizeY * 0.45f, T.SizeY * 0.55f);
+			const FVector2D Peak2D(Px, Py);
+			const FVector2D Sample2D(FMath::Clamp(Px, 500.f, T.SizeX - 500.f), FMath::Clamp(Py, -T.SizeY * 0.46f, T.SizeY * 0.46f));
+			const float BaseZ = NagaraTerrain::SampleHeight(T, Sample2D);
+			UStaticMesh* Mesh = PickMesh(PeakPool, Rng);
+			const FVector MSize = Mesh->GetBoundingBox().GetSize().ComponentMax(FVector(50.f));
+			const float TargetW = Rng.FRandRange(9500.f, 16500.f);
+			const float TargetH = Rng.FRandRange(4800.f, 8200.f);
+			const float WS = FMath::Clamp(TargetW / FMath::Max(float(FMath::Max(MSize.X, MSize.Y)), 150.f), 3.0f, 12.0f);
+			const float HS = FMath::Clamp(TargetH / FMath::Max(float(MSize.Z), 150.f), 2.4f, 6.8f);
+			const FVector PeakW = Terrain->ToWorld(Peak2D, BaseZ - 750.f);
+			AddShape(Mesh, nullptr, FTransform(FRotator(0.f, Rng.FRandRange(0.f, 360.f), 0.f).Quaternion(), PeakW, FVector(WS, WS * 0.85f, HS)), false, false, false, 260000.f);
+			if (TreeMeshes.Num() > 0)
+			{
+				for (int32 t = 0; t < 3; ++t)
+				{
+					const FVector2D TreePt = Sample2D + FVector2D(Rng.FRandRange(-650.f, 650.f), Rng.FRandRange(-650.f, 650.f));
+					AddModelByHeight(PickMesh(TreeMeshes, Rng), Terrain->ToWorld(TreePt, NagaraTerrain::SampleHeight(T, TreePt) - 45.f),
+						Rng.FRandRange(0.f, 360.f), Rng.FRandRange(1400.f, 2200.f), false, 260000.f, Rng.FRandRange(0.95f, 1.2f));
+				}
+			}
+		}
+	}
+}
+
+void ANagaraMapGenerator::BuildScenicLandmarksV2()
+{
+	if (!Terrain)
+	{
+		return;
+	}
+	const FNagaraTerrain& T = Terrain->GetTerrain();
+	for (int32 i = 0; i < T.ScenicLandmarks.Num(); ++i)
+	{
+		const FNagaraScenicLandmark& Lm = T.ScenicLandmarks[i];
+		FRandomStream Rng(T.Seed * 719 + T.Level * 131 + i * 53 + 17);
+		if (Lm.Kind == ENagaraLandmarkKind::Waterfall)
+		{
+			const float LipZ = NagaraTerrain::SampleHeight(T, Lm.CliffTop);
+			const FVector LipW = Terrain->ToWorld(Lm.CliffTop, LipZ);
+			const FVector PoolW = Terrain->ToWorld(Lm.Point, Lm.PoolSurface);
+			AddWaterfallFeature(LipW, PoolW, Lm.FlowDir, Lm.Width, Lm.DropHeight, Rng);
+			if (KarstSpireMeshes.Num() > 0)
+			{
+				const FVector Side(-Lm.FlowDir.Y, Lm.FlowDir.X, 0.f);
+				const float SpYaw = FVector(Lm.FlowDir.X, Lm.FlowDir.Y, 0.f).Rotation().Yaw;
+				AddModelScaled(PickMesh(KarstSpireMeshes, Rng), LipW + Side * (Lm.Width * 0.85f) - FVector(0, 0, 260.f),
+					FRotator(0.f, SpYaw + Rng.FRandRange(-25.f, 25.f), 0.f), Rng.FRandRange(1.05f, 1.35f), true, 45000.f);
+			}
+			if (FallenLogMeshes.Num() > 0)
+			{
+				const FVector Side(-Lm.FlowDir.Y, Lm.FlowDir.X, 0.f);
+				AddModelScaled(PickMesh(FallenLogMeshes, Rng), PoolW + Side * 420.f - FVector(0, 0, 12.f),
+					FRotator(Rng.FRandRange(-4.f, 4.f), Rng.FRandRange(0.f, 360.f), 0.f), Rng.FRandRange(0.9f, 1.15f), true, 16000.f);
+			}
+			if (HangingVineMeshes.Num() > 0)
+			{
+				const FVector Side(-Lm.FlowDir.Y, Lm.FlowDir.X, 0.f);
+				for (float Sgn : { -1.f, 1.f })
+				{
+					AddShape(PickMesh(HangingVineMeshes, Rng), nullptr, FTransform(FRotator(0.f, Rng.FRandRange(0.f, 360.f), 0.f).Quaternion(),
+						LipW + Side * (Sgn * (Lm.Width * 0.58f + 160.f)) + FVector(0, 0, 320.f), FVector(Rng.FRandRange(1.1f, 1.5f))), false, true, false, 26000.f);
+				}
+			}
+		}
+		else
+		{
+			// Clad the steep overlook face below the plateau with stratified mossy cliffs & boulders (plus ruin/cave focal markers)
+			const FVector VistaW = Terrain->ToWorld(Lm.Point, NagaraTerrain::SampleHeight(T, Lm.Point));
+			const FVector2D DropPt = Lm.Point + Lm.FlowDir * 680.f;
+			const FVector DropW = Terrain->ToWorld(DropPt, NagaraTerrain::SampleHeight(T, DropPt));
+			const TArray<TObjectPtr<UStaticMesh>>& BluffSrc = RockMeshes.Num() > 0 ? RockMeshes : CliffMeshes;
+			const FVector Side(-Lm.FlowDir.Y, Lm.FlowDir.X, 0.f);
+			const float Yaw = FVector(Lm.FlowDir.X, Lm.FlowDir.Y, 0.f).Rotation().Yaw + 90.f;
+			if (StratifiedCliffMeshes.Num() > 0)
+			{
+				for (int32 c = -1; c <= 1; ++c)
+				{
+					AddStratifiedCliffWall(FVector(DropW.X, DropW.Y, VistaW.Z - 420.f) + Side * (c * 580.f),
+						Yaw + c * 26.f, c == 0 ? 1.38f : 1.08f, Rng);
+				}
+			}
+			else if (BluffSrc.Num() > 0)
+			{
+				for (int32 c = -1; c <= 1; ++c)
+				{
+					UStaticMesh* Bluff = PickMesh(BluffSrc, Rng);
+					const FBox Box = Bluff->GetBoundingBox();
+					const FVector Size = Box.GetSize();
+					const float TargetW = (c == 0) ? 1100.f : 820.f;
+					const FVector Scale(
+						FMath::Clamp(TargetW / FMath::Max(float(Size.X), 100.f), 1.6f, 6.2f),
+						FMath::Clamp(TargetW * 0.72f / FMath::Max(float(Size.Y), 100.f), 1.4f, 5.2f),
+						FMath::Clamp(Lm.DropHeight / FMath::Max(float(Size.Z), 100.f), 1.8f, 6.5f));
+					AddShape(Bluff, nullptr, FTransform(FRotator(0.f, Yaw + c * 28.f, 0.f).Quaternion(),
+						FVector(DropW.X, DropW.Y, VistaW.Z - Scale.Z * float(Size.Z) * 0.65f) + Side * (c * 520.f), Scale), true, true, true);
+				}
+			}
+			if (KarstSpireMeshes.Num() > 0)
+			{
+				AddModelScaled(PickMesh(KarstSpireMeshes, Rng), DropW + Side * (i % 2 == 0 ? 1350.f : -1350.f) - FVector(0, 0, 280.f),
+					FRotator(0.f, Yaw + Rng.FRandRange(-35.f, 35.f), 0.f), Rng.FRandRange(1.1f, 1.45f), true, 48000.f);
+			}
+			if (RuinArchMeshes.Num() > 0 && i % 2 == 0)
+			{
+				AddShape(RuinArchMeshes[0], nullptr, FTransform(FRotator(0.f, Yaw - 90.f, 0.f).Quaternion(), VistaW - FVector(0.f, 0.f, 8.f), FVector(1.05f, 1.15f, 1.02f)),
+					false, true, true, 18000.f);
+			}
+			// Place a walk-through grotto tunnel along flat middle stretch of alternating overlook branch trails
+			if (CaveMeshes.Num() > 0 && (i % 2 == 1) && Lm.Trail.Num() >= 6)
+			{
+				const int32 MidIdx = Lm.Trail.Num() / 2;
+				const FVector2D A = Lm.Trail[MidIdx - 1];
+				const FVector2D B = Lm.Trail[MidIdx + 1];
+				if (FVector2D::Distance(A, B) >= 500.f && NagaraTerrain::SampleWaterDepth(T, (A + B) * 0.5f) <= 2.f)
+				{
+					const float TrailYaw = FMath::RadiansToDegrees(FMath::Atan2(B.Y - A.Y, B.X - A.X));
+					AddHandcraftedCaveSegment(A, B, TrailYaw, false, Rng);
+					if (OverhangMeshes.Num() > 0)
+					{
+						const FVector Mouth = Terrain->ToWorld(A, NagaraTerrain::SampleHeight(T, A));
+						AddModelScaled(PickMesh(OverhangMeshes, Rng), Mouth - FVector(0, 0, 20.f),
+							FRotator(0.f, TrailYaw - 90.f, 0.f), 1.05f, true, 22000.f);
+					}
+				}
+			}
+			AddCairn(VistaW + Side * 260.f, Rng);
+			AddCairn(VistaW - Side * 260.f, Rng);
+			if (RockMeshes.Num() > 0)
+			{
+				AddModelScaled(PickMesh(RockMeshes, Rng), VistaW + Side * 360.f - FVector(0, 0, 20.f), FRotator(0.f, Rng.FRandRange(0.f, 360.f), 0.f), 1.35f, true, 20000.f);
+			}
+			AddLight(VistaW + FVector(0.f, 0.f, 180.f), 1200.f, FLinearColor(1.f, 0.80f, 0.42f), 1200.f);
+			AddPlantCluster(VistaW + Side * 300.f, Rng, 7, 180.f);
+			AddPlantCluster(VistaW - Side * 300.f, Rng, 7, 180.f);
+			if (JungleCanopyMeshes.Num() > 0)
+			{
+				AddModelScaled(PickMesh(JungleCanopyMeshes, Rng), VistaW + Side * 520.f - FVector(0, 0, 18.f),
+					FRotator(0.f, Rng.FRandRange(0.f, 360.f), 0.f), Rng.FRandRange(0.9f, 1.25f), true, 18000.f);
+			}
+		}
+		// Trailhead cairn where branch spur departs main route/site so players spot cliff/mountain/waterfall paths
+		if (Lm.Trail.Num() >= 2)
+		{
+			const FVector2D ForkPt = Lm.Trail[FMath::Min(2, Lm.Trail.Num() - 1)];
+			AddCairn(Terrain->ToWorld(ForkPt + FVector2D(-Lm.FlowDir.Y, Lm.FlowDir.X) * 260.f, NagaraTerrain::SampleHeight(T, ForkPt)), Rng);
+		}
+	}
+	if (T.ScenicLandmarks.Num() > 0)
+	{
+		UE_LOG(LogNagaraMap, Display, TEXT("NAGARA_RUN v2 scenic landmarks built: %d (waterfalls, cliffs, ridge trails)"), T.ScenicLandmarks.Num());
+	}
 }
 
 void ANagaraMapGenerator::BuildBorderV2()
@@ -2989,13 +4352,14 @@ void ANagaraMapGenerator::ApplyAtmosphere(const FVector& At)
 	for (TActorIterator<AExponentialHeightFog> It(GetWorld()); It; ++It)
 	{
 		UExponentialHeightFogComponent* Fog = It->GetComponent();
+		Fog->SetStartDistance(900.f);
 		Fog->SetVolumetricFog(true);
 		Fog->SetVolumetricFogExtinctionScale(Mix(&FNagaraBiomeProfile::VolumetricThickness));
 		Fog->SetVolumetricFogDistance(Mix(&FNagaraBiomeProfile::VolumetricDistance));
-		// the mist scatters light in the biome's fog hue, brightened so its strongest channel is 0.9
+		// Warm sunlit misty valley scattering (Electric Dreams env atmospheric depth)
 		const FLinearColor Hue = MixColor(&FNagaraBiomeProfile::FogColor);
 		const float Peak = FMath::Max3(Hue.R, Hue.G, Hue.B);
-		Fog->SetVolumetricFogAlbedo(Peak > 0.f ? (Hue * (0.9f / Peak)).GetClamped().ToFColor(true) : FColor::White);
+		Fog->SetVolumetricFogAlbedo(Peak > 0.f ? (Hue * (0.95f / Peak)).GetClamped().ToFColor(true) : FColor(218, 237, 255));
 	}
 	for (TActorIterator<ADirectionalLight> It(GetWorld()); It; ++It)
 	{
@@ -3014,6 +4378,7 @@ void ANagaraMapGenerator::ApplyAtmosphere(const FVector& At)
 	{
 		if (USkyLightComponent* Sky = It->GetLightComponent())
 		{
+			Sky->SetRealTimeCaptureEnabled(true);
 			Sky->SetIntensity(Mix(&FNagaraBiomeProfile::SkyLightIntensity));
 		}
 	}
@@ -3022,8 +4387,10 @@ void ANagaraMapGenerator::ApplyAtmosphere(const FVector& At)
 		if (It->GetWorld() == GetWorld())
 		{
 			const USkyAtmosphereComponent* Default = GetDefault<USkyAtmosphereComponent>();
+			It->SetRayleighScattering(FLinearColor(0.175f, 0.410f, 1.000f, 1.f));
 			It->SetRayleighScatteringScale(Default->RayleighScatteringScale * Mix(&FNagaraBiomeProfile::SkyBlue));
 			It->SetMieScatteringScale(Default->MieScatteringScale * Mix(&FNagaraBiomeProfile::SkyHaze));
+			It->SetMieAnisotropy(0.80f);
 		}
 	}
 	for (TActorIterator<APostProcessVolume> It(GetWorld()); It; ++It)
@@ -3040,8 +4407,18 @@ void ANagaraMapGenerator::ApplyAtmosphere(const FVector& At)
 		S.ColorGainHighlights = FVector4(High.R, High.G, High.B, 1.f);
 		S.bOverride_VignetteIntensity = true;
 		S.VignetteIntensity = Mix(&FNagaraBiomeProfile::Vignette);
+		S.bOverride_BloomIntensity = true;
+		S.BloomIntensity = 0.675f;
+		S.bOverride_AmbientOcclusionIntensity = true;
+		S.AmbientOcclusionIntensity = 0.65f;
 		S.bOverride_AutoExposureBias = true;
 		S.AutoExposureBias = Mix(&FNagaraBiomeProfile::ExposureBias);
+		S.bOverride_AutoExposureMinBrightness = true;
+		S.AutoExposureMinBrightness = -2.2f;
+		S.bOverride_AutoExposureMaxBrightness = true;
+		S.AutoExposureMaxBrightness = 3.5f;
+		S.bOverride_BloomThreshold = true;
+		S.BloomThreshold = 1.2f;
 	}
 	UE_LOG(LogNagaraMap, Display, TEXT("NAGARA_ATMOS mood %s (blend %+.2f): sun %.0f deg, shafts %.1f, saturation %.2f, sky blue x%.2f haze x%.1f"),
 		Here.Name, SignedBlend, Mix(&FNagaraBiomeProfile::SunElevation), Mix(&FNagaraBiomeProfile::SunShafts), Mix(&FNagaraBiomeProfile::Saturation),
@@ -3101,6 +4478,10 @@ void ANagaraMapGenerator::UpdateStreamingV2(const FVector& PlayerLocation)
 	}
 
 	// name a place the first time the hero walks onto its pad
+	if (bStoryMode)
+	{
+		return; // Story checkpoints and triggers manage banners, whispers, and objectives cleanly
+	}
 	const int32 Here = PlayerCell.X;
 	if (SiteCenters.IsValidIndex(Here) && !Runtime[Here].bAnnounced && FVector::DistSquared2D(SiteCenters[Here], PlayerLocation) < FMath::Square(Terrain->GetTerrain().Spec.PadRadius))
 	{
@@ -3121,4 +4502,672 @@ void ANagaraMapGenerator::UpdateStreamingV2(const FVector& PlayerLocation)
 			if (Objective) { Route->SetObjective(FText::FromString(Objective)); }
 		}
 	}
+}
+
+void ANagaraMapGenerator::BuildStoryAct1Route()
+{
+	UWorld* World = GetWorld();
+	if (!World || !Terrain || StoryRouteLocal.Num() < 6)
+	{
+		return;
+	}
+	const FNagaraTerrain& T = Terrain->GetTerrain();
+	auto AtRoute2D = [&](const FVector2D& L, float ExtraZ = 0.f)
+	{
+		return Terrain->ToWorld(L, NagaraTerrain::SampleHeight(T, L) + ExtraZ);
+	};
+	auto SegDir = [&](int32 Idx)
+	{
+		const int32 NextIdx = FMath::Min(Idx + 1, StoryRouteLocal.Num() - 1);
+		const int32 PrevIdx = FMath::Max(Idx - 1, 0);
+		FVector2D D = StoryRouteLocal[NextIdx] - StoryRouteLocal[PrevIdx];
+		if (D.IsNearlyZero()) { D = FVector2D(1.f, 0.f); }
+		D.Normalize();
+		return FVector(D.X, D.Y, 0.f);
+	};
+
+	auto SpawnCheckpoint = [&](FName Id, int32 Beat, const FVector& Loc, bool bCampHub, bool bAllowRevisit,
+		const FText& BannerTitle, const FText& BannerSub, const FText& ObjAfter, const FVector& NextGuide)
+	{
+		const FTransform Xf(FRotator::ZeroRotator, Loc);
+		if (ANagaraCheckpoint* CP = World->SpawnActorDeferred<ANagaraCheckpoint>(ANagaraCheckpoint::StaticClass(), Xf, nullptr, nullptr, ESpawnActorCollisionHandlingMethod::AlwaysSpawn))
+		{
+			CP->CheckpointId = Id;
+			CP->MissionIndex = 1;
+			CP->BeatIndex = Beat;
+			CP->bIsCampHub = bCampHub;
+			CP->bAllowRevisit = bAllowRevisit;
+			CP->BannerTitle = BannerTitle;
+			CP->BannerSubtitle = BannerSub;
+			CP->ObjectiveAfter = ObjAfter;
+			CP->bUpdateGuideTarget = !NextGuide.IsNearlyZero();
+			CP->NextGuideTarget = NextGuide;
+			CP->ConfigureVisualMarker(true);
+			CP->FinishSpawning(Xf);
+		}
+	};
+
+	auto SpawnTrigger = [&](FName Id, const FVector& Loc, const FText& Speaker, const FText& Whisper,
+		const FText& BannerTitle, const FText& Obj, const FVector& Guide)
+	{
+		const FTransform Xf(FRotator::ZeroRotator, Loc);
+		if (ANagaraStoryTrigger* Tr = World->SpawnActorDeferred<ANagaraStoryTrigger>(ANagaraStoryTrigger::StaticClass(), Xf, nullptr, nullptr, ESpawnActorCollisionHandlingMethod::AlwaysSpawn))
+		{
+			Tr->TriggerId = Id;
+			Tr->WhisperSpeaker = Speaker;
+			Tr->WhisperLine = Whisper;
+			Tr->BannerTitle = BannerTitle;
+			Tr->NewObjective = Obj;
+			Tr->bUpdateGuideTarget = !Guide.IsNearlyZero();
+			Tr->GuideTarget = Guide;
+			Tr->FinishSpawning(Xf);
+		}
+	};
+
+	const FVector P0 = AtRoute2D(StoryRouteLocal[0]);
+	const FVector P1 = AtRoute2D(StoryRouteLocal[1]);
+	const FVector P2 = AtRoute2D(StoryRouteLocal[2]);
+	const FVector P3 = AtRoute2D(StoryRouteLocal[3]);
+	const FVector P4 = AtRoute2D(StoryRouteLocal[4]);
+	const FVector P5 = AtRoute2D(StoryRouteLocal[5]);
+
+	// Beat 0: Broken Outer Gate & First Light (amber flames without white bloom blowout)
+	StoryMIDs.Reset();
+	UStaticMesh* ConeMesh = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cone.Cone"));
+	UStaticMesh* FlameMesh = ConeMesh ? ConeMesh : SphereMesh.Get();
+	UMaterialInterface* GoldBase = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Combat/Materials/MI_Astra_Gold"));
+	UMaterialInterface* BarrierBase = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Combat/Materials/MI_Astra_Barrier"));
+	UMaterialInstanceDynamic* FireMID = GoldBase ? UMaterialInstanceDynamic::Create(GoldBase, this) : nullptr;
+	if (FireMID)
+	{
+		FireMID->SetVectorParameterValue(TEXT("Color"), FLinearColor(1.f, 0.36f, 0.03f));
+		FireMID->SetScalarParameterValue(TEXT("Glow"), 0.52f);
+		StoryMIDs.Add(FireMID);
+	}
+	UMaterialInstanceDynamic* PortalMID = BarrierBase ? UMaterialInstanceDynamic::Create(BarrierBase, this) : nullptr;
+	if (PortalMID)
+	{
+		PortalMID->SetVectorParameterValue(TEXT("Color"), FLinearColor(0.04f, 0.88f, 0.38f));
+		PortalMID->SetScalarParameterValue(TEXT("Glow"), 0.85f);
+		PortalMID->SetScalarParameterValue(TEXT("Core"), 0.08f);
+		PortalMID->SetScalarParameterValue(TEXT("RimStrength"), 0.8f);
+		StoryMIDs.Add(PortalMID);
+	}
+	UMaterialInterface* EmberMat = FireMID ? static_cast<UMaterialInterface*>(FireMID) : (GoldBase ? GoldBase : GoldMat.Get());
+	UMaterialInterface* PortalMat = PortalMID ? static_cast<UMaterialInterface*>(PortalMID) : (BarrierBase ? BarrierBase : GoldMat.Get());
+	auto AddAccentMesh = [this](UStaticMesh* Mesh, UMaterialInterface* Mat, const FTransform& Xf)
+	{
+		if (!Mesh || !Mat || !GetRootComponent()) { return; }
+		UStaticMeshComponent* Comp = NewObject<UStaticMeshComponent>(this);
+		Comp->SetStaticMesh(Mesh);
+		Comp->SetMaterial(0, Mat);
+		Comp->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		Comp->SetGenerateOverlapEvents(false);
+		Comp->SetCastShadow(false);
+		Comp->SetReceivesDecals(false);
+		Comp->SetCanEverAffectNavigation(false);
+		Comp->SetupAttachment(GetRootComponent());
+		Comp->SetWorldTransform(Xf);
+		Comp->RegisterComponent();
+	};
+	auto AddAmberFlame = [&](const FVector& BasePos, float Scale)
+	{
+		if (RockMeshes.Num() > 0)
+		{
+			AddShape(RockMeshes[0], nullptr, FTransform(FRotator(0.f, 25.f, 0.f).Quaternion(), BasePos - FVector(0.f, 0.f, 8.f * Scale), FVector(0.24f, 0.24f, 0.14f) * Scale), false, true, true);
+		}
+		if (SphereMesh && EmberMat)
+		{
+			AddAccentMesh(SphereMesh, EmberMat, FTransform(FRotator::ZeroRotator, BasePos + FVector(0.f, 0.f, 10.f * Scale), FVector(0.22f, 0.22f, 0.15f) * Scale));
+		}
+	};
+	{
+		FRandomStream GateRng(101);
+		const FVector Fwd0 = SegDir(0);
+		const FVector Side0(-Fwd0.Y, Fwd0.X, 0.f);
+		const FVector GatePos = AtRoute2D(StoryRouteLocal[0] + FVector2D(Fwd0.X, Fwd0.Y) * 750.f);
+		const float GateYaw = Fwd0.Rotation().Yaw;
+		if (RuinArchMeshes.Num() > 0)
+		{
+			AddShape(RuinArchMeshes[0], nullptr, FTransform(FRotator(0.f, GateYaw, 0.f).Quaternion(), GatePos - FVector(0.f, 0.f, 10.f), FVector(1.22f, 1.38f, 1.12f)), false, true, true);
+			for (float Sgn : { -1.f, 1.f })
+			{
+				AddPost(GatePos + Side0 * (250.f * Sgn), 58.f, 460.f);
+				const FVector ColPos = GatePos + Side0 * (380.f * Sgn) - Fwd0 * 90.f;
+				if (RuinColumnMeshes.Num() > 0)
+				{
+					UStaticMesh* Col = RuinColumnMeshes.Num() > 1 ? RuinColumnMeshes[1].Get() : RuinColumnMeshes[0].Get();
+					AddShape(Col, nullptr, FTransform(FRotator(0.f, GateYaw + Sgn * 25.f, 0.f).Quaternion(), ColPos - FVector(0.f, 0.f, 10.f), FVector(1.f)), true, true, true);
+					AddAmberFlame(ColPos + FVector(0.f, 0.f, 198.f), 1.05f);
+				}
+				else
+				{
+					AddAmberFlame(GatePos + Side0 * (280.f * Sgn) + FVector(0.f, 0.f, 120.f), 1.05f);
+				}
+				AddStratifiedCliffWall(GatePos + Side0 * (1450.f * Sgn), GateYaw + Sgn * 72.f, 0.78f, GateRng);
+			}
+		}
+		else
+		{
+			for (float Sgn : { -1.f, 1.f })
+			{
+				const FVector Pil = GatePos + Side0 * (340.f * Sgn);
+				AddBox(Pil - FVector(75.f, 75.f, 20.f), Pil + FVector(75.f, 75.f, 340.f), RuinMat);
+				AddCylinder(Pil + FVector(0.f, 0.f, 340.f), 58.f, 26.f, PathMat, true);
+				AddAmberFlame(Pil + FVector(0.f, 0.f, 366.f), 1.05f);
+			}
+			AddShape(CubeMesh, RuinMat, FTransform((FRotator(0.f, GateYaw, 0.f)).Quaternion(),
+				GatePos + FVector(0.f, 0.f, 346.f), FVector(1.45f, 8.6f, 0.65f)), true, true, true);
+		}
+		AddLight(GatePos + FVector(0.f, 0.f, 240.f), 2200.f, FLinearColor(1.f, 0.68f, 0.24f), 1350.f);
+		SpawnCheckpoint(TEXT("M1_BrokenGate"), 0, GatePos, false, false,
+			NSLOCTEXT("NagaraStory", "GateBanner", "THE OUTER TRAIL"),
+			NSLOCTEXT("NagaraStory", "GateSub", "Chapter I"),
+			NSLOCTEXT("NagaraStory", "GateObj", "Follow the lantern light east toward smoke"),
+			P1);
+
+		const FVector WhisperPos = AtRoute2D(StoryRouteLocal[0] + FVector2D(Fwd0.X, Fwd0.Y) * 1250.f);
+		SpawnTrigger(TEXT("M1_FirstLightWhisper"), WhisperPos,
+			NSLOCTEXT("NagaraStory", "SpkSelf", "VAYU (PLACEHOLDER)"),
+			NSLOCTEXT("NagaraStory", "FirstLightLine", "A forge hearth still burns down the trail. Someone survived."),
+			FText::GetEmpty(), FText::GetEmpty(), P1);
+	}
+
+	// Beat 1: Torvan's Roadside Forge (Sculpted Basalt Anvil + Warm Brazier + Training Dummy + Torvan NPC)
+	{
+		FRandomStream ForgeRng(111);
+		const FVector Fwd1 = SegDir(1);
+		const FVector Side1(-Fwd1.Y, Fwd1.X, 0.f);
+		const FVector ForgeAt = P1 + Side1 * 240.f;
+		if (RockMeshes.Num() > 0)
+		{
+			AddModelScaled(PickMesh(RockMeshes, ForgeRng), ForgeAt - FVector(0.f, 0.f, 24.f), FRotator(0.f, 32.f, 0.f), 0.95f, true, 14000.f);
+		}
+		if (RuinWallMeshes.Num() > 1)
+		{
+			AddShape(RuinWallMeshes[1], nullptr, FTransform(Side1.Rotation().Quaternion(), ForgeAt + Side1 * 220.f - FVector(0.f, 0.f, 12.f), FVector(0.85f)), true, true, true);
+		}
+		AddAmberFlame(ForgeAt + FVector(0.f, 0.f, 75.f), 1.0f);
+		AddLight(ForgeAt + FVector(0.f, 0.f, 170.f), 2600.f, FLinearColor(1.f, 0.56f, 0.16f), 1200.f);
+
+		if (RaiderClass)
+		{
+			const FVector DummyLoc = P1 - Side1 * 240.f + FVector(0.f, 0.f, 105.f);
+			const FTransform DummyXf(((-Side1).Rotation()), DummyLoc);
+			if (ANagaraEnemy* Dummy = World->SpawnActorDeferred<ANagaraEnemy>(RaiderClass, DummyXf, nullptr, nullptr, ESpawnActorCollisionHandlingMethod::AlwaysSpawn))
+			{
+				Dummy->bPassive = true;
+				Dummy->EnemyDisplayName = NSLOCTEXT("NagaraStory", "DummyName", "Practice Sparring Dummy");
+				Dummy->ConfigureStats(1000.f, 0.f, 0.f);
+				Dummy->FinishSpawning(DummyXf);
+			}
+		}
+
+		SpawnCheckpoint(TEXT("M1_TorvansForge"), 1, P1, false, false,
+			NSLOCTEXT("NagaraStory", "ForgeTitle", "TORVAN'S FORGE"),
+			NSLOCTEXT("NagaraStory", "ForgeSub", "A warm anvil beside the ruined way"),
+			NSLOCTEXT("NagaraStory", "ForgeObj", "Speak with Torvan at his forge"),
+			P2);
+
+		const FTransform NpcXf((-Side1).Rotation(), ForgeAt - Fwd1 * 180.f);
+		if (ANagaraInteractable* Torvan = World->SpawnActorDeferred<ANagaraInteractable>(ANagaraInteractable::StaticClass(), NpcXf, nullptr, nullptr, ESpawnActorCollisionHandlingMethod::AlwaysSpawn))
+		{
+			Torvan->InteractId = TEXT("M1_TorvanBoon");
+			Torvan->Kind = ENagaraInteractKind::OfferBoon;
+			Torvan->PromptLabel = NSLOCTEXT("NagaraStory", "TorvanPrompt", "Speak to Torvan (Learn Technique)");
+			Torvan->SpeakerName = NSLOCTEXT("NagaraStory", "TorvanName", "TORVAN (PLACEHOLDER)");
+			Torvan->DialogueLine = NSLOCTEXT("NagaraStory", "TorvanLine", "Keep your shield timed and your stance light. Raiders watch the old stone bridge east.");
+			Torvan->FollowupObjective = NSLOCTEXT("NagaraStory", "AfterTorvanObj", "Cross the stone bridge to the east");
+			Torvan->SurvivorToReunite = TEXT("Torvan");
+			Torvan->FlagToMark = TEXT("MetTorvan");
+			Torvan->bReusable = false;
+			Torvan->bUpdateGuideTarget = true;
+			Torvan->GuideTarget = P2;
+			if (USkeletalMesh* MannyMesh = LoadObject<USkeletalMesh>(nullptr, TEXT("/Game/Characters/Mannequins/Meshes/SKM_Manny_Simple")))
+			{
+				UAnimationAsset* MannyIdle = LoadObject<UAnimationAsset>(nullptr, TEXT("/Game/Characters/Mannequins/Anims/Unarmed/MM_Idle"));
+				UMaterialInterface* TorvanMat = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Combat/Materials/MI_NPC_Torvan"));
+				Torvan->SetNpcCharacter(MannyMesh, MannyIdle, TorvanMat ? TorvanMat : RuinMat.Get());
+			}
+			Torvan->FinishSpawning(NpcXf);
+		}
+	}
+
+	// Beat 2: Handcrafted Obsidian-Gold Stone Bridge + Natural Grotto Tunnel + 2-Raider Encounter
+	{
+		FRandomStream BridgeRng(202);
+		const FVector Fwd2 = SegDir(2);
+		const FVector Side2(-Fwd2.Y, Fwd2.X, 0.f);
+		const FQuat BridgeRot = Fwd2.Rotation().Quaternion();
+
+		// Place walk-through mossy rock grotto midway between Forge and Bridge Approach when span >= 2200 cm
+		if (FVector2D::Distance(StoryRouteLocal[1], StoryRouteLocal[2]) >= 2200.f)
+		{
+			const FVector2D GorgeMid = FMath::Lerp(StoryRouteLocal[1], StoryRouteLocal[2], 0.44f);
+			const FVector2D Seg12Dir = (StoryRouteLocal[2] - StoryRouteLocal[1]).GetSafeNormal();
+			const float GorgeYaw = FMath::RadiansToDegrees(FMath::Atan2(Seg12Dir.Y, Seg12Dir.X));
+			AddHandcraftedCaveSegment(GorgeMid - Seg12Dir * 450.f, GorgeMid + Seg12Dir * 450.f, GorgeYaw, false, BridgeRng);
+		}
+
+		if (BridgeMesh)
+		{
+			// Walkable bridge deck in SM_Bridge is Z=+322cm at 1.0 scale; scale 0.85 -> sink -272cm so stone deck lies flush at P2.Z
+			AddShape(BridgeMesh, nullptr, FTransform(BridgeRot, P2 - FVector(0.f, 0.f, 272.f), FVector(0.72f, 1.04f, 0.85f)), false, true, true, 24000.f);
+			// Solid invisible deck + parapets match exact bridge combat bounds without catching convex steps
+			AddShape(CubeMesh, nullptr, FTransform(BridgeRot, P2 + FVector(0.f, 0.f, 4.f), FVector(10.5f, 4.6f, 0.25f)), true, false, false);
+			for (float Sgn : { -1.f, 1.f })
+			{
+				AddShape(CubeMesh, nullptr, FTransform(BridgeRot, P2 + Side2 * (235.f * Sgn) + FVector(0.f, 0.f, 55.f), FVector(10.5f, 0.45f, 1.1f)), true, false, false);
+				// Keep cliff walls clear outside bridge banks (+/-1250 cm) so jagged ledges never overhang bridge deck
+				AddStratifiedCliffWall(P2 + Fwd2 * (Sgn > 0.f ? 680.f : -680.f) - Side2 * 1250.f, Fwd2.Rotation().Yaw + 90.f, 1.15f, BridgeRng);
+			}
+		}
+		else
+		{
+			AddShape(CubeMesh, PathMat, FTransform(BridgeRot, P2 + FVector(0.f, 0.f, 6.f), FVector(9.f, 5.2f, 0.25f)), true, true, true);
+			for (float Sgn : { -1.f, 1.f })
+			{
+				AddShape(CubeMesh, RuinMat, FTransform(BridgeRot, P2 + Side2 * (265.f * Sgn) + FVector(0.f, 0.f, 55.f), FVector(9.f, 0.45f, 1.1f)), true, true, true);
+			}
+		}
+		SpawnCheckpoint(TEXT("M1_BridgeApproach"), 2, AtRoute2D(StoryRouteLocal[2] - FVector2D(Fwd2.X, Fwd2.Y) * 850.f), false, false,
+			NSLOCTEXT("NagaraStory", "BridgeTitle", "THE OLD STONE BRIDGE"),
+			FText::GetEmpty(),
+			NSLOCTEXT("NagaraStory", "BridgeObj", "Cross the bridge and face the raiders"),
+			P3);
+
+		ANagaraGate* BridgeGate = nullptr;
+		if (GateClass)
+		{
+			const FVector GateLoc = AtRoute2D(StoryRouteLocal[2] + FVector2D(Fwd2.X, Fwd2.Y) * 600.f);
+			BridgeGate = World->SpawnActor<ANagaraGate>(GateClass, GateLoc, Fwd2.Rotation());
+			if (BridgeGate)
+			{
+				BridgeGate->SetGateMaterial(RuinMat);
+				const FQuat GateRot = Fwd2.Rotation().Quaternion();
+				if (RuinArchMeshes.Num() > 0)
+				{
+					AddShape(RuinArchMeshes[0], nullptr, FTransform(GateRot, GateLoc - FVector(0.f, 0.f, 10.f), FVector(1.15f, 1.28f, 1.05f)), false, true, true);
+					for (float Sgn : { -1.f, 1.f })
+					{
+						AddPost(GateLoc + Side2 * (230.f * Sgn), 54.f, 440.f);
+						if (RuinWallMeshes.Num() > 0)
+						{
+							UStaticMesh* WingWall = RuinWallMeshes.Num() > 1 ? RuinWallMeshes[1].Get() : RuinWallMeshes[0].Get();
+							AddShape(WingWall, nullptr, FTransform(GateRot, GateLoc + Side2 * (460.f * Sgn) - FVector(0.f, 0.f, 10.f), FVector(0.9f)), true, true, true);
+						}
+					}
+				}
+				else
+				{
+					for (float Sgn : { -1.f, 1.f })
+					{
+						AddShape(CubeMesh, RuinMat, FTransform(GateRot, GateLoc + Side2 * (240.f * Sgn) + FVector(0.f, 0.f, 145.f), FVector(0.44f, 1.4f, 3.0f)), true, true, true);
+					}
+					AddShape(CubeMesh, RuinMat, FTransform(GateRot, GateLoc + FVector(0.f, 0.f, 315.f), FVector(0.56f, 6.2f, 0.45f)), true, true, true);
+				}
+			}
+		}
+
+		TArray<TObjectPtr<ANagaraEnemy>> BridgeRaiders;
+		if (RaiderClass)
+		{
+			for (float Sgn : { -1.f, 1.f })
+			{
+				const FVector RLoc = P2 + Fwd2 * 140.f + Side2 * (170.f * Sgn) + FVector(0.f, 0.f, 108.f);
+				const FTransform RXf((-Fwd2).Rotation(), RLoc);
+				if (ANagaraEnemy* Raider = World->SpawnActorDeferred<ANagaraEnemy>(RaiderClass, RXf, nullptr, nullptr, ESpawnActorCollisionHandlingMethod::AlwaysSpawn))
+				{
+					Raider->bPassive = true;
+					Raider->ConfigureStats(85.f, 11.f, 18.f);
+					Raider->FinishSpawning(RXf);
+					BridgeRaiders.Add(Raider);
+				}
+			}
+		}
+
+		const FTransform EncXf(Fwd2.Rotation(), P2 + FVector(0.f, 0.f, 120.f));
+		if (ANagaraEncounter* Enc = World->SpawnActorDeferred<ANagaraEncounter>(ANagaraEncounter::StaticClass(), EncXf, nullptr, nullptr, ESpawnActorCollisionHandlingMethod::AlwaysSpawn))
+		{
+			Enc->Enemies = BridgeRaiders;
+			if (BridgeGate) { Enc->RewardGates.Add(BridgeGate); }
+			Enc->StartTitle = NSLOCTEXT("NagaraStory", "BridgeEncTitle", "BRIDGE RAIDERS");
+			Enc->StartObjective = NSLOCTEXT("NagaraStory", "BridgeEncStartObj", "Defeat the two raiders on the bridge");
+			Enc->ClearedObjective = NSLOCTEXT("NagaraStory", "BridgeEncDoneObj", "Continue east to the sealed courtyard");
+			Enc->GetTrigger()->SetBoxExtent(FVector(520.f, 480.f, 220.f));
+			Enc->FinishSpawning(EncXf);
+		}
+
+		const FTransform HealXf(FRotator::ZeroRotator, AtRoute2D(StoryRouteLocal[2] + FVector2D(Fwd2.X, Fwd2.Y) * 850.f, 90.f));
+		if (ANagaraPickup* HealOrb = World->SpawnActorDeferred<ANagaraPickup>(ANagaraPickup::StaticClass(), HealXf, nullptr, nullptr, ESpawnActorCollisionHandlingMethod::AlwaysSpawn))
+		{
+			HealOrb->Type = ENagaraPickupType::Health;
+			HealOrb->FinishSpawning(HealXf);
+		}
+	}
+
+	// Beat 3: Sealed Push-Stone Courtyard Puzzle
+	{
+		FRandomStream CourtRng(303);
+		const FVector Fwd3 = SegDir(3);
+		const FVector Side3(-Fwd3.Y, Fwd3.X, 0.f);
+		SpawnCheckpoint(TEXT("M1_Courtyard"), 3, AtRoute2D(StoryRouteLocal[3] - FVector2D(Fwd3.X, Fwd3.Y) * 650.f), false, false,
+			NSLOCTEXT("NagaraStory", "CourtTitle", "SEALED COURTYARD"),
+			FText::GetEmpty(),
+			NSLOCTEXT("NagaraStory", "CourtObj", "Push the heavy stone onto the pressure plate"),
+			P4);
+
+		const FVector CGatePos = AtRoute2D(StoryRouteLocal[3] + FVector2D(Fwd3.X, Fwd3.Y) * 320.f);
+		ANagaraGate* CourtGate = GateClass ? World->SpawnActor<ANagaraGate>(GateClass, CGatePos, Fwd3.Rotation()) : nullptr;
+		if (CourtGate)
+		{
+			CourtGate->SetGateMaterial(RuinMat);
+		}
+		const FVector PlateLoc = P3 - Fwd3 * 20.f - Side3 * 90.f;
+		ANagaraPressurePlate* Plate = PlateClass ? World->SpawnActor<ANagaraPressurePlate>(PlateClass, PlateLoc + FVector(0.f, 0.f, 4.f), Fwd3.Rotation()) : nullptr;
+		const FQuat CourtRot = Fwd3.Rotation().Quaternion();
+		if (Plate)
+		{
+			AddShape(CubeMesh, RuinMat, FTransform(CourtRot, PlateLoc - FVector(0.f, 0.f, 6.f), FVector(2.2f, 2.2f, 0.24f)), true, true, true);
+			AddShape(CubeMesh, GoldMat, FTransform(CourtRot, PlateLoc + FVector(0.f, 0.f, 4.f), FVector(1.30f, 0.14f, 0.04f)), false, true, false);
+			AddShape(CubeMesh, GoldMat, FTransform(CourtRot, PlateLoc + FVector(0.f, 0.f, 4.f), FVector(0.14f, 1.30f, 0.04f)), false, true, false);
+			AddLight(PlateLoc + FVector(0.f, 0.f, 60.f), 550.f, FLinearColor(0.12f, 0.85f, 0.45f), 380.f);
+		}
+		if (BlockClass)
+		{
+			if (ANagaraPushableBlock* Block = World->SpawnActor<ANagaraPushableBlock>(BlockClass, P3 - Fwd3 * 90.f + Side3 * 190.f + FVector(0.f, 0.f, 76.f), Fwd3.Rotation()))
+			{
+				if (UStaticMeshComponent* BlockMesh = Block->FindComponentByClass<UStaticMeshComponent>())
+				{
+					BlockMesh->SetMaterial(0, RockMat);
+				}
+			}
+		}
+		if (Plate && CourtGate)
+		{
+			Plate->AddTarget(CourtGate, true);
+		}
+		if (RuinArchMeshes.Num() > 0 && RuinWallMeshes.Num() > 0)
+		{
+			UStaticMesh* GateArch = RuinArchMeshes.Num() > 1 ? RuinArchMeshes[1].Get() : RuinArchMeshes[0].Get();
+			AddShape(GateArch, nullptr, FTransform(CourtRot, CGatePos - FVector(0.f, 0.f, 10.f), FVector(1.18f, 1.32f, 1.08f)), false, true, true);
+			UStaticMesh* BrokenWall = RuinWallMeshes.Num() > 1 ? RuinWallMeshes[1].Get() : RuinWallMeshes[0].Get();
+			for (float Sgn : { -1.f, 1.f })
+			{
+				AddPost(CGatePos + Side3 * (235.f * Sgn), 56.f, 440.f);
+				AddShape(BrokenWall, nullptr, FTransform(CourtRot, CGatePos + Side3 * (470.f * Sgn) - FVector(0.f, 0.f, 10.f), FVector(1.f)), true, true, true);
+			}
+		}
+		else
+		{
+			for (float Sgn : { -1.f, 1.f })
+			{
+				const FVector WPos = CGatePos + Side3 * (335.f * Sgn) + FVector(0.f, 0.f, 145.f);
+				AddShape(CubeMesh, RuinMat, FTransform(CourtRot, WPos, FVector(0.44f, 3.6f, 3.0f)), true, true, true);
+			}
+			AddShape(CubeMesh, RuinMat, FTransform(CourtRot, CGatePos + FVector(0.f, 0.f, 315.f), FVector(0.56f, 10.6f, 0.45f)), true, true, true);
+		}
+		// Handcrafted mossy boulders flanking courtyard instead of CubeMesh cover box
+		if (RockMeshes.Num() > 0)
+		{
+			AddModelScaled(PickMesh(RockMeshes, CourtRng), P3 - Side3 * 330.f - FVector(0.f, 0.f, 18.f), FRotator(0.f, 38.f, 0.f), 1.3f, true, 16000.f);
+			AddRubble(P3 + Side3 * 360.f, CourtRng, 4, 140.f);
+		}
+
+		// Dramatic temple-framed grotto cave only if segment [3]->[4] has >= 2200 cm clearance before Overlook P4
+		if (FVector2D::Distance(StoryRouteLocal[3], StoryRouteLocal[4]) >= 2200.f)
+		{
+			const FVector2D TempleCaveMid = FMath::Lerp(StoryRouteLocal[3], StoryRouteLocal[4], 0.42f);
+			const FVector2D Seg34Dir = (StoryRouteLocal[4] - StoryRouteLocal[3]).GetSafeNormal();
+			const float CaveYaw34 = FMath::RadiansToDegrees(FMath::Atan2(Seg34Dir.Y, Seg34Dir.X));
+			AddHandcraftedCaveSegment(TempleCaveMid - Seg34Dir * 460.f, TempleCaveMid + Seg34Dir * 460.f, CaveYaw34, true, CourtRng);
+		}
+	}
+
+	// Beat 4: Overlook & Elite Technique Shard Boon Pickup
+	{
+		AddLight(P4 + FVector(0.f, 0.f, 190.f), 950.f, FLinearColor(0.25f, 0.95f, 0.55f), 700.f);
+		const FTransform ShardXf(FRotator::ZeroRotator, P4 + FVector(0.f, 0.f, 95.f));
+		if (ANagaraPickup* Shard = World->SpawnActorDeferred<ANagaraPickup>(ANagaraPickup::StaticClass(), ShardXf, nullptr, nullptr, ESpawnActorCollisionHandlingMethod::AlwaysSpawn))
+		{
+			Shard->Type = ENagaraPickupType::AstraCharge;
+			Shard->bRare = true;
+			Shard->bBoonDraft = true;
+			Shard->bRareRoll = true;
+			Shard->FinishSpawning(ShardXf);
+		}
+		SpawnTrigger(TEXT("M1_OverlookBeat"), P4,
+			NSLOCTEXT("NagaraStory", "SpkLook", "VAYU (PLACEHOLDER)"),
+			NSLOCTEXT("NagaraStory", "OverlookLine", "Ember Camp lies just east among the banners."),
+			NSLOCTEXT("NagaraStory", "OverlookTitle", "VALLEY OVERLOOK"),
+			NSLOCTEXT("NagaraStory", "OverlookObj", "Continue east to Ember Camp"),
+			P5);
+	}
+
+	// Beat 5: Ember Camp Hub + Sacred Tree + Rest Hearth + Maren + Departure Arch -> Lvl_ForgottenForest
+	{
+		const FVector Fwd5 = SegDir(5);
+		const FVector Side5(-Fwd5.Y, Fwd5.X, 0.f);
+		FRandomStream CampRng(4321);
+		if (CathedralTrunkMeshes.Num() > 0)
+		{
+			UStaticMesh* EmberTree = CathedralTrunkMeshes.Num() > 1 ? CathedralTrunkMeshes[1].Get() : CathedralTrunkMeshes[0].Get();
+			AddShape(EmberTree, nullptr, FTransform(FRotator(0.f, 42.f, 0.f).Quaternion(), P5 + Side5 * 580.f - FVector(0.f, 0.f, 24.f), FVector(1.12f)), false, true, true);
+			AddShape(CylinderMesh, nullptr, FTransform(FQuat::Identity, P5 + Side5 * 580.f + FVector(0.f, 0.f, 260.f), FVector(1.65f, 1.65f, 5.2f)), true, false, false);
+		}
+		else if (SacredTreeMesh)
+		{
+			AddSacredTree(0, P5 + Side5 * 620.f, CampRng);
+		}
+		AddCylinder(P5 - FVector(0.f, 0.f, 8.f), 190.f, 16.f, PathMat, true);
+		AddLight(P5 + FVector(0.f, 0.f, 110.f), 3200.f, FLinearColor(1.f, 0.52f, 0.14f), 1400.f);
+		for (int32 k = 0; k < 6; ++k)
+		{
+			const float Ang = FMath::DegreesToRadians(k * 60.f);
+			AddCylinder(P5 + FVector(FMath::Cos(Ang) * 65.f, FMath::Sin(Ang) * 65.f, 0.f), 18.f, 28.f, RockMat, false);
+		}
+		if (CylinderMesh && BarkMat)
+		{
+			for (float Yaw : { 25.f, -35.f, 85.f })
+			{
+				AddShape(CylinderMesh, BarkMat, FTransform(FRotator(78.f, Yaw, 0.f).Quaternion(), P5 + FVector(0.f, 0.f, 22.f), FVector(0.20f, 0.20f, 1.15f)), true, false, false);
+			}
+		}
+		AddAmberFlame(P5 + FVector(0.f, 0.f, 16.f), 1.15f);
+
+		SpawnCheckpoint(TEXT("M1_EmberCamp"), 5, P5 - Fwd5 * 240.f, true, true,
+			NSLOCTEXT("NagaraStory", "CampTitle", "EMBER CAMP"),
+			NSLOCTEXT("NagaraStory", "CampSub", "Refuge beneath the boughs"),
+			NSLOCTEXT("NagaraStory", "CampObj", "Rest at the hearth, speak to Maren, or take the east arch"),
+			P5 + Fwd5 * 560.f);
+
+		const FTransform HearthXf(FRotator::ZeroRotator, P5);
+		if (ANagaraInteractable* Hearth = World->SpawnActorDeferred<ANagaraInteractable>(ANagaraInteractable::StaticClass(), HearthXf, nullptr, nullptr, ESpawnActorCollisionHandlingMethod::AlwaysSpawn))
+		{
+			Hearth->InteractId = TEXT("M1_CampHearth");
+			Hearth->Kind = ENagaraInteractKind::HealCamp;
+			Hearth->PromptLabel = NSLOCTEXT("NagaraStory", "HearthPrompt", "Rest at Ember Hearth");
+			Hearth->bReusable = true;
+			Hearth->SetVisualMeshAndColor(nullptr, FLinearColor(1.f, 0.52f, 0.14f), 0.04f);
+			Hearth->FinishSpawning(HearthXf);
+		}
+
+		const FTransform MarenXf((-Fwd5 - Side5 * 0.25f).Rotation(), P5 + Fwd5 * 95.f - Side5 * 145.f);
+		if (ANagaraInteractable* Maren = World->SpawnActorDeferred<ANagaraInteractable>(ANagaraInteractable::StaticClass(), MarenXf, nullptr, nullptr, ESpawnActorCollisionHandlingMethod::AlwaysSpawn))
+		{
+			Maren->InteractId = TEXT("M1_MarenNPC");
+			Maren->Kind = ENagaraInteractKind::Talk;
+			Maren->PromptLabel = NSLOCTEXT("NagaraStory", "MarenPrompt", "Speak to Maren");
+			Maren->SpeakerName = NSLOCTEXT("NagaraStory", "MarenName", "MAREN (PLACEHOLDER)");
+			Maren->DialogueLine = NSLOCTEXT("NagaraStory", "MarenLine", "Old traps and a fallen shrine guardian block the woods east. Take the arch when you're ready.");
+			Maren->SurvivorToReunite = TEXT("Maren");
+			Maren->FlagToMark = TEXT("MetMaren");
+			Maren->bReusable = true;
+			if (USkeletalMesh* QuinnMesh = LoadObject<USkeletalMesh>(nullptr, TEXT("/Game/Characters/Mannequins/Meshes/SKM_Quinn_Simple")))
+			{
+				UAnimationAsset* QuinnIdle = LoadObject<UAnimationAsset>(nullptr, TEXT("/Game/Characters/Mannequins/Anims/Unarmed/MM_Idle"));
+				UMaterialInterface* MarenMat = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Combat/Materials/MI_NPC_Maren"));
+				Maren->SetNpcCharacter(QuinnMesh, QuinnIdle, MarenMat ? MarenMat : RuinMat.Get());
+			}
+			Maren->FinishSpawning(MarenXf);
+		}
+
+		const FVector ArchAt = AtRoute2D(StoryRouteLocal[5] + FVector2D(Fwd5.X, Fwd5.Y) * 560.f);
+		const float ArchYaw = Fwd5.Rotation().Yaw;
+		if (RuinArchMeshes.Num() > 0)
+		{
+			AddShape(RuinArchMeshes[0], nullptr, FTransform(FRotator(0.f, ArchYaw, 0.f).Quaternion(), ArchAt - FVector(0.f, 0.f, 10.f), FVector(1.22f, 1.32f, 1.12f)), false, true, true);
+			for (float Sgn : { -1.f, 1.f })
+			{
+				AddPost(ArchAt + Side5 * (240.f * Sgn), 56.f, 440.f);
+				const FVector ColPos = ArchAt + Side5 * (340.f * Sgn) - Fwd5 * 70.f;
+				if (RuinColumnMeshes.Num() > 0)
+				{
+					UStaticMesh* Col = RuinColumnMeshes.Num() > 1 ? RuinColumnMeshes[1].Get() : RuinColumnMeshes[0].Get();
+					AddShape(Col, nullptr, FTransform(FRotator(0.f, ArchYaw, 0.f).Quaternion(), ColPos - FVector(0.f, 0.f, 10.f), FVector(1.f)), true, true, true);
+					AddAmberFlame(ColPos + FVector(0.f, 0.f, 198.f), 0.90f);
+				}
+				AddLight(ArchAt + Side5 * (220.f * Sgn) + FVector(0.f, 0.f, 260.f), 1100.f, FLinearColor(1.f, 0.68f, 0.25f), 750.f);
+			}
+		}
+		else
+		{
+			for (float Sgn : { -1.f, 1.f })
+			{
+				const FVector Col = ArchAt + Side5 * (200.f * Sgn);
+				AddBox(Col - FVector(65.f, 65.f, 15.f), Col + FVector(65.f, 65.f, 380.f), RuinMat);
+				AddLight(Col + FVector(0.f, 0.f, 260.f), 1100.f, FLinearColor(1.f, 0.68f, 0.25f), 700.f);
+				AddAmberFlame(Col + FVector(0.f, 0.f, 380.f), 0.90f);
+			}
+			AddShape(CubeMesh, RuinMat, FTransform(Fwd5.Rotation().Quaternion(), ArchAt + FVector(0.f, 0.f, 415.f), FVector(1.5f, 5.4f, 0.7f)), true, true, true);
+		}
+		// Subtle floor seal disc + emerald beacon inside open archway (see forest mist cleanly through arch)
+		if (CylinderMesh && PortalMat)
+		{
+			AddAccentMesh(CylinderMesh, PortalMat, FTransform(FRotator::ZeroRotator, ArchAt + FVector(0.f, 0.f, 3.f), FVector(1.8f, 1.8f, 0.04f)));
+		}
+		AddLight(ArchAt + FVector(0.f, 0.f, 180.f), 1400.f, FLinearColor(0.18f, 0.90f, 0.56f), 650.f);
+		const FTransform PortalXf(Fwd5.Rotation(), ArchAt);
+		if (ANagaraInteractable* Portal = World->SpawnActorDeferred<ANagaraInteractable>(ANagaraInteractable::StaticClass(), PortalXf, nullptr, nullptr, ESpawnActorCollisionHandlingMethod::AlwaysSpawn))
+		{
+			Portal->InteractId = TEXT("M1_EastArchPortal");
+			Portal->Kind = ENagaraInteractKind::TravelMap;
+			Portal->PromptLabel = NSLOCTEXT("NagaraStory", "PortalPrompt", "Enter Forgotten Forest (Chapter II)");
+			Portal->DestinationMap = TEXT("/Game/Maps/Lvl_ForgottenForest");
+			Portal->DestinationMission = 2;
+			Portal->bReusable = true;
+			Portal->SetVisualMeshAndColor(SphereMesh, FLinearColor(0.15f, 0.95f, 0.55f), 1.0f);
+			Portal->FinishSpawning(PortalXf);
+		}
+	}
+
+	// Scenic Story Map Update: clearing grass/wildflowers around Act I beats (clear of bridge stone deck), Bridge Gorge Waterfall & Overlook Cliff
+	{
+		FRandomStream StoryRng(9012);
+		const FVector Fwd2 = SegDir(2);
+		const FVector Side2(-Fwd2.Y, Fwd2.X, 0.f);
+		if (UndergrowthMeshes.Num() > 0)
+		{
+			for (const FVector& BeatP : { P0, P1, P2, P3, P4, P5 })
+			{
+				for (int32 k = 0; k < 10; ++k)
+				{
+					const float Ang = StoryRng.FRandRange(0.f, 2.f * PI);
+					const float R = StoryRng.FRandRange(440.f, 1180.f);
+					const FVector Candidate = BeatP + FVector(FMath::Cos(Ang) * R, FMath::Sin(Ang) * R, 0.f);
+					// Keep Beat 2 Stone Bridge stone deck & parapets completely free of grass blades
+					const FVector Delta2 = Candidate - P2;
+					if (FMath::Abs(FVector::DotProduct(Delta2, Fwd2)) < 780.f && FMath::Abs(FVector::DotProduct(Delta2, Side2)) < 360.f)
+					{
+						continue;
+					}
+					const FVector2D LocalC = Terrain->ToLocal(Candidate);
+					if (NagaraTerrain::SampleWaterDepth(T, LocalC) <= 0.f && NagaraTerrain::SlopeDegAt(T, LocalC) < 34.f)
+					{
+						AddPlantCluster(FVector(Candidate.X, Candidate.Y, Terrain->ToWorld(LocalC, NagaraTerrain::SampleHeight(T, LocalC)).Z),
+							StoryRng, StoryRng.RandRange(4, 7), StoryRng.FRandRange(100.f, 200.f));
+					}
+				}
+			}
+		}
+
+		// Dramatic Twin Waterfall nested cleanly inside cliff amphitheater behind left canyon rim (never showing open sky hole behind chute)
+		const FVector Pool2 = P2 + Fwd2 * 760.f - Side2 * 1380.f + FVector(0.f, 0.f, -240.f);
+		const FVector Lip2 = Pool2 - Side2 * 440.f + FVector(0.f, 0.f, 820.f);
+		if (WaterMat && CylinderMesh)
+		{
+			AddShape(CylinderMesh, WaterMat, FTransform(FRotator(0.f, Fwd2.Rotation().Yaw, 0.f).Quaternion(),
+				Pool2 - FVector(0.f, 0.f, 12.f), FVector(24.f, 16.f, 0.14f)), false, true, false, 26000.f);
+		}
+		AddWaterfallFeature(Lip2, Pool2, FVector2D(Side2.X, Side2.Y), 760.f, 820.f, StoryRng);
+
+		// Tiered stratified mossy cliff shelves + karst monoliths + hanging overhang framing Beat 4 Overlook (keep camera vista clear)
+		const FVector Fwd4 = SegDir(4);
+		const FVector Side4(-Fwd4.Y, Fwd4.X, 0.f);
+		const FVector BluffAnchor = P4 + Fwd4 * 650.f + Side4 * 2350.f;
+		if (StratifiedCliffMeshes.Num() > 0)
+		{
+			AddStratifiedCliffWall(BluffAnchor - FVector(0.f, 0.f, 180.f), Fwd4.Rotation().Yaw + 45.f, 1.25f, StoryRng);
+			AddStratifiedCliffWall(BluffAnchor + Fwd4 * 360.f + Side4 * 260.f - FVector(0.f, 0.f, 240.f), Fwd4.Rotation().Yaw - 18.f, 1.10f, StoryRng);
+		}
+		if (KarstSpireMeshes.Num() > 0)
+		{
+			AddModelScaled(PickMesh(KarstSpireMeshes, StoryRng), P2 - Side2 * 1820.f + Fwd2 * 520.f - FVector(0, 0, 320.f),
+				FRotator(0.f, Fwd2.Rotation().Yaw + 18.f, 0.f), 1.32f, true, 48000.f);
+			AddModelScaled(PickMesh(KarstSpireMeshes, StoryRng), BluffAnchor + Side4 * 980.f - FVector(0, 0, 340.f),
+				FRotator(0.f, Fwd4.Rotation().Yaw - 24.f, 0.f), 1.38f, true, 48000.f);
+		}
+		if (OverhangMeshes.Num() > 0)
+		{
+			AddModelScaled(PickMesh(OverhangMeshes, StoryRng), P3 - Fwd2 * 520.f + Side2 * 620.f - FVector(0, 0, 90.f),
+				FRotator(0.f, SegDir(3).Rotation().Yaw - 95.f, 0.f), 1.12f, true, 24000.f);
+		}
+		if (HangingVineMeshes.Num() > 0)
+		{
+			// Strictly hang vines directly underneath placed overhang / waterfall crest meshes
+			for (const FVector& VineAt : { Lip2 + Fwd2 * 160.f + FVector(0, 0, 140.f), P3 - Fwd2 * 520.f + Side2 * 620.f + FVector(0, 0, 210.f) })
+			{
+				AddShape(PickMesh(HangingVineMeshes, StoryRng), nullptr, FTransform(FRotator(0.f, StoryRng.FRandRange(0.f, 360.f), 0.f).Quaternion(),
+					VineAt, FVector(StoryRng.FRandRange(1.0f, 1.35f))), false, true, false, 24000.f);
+			}
+		}
+		if (FallenLogMeshes.Num() > 0)
+		{
+			AddModelScaled(PickMesh(FallenLogMeshes, StoryRng), Pool2 + Fwd2 * 380.f + Side2 * 180.f - FVector(0, 0, 14.f),
+				FRotator(0.f, Fwd2.Rotation().Yaw + 55.f, 0.f), 1.05f, true, 18000.f);
+		}
+		if (JungleCanopyMeshes.Num() > 0)
+		{
+			for (const FVector& CanopyAt : { P0 - Side2 * 650.f, P1 + Side2 * 680.f, P2 + Side2 * 720.f, P4 - Side4 * 780.f })
+			{
+				AddShape(PickMesh(JungleCanopyMeshes, StoryRng), nullptr, FTransform(FRotator(0.f, StoryRng.FRandRange(0.f, 360.f), 0.f).Quaternion(),
+					CanopyAt - FVector(0, 0, 16.f), FVector(StoryRng.FRandRange(0.95f, 1.25f))), false, true, true, 16000.f);
+			}
+		}
+		else if (RockMeshes.Num() > 0)
+		{
+			const TArray<TObjectPtr<UStaticMesh>>& OverlookRocks = RockMeshes.Num() > 0 ? RockMeshes : CliffMeshes;
+			if (OverlookRocks.Num() > 0)
+			{
+				for (int32 r = 0; r < 3; ++r)
+				{
+					UStaticMesh* Rock = PickMesh(OverlookRocks, StoryRng);
+					const FVector Size = Rock->GetBoundingBox().GetSize();
+					const float TargetH = (r == 0) ? 580.f : (r == 1 ? 420.f : 310.f);
+					const float UniformScale = TargetH / FMath::Max(float(Size.Z), 80.f);
+					const FVector Pos = BluffAnchor + Fwd4 * (r * 190.f) + Side4 * (r * 110.f - 40.f) - FVector(0.f, 0.f, TargetH * 0.22f);
+					AddModelScaled(Rock, Pos, FRotator(StoryRng.FRandRange(-8.f, 8.f), Fwd4.Rotation().Yaw + r * 48.f, 0.f), UniformScale, true, 24000.f);
+				}
+			}
+		}
+		if (RockMeshes.Num() > 0)
+		{
+			// Frame overlook right edge cleanly without blocking Beat 4 pickup or mountain valley vista
+			AddModelScaled(PickMesh(RockMeshes, StoryRng), P4 + Fwd4 * 260.f + Side4 * 780.f - FVector(0.f, 0.f, 22.f), FRotator(0.f, 35.f, 0.f), 1.05f, true, 22000.f);
+		}
+		AddCairn(P4 + Fwd4 * 240.f + Side4 * 520.f, StoryRng);
+	}
+
+	FlushBatches();
+	UE_LOG(LogNagaraMap, Display, TEXT("NAGARA_STORY Act I continuous route built across %d keypoints"), StoryRouteLocal.Num());
 }

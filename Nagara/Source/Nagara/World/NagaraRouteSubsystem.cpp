@@ -25,6 +25,25 @@ float UNagaraRouteSubsystem::GetBannerAge() const
 	return float(Now() - BannerTime);
 }
 
+void UNagaraRouteSubsystem::ShowWhisper(const FText& Speaker, const FText& Line, float Duration)
+{
+	WhisperSpeaker = Speaker;
+	WhisperLine = Line;
+	WhisperDuration = FMath::Max(Duration, 0.25f);
+	WhisperTime = Now();
+}
+
+float UNagaraRouteSubsystem::GetWhisperAge() const
+{
+	return float(Now() - WhisperTime);
+}
+
+void UNagaraRouteSubsystem::SetGuideTarget(const FVector& WorldLoc, bool bHasTarget)
+{
+	GuideTarget = WorldLoc;
+	bHasGuideTarget = bHasTarget;
+}
+
 void UNagaraRouteSubsystem::NotifyRoomEntered(ANagaraRoomModule* Room)
 {
 	if (!Room || CurrentRoom.Get() == Room)

@@ -45,7 +45,7 @@ ANagaraAstraEffect::ANagaraAstraEffect()
 	InitialLifeSpan = 25.f; // safety net; the effect destroys itself when finished
 
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> CubeMesh(TEXT("/Engine/BasicShapes/Cube.Cube"));
-	static ConstructorHelpers::FObjectFinder<UStaticMesh> CylinderMesh(TEXT("/Engine/BasicShapes/Cylinder.Cylinder"));
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> PlaneMesh(TEXT("/Engine/BasicShapes/Plane.Plane"));
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> SphereMesh(TEXT("/Engine/BasicShapes/Sphere.Sphere"));
 	static ConstructorHelpers::FObjectFinder<UMaterialInterface> BasicMat(TEXT("/Engine/BasicShapes/BasicShapeMaterial.BasicShapeMaterial"));
 
@@ -69,7 +69,8 @@ ANagaraAstraEffect::ANagaraAstraEffect()
 	EnergyPool = MakePool(TEXT("EnergyPool"), CubeMesh.Object);
 	GoldPool = MakePool(TEXT("GoldPool"), CubeMesh.Object);
 	StonePool = MakePool(TEXT("StonePool"), CubeMesh.Object);
-	RingPool = MakePool(TEXT("RingPool"), CylinderMesh.Object);
+	RingPool = MakePool(TEXT("RingPool"), PlaneMesh.Object);
+	GoldRingPool = MakePool(TEXT("GoldRingPool"), PlaneMesh.Object);
 
 	Shape = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Shape"));
 	Shape->SetupAttachment(Root);
@@ -82,6 +83,17 @@ ANagaraAstraEffect::ANagaraAstraEffect()
 	Shape->SetVisibility(false);
 	Shape->SetMobility(EComponentMobility::Movable);
 
+	CrackDisc = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("CrackDisc"));
+	CrackDisc->SetupAttachment(Root);
+	CrackDisc->SetStaticMesh(PlaneMesh.Object);
+	CrackDisc->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	CrackDisc->SetGenerateOverlapEvents(false);
+	CrackDisc->SetCastShadow(false);
+	CrackDisc->SetReceivesDecals(false);
+	CrackDisc->SetCanEverAffectNavigation(false);
+	CrackDisc->SetVisibility(false);
+	CrackDisc->SetMobility(EComponentMobility::Movable);
+
 	Light = CreateDefaultSubobject<UPointLightComponent>(TEXT("Light"));
 	Light->SetupAttachment(Root);
 	Light->SetCastShadows(false);
@@ -93,6 +105,11 @@ ANagaraAstraEffect::ANagaraAstraEffect()
 	GoldMaterial = BasicMat.Object;
 	StoneMaterial = BasicMat.Object;
 	ShapeMaterial = BasicMat.Object;
+	static ConstructorHelpers::FObjectFinderOptional<UMaterialInterface> DefaultCrackMat(TEXT("/Game/Combat/Materials/M_AstraCrackDecal"));
+	if (DefaultCrackMat.Succeeded())
+	{
+		DecalMaterial = DefaultCrackMat.Get();
+	}
 }
 
 UMaterialInstanceDynamic* ANagaraAstraEffect::MakeMID(UMaterialInterface* Base, const FLinearColor& Color, float InGlow)
@@ -147,7 +164,9 @@ void ANagaraAstraEffect::StartAstra(UNagaraCombatComponent* InCombat, const FNag
 	InitPool(NagaraAstraPool::Energy, EnergyPool, Cap(EnergyCapacity), EnergyMaterial, EnergyColor, Glow);
 	InitPool(NagaraAstraPool::Gold, GoldPool, Cap(GoldCapacity), GoldMaterial, GoldColor, Glow * 0.8f);
 	InitPool(NagaraAstraPool::Stone, StonePool, Cap(StoneCapacity), StoneMaterial, StoneColor, 0.f);
-	InitPool(NagaraAstraPool::Ring, RingPool, FMath::Max(RingCapacity, 1), EnergyMaterial, EnergyColor, Glow);
+	UMaterialInterface* RingMat = RingMaterial ? RingMaterial.Get() : EnergyMaterial.Get();
+	InitPool(NagaraAstraPool::Ring, RingPool, FMath::Max(RingCapacity, 1), RingMat, EnergyColor, Glow * 0.4f);
+	InitPool(NagaraAstraPool::GoldRing, GoldRingPool, FMath::Max(RingCapacity, 1), RingMat, GoldColor, Glow * 0.4f);
 
 	Light->SetLightColor(EnergyColor);
 	Light->SetAttenuationRadius(LightRadius * SizeScale);
@@ -205,7 +224,7 @@ void ANagaraAstraEffect::SpawnRing(const FVector& Center, float RadiusFrom, floa
 	const float H = Thickness / ShapeSize;
 	const FVector S0(RadiusFrom * 2.f / ShapeSize, RadiusFrom * 2.f / ShapeSize, H);
 	const FVector S1(RadiusTo * 2.f / ShapeSize, RadiusTo * 2.f / ShapeSize, H * 0.3f);
-	SpawnParticle(bGold ? NagaraAstraPool::Gold : NagaraAstraPool::Ring, Center + FVector(0, 0, 4.f), FVector::ZeroVector, S0, S1, Life,
+	SpawnParticle(bGold ? NagaraAstraPool::GoldRing : NagaraAstraPool::Ring, Center + FVector(0, 0, 4.f), FVector::ZeroVector, S0, S1, Life,
 		0.f, 0.f, 0.f, NagaraAstraParticleFlags::FlattenOut | NagaraAstraParticleFlags::NoGrow);
 }
 
@@ -257,18 +276,37 @@ void ANagaraAstraEffect::SpawnGroundDecal(const FVector& Location, float Radius,
 	{
 		return;
 	}
-	// decals project along their X axis: point it down
-	if (UDecalComponent* Decal = UGameplayStatics::SpawnDecalAtLocation(this, DecalMaterial, FVector(80.f, Radius, Radius),
+	if (DecalMaterial->GetMaterial() && DecalMaterial->GetMaterial()->MaterialDomain != MD_DeferredDecal && CrackDisc)
+	{
+		const FVector GroundPos(Location.X, Location.Y, GroundZ(Location) + 2.5f);
+		CrackDisc->SetWorldLocationAndRotation(GroundPos, FRotator(0.f, Yaw, 0.f));
+		CrackDisc->SetWorldScale3D(FVector((Radius * 2.f) / ShapeSize, (Radius * 2.f) / ShapeSize, 1.f));
+		CrackDiscMID = MakeMID(DecalMaterial, EnergyColor, FMath::Max(Glow * 3.f, 3.2f));
+		if (CrackDiscMID)
+		{
+			static const FName AlphaFadeParam(TEXT("AlphaFade"));
+			CrackDiscMID->SetScalarParameterValue(AlphaFadeParam, 1.f);
+			CrackDisc->SetMaterial(0, CrackDiscMID);
+		}
+		CrackDisc->SetVisibility(true);
+		CrackAge = 0.f;
+		CrackDuration = FMath::Max(DecalLife, 0.1f);
+		return;
+	}
+	// decals project along their X axis: point it down with generous depth and no screen-size cull
+	if (UDecalComponent* Decal = UGameplayStatics::SpawnDecalAtLocation(this, DecalMaterial, FVector(180.f, Radius, Radius),
 		Location, FRotator(-90.f, Yaw, 0.f), DecalLife + 1.f))
 	{
-		// tint the crack ring with this Astra's palette (the base decal material is authored emerald)
+		Decal->SetFadeScreenSize(0.f);
+		Decal->SetSortOrder(10);
+		// tint the crack ring with this Astra's palette (crisp emerald fissures over floor)
 		if (UMaterialInstanceDynamic* DMID = Decal->CreateDynamicMaterialInstance())
 		{
 			DMID->SetVectorParameterValue(ColorParam, EnergyColor);
-			DMID->SetScalarParameterValue(GlowParam, FMath::Min(Glow, 1.5f));   // low: the filled inner scorch blew the floor out to white
+			DMID->SetScalarParameterValue(GlowParam, FMath::Max(Glow * 3.f, 5.f));
 		}
-		Decal->SetFadeIn(0.f, 0.08f);
-		Decal->SetFadeOut(DecalLife * 0.6f, DecalLife * 0.4f, false);
+		Decal->SetFadeIn(0.f, 0.06f);
+		Decal->SetFadeOut(DecalLife * 0.65f, DecalLife * 0.35f, false);
 	}
 }
 
@@ -374,10 +412,32 @@ void ANagaraAstraEffect::Tick(float DeltaSeconds)
 	TickAstra(DeltaSeconds);
 	UpdatePools(DeltaSeconds);
 	UpdateLight(DeltaSeconds);
+	UpdateCrackDisc(DeltaSeconds);
 
 	if (IsAstraDone() && GetLiveParticleCount() == 0 && LightAge >= LightDuration)
 	{
 		Destroy();
+	}
+}
+
+void ANagaraAstraEffect::UpdateCrackDisc(float DeltaSeconds)
+{
+	if (CrackDuration <= 0.f || !CrackDisc || !CrackDisc->IsVisible())
+	{
+		return;
+	}
+	CrackAge += DeltaSeconds;
+	if (CrackAge >= CrackDuration)
+	{
+		CrackDisc->SetVisibility(false);
+		CrackDuration = 0.f;
+		return;
+	}
+	if (CrackDiscMID)
+	{
+		static const FName AlphaFadeParam(TEXT("AlphaFade"));
+		const float Fade = 1.f - FMath::Clamp((CrackAge - CrackDuration * 0.55f) / FMath::Max(CrackDuration * 0.45f, 0.01f), 0.f, 1.f);
+		CrackDiscMID->SetScalarParameterValue(AlphaFadeParam, Fade);
 	}
 }
 

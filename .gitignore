@@ -36,3 +36,20 @@ graphify-out/.graphify_root
 
 # Downloaded source art (imported copies live under Nagara/Content)
 Downloads/
+
+# Local backups, scratch and staging copies (not part of the game)
+Backups/
+_tmp/
+Nagara/_backup_*/
+Nagara/_staging_ui/
+Nagara/Content/Temp/
+__pycache__/
+*.pyc
+.claude/settings.local.json
+
+# graphify per-run snapshots and sidecars
+graphify-out/20*/
+graphify-out/.graphify_build_state.json
+graphify-out/.graphify_partition_cache.json
+graphify-out/.graphify_labels.pending.json
+graphify-out/*.sig

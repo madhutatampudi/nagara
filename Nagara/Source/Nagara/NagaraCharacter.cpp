@@ -28,14 +28,22 @@
 #include "NagaraAstraTypes.h"
 #include "Misc/App.h"
 #include "Components/MeshComponent.h"
+#include "EngineUtils.h"
+#include "NagaraEnemy.h"
 #include "NagaraHeroAnimInstance.h"
+#include "NagaraInteractable.h"
 
 ANagaraCharacter::ANagaraCharacter()
 {
 	PrimaryActorTick.bCanEverTick = true;
 
-	// Set size for collision capsule
+	// Set size for collision capsule (ignore Camera so SpringArm never pulls inside the hero)
 	GetCapsuleComponent()->InitCapsuleSize(42.f, 96.0f);
+	GetCapsuleComponent()->SetCollisionResponseToChannel(ECC_Camera, ECR_Ignore);
+	if (GetMesh())
+	{
+		GetMesh()->SetCollisionResponseToChannel(ECC_Camera, ECR_Ignore);
+	}
 
 	// Don't rotate when the controller rotates. Let that just affect the camera.
 	bUseControllerRotationPitch = false;
@@ -89,7 +97,8 @@ ANagaraCharacter::ANagaraCharacter()
 	Sword = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Sword"));
 	// the Eternal Warrior's skeleton has a socket bone at the centre of his right fist, pointing forward along the blade
 	// (the Mannequin's plain hand bone left the blade across his body); falls back to nothing if the bone is missing
-	Sword->SetupAttachment(GetMesh(), TEXT("weapon_r"));
+	// hand_r is a bone on both the Mannequin and the Eternal Warrior; weapon_r is only on the Eternal Warrior
+	Sword->SetupAttachment(GetMesh(), TEXT("hand_r"));
 	Sword->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	Sword->SetGenerateOverlapEvents(false);
 
@@ -112,6 +121,8 @@ ANagaraCharacter::ANagaraCharacter()
 void ANagaraCharacter::BeginPlay()
 {
 	Super::BeginPlay();
+	// at rest the sword is on the back; it moves to the hand while the hero is attacking or guarding
+	AttachSwordToBack();
 
 	// Blueprint values are applied after the constructor, so resync derived state here
 	DesiredCameraDistance = FMath::Clamp(DefaultCameraDistance, MinCameraDistance, MaxCameraDistance);
@@ -143,9 +154,80 @@ void ANagaraCharacter::NotifyControllerChanged()
 	}
 }
 
+void ANagaraCharacter::AttachSwordToBack()
+{
+	if (!Sword || !GetMesh())
+	{
+		return;
+	}
+	Sword->AttachToComponent(GetMesh(), FAttachmentTransformRules::SnapToTargetNotIncludingScale, TEXT("spine_03"));
+	// Diagonal sheath over right shoulder across cape folds so blade tip clears heels
+	const FVector Fwd = GetActorForwardVector(), Right = GetActorRightVector(), Up = FVector::UpVector;
+	const FVector SpineLoc = GetMesh()->GetSocketLocation(TEXT("spine_03"));
+	const FVector Grip = SpineLoc + Fwd * (SwordBackLocation.X - 2.f) + Right * (SwordBackLocation.Y + 9.f) + Up * (SwordBackLocation.Z + 5.f);
+	const float T = FMath::DegreesToRadians(SwordBackTiltDeg);
+	const FVector Blade = (-Up * FMath::Cos(T) - Fwd * FMath::Sin(T) - Right * 0.55f).GetSafeNormal();
+	const FQuat WorldRot = FRotationMatrix::MakeFromZX(Blade, Right).ToQuat();
+	const FTransform Parent = GetMesh()->GetSocketTransform(TEXT("spine_03"));
+	Sword->SetRelativeLocation(Parent.InverseTransformPosition(Grip));
+	Sword->SetRelativeRotation(Parent.InverseTransformRotation(WorldRot).Rotator());
+	bSwordInHand = false;
+}
+
+void ANagaraCharacter::AttachSwordToHand()
+{
+	if (!Sword || !GetMesh())
+	{
+		return;
+	}
+	// Eternal Warrior rig carries a dedicated calibrated weapon_r palm bone/socket
+	if (GetMesh()->DoesSocketExist(TEXT("weapon_r")))
+	{
+		Sword->AttachToComponent(GetMesh(), FAttachmentTransformRules::SnapToTargetNotIncludingScale, TEXT("weapon_r"));
+		Sword->SetRelativeLocation(FVector(-2.8f, 6.0f + SwordGripSlide, -1.4f) + SwordHandLocation);
+		const FQuat LocalRot = FRotationMatrix::MakeFromZX(FVector(0.f, -1.f, 0.f), FVector(0.f, 0.f, 1.f)).ToQuat()
+			* FRotator(0.f, 0.f, SwordGripRoll).Quaternion();
+		Sword->SetRelativeRotation(LocalRot.Rotator());
+		bSwordInHand = true;
+		return;
+	}
+	Sword->AttachToComponent(GetMesh(), FAttachmentTransformRules::SnapToTargetNotIncludingScale, TEXT("hand_r"));
+	// blade points up out of the fist (placeholder grip; tune SwordHandLocation)
+	const FVector Fwd = GetActorForwardVector(), Right = GetActorRightVector(), Up = FVector::UpVector;
+	const FVector HandLoc = GetMesh()->GetSocketLocation(TEXT("hand_r"));
+	const FVector Grip = HandLoc + Fwd * SwordHandLocation.X + Right * SwordHandLocation.Y + Up * SwordHandLocation.Z;
+	const FQuat WorldRot = FRotationMatrix::MakeFromZX(Up, Right).ToQuat();
+	const FTransform Parent = GetMesh()->GetSocketTransform(TEXT("hand_r"));
+	Sword->SetRelativeLocation(Parent.InverseTransformPosition(Grip));
+	Sword->SetRelativeRotation(Parent.InverseTransformRotation(WorldRot).Rotator());
+	bSwordInHand = true;
+}
+
+void ANagaraCharacter::UpdateSwordAttach(float DeltaSeconds)
+{
+	if (!Combat)
+	{
+		return;
+	}
+	const bool bBusy = Combat->GetState() != ENagaraCombatState::Idle;
+	SwordIdleTime = bBusy ? 0.f : SwordIdleTime + DeltaSeconds;
+	const bool bWantHand = bBusy || SwordIdleTime < SwordSheatheDelay;
+	if (bWantHand && !bSwordInHand)
+	{
+		UE_LOG(LogTemp, Display, TEXT("NAGARA_SWORD switch to hand, combat state %d, time %.2f"), int32(Combat->GetState()), GetWorld()->GetTimeSeconds());
+		AttachSwordToHand();
+	}
+	else if (!bWantHand && bSwordInHand)
+	{
+		UE_LOG(LogTemp, Display, TEXT("NAGARA_SWORD switch to back, combat state %d, time %.2f"), int32(Combat->GetState()), GetWorld()->GetTimeSeconds());
+		AttachSwordToBack();
+	}
+}
+
 void ANagaraCharacter::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
+	UpdateSwordAttach(DeltaSeconds);
 
 	// Last frame's consumed movement input works for every source (keys, gamepad, touch UI)
 	const float Tilt = FMath::Min(GetLastMovementInputVector().Size2D(), 1.f);
@@ -165,6 +247,19 @@ void ANagaraCharacter::Tick(float DeltaSeconds)
 	static const bool bCmdHasCamParam = FCString::Strstr(FCommandLine::Get(), TEXT("-NagaraCam=")) != nullptr;
 	static FString CachedCamMode;
 	static const bool bHasCamMode = FParse::Value(FCommandLine::Get(), TEXT("NagaraCam="), CachedCamMode);
+
+	// Silence placed arena enemies during automated solo QA / screenshot runs (never during -NagaraCombatCheck or real play)
+	static const bool bCmdCombatCheck = FParse::Param(FCommandLine::Get(), TEXT("NagaraCombatCheck"));
+	static TWeakObjectPtr<UWorld> QuietedQAWorld;
+	if (!bCmdCombatCheck && QuietedQAWorld.Get() != GetWorld()
+		&& (bCmdHeroQA || bCmdIdleShot || bCmdIdleClip || bCmdSwordClip || bCmdGaitClip))
+	{
+		QuietedQAWorld = GetWorld();
+		for (TActorIterator<ANagaraEnemy> It(GetWorld()); It; ++It)
+		{
+			It->SetPassive(true);
+		}
+	}
 
 	// QA script (launch with -NagaraHeroQA): run forward, then light attacks, then a heavy attack, logging the animation every
 	// quarter second, then quit. Used by Tools/hero_qa.ps1 to assert on numbers (limb swing, which montage plays).
@@ -425,9 +520,9 @@ void ANagaraCharacter::Tick(float DeltaSeconds)
 			if (UNagaraHeroAnimInstance* HAI = Cast<UNagaraHeroAnimInstance>(AI)) { M = HAI->GetMeleeDebug(); Cloth = HAI->GetClothPush(); }
 			// grip check: angle between the blade and the forearm (hand_r - lowerarm_r)
 			const FVector Fore = (GetMesh()->GetSocketLocation(TEXT("hand_r")) - GetMesh()->GetSocketLocation(TEXT("lowerarm_r"))).GetSafeNormal();
-			const FVector Blade = Sword ? Sword->GetForwardVector() : FVector::ZeroVector;
+			const FVector Blade = Sword ? Sword->GetUpVector() : FVector::ZeroVector;
 			const float GripAngle = FMath::RadiansToDegrees(FMath::Acos(FMath::Clamp(FVector::DotProduct(Fore, Blade), -1.f, 1.f)));
-			const float GripGap = Sword ? FVector::Dist(GetMesh()->GetSocketLocation(TEXT("weapon_r")), Sword->GetComponentTransform().TransformPosition(FVector(-8.f, 0.f, 0.f))) : -1.f;
+			const float GripGap = Sword ? FVector::Dist(GetMesh()->GetSocketLocation(TEXT("weapon_r")), Sword->GetComponentTransform().TransformPosition(FVector(0.f, 0.f, 4.f))) : -1.f;
 			UE_LOG(LogTemp, Display, TEXT("NAGARA_SWORD t=%.2f state=%d step=%s montage=%s section=%s attackW=%.2f follow=%.2f blockW=%.2f sink=%.2f cloth=%.1f grip_angle=%.0f grip_gap=%.1f"),
 				SwordT, int32(Combat->GetState()), *Combat->GetCurrentStepName().ToString(), Mon ? *Mon->GetName() : TEXT("none"),
 				(AI && Mon) ? *AI->Montage_GetCurrentSection().ToString() : TEXT("-"), M.X, M.Y, M.Z, M.W, Cloth, GripAngle, GripGap);
@@ -633,6 +728,14 @@ void ANagaraCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputCom
 		if (AstraVajraStormAction)
 		{
 			EnhancedInputComponent->BindAction(AstraVajraStormAction, ETriggerEvent::Started, this, &ANagaraCharacter::DoAstraVajraStorm);
+		}
+		if (InteractAction)
+		{
+			EnhancedInputComponent->BindAction(InteractAction, ETriggerEvent::Started, this, &ANagaraCharacter::DoInteract);
+		}
+		if (PauseAction)
+		{
+			EnhancedInputComponent->BindAction(PauseAction, ETriggerEvent::Started, this, &ANagaraCharacter::DoTogglePause);
 		}
 	}
 	else
@@ -865,4 +968,58 @@ void ANagaraCharacter::TickLocomotionFeel(float DeltaSeconds)
 		FMath::Tan(FMath::DegreesToRadians(LeanRoll)), 1.f).GetSafeNormal();
 	const FQuat Tilt = FQuat::FindBetweenNormals(FVector::UpVector, Up);
 	M->SetRelativeLocationAndRotation(MeshBaseLocation - FVector(0.f, 0.f, CurrentLandDip), Tilt * MeshBaseRotation);
+}
+
+void ANagaraCharacter::RegisterNearbyInteractable(ANagaraInteractable* Item)
+{
+	if (Item)
+	{
+		NearbyInteractables.AddUnique(Item);
+	}
+}
+
+void ANagaraCharacter::UnregisterNearbyInteractable(ANagaraInteractable* Item)
+{
+	NearbyInteractables.RemoveAll([Item](const TWeakObjectPtr<ANagaraInteractable>& W)
+	{
+		return !W.IsValid() || W.Get() == Item;
+	});
+}
+
+ANagaraInteractable* ANagaraCharacter::GetNearestInteractable() const
+{
+	ANagaraInteractable* Best = nullptr;
+	float BestDistSq = MAX_FLT;
+	const FVector Me = GetActorLocation();
+	for (const TWeakObjectPtr<ANagaraInteractable>& W : NearbyInteractables)
+	{
+		ANagaraInteractable* Item = W.Get();
+		if (!Item || !Item->CanInteractNow())
+		{
+			continue;
+		}
+		const float DistSq = FVector::DistSquared(Me, Item->GetActorLocation());
+		if (DistSq < BestDistSq)
+		{
+			BestDistSq = DistSq;
+			Best = Item;
+		}
+	}
+	return Best;
+}
+
+void ANagaraCharacter::DoInteract()
+{
+	if (ANagaraInteractable* Item = GetNearestInteractable())
+	{
+		Item->Interact(this);
+	}
+}
+
+void ANagaraCharacter::DoTogglePause()
+{
+	if (ANagaraPlayerController* PC = Cast<ANagaraPlayerController>(GetController()))
+	{
+		PC->TogglePause();
+	}
 }

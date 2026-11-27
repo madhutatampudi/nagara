@@ -3,6 +3,7 @@
 #include "NagaraRouteGoal.h"
 #include "NagaraRouteSubsystem.h"
 #include "NagaraCombatComponent.h"
+#include "NagaraStorySubsystem.h"
 #include "Components/PointLightComponent.h"
 #include "Components/SphereComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -82,7 +83,19 @@ void ANagaraRouteGoal::OnTriggerOverlap(UPrimitiveComponent* OverlappedComp, AAc
 	}
 	else
 	{
-		Route->NotifyRouteComplete();
+		UNagaraStorySubsystem* Story = GetGameInstance() ? GetGameInstance()->GetSubsystem<UNagaraStorySubsystem>() : nullptr;
+		if (Story && Story->IsStoryActive())
+		{
+			Route->ShowBanner(
+				NSLOCTEXT("NagaraStory", "ActDoneBanner", "SHRINE RECLAIMED"),
+				NSLOCTEXT("NagaraStory", "ActDoneSub", "Chapters I & II complete — explore freely or press Esc to pause"),
+				6.f);
+			Route->SetObjective(NSLOCTEXT("NagaraStory", "ActDoneObj", "Relic claimed — press Esc to pause or return to Title"));
+		}
+		else
+		{
+			Route->NotifyRouteComplete();
+		}
 		Glow->SetIntensity(8000.f);
 	}
 }

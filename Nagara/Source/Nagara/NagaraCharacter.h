@@ -16,6 +16,7 @@ class USpringArmComponent;
 class UCameraComponent;
 class UInputAction;
 class UNagaraCombatComponent;
+class ANagaraInteractable;
 class UStaticMeshComponent;
 struct FInputActionValue;
 
@@ -113,6 +114,14 @@ protected:
 	/** Camera Zoom Input Action (axis, e.g. mouse wheel) */
 	UPROPERTY(EditAnywhere, Category="Input")
 	UInputAction* ZoomAction;
+
+	/** Interact Input Action (R / gamepad Y) */
+	UPROPERTY(EditAnywhere, Category="Input")
+	UInputAction* InteractAction = nullptr;
+
+	/** Pause Input Action (Esc / gamepad Menu) */
+	UPROPERTY(EditAnywhere, Category="Input")
+	UInputAction* PauseAction = nullptr;
 
 	// ---------------- Movement ----------------
 
@@ -293,13 +302,47 @@ public:
 	/** Combat component (never null) */
 	UNagaraCombatComponent* GetCombat() const { return Combat; }
 
+	UFUNCTION(BlueprintCallable, Category="Input|Interact")
+	virtual void DoInteract();
+
+	UFUNCTION(BlueprintCallable, Category="Input|UI")
+	virtual void DoTogglePause();
+
+	void RegisterNearbyInteractable(ANagaraInteractable* Item);
+	void UnregisterNearbyInteractable(ANagaraInteractable* Item);
+	ANagaraInteractable* GetNearestInteractable() const;
+
 	/** Sword mesh component (may have no mesh) */
 	UStaticMeshComponent* GetSword() const { return Sword; }
+
+	/** True while the sword mesh is held in weapon_r (false while sheathed on the back) */
+	bool IsSwordInHand() const { return bSwordInHand; }
 
 	/** Slides EW_Sword along its blade axis so the middle of the grip (mesh x = -8 cm) sits in the fist instead of the
 	 *  crossguard's lower edge (mesh origin). Applied in BeginPlay on top of the Blueprint's attach rotation. (Grok Bot) */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Combat|Sword", meta=(Units="cm"))
-	float SwordGripSlide = 8.f;
+	float SwordGripSlide = 0.f;   // 0 for the placeholder sword (its origin is the grip centre); was 8 for EW_Sword
+
+	/** Sword on the back at rest: the grip's position relative to the spine_03 bone, in body axes (forward, right, up), cm */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Combat|Sword", meta=(Units="cm"))
+	FVector SwordBackLocation = FVector(-12.f, 0.f, 30.f);
+	/** How far the blade leans back from straight down, deg (the Meshy reference: grip high on the back, blade down and back) */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Combat|Sword", meta=(Units="deg", ClampMin=0, ClampMax=60))
+	float SwordBackTiltDeg = 20.f;
+
+	/** Grip position in the drawn hand, relative to hand_r, in body axes (forward, right, up), cm */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Combat|Sword", meta=(Units="cm"))
+	FVector SwordHandLocation = FVector(0.f, 0.f, 0.f);
+
+	/** The sword stays in hand this long after the last attack or guard, then goes back on the back, s */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Combat|Sword", meta=(Units="s", ClampMin=0))
+	float SwordSheatheDelay = 4.5f;
+
+	void UpdateSwordAttach(float DeltaSeconds);
+	void AttachSwordToBack();
+	void AttachSwordToHand();
+	bool bSwordInHand = false;
+	float SwordIdleTime = 0.f;
 
 	/** Roll of the sword about its blade axis after the Blueprint rotation (edge alignment with the knuckles) */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Combat|Sword", meta=(Units="deg"))
@@ -406,6 +449,8 @@ private:
 	float LeanPitch = 0.f;
 	float FallSpeedZ = 0.f;
 	float LandTime = -1.f;
+	TArray<TWeakObjectPtr<ANagaraInteractable>> NearbyInteractables;
+
 	float LandDipTarget = 0.f;
 	float CurrentLandDip = 0.f;
 };

@@ -5,7 +5,7 @@ import unreal
 def log(m):
     unreal.log("NAGARA: " + str(m))
 
-MAP = "/Game/Maps/Lvl_ForgottenForest"
+MAP = "/Game/Maps/Lvl_Mission1"
 CLASS_PATH = "/Script/Nagara.NagaraTutorial"
 LABEL = "MissionOneTutorial"
 

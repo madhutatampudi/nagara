@@ -51,9 +51,15 @@ private:
 	void DrawMapPanel(const ANagaraMapGenerator* Map, const UNagaraRunSubsystem* Run);
 	/** The continuous v2 world: the land around the hero as seen so far, the sites, and the way to the goal */
 	void DrawWorldMapV2(const ANagaraMapGenerator* Map, const UNagaraRunSubsystem* Run, float RX);
-	void DrawCombatText(const UNagaraCombatComponent* Combat);
-	void DrawMoves(const UNagaraCombatComponent* Combat, float Dt);
-	void DrawWarnings(const UNagaraCombatComponent* Combat, float Dt);
+	void DrawCombatText(const UNagaraCombatComponent* Combat, bool bShowCombatText, bool bShowMoveNames);
+	void DrawMoves(const UNagaraCombatComponent* Combat, float Dt, int32 HintMode);
+	void DrawWarnings(const UNagaraCombatComponent* Combat, float Dt, float EdgeScale);
+	void DrawWhisper(const UNagaraRouteSubsystem* Route, bool bSpeakerNames);
+	void DrawCompass(const UNagaraRouteSubsystem* Route);
+	void DrawEnemyTellsAndPosture();
+	void DrawInteractPrompt();
+	/** Developer live location pin + surface/texture look-trace panel under top-right minimap ([F8] toggle, [F9] bookmark) */
+	void DrawDevInspectPanel();
 
 	UPROPERTY()
 	TObjectPtr<UFont> RuntimeFont;
@@ -62,6 +68,7 @@ private:
 	float S = 1.f;
 	float W = 1920.f;
 	float H = 1080.f;
+	float HudOpacityScale = 1.f;
 	double Time = 0.0;
 
 	// health bar animation
@@ -81,4 +88,7 @@ private:
 	bool bLookedForGenerator = false;
 	TSet<int32> VisitedRooms;
 	int32 CurrentRoom = INDEX_NONE;
+	bool bDevPinToggledOff = false;
+	bool bDevPinDrawn = false;
+	double LastDevPinLogTime = -10.0;
 };

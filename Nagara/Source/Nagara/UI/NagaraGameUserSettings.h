@@ -19,6 +19,8 @@
 #include "NagaraGameUserSettings.generated.h"
 
 class UWorld;
+class USoundMix;
+class USoundClass;
 
 /** Pure helpers, unit-tested in Tests/NagaraSettingsTests.cpp */
 namespace NagaraSettingsMath
@@ -200,4 +202,11 @@ private:
 
 	TWeakObjectPtr<UWorld> MixPushedWorld;
 	bool bWarnedAudio = false;
+
+	/** Strong transient references keep dynamic sound mix / class overrides alive across OpenLevel GC (FAudioDevice does not trace SoundMixClassEffectOverrides) */
+	UPROPERTY(Transient)
+	TObjectPtr<USoundMix> CachedSoundMix;
+
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<USoundClass>> CachedSoundClasses;
 };

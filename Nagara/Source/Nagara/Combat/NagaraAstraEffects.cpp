@@ -76,10 +76,10 @@ ANagaraAstra_VajraBreaker::ANagaraAstra_VajraBreaker()
 	StoneCapacity = 60;
 	RingCapacity = 6;
 	LightRadius = 1800.f;
-	// palette (2026-11-17 polish): gold hammer, white-blue lightning; emissive tamed so bloom does not blow out
-	EnergyColor = FLinearColor(0.04f, 1.f, 0.38f);   // emerald core (Madhu, 17 Nov)
-	GoldColor = FLinearColor(0.6f, 0.8f, 1.f);       // accent: lightning white/blue
-	Glow = 4.f;
+	// palette (C54 polish): pure emerald-jade so additive overlap never washes out white around hero feet
+	EnergyColor = FLinearColor(0.03f, 0.78f, 0.32f);
+	GoldColor = FLinearColor(0.04f, 0.58f, 0.44f);
+	Glow = 0.75f;
 }
 
 void ANagaraAstra_VajraBreaker::BeginAstra()
@@ -87,7 +87,7 @@ void ANagaraAstra_VajraBreaker::BeginAstra()
 	Range = Spec.Range * SizeScale;
 	WaveTime = Range / FMath::Max(Spec.Speed, 1.f) * 1.35f; // eased front: fast out of the slam, settling at the end
 	Front = 0.f;
-	LastEmit = 0.f;
+	LastEmit = 140.f; // begin spike eruptions ahead of hero silhouette so legs stay sharp
 	const FVector Feet = Origin;
 
 	// targets are taken once at the slam; the front reaches each in turn
@@ -101,7 +101,6 @@ void ANagaraAstra_VajraBreaker::BeginAstra()
 			Candidates.Add(C);
 		}
 	}
-
 	const float AimYaw = float(Aim.Rotation().Yaw);
 	const float Half = Spec.ConeDegrees * 0.5f;
 	CrackYaw.Reset();
@@ -110,16 +109,17 @@ void ANagaraAstra_VajraBreaker::BeginAstra()
 	{
 		const float A = CrackLines > 1 ? FMath::Lerp(-Half, Half, float(i) / float(CrackLines - 1)) : 0.f;
 		CrackYaw.Add(AimYaw + A * 0.9f + Rng.FRandRange(-4.f, 4.f));
-		CrackDone.Add(0.f);
+		CrackDone.Add(90.f);
 	}
 
-	// the slam itself: shock ring, gold ring, rock burst, sparks, flash
-	SpawnRing(Feet, 30.f, Spec.Radius * 1.6f * SizeScale, 0.45f, 10.f);
-	SpawnRing(Feet, 20.f, Spec.Radius * 1.1f * SizeScale, 0.35f, 6.f, true);
-	SpawnChunks(NagaraAstraPool::Stone, Feet + Aim * 40.f, 14, Aim, 150.f, 450.f, 650.f, 0.08f, 0.2f, 1.3f);
-	SpawnSparks(NagaraAstraPool::Gold, Feet + FVector(0, 0, 20.f), 18, 400.f, 900.f, 0.6f, 0.6f);
-	PulseLight(Feet + Aim * 120.f, Spec.ImpactFeel.LightIntensity, 0.6f);
-	SpawnGroundDecal(Feet + Aim * Range * 0.45f, Range * 0.5f, AimYaw);
+	// the slam itself: hollow shock ring, rock burst, forward sparks, flash, grounded crack fissure disc
+	SpawnRing(Feet, 45.f, Spec.Radius * 1.6f * SizeScale, 0.45f, 4.f);
+	SpawnRing(Feet, 35.f, Spec.Radius * 1.1f * SizeScale, 0.35f, 3.f, true);
+	SpawnChunks(NagaraAstraPool::Stone, Feet + Aim * 80.f, 14, Aim, 150.f, 450.f, 650.f, 0.08f, 0.2f, 1.3f);
+	SpawnSparks(NagaraAstraPool::Gold, Feet + Aim * 195.f + FVector(0, 0, 18.f), 6, 420.f, 840.f, 0.5f, 0.4f, 0.025f);
+	PulseLight(Feet + Aim * 210.f, FMath::Min(Spec.ImpactFeel.LightIntensity, 10000.f), 0.45f);
+	const FVector DecalPos = Feet + Aim * (Range * 0.28f);
+	SpawnGroundDecal(FVector(DecalPos.X, DecalPos.Y, GroundZ(DecalPos)), Range * 0.42f, AimYaw);
 }
 
 void ANagaraAstra_VajraBreaker::TickAstra(float Dt)

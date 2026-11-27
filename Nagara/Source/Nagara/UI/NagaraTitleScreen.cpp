@@ -152,25 +152,25 @@ void UNagaraTitleScreen::OnScreenActivated()
 void UNagaraTitleScreen::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
 {
 	Super::NativeTick(MyGeometry, InDeltaTime);
-	const float Dt = FMath::Clamp(InDeltaTime, 0.f, 0.1f); // a hitch never teleports anything
+	const float UiDt = FMath::Clamp(InDeltaTime, 0.f, 0.1f); // a hitch never teleports anything
 	const bool bCalm = IsReduceMotion();
-	TickIntro(Dt, bCalm);
+	TickIntro(UiDt, bCalm);
 
 	FVector2D LocalCursor = MyGeometry.GetLocalSize() * 0.5f;
 	if (FSlateApplication::IsInitialized() && GetInputType() == ECommonInputType::MouseAndKeyboard)
 	{
 		LocalCursor = MyGeometry.AbsoluteToLocal(FSlateApplication::Get().GetCursorPos());
 	}
-	TickAmbient(MyGeometry.GetLocalSize(), LocalCursor, Dt, bCalm);
+	TickAmbient(MyGeometry.GetLocalSize(), LocalCursor, UiDt, bCalm);
 }
 
-void UNagaraTitleScreen::TickIntro(float Dt, bool bCalm)
+void UNagaraTitleScreen::TickIntro(float UiDt, bool bCalm)
 {
 	if (bIntroDone)
 	{
 		return;
 	}
-	IntroTime += Dt;
+	IntroTime += UiDt;
 	if (bCalm)
 	{
 		// reduce motion: one short fade of the whole screen, nothing moves
@@ -228,7 +228,7 @@ void UNagaraTitleScreen::RespawnMote(int32 Index, const FVector2D& Size, bool bA
 	}
 }
 
-void UNagaraTitleScreen::TickAmbient(const FVector2D& Size, const FVector2D& LocalCursor, float Dt, bool bCalm)
+void UNagaraTitleScreen::TickAmbient(const FVector2D& Size, const FVector2D& LocalCursor, float UiDt, bool bCalm)
 {
 	if (!Ambient || Size.X < 1.f || Size.Y < 1.f)
 	{
@@ -248,7 +248,7 @@ void UNagaraTitleScreen::TickAmbient(const FVector2D& Size, const FVector2D& Loc
 	if (!bCalm || !bLaidOut || !Size.Equals(LastSize, 1.f))
 	{
 		const FVector2D Target = bCalm ? FVector2D::ZeroVector : (LocalCursor / Size) - FVector2D(0.5f, 0.5f);
-		Parallax = FMath::Lerp(Parallax, Target, bCalm ? 1.f : NagaraUI::Approach(Dt, 2.5f));
+		Parallax = FMath::Lerp(Parallax, Target, bCalm ? 1.f : NagaraUI::Approach(UiDt, 2.5f));
 		for (int32 i = 0; i < HazeImages.Num(); ++i)
 		{
 			if (!HazeImages[i]) { continue; }
@@ -268,7 +268,7 @@ void UNagaraTitleScreen::TickAmbient(const FVector2D& Size, const FVector2D& Loc
 	}
 
 	// "time turns back": every TurnPeriod s the rise slows, sinks gently, then resumes (PROPOSED flavour)
-	LoopClock += Dt;
+	LoopClock += UiDt;
 	float TimeDir = 1.f;
 	const float InTurn = FMath::Fmod(LoopClock, TurnPeriod) - (TurnPeriod - TurnLength);
 	if (InTurn > 0.f)
@@ -283,8 +283,8 @@ void UNagaraTitleScreen::TickAmbient(const FVector2D& Size, const FVector2D& Loc
 		{
 			RespawnMote(i, Size, true);
 		}
-		M.Life += Dt * FMath::Max(TimeDir, 0.2f);
-		M.Pos.Y -= M.Speed * Dt * TimeDir;
+		M.Life += UiDt * FMath::Max(TimeDir, 0.2f);
+		M.Pos.Y -= M.Speed * UiDt * TimeDir;
 		if (M.Life >= M.MaxLife || M.Pos.Y < -20.f)
 		{
 			RespawnMote(i, Size, false);

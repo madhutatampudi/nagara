@@ -1,9 +1,14 @@
 // NAGARA - run pickups.
 
 #include "NagaraPickup.h"
+#include "NagaraBoonScreen.h"
+#include "NagaraCharacter.h"
+#include "NagaraCLI.h"
 #include "NagaraCombatComponent.h"
 #include "NagaraRouteSubsystem.h"
 #include "NagaraRunSubsystem.h"
+#include "NagaraStorySubsystem.h"
+#include "NagaraStoryTypes.h"
 #include "Components/PointLightComponent.h"
 #include "Components/SphereComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -89,13 +94,18 @@ void ANagaraPickup::BeginPlay()
 	case ENagaraPickupType::Ward: Mesh = CubeMesh; Scale = FVector(0.42f, 0.42f, 0.12f); break;
 	}
 	Visual->SetStaticMesh(Mesh);
-	Visual->SetRelativeScale3D(Scale * (bRare ? 1.6f : 1.f));
-	if (Type == ENagaraPickupType::Might)
+	Visual->SetRelativeScale3D(Scale * (bRare ? 1.35f : 1.f));
+	if (Type == ENagaraPickupType::Might || Type == ENagaraPickupType::AstraCharge)
 	{
 		Visual->SetRelativeRotation(FRotator(45.f, 0.f, 45.f));
 	}
 	const FLinearColor Color = ColorFor(Type);
-	if (UMaterialInstanceDynamic* Mat = Visual->CreateDynamicMaterialInstance(0))
+	if (UMaterialInterface* MatBase = LoadObject<UMaterialInterface>(nullptr,
+		Type == ENagaraPickupType::AstraCharge ? TEXT("/Game/Combat/Materials/MI_Astra_Barrier") : TEXT("/Game/Physics/Materials/MI_Nagara_Gold")))
+	{
+		Visual->SetMaterial(0, MatBase);
+	}
+	else if (UMaterialInstanceDynamic* Mat = Visual->CreateDynamicMaterialInstance(0))
 	{
 		Mat->SetVectorParameterValue(TEXT("Color"), Color);
 	}
@@ -127,6 +137,28 @@ void ANagaraPickup::OnTriggerOverlap(UPrimitiveComponent* OverlappedComp, AActor
 		return;
 	}
 	bCollected = true;
+	if (bBoonDraft)
+	{
+		const int32 SeedOffset = FMath::RoundToInt(GetActorLocation().X + GetActorLocation().Y);
+		FRandomStream Rng(SeedOffset == 0 ? 404 : SeedOffset);
+		TArray<FName> Draft = NagaraBoonRules::RollDraft(NagaraBoonRules::DefaultPool(), Combat->GetActiveBoons(), bRare || bRareRoll, Rng, 3);
+		UNagaraStorySubsystem* Story = GetGameInstance() ? GetGameInstance()->GetSubsystem<UNagaraStorySubsystem>() : nullptr;
+		APlayerController* PC = Cast<APlayerController>(Cast<APawn>(OtherActor) ? Cast<APawn>(OtherActor)->GetController() : nullptr);
+		if (Draft.Num() > 0)
+		{
+			if (NagaraCLI::IsAutomatedCheck() || !PC)
+			{
+				Combat->ApplyBoon(Draft[0]);
+				if (Story && Story->IsStoryActive()) { Story->AddStoryBoon(Draft[0]); }
+			}
+			else
+			{
+				UNagaraBoonScreen::OpenDraft(PC, Draft, NSLOCTEXT("NagaraBoon", "AltarTitle", "TECHNIQUE SHARD"), Story && Story->IsStoryActive());
+			}
+		}
+		Destroy();
+		return;
+	}
 	const float Strength = bRare ? 2.f : 1.f;
 	FString Title;
 	FString Detail;

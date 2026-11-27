@@ -393,7 +393,7 @@ goal.get_editor_property("relic").set_material(0, MAT_GOLD)
 
 ROOMS = [
     # index, type, x0, x1, y half-width, entrance x, exit x, name, subtitle, objective, difficulty, tags
-    (0, unreal.NagaraRoomType.START, -1500, 1500, 1500, -1000, 1500, "THE FORGOTTEN FOREST", "Where the old yuga sleeps",
+    (0, unreal.NagaraRoomType.START, -1500, 1500, 1500, -1000, 1500, "THE FORGOTTEN FOREST", "Moss-covered stones and faded banner staves",
      "Follow the old path east", 1, ["StartShrine"]),
     (1, unreal.NagaraRoomType.PATH, 1500, 6000, 500, 1800, 6000, "WHISPERING PATH", "Cracked stone hides old secrets",
      "Follow the path  (a charged heavy breaks cracked walls)", 1, []),

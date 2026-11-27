@@ -21,7 +21,7 @@ class UNagaraCombatComponent;
 /** Which instanced mesh a particle is drawn with */
 namespace NagaraAstraPool
 {
-	enum Type : uint8 { Energy, Gold, Stone, Ring, Count };
+	enum Type : uint8 { Energy, Gold, Stone, Ring, GoldRing, Count };
 }
 
 /** Particle behaviour flags */
@@ -122,9 +122,17 @@ protected:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Astra")
 	TObjectPtr<UInstancedStaticMeshComponent> RingPool;
 
+	/** Cylinders: gold/accent shockwave rings and telegraph circles */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Astra")
+	TObjectPtr<UInstancedStaticMeshComponent> GoldRingPool;
+
 	/** One sphere: the Bastion dome, the Storm's flash dome */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Astra")
 	TObjectPtr<UStaticMeshComponent> Shape;
+
+	/** Flat floor fissure disc driven by M_AstraCrackDecal (Surface Unlit Translucent) */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Astra")
+	TObjectPtr<UStaticMeshComponent> CrackDisc;
 
 	// ---------------- look (phase6_astras.py assigns the emissive materials) ----------------
 
@@ -140,6 +148,10 @@ protected:
 	/** Dome / flash sphere material (translucent fresnel in phase6_astras.py) */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Astra|Look")
 	TObjectPtr<UMaterialInterface> ShapeMaterial;
+
+	/** Hollow ground shockwave ring material (radial ring mask; falls back to EnergyMaterial if unset) */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Astra|Look")
+	TObjectPtr<UMaterialInterface> RingMaterial;
 
 	/** Optional deferred decal left on the ground (crack / scorch). None = skipped. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Astra|Look")
@@ -238,11 +250,15 @@ private:
 	void InitPool(uint8 Index, UInstancedStaticMeshComponent* ISM, int32 Capacity, UMaterialInterface* Material, const FLinearColor& Color, float InGlow);
 	void UpdatePools(float DeltaSeconds);
 	void UpdateLight(float DeltaSeconds);
+	void UpdateCrackDisc(float DeltaSeconds);
 
 	FPool Pools[NagaraAstraPool::Count];
+	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> CrackDiscMID;
 	int32 PropsPushed = 0;
 	float LightPeak = 0.f;
 	float LightAge = 0.f;
 	float LightDuration = 0.f;
+	float CrackAge = 0.f;
+	float CrackDuration = 0.f;
 	bool bStarted = false;
 };

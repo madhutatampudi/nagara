@@ -6,7 +6,10 @@
 #include "NagaraCombatTarget.h"
 #include "NagaraAstraBurst.h"
 #include "NagaraAstraEffect.h"
+#include "NagaraHitSparks.h"
 #include "NagaraCharacter.h"
+#include "NagaraEnemy.h"
+#include "NagaraStoryTypes.h"
 #include "NagaraPhysicsInterfaces.h"
 #include "CombatDamageable.h"
 #include "Animation/AnimInstance.h"
@@ -63,6 +66,7 @@ void UNagaraCombatComponent::BeginPlay()
 {
 	Super::BeginPlay();
 
+	BaseMaxHP = MaxHP;
 	HP = MaxHP;
 	RespawnTransform = GetOwner()->GetActorTransform();
 	AstraEnergy = FMath::Min(StartAstraEnergy, MaxAstraEnergy);
@@ -182,6 +186,9 @@ void UNagaraCombatComponent::ResetCombat()
 	bAstraBurstPending = false;
 	AstraReadyTime = 0.0;
 	LastAttackInputTime = 0.0;
+	LastHurtTime = -100.0;
+	LastDodgeCounterTime = -100.0;
+	DeathTelemetry = FNagaraDeathTelemetry();
 	// Astras: energy back to the run start, cooldowns cleared, barrier / empowered state / hit-stop ended
 	EndAstraMotion();
 	EndAstraHitStop();
@@ -219,6 +226,141 @@ void UNagaraCombatComponent::Heal(float Amount)
 	}
 	HP = FMath::Min(HP + Amount, MaxHP);
 	OnHealthChanged.Broadcast(HP, MaxHP);
+}
+
+void UNagaraCombatComponent::ResetHeldInputs()
+{
+	bHeavyHeld = false;
+	bPressDuringCharge = false;
+	BufferedInput = ENagaraAttackInput::None;
+	BlockEnd();
+}
+
+void UNagaraCombatComponent::AddMaxHP(float Delta, bool bHealDelta)
+{
+	MaxHP = FMath::Max(10.f, MaxHP + Delta);
+	if (IsAlive())
+	{
+		if (bHealDelta && Delta > 0.f)
+		{
+			HP = FMath::Min(MaxHP, HP + Delta);
+		}
+		else
+		{
+			HP = FMath::Min(HP, MaxHP);
+		}
+	}
+	OnHealthChanged.Broadcast(HP, MaxHP);
+}
+
+int32 UNagaraCombatComponent::GetBoonRank(FName BoonId) const
+{
+	const int32* Found = ActiveBoonRanks.Find(BoonId);
+	return Found ? *Found : 0;
+}
+
+void UNagaraCombatComponent::ApplyBoon(FName BoonId)
+{
+	const FNagaraBoonDef* Def = NagaraBoonRules::FindDef(BoonId);
+	if (!Def)
+	{
+		return;
+	}
+	const int32 OldRank = GetBoonRank(BoonId);
+	if (OldRank >= Def->MaxRank)
+	{
+		return;
+	}
+	const int32 NewRank = OldRank + 1;
+	ActiveBoonRanks.Add(BoonId, NewRank);
+
+	const float OldVal = NagaraBoonRules::GetValue(BoonId, OldRank, 0.f);
+	const float NewVal = NagaraBoonRules::GetValue(BoonId, NewRank, 0.f);
+	const float DeltaVal = NewVal - OldVal;
+
+	if (BoonId == TEXT("WindStep"))
+	{
+		SpeedMultiplier += DeltaVal;
+	}
+	else if (BoonId == TEXT("HeavyMomentum"))
+	{
+		AddMaxHP(DeltaVal, true);
+		DamageTakenMultiplier = FMath::Max(0.55f, DamageTakenMultiplier - 0.06f);
+	}
+	else if (BoonId == TEXT("ResonantEdge"))
+	{
+		AstraEnergyGainMultiplier += DeltaVal;
+	}
+	else if (BoonId == TEXT("ConductiveField"))
+	{
+		AstraCooldownMultiplier = FMath::Clamp(1.f - NewVal, 0.35f, 1.f);
+	}
+
+	SetFeedback(FString::Printf(TEXT("%s  RANK %d"), *Def->Title.ToString().ToUpper(), NewRank), FLinearColor(0.25f, 1.f, 0.6f));
+}
+
+void UNagaraCombatComponent::ClearBoons()
+{
+	ActiveBoonRanks.Reset();
+	MaxHP = BaseMaxHP;
+	HP = FMath::Min(HP, MaxHP);
+	DamageMultiplier = 1.f;
+	DamageTakenMultiplier = 1.f;
+	SpeedMultiplier = 1.f;
+	AstraEnergyGainMultiplier = 1.f;
+	AstraCooldownMultiplier = 1.f;
+	OnHealthChanged.Broadcast(HP, MaxHP);
+}
+
+void UNagaraCombatComponent::SetTrapDamageContext(const FText& TrapName)
+{
+	DeathTelemetry.KillerName = TrapName;
+	DeathTelemetry.AttackLabel = NSLOCTEXT("NagaraDeath", "TrapAtk", "Hazard");
+	DeathTelemetry.bWasTrap = true;
+	DeathTelemetry.bWasGuardBreak = false;
+	DeathTelemetry.bWasSideHit = false;
+	DeathTelemetry.FatalHitResult = ENagaraHitResult::Hit;
+}
+
+void UNagaraCombatComponent::ApplyBoonRadialStrike(float Radius, float Damage, float PoiseDamage, bool bGuardBreak, AActor* ExcludeActor)
+{
+	AActor* Owner = GetOwner();
+	if (!Owner || !GetWorld() || Radius <= 0.f)
+	{
+		return;
+	}
+	TArray<FOverlapResult> Overlaps;
+	FCollisionObjectQueryParams Objects;
+	Objects.AddObjectTypesToQuery(ECC_Pawn);
+	FCollisionQueryParams Params(SCENE_QUERY_STAT(NagaraBoonRadial), false, Owner);
+	GetWorld()->OverlapMultiByObjectType(Overlaps, Owner->GetActorLocation(), FQuat::Identity, Objects, FCollisionShape::MakeSphere(Radius), Params);
+
+	TSet<AActor*> Done;
+	for (const FOverlapResult& O : Overlaps)
+	{
+		AActor* A = O.GetActor();
+		if (!A || A == Owner || A == ExcludeActor || Done.Contains(A) || A->ActorHasTag(FName("Player")))
+		{
+			continue;
+		}
+		Done.Add(A);
+		if (INagaraCombatTarget* CT = Cast<INagaraCombatTarget>(A))
+		{
+			if (CT->IsCombatAlive())
+			{
+				FNagaraHit Hit;
+				Hit.Damage = Damage * DamageMultiplier;
+				Hit.PoiseDamage = PoiseDamage;
+				Hit.Knockback = 240.f;
+				Hit.bGuardBreak = bGuardBreak;
+				Hit.Instigator = Owner;
+				Hit.Origin = Owner->GetActorLocation();
+				Hit.ImpactPoint = A->GetActorLocation();
+				CT->ReceiveCombatHit(Hit);
+				PlayMeleeHitFX(A->GetActorLocation(), false);
+			}
+		}
+	}
 }
 
 void UNagaraCombatComponent::TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction)
@@ -423,8 +565,9 @@ void UNagaraCombatComponent::HeavyAttackStart()
 void UNagaraCombatComponent::HeavyAttackEnd()
 {
 	bHeavyHeld = false;
-	if (bChargeActive && bCharged)
+	if (bChargeActive)
 	{
+		// Quick-tap heavy unleashes HeavyStart immediately instead of stalling until CheckChargedAttack.
 		ResolveCharge();
 	}
 }
@@ -578,7 +721,17 @@ void UNagaraCombatComponent::ResolveCharge()
 		return;
 	}
 	bChargeActive = false;
-	CurrentStep = bCharged ? ComboData->ChargedStep : ComboData->HeavyStart;
+	const bool bBufferedDuringWindup = bPressDuringCharge && !bCharged;
+	bPressDuringCharge = false;
+	if (!bCharged)
+	{
+		if (StartStep(ComboData->HeavyStart, true) && bBufferedDuringWindup)
+		{
+			LastAttackInputTime = Now();
+		}
+		return;
+	}
+	CurrentStep = ComboData->ChargedStep;
 	if (!ComboData->Steps.IsValidIndex(CurrentStep))
 	{
 		ReturnToNeutral();
@@ -586,9 +739,7 @@ void UNagaraCombatComponent::ResolveCharge()
 	}
 	const FNagaraAttackStep& Step = ComboData->Steps[CurrentStep];
 	StepStartTime = Now();
-	// a press made during the wind-up of a tapped heavy chains off it; a held (charged) heavy does not auto-chain
-	LastAttackInputTime = (bPressDuringCharge && !bCharged) ? Now() : 0.0;
-	bPressDuringCharge = false;
+	LastAttackInputTime = 0.0;
 	HitThisStep.Reset();
 	StepHistory.Add(Step.Name);
 	FaceBestTarget();
@@ -833,6 +984,7 @@ void UNagaraCombatComponent::ApplyStepToActor(AActor* Target, UPrimitiveComponen
 	AActor* Owner = GetOwner();
 	const FVector Dir = (Target->GetActorLocation() - Owner->GetActorLocation()).GetSafeNormal2D();
 	bool bLanded = false;
+	bool bBlocked = false; // the target guarded: it gets the emerald ring, not the gold burst
 
 	if (INagaraCombatTarget* CT = Cast<INagaraCombatTarget>(Target))
 	{
@@ -841,6 +993,25 @@ void UNagaraCombatComponent::ApplyStepToActor(AActor* Target, UPrimitiveComponen
 			FNagaraHit Hit;
 			Hit.Damage = Step.Damage * DamageMultiplier * GetEmpowerScale();
 			Hit.PoiseDamage = Step.PoiseDamage;
+
+			if (const int32 VultureRank = GetBoonRank(TEXT("VultureEdge")); VultureRank > 0)
+			{
+				const ANagaraEnemy* Enemy = Cast<ANagaraEnemy>(Target);
+				const bool bStaggered = Enemy && Enemy->IsStaggered();
+				const bool bFlanked = FVector::DotProduct(Target->GetActorForwardVector().GetSafeNormal2D(), Dir) > 0.35f;
+				if (bStaggered || bFlanked)
+				{
+					Hit.Damage *= (1.f + NagaraBoonRules::GetValue(TEXT("VultureEdge"), VultureRank));
+				}
+			}
+			if (const int32 SplinterRank = GetBoonRank(TEXT("SplinteringBlow")); SplinterRank > 0)
+			{
+				if (Step.bGuardBreak || Step.Name == TEXT("Heavy") || Step.Name == TEXT("Cleave") || Step.Name == TEXT("Earthshaker") || Step.Name == TEXT("ChargedHeavy"))
+				{
+					Hit.PoiseDamage *= (1.f + NagaraBoonRules::GetValue(TEXT("SplinteringBlow"), SplinterRank));
+				}
+			}
+
 			Hit.Knockback = Step.Knockback;
 			Hit.Launch = Step.Launch;
 			Hit.bGuardBreak = Step.bGuardBreak;
@@ -849,6 +1020,7 @@ void UNagaraCombatComponent::ApplyStepToActor(AActor* Target, UPrimitiveComponen
 			Hit.ImpactPoint = ImpactPoint;
 			const ENagaraHitResult R = CT->ReceiveCombatHit(Hit);
 			bLanded = (R == ENagaraHitResult::Hit || R == ENagaraHitResult::GuardBroken);
+			bBlocked = (R == ENagaraHitResult::Blocked);
 			if (R == ENagaraHitResult::Blocked)
 			{
 				SetFeedback(TEXT("ENEMY GUARDING - hold F for a charged heavy"), FLinearColor(0.8f, 0.8f, 0.8f));
@@ -856,6 +1028,13 @@ void UNagaraCombatComponent::ApplyStepToActor(AActor* Target, UPrimitiveComponen
 			else if (R == ENagaraHitResult::GuardBroken)
 			{
 				SetFeedback(TEXT("GUARD BREAK!"), FLinearColor(1.f, 0.6f, 0.1f));
+			}
+			if (bLanded && (Step.Name == TEXT("ChargedHeavy") || Step.Name == TEXT("Earthshaker")))
+			{
+				if (const int32 ShatterRank = GetBoonRank(TEXT("ShatterWave")); ShatterRank > 0)
+				{
+					ApplyBoonRadialStrike(320.f, NagaraBoonRules::GetValue(TEXT("ShatterWave"), ShatterRank), 18.f, true, Target);
+				}
 			}
 			if (CVarCombatDebug.GetValueOnGameThread() > 0)
 			{
@@ -885,6 +1064,45 @@ void UNagaraCombatComponent::ApplyStepToActor(AActor* Target, UPrimitiveComponen
 		HitStop(Target);
 		AddAstraEnergy(AstraEnergyPerHit); // Astra energy is charged through attacks (bible §16)
 	}
+	if (bLanded || bBlocked)
+	{
+		PlayMeleeHitFX(ImpactPoint.IsNearlyZero() ? Target->GetActorLocation() : ImpactPoint, bBlocked);
+	}
+}
+
+static ANagaraHitSparks* AcquireHitSparks(UWorld* World, TWeakObjectPtr<ANagaraHitSparks>& Cache, const FVector& Location)
+{
+	if (!World)
+	{
+		return nullptr;
+	}
+	// one persistent effect actor per combat component, made on the first blow it has to show
+	ANagaraHitSparks* FX = Cache.Get();
+	if (!FX)
+	{
+		FActorSpawnParameters P;
+		P.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+		FX = World->SpawnActor<ANagaraHitSparks>(ANagaraHitSparks::StaticClass(), FTransform(Location), P);
+		if (!FX)
+		{
+			return nullptr;
+		}
+		FX->StartAstra(nullptr, FNagaraAstraSpec(), FVector::ForwardVector);
+		Cache = FX;
+	}
+	return FX;
+}
+
+void UNagaraCombatComponent::PlayMeleeHitFX(const FVector& Location, bool bBlocked)
+{
+	if (!bMeleeHitSparks)
+	{
+		return;
+	}
+	if (ANagaraHitSparks* FX = AcquireHitSparks(GetWorld(), HitSparks, Location))
+	{
+		FX->PlayHit(Location, FVector::UpVector, bBlocked);
+	}
 }
 
 // ------------------------------------------------------------------ defence
@@ -892,6 +1110,7 @@ void UNagaraCombatComponent::ApplyStepToActor(AActor* Target, UPrimitiveComponen
 void UNagaraCombatComponent::BlockStart()
 {
 	bBlockHeld = true;
+	LastHurtTime = -100.0;
 	if (State == ENagaraCombatState::Attacking)
 	{
 		// raising the guard cancels the swing, so block is always available when it matters
@@ -925,6 +1144,14 @@ void UNagaraCombatComponent::EnterBlock()
 	{
 		SetDesiredYawToward(Threat, true);
 	}
+	if (BlockRaiseAnim)
+	{
+		PlayReact(BlockRaiseAnim, 1.15f);
+	}
+	if (const int32 BastionRank = GetBoonRank(TEXT("BastionEcho")); BastionRank > 0)
+	{
+		ApplyBoonRadialStrike(230.f, 0.f, NagaraBoonRules::GetValue(TEXT("BastionEcho"), BastionRank), false);
+	}
 }
 
 void UNagaraCombatComponent::Dodge()
@@ -934,6 +1161,8 @@ void UNagaraCombatComponent::Dodge()
 	{
 		return;
 	}
+	const bool bFromBlock = (State == ENagaraCombatState::Blocking) || bBlockHeld;
+	LastHurtTime = -100.0;
 	ACharacter* Char = GetCharacter();
 	if (!Char)
 	{
@@ -949,11 +1178,41 @@ void UNagaraCombatComponent::Dodge()
 	SetState(ENagaraCombatState::Dodging);
 	DodgeStartTime = Now();
 
-	if (bHasInput)
+	UAnimSequenceBase* ChosenDodge = nullptr;
+	if (!bHasInput)
+	{
+		ChosenDodge = DodgeBackAnim ? DodgeBackAnim.Get() : DodgeAnim.Get();
+	}
+	else if (bFromBlock)
+	{
+		if (AActor* Threat = FindTarget(FVector::ForwardVector, BlockTrackRadius, 360.f))
+		{
+			SetDesiredYawToward(Threat, true);
+			Char->SetActorRotation(FRotator(0.f, DesiredYaw, 0.f));
+		}
+		const FVector Fwd = Char->GetActorForwardVector().GetSafeNormal2D();
+		const FVector Right = Char->GetActorRightVector().GetSafeNormal2D();
+		const float FwdDot = FVector::DotProduct(Fwd, DodgeDir);
+		const float RightDot = FVector::DotProduct(Right, DodgeDir);
+		if (FMath::Abs(RightDot) >= FMath::Abs(FwdDot))
+		{
+			ChosenDodge = (RightDot >= 0.f) ? DodgeRightAnim.Get() : DodgeLeftAnim.Get();
+		}
+		else
+		{
+			ChosenDodge = (FwdDot >= 0.f) ? DodgeAnim.Get() : DodgeBackAnim.Get();
+		}
+		if (!ChosenDodge)
+		{
+			ChosenDodge = DodgeAnim.Get();
+		}
+	}
+	else
 	{
 		Char->SetActorRotation(FRotator(0.f, DodgeDir.Rotation().Yaw, 0.f));
-		PlayReact(DodgeAnim, DodgeAnimRate);
+		ChosenDodge = DodgeAnim.Get();
 	}
+	PlayReact(ChosenDodge, DodgeAnimRate);
 }
 
 ENagaraHitResult UNagaraCombatComponent::ReceiveHit(const FNagaraHit& Hit)
@@ -971,6 +1230,29 @@ ENagaraHitResult UNagaraCombatComponent::ReceiveHit(const FNagaraHit& Hit)
 	D.DodgeElapsed = float(Now() - DodgeStartTime);
 	const FVector ToAttacker = (Hit.Origin - Owner->GetActorLocation()).GetSafeNormal2D();
 	D.FacingDot = ToAttacker.IsNearlyZero() ? 1.f : FVector::DotProduct(Owner->GetActorForwardVector().GetSafeNormal2D(), ToAttacker);
+
+	// Grace i-frames after an unblocked hit so packs cannot frame-trap in 1 frame
+	if (!D.bDead && !D.bBlocking && !D.bDodging && !IsBarrierActive()
+		&& Defense.PostHitIFrameDuration > 0.f && (Now() - LastHurtTime) < Defense.PostHitIFrameDuration)
+	{
+		LastHitResult = ENagaraHitResult::Dodged;
+		OnHitReceived.Broadcast(LastHitResult);
+		return LastHitResult;
+	}
+
+	if (Hit.Instigator)
+	{
+		if (const ANagaraEnemy* EnemyInst = Cast<ANagaraEnemy>(Hit.Instigator))
+		{
+			DeathTelemetry.KillerName = EnemyInst->GetDisplayName();
+		}
+		else
+		{
+			DeathTelemetry.KillerName = FText::FromString(Hit.Instigator->GetName());
+		}
+		DeathTelemetry.AttackLabel = Hit.bGuardBreak ? NSLOCTEXT("NagaraDeath", "ChargedAtk", "Guard-Break Strike") : NSLOCTEXT("NagaraDeath", "SlashAtk", "Blade Strike");
+		DeathTelemetry.bWasTrap = false;
+	}
 
 	// Divine Bastion: the dome soaks the hit before block / dodge rules (only a sliver leaks through)
 	if (!D.bDead && IsBarrierActive() && !(D.bDodging && NagaraCombat::IsDodgeInvulnerable(D.DodgeElapsed, Defense)))
@@ -997,39 +1279,92 @@ ENagaraHitResult UNagaraCombatComponent::ReceiveHit(const FNagaraHit& Hit)
 
 	const FNagaraHitOutcome Out = NagaraCombat::ResolveIncomingHit(D, Hit.Damage * DamageTakenMultiplier, Hit.bGuardBreak, Defense);
 	LastHitResult = Out.Result;
+	DeathTelemetry.FatalHitResult = Out.Result;
+	DeathTelemetry.bWasGuardBreak = (Out.Result == ENagaraHitResult::GuardBroken || Hit.bGuardBreak);
+	DeathTelemetry.bWasSideHit = (Out.Result == ENagaraHitResult::Hit && D.bBlocking);
 
 	const FVector Away = -ToAttacker;
 	ACharacter* Char = GetCharacter();
+	const FVector ClashLoc = Hit.ImpactPoint.IsNearlyZero()
+		? (Owner->GetActorLocation() + Owner->GetActorForwardVector() * 60.f + FVector(0.f, 0.f, 95.f))
+		: Hit.ImpactPoint;
 
 	switch (Out.Result)
 	{
 	case ENagaraHitResult::Dodged:
 		SetFeedback(TEXT("DODGED"), FLinearColor(0.6f, 0.9f, 1.f));
+		if (const int32 MirageRank = GetBoonRank(TEXT("MirageSlash")); MirageRank > 0 && LastDodgeCounterTime < DodgeStartTime)
+		{
+			LastDodgeCounterTime = DodgeStartTime;
+			ApplyBoonRadialStrike(260.f, NagaraBoonRules::GetValue(TEXT("MirageSlash"), MirageRank), 14.f, false);
+		}
 		break;
 
 	case ENagaraHitResult::PerfectBlocked:
 		SetFeedback(TEXT("PERFECT BLOCK!  LMB = RIPOSTE"), FLinearColor(1.f, 0.85f, 0.3f));
 		LastPerfectBlockTime = Now();
 		AddAstraEnergy(AstraEnergyPerPerfectBlock);
+		if (BlockDeflectAnim)
+		{
+			PlayReact(BlockDeflectAnim, 1.15f);
+		}
+		if (bMeleeHitSparks)
+		{
+			if (ANagaraHitSparks* FX = AcquireHitSparks(GetWorld(), HitSparks, ClashLoc))
+			{
+				FX->PlayDeflect(ClashLoc, ToAttacker.IsNearlyZero() ? Owner->GetActorForwardVector() : ToAttacker);
+			}
+		}
+		HitStop(Hit.Instigator);
+		if (ANagaraCharacter* Hero = Cast<ANagaraCharacter>(Char))
+		{
+			Hero->AddCameraPunch(-2.f, 0.03f, 0.14f, -15.f, 2.2f, 0.12f, 28.f);
+		}
 		SpawnFX(PerfectBlockFXClass, Owner->GetActorLocation() + Owner->GetActorForwardVector() * 60.f, 120.f);
 		if (INagaraCombatTarget* Attacker = Cast<INagaraCombatTarget>(Hit.Instigator))
 		{
 			Attacker->ForceStagger(PerfectBlockStaggerTime, Owner);
 		}
+		if (const int32 RiposteRank = GetBoonRank(TEXT("LightningRiposte")); RiposteRank > 0)
+		{
+			AddAstraEnergy(10.f * float(RiposteRank));
+			ApplyBoonRadialStrike(280.f, NagaraBoonRules::GetValue(TEXT("LightningRiposte"), RiposteRank), 20.f, false);
+		}
 		break;
 
 	case ENagaraHitResult::Blocked:
+	{
 		SetFeedback(TEXT("BLOCKED"), FLinearColor(0.9f, 0.9f, 0.9f));
-		ApplyDamageAmount(Out.Damage);
+		if (BlockHitAnim)
+		{
+			PlayReact(BlockHitAnim, 1.0f);
+		}
+		PlayMeleeHitFX(ClashLoc, true);
+		const float BlockMitigate = NagaraBoonRules::GetValue(TEXT("UnyieldingStance"), GetBoonRank(TEXT("UnyieldingStance")), 0.f);
+		ApplyDamageAmount(Out.Damage * (1.f - FMath::Clamp(BlockMitigate, 0.f, 0.85f)));
 		AddAstraEnergy(AstraEnergyPerBlock); // ...and through successful blocks
+		if (BlockMitigate > 0.f)
+		{
+			if (INagaraCombatTarget* Attacker = Cast<INagaraCombatTarget>(Hit.Instigator))
+			{
+				FNagaraHit Reflect;
+				Reflect.PoiseDamage = 12.f * float(GetBoonRank(TEXT("UnyieldingStance")));
+				Reflect.Instigator = Owner;
+				Reflect.Origin = Owner->GetActorLocation();
+				Reflect.ImpactPoint = Hit.Origin;
+				Attacker->ReceiveCombatHit(Reflect);
+			}
+		}
 		if (Char && State != ENagaraCombatState::Dead)
 		{
 			Char->LaunchCharacter(Away * Hit.Knockback * 0.4f, true, false);
 		}
 		break;
+	}
 
 	case ENagaraHitResult::GuardBroken:
 	case ENagaraHitResult::Hit:
+		LastHurtTime = Now();
 		if (Out.Result == ENagaraHitResult::GuardBroken)
 		{
 			SetFeedback(TEXT("GUARD BROKEN - dodge charged attacks"), FLinearColor(1.f, 0.25f, 0.2f));
@@ -1043,6 +1378,10 @@ ENagaraHitResult UNagaraCombatComponent::ReceiveHit(const FNagaraHit& Hit)
 		{
 			const bool bHeavy = Out.bStaggerDefender;
 			Stagger(bHeavy ? GuardBreakStunTime : HitStunTime, bHeavy);
+			if (Out.Result == ENagaraHitResult::GuardBroken && BlockGuardBreakAnim)
+			{
+				PlayReact(BlockGuardBreakAnim, 1.0f);
+			}
 			if (Char)
 			{
 				Char->LaunchCharacter(Away * Hit.Knockback + FVector::UpVector * Hit.Launch, true, Hit.Launch > 0.f);
@@ -1307,7 +1646,7 @@ void UNagaraCombatComponent::PlayReact(UAnimSequenceBase* AnimAsset, float Rate)
 	UAnimInstance* Anim = GetAnim();
 	if (Anim && AnimAsset)
 	{
-		Anim->PlaySlotAnimationAsDynamicMontage(AnimAsset, DefaultSlotName, 0.08f, 0.2f, Rate);
+		Anim->PlaySlotAnimationAsDynamicMontage(AnimAsset, DefaultSlotName, 0.04f, 0.14f, Rate);
 	}
 }
 
@@ -1393,7 +1732,8 @@ float UNagaraCombatComponent::GetEmpowerScale() const
 
 void UNagaraCombatComponent::AddAstraEnergy(float Amount)
 {
-	AstraEnergy = NagaraAstra::AddEnergy(AstraEnergy, Amount, MaxAstraEnergy);
+	const float Scaled = Amount > 0.f ? Amount * AstraEnergyGainMultiplier : Amount;
+	AstraEnergy = NagaraAstra::AddEnergy(AstraEnergy, Scaled, MaxAstraEnergy);
 }
 
 void UNagaraCombatComponent::SetAstraLevel(ENagaraAstraType Type, int32 Level)
@@ -1439,7 +1779,11 @@ bool UNagaraCombatComponent::CastAstra(ENagaraAstraType Type)
 		return false;
 	}
 	AstraEnergy -= Spec->EnergyCost;
-	AstraSlotReadyTime[Index] = Now() + Spec->Cooldown;
+	AstraSlotReadyTime[Index] = Now() + Spec->Cooldown * FMath::Max(AstraCooldownMultiplier, 0.25f);
+	if (const int32 SurgeRank = GetBoonRank(TEXT("AstraSurge")); SurgeRank > 0)
+	{
+		Heal(NagaraBoonRules::GetValue(TEXT("AstraSurge"), SurgeRank));
+	}
 
 	StopAttackAnims();
 	CurrentStep = INDEX_NONE;
@@ -1770,5 +2114,9 @@ void UNagaraCombatComponent::NotifyBarrierEnded(ANagaraAstraEffect* Barrier)
 void UNagaraCombatComponent::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
 	EndAstraHitStop(); // never leave the world or an actor slowed down
+	if (ANagaraHitSparks* FX = HitSparks.Get())
+	{
+		FX->Destroy();
+	}
 	Super::EndPlay(EndPlayReason);
 }

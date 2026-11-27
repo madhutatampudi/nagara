@@ -41,6 +41,13 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Pickup")
 	bool bRare = false;
 
+	/** When true (Open World shrines / Story altars), touching offers a 1-of-3 Specialist Boon draft */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Pickup")
+	bool bBoonDraft = false;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Pickup")
+	bool bRareRoll = false;
+
 	UFUNCTION(BlueprintPure, Category="Pickup")
 	bool IsCollected() const { return bCollected; }
 

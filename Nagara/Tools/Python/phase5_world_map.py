@@ -72,8 +72,8 @@ def water_material():
     opacity.set_editor_property("parameter_name", "Opacity")
     opacity.set_editor_property("default_value", 0.78)
     mel.connect_material_property(opacity, "", unreal.MaterialProperty.MP_OPACITY)
-    mel.connect_material_property(const(0.06, 250), "", unreal.MaterialProperty.MP_ROUGHNESS)
-    mel.connect_material_property(const(0.6, 350), "", unreal.MaterialProperty.MP_SPECULAR)
+    mel.connect_material_property(const(0.02, 250), "", unreal.MaterialProperty.MP_ROUGHNESS)
+    mel.connect_material_property(const(0.92, 350), "", unreal.MaterialProperty.MP_SPECULAR)
     mel.recompile_material(m)
     assets.save_loaded_asset(m, False)
     return m
@@ -94,10 +94,9 @@ def flat_instance(name, rgb):
 
 MAT_WATER = water_material()
 
-# one water per biome of the journey (values match NagaraBiome.cpp): clear highland streams, dark swamp water,
-# turquoise lakes, grey-green forest water
-BIOME_WATER = [("Highland", (0.03, 0.09, 0.11), 0.7), ("Wetlands", (0.025, 0.03, 0.02), 0.9),
-               ("Riverlands", (0.02, 0.24, 0.21), 0.72), ("Deepwood", (0.04, 0.09, 0.10), 0.75)]
+# one water per biome of the journey (values match NagaraBiome.cpp): crystal shallow mirror streams (Electric Dreams style)
+BIOME_WATER = [("Highland", (0.04, 0.14, 0.12), 0.46), ("Wetlands", (0.03, 0.05, 0.03), 0.62),
+               ("Riverlands", (0.03, 0.22, 0.19), 0.48), ("Deepwood", (0.04, 0.12, 0.10), 0.52)]
 MAT_BIOME_WATER = []
 for biome, rgb, alpha in BIOME_WATER:
     name = f"MI_Water_{biome}"
@@ -138,27 +137,27 @@ def movable(a):
     return a
 
 
-sun = movable(spawn(unreal.DirectionalLight, V(0, 0, 3000), R(yaw=-35, pitch=-34), "Sun"))
+sun = movable(spawn(unreal.DirectionalLight, V(0, 0, 3000), R(yaw=-35, pitch=-38), "Sun"))
 sun.light_component.set_editor_property("atmosphere_sun_light", True)
-sun.light_component.set_editor_property("intensity", 5.0)
-sun.light_component.set_editor_property("volumetric_scattering_intensity", 0.4)
-sun.light_component.set_light_color(unreal.LinearColor(1.0, 0.89, 0.71, 1.0))
+sun.light_component.set_editor_property("intensity", 8.2)
+sun.light_component.set_editor_property("volumetric_scattering_intensity", 1.4)
+sun.light_component.set_light_color(unreal.LinearColor(1.0, 0.94, 0.82, 1.0))
 spawn(unreal.SkyAtmosphere, V(0, 0, 0), None, "SkyAtmosphere")
 sky = movable(spawn(unreal.SkyLight, V(0, 0, 1500), None, "SkyLight"))
 sky.light_component.set_editor_property("real_time_capture", True)
-sky.light_component.set_editor_property("intensity", 0.8)
+sky.light_component.set_editor_property("intensity", 1.35)
 fog = spawn(unreal.ExponentialHeightFog, V(0, 0, -200), None, "ForestFog")
 fc = fog.component
-fc.set_editor_property("fog_density", 0.010)
-fc.set_editor_property("fog_height_falloff", 0.12)   # thinner falloff than the small maps: haze has to reach the horizon tree
-fc.set_editor_property("fog_inscattering_luminance", unreal.LinearColor(0.05, 0.07, 0.06, 1.0))
+fc.set_editor_property("fog_density", 0.012)
+fc.set_editor_property("fog_height_falloff", 0.10)   # crisp foreground, soft cerulean haze across distant karst peaks
+fc.set_editor_property("fog_inscattering_luminance", unreal.LinearColor(0.20, 0.30, 0.34, 1.0))
 fc.set_volumetric_fog(True)
 
 ppv = spawn(unreal.PostProcessVolume, V(0, 0, 0), None, "Exposure")
 ppv.set_editor_property("unbound", True)
 pp = ppv.get_editor_property("settings")
 pp.set_editor_property("override_auto_exposure_bias", True)
-pp.set_editor_property("auto_exposure_bias", -0.9)
+pp.set_editor_property("auto_exposure_bias", -0.15)
 ppv.set_editor_property("settings", pp)
 
 spawn(unreal.PlayerStart, V(-300, 0, 150), R(), "PlayerStart")
@@ -204,14 +203,10 @@ if WORLD_V2:
         log("ground material v2 instances are missing: the old tinted ground is used")
 gen.set_editor_property("silhouette_mat", MAT_HORIZON)
 
-# scanned models (Poly Haven, CC0), imported by phase5_import_models.py; a missing folder leaves that list empty
-# and the generator falls back to simple shapes
+# scanned foliage/rocks/cliffs from Fab Quixel Megascans (fab_import_world.py) + tree/root scans
 MODEL_LISTS = {
     "tree_meshes": ["island_tree_01", "island_tree_02", "tree_small_02"],
-    "undergrowth_meshes": ["fern_02", "shrub_02", "shrub_03", "shrub_04", "grass_medium_02", "periwinkle_plant"],
-    "rock_meshes": ["boulder_01", "rock_moss_set_01", "rock_moss_set_02"],
     "pebble_meshes": ["rock_07", "rock_09"],
-    "cliff_meshes": ["rock_face_01", "rock_face_02", "mountainside"],
     "deadwood_meshes": ["tree_stump_01", "dead_tree_trunk_02", "root_cluster_01"],
     "root_meshes": ["root_cluster_01"],
     "log_meshes": ["dead_tree_trunk_02"],
@@ -226,6 +221,24 @@ for prop, folders in MODEL_LISTS.items():
     found.sort(key=lambda m: m.get_path_name())
     gen.set_editor_property(prop, found)
     unreal.log(f"NAGARA: {prop}: {len(found)} models")
+
+fab_grass = [unreal.load_asset(f"/Game/World/Fab/Models/Grass/{n}") for n in (
+    "SM_Fab_GrassClump_A", "SM_Fab_GrassClump_B", "SM_Fab_WildGrass_A", "SM_Fab_WildGrass_B", "SM_Fab_WildGrass_C")]
+fab_tall = [unreal.load_asset(f"/Game/World/Fab/Models/Grass/{n}") for n in ("SM_Fab_TallGrass_A", "SM_Fab_TallGrass_B")]
+fab_ferns = [unreal.load_asset(f"/Game/World/Fab/Models/Ferns/{n}") for n in (
+    "SM_Fab_LadyFern_A", "SM_Fab_BeechFern_A", "SM_Fab_BeechFern_B", "SM_Fab_BeechFern_C")]
+fab_flowers = [unreal.load_asset(f"/Game/World/Fab/Models/Flowers/{n}") for n in (
+    "SM_Fab_BlueLupin_A", "SM_Fab_BlueLupin_B", "SM_Fab_BlueLupin_C",
+    "SM_Fab_FieldPoppy_A", "SM_Fab_FieldPoppy_B", "SM_Fab_FieldPoppy_C")]
+gen.set_editor_property("undergrowth_meshes", [m for m in (fab_grass * 3 + fab_tall + fab_ferns + fab_flowers) if m])
+gen.set_editor_property("rock_meshes", [m for m in (
+    unreal.load_asset("/Game/World/Fab/Models/Rocks/SM_Fab_Boulder_Icelandic"),
+    unreal.load_asset("/Game/World/Fab/Models/Rocks/SM_Fab_Boulder_Mossy")) if m])
+gen.set_editor_property("cliff_meshes", [m for m in (
+    unreal.load_asset("/Game/World/Fab/Models/Rocks/SM_Fab_Boulder_Icelandic"),
+    unreal.load_asset("/Game/World/Fab/Models/Rocks/SM_Fab_Boulder_Mossy")) if m])
+gen.set_editor_property("waterfall_chute_mesh", unreal.load_asset("/Game/World/Fab/Models/Waterfalls/SM_Nagara_WaterfallChute"))
+gen.set_editor_property("waterfall_foam_mesh", unreal.load_asset("/Game/World/Fab/Models/Waterfalls/SM_Nagara_WaterfallFoamRing"))
 # models built in Blender (Tools/Blender, imported by phase5_blender_assets.py); absent ones are simply not placed
 for prop, path in (("grand_temple_mesh", "/Game/World/Buildings/SM_GrandTemple/SM_GrandTemple"), ("sacred_tree_mesh", "/Game/World/Buildings/SM_SacredTree/SM_SacredTree")):
     mesh = unreal.load_asset(path) if unreal.EditorAssetLibrary.does_asset_exist(path) else None

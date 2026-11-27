@@ -54,7 +54,12 @@ void ANagaraBoulder::OnBoulderHit(UPrimitiveComponent* HitComp, AActor* OtherAct
 	}
 
 	const FVector Velocity = Mesh->GetPhysicsLinearVelocity();
-	if (Velocity.Size() < MinImpactSpeed)
+	const float Mass = FMath::Max(Mesh->GetMass(), 1.f);
+	const FVector MomFromVel = Velocity * Mass;
+	// Chaos bounces a sphere before OnComponentHit fires; -NormalImpulse captures the pre-bounce collision momentum
+	const FVector MomFromHit = -NormalImpulse;
+	const FVector Impulse = (MomFromHit.SizeSquared() > MomFromVel.SizeSquared()) ? MomFromHit : MomFromVel;
+	if (Impulse.Size() < MinImpactSpeed * Mass)
 	{
 		return;
 	}
@@ -68,7 +73,6 @@ void ANagaraBoulder::OnBoulderHit(UPrimitiveComponent* HitComp, AActor* OtherAct
 	LastReportedTarget = OtherActor;
 	LastReportTime = Now;
 
-	const FVector Impulse = Velocity * Mesh->GetMass(); // kg*cm/s
 	INagaraImpactReceiver::Execute_ReceiveImpact(OtherActor, Impulse, Hit.ImpactPoint, this);
 }
 

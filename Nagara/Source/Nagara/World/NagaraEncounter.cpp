@@ -30,6 +30,11 @@ ANagaraEncounter::ANagaraEncounter()
 void ANagaraEncounter::BeginPlay()
 {
 	Super::BeginPlay();
+	InitialEnemyTransforms.Reserve(Enemies.Num());
+	for (const ANagaraEnemy* Enemy : Enemies)
+	{
+		InitialEnemyTransforms.Add(Enemy ? Enemy->GetActorTransform() : FTransform::Identity);
+	}
 	// wait one tick so the enemies and gates have run their own BeginPlay (walk speed, closed position)
 	GetWorldTimerManager().SetTimerForNextTick([this]()
 	{
@@ -80,6 +85,26 @@ void ANagaraEncounter::StartEncounter()
 	}
 	GetWorldTimerManager().SetTimer(PollTimer, this, &ANagaraEncounter::Poll, 0.25f, true);
 	Poll();
+}
+
+void ANagaraEncounter::ResetForCheckpoint()
+{
+	if (State != ENagaraEncounterState::Active)
+	{
+		return; // Cleared fights stay cleared; Dormant fights haven't woken yet
+	}
+	GetWorldTimerManager().ClearTimer(PollTimer);
+	SetState(ENagaraEncounterState::Dormant);
+	SetGates(LockGates, true);
+	SetGates(RewardGates, false);
+	for (int32 i = 0; i < Enemies.Num(); ++i)
+	{
+		if (ANagaraEnemy* Enemy = Enemies[i]; IsValid(Enemy) && Enemy->IsCombatAlive())
+		{
+			const FTransform Home = InitialEnemyTransforms.IsValidIndex(i) ? InitialEnemyTransforms[i] : Enemy->GetActorTransform();
+			Enemy->ResetEncounterEnemy(Home, true);
+		}
+	}
 }
 
 int32 ANagaraEncounter::CountAlive() const

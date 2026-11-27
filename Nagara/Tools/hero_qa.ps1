@@ -4,7 +4,7 @@
 param([int]$Level = 1, [int]$Seed = 1234)
 $log = "$env:TEMP\nagara_heroqa.log"
 $proj = "D:\AI\Game\Nagara\Nagara.uproject"
-$p = Start-Process "D:\UE\UE_5.8\Engine\Binaries\Win64\UnrealEditor.exe" -ArgumentList "`"$proj`"", "/Game/Maps/Lvl_ForestWorldV2", "-game", "-NagaraShot", "-windowed", "-resx=1280", "-resy=720", "-nosplash", "`"-abslog=$log`"", "-NagaraLevel=$Level", "-NagaraSeed=$Seed", "-NagaraHeroDebug" -PassThru
+$p = Start-Process "D:\UE\UE_5.8\Engine\Binaries\Win64\UnrealEditor.exe" -ArgumentList "`"$proj`"", "/Game/Maps/Lvl_ForestWorldV2", "-game", "-NagaraHeroQA", "-NagaraHeroQAShots", "-windowed", "-resx=1280", "-resy=720", "-nosplash", "`"-abslog=$log`"", "-NagaraLevel=$Level", "-NagaraSeed=$Seed", "-NagaraHeroDebug" -PassThru
 if (-not $p.WaitForExit(480000)) { Stop-Process -Id $p.Id -Force; Write-Host "FAIL: game timed out"; exit 2 }
 $rows = Select-String -Path $log -Pattern "NAGARA_HERO capsule" | ForEach-Object {
   $l = $_.Line
@@ -37,7 +37,7 @@ for ($i = 0; $i -lt $all.Count; $i++) {
     if ($sp -ge 300 -and $anim) { $animRows += $anim }
   }
 }
-function Range($rows, $tag) { $v = $rows | ForEach-Object { if ($_ -match "$tag V\(X=[-\d.]+, Y=([-\d.]+)") { [double]$matches[1] } }; if ($v) { ($v | Measure-Object -Maximum).Maximum - ($v | Measure-Object -Minimum).Minimum } else { 0 } }
+function Range($rows, $tag) { $v = $rows | ForEach-Object { if ($_ -match "$tag V\(X=([-\d.]+),") { [double]$matches[1] } }; if ($v) { ($v | Measure-Object -Maximum).Maximum - ($v | Measure-Object -Minimum).Minimum } else { 0 } }
 Check "limb samples while running (>= 3)" ($limbRows.Count -ge 3) "$($limbRows.Count) rows"
 $fl = Range $limbRows "foot_l"; $fr = Range $limbRows "foot_r"; $hl = Range $limbRows "hand_l"; $hr = Range $limbRows "hand_r"
 Check "feet swing while running (each >= 25 cm forward/back)" (($fl -ge 25) -and ($fr -ge 25)) ("left {0:N0} cm, right {1:N0} cm" -f $fl, $fr)

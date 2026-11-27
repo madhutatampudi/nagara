@@ -200,3 +200,381 @@ void NagaraTerrain::ApplyWetlands(FNagaraTerrain& T, FRandomStream& Rng)
 	Marsh.Width = { T.SizeY };
 	Marsh.Surface = { Table };
 }
+
+namespace
+{
+	float LandmarkDistToSegment(const FVector2D& P, const FVector2D& A, const FVector2D& B, float* OutU = nullptr)
+	{
+		const FVector2D AB = B - A;
+		const float Len2 = FMath::Max(AB.SizeSquared(), 1.f);
+		const float U = FMath::Clamp(FVector2D::DotProduct(P - A, AB) / Len2, 0.f, 1.f);
+		if (OutU) { *OutU = U; }
+		return FVector2D::Distance(P, A + AB * U);
+	}
+
+	float LandmarkDistToRoute(const FVector2D& P, const TArray<FVector2D>& Route, float* OutTargetHeight, const TArray<float>& RouteH)
+	{
+		float BestDist = BIG_NUMBER;
+		float BestH = 0.f;
+		for (int32 i = 0; i + 1 < Route.Num(); ++i)
+		{
+			float U = 0.f;
+			const float D = LandmarkDistToSegment(P, Route[i], Route[i + 1], &U);
+			if (D < BestDist)
+			{
+				BestDist = D;
+				BestH = FMath::Lerp(RouteH[i], RouteH[i + 1], U);
+			}
+		}
+		if (OutTargetHeight) { *OutTargetHeight = BestH; }
+		return BestDist;
+	}
+
+	bool NearAnySiteOrEnd(const FNagaraTerrain& T, const FVector2D& P, float MinSiteDist, float EndClear)
+	{
+		if (T.Regions.IsValidIndex(T.StartRegion) && FVector2D::Distance(P, T.Regions[T.StartRegion].Seed) < EndClear)
+		{
+			return true;
+		}
+		if (T.Regions.IsValidIndex(T.GoalRegion) && FVector2D::Distance(P, T.Regions[T.GoalRegion].Seed) < EndClear)
+		{
+			return true;
+		}
+		for (const FNagaraSite& S : T.Sites)
+		{
+			if (FVector2D::Distance(P, S.Local) < MinSiteDist)
+			{
+				return true;
+			}
+		}
+		return false;
+	}
+}
+
+void NagaraTerrain::CarveBranchTrail(FNagaraTerrain& T, const TArray<FVector2D>& Trail, float HalfWidth, float Blend)
+{
+	if (Trail.Num() < 2 || HalfWidth <= 0.f)
+	{
+		return;
+	}
+	TArray<float> RouteH;
+	RouteH.SetNum(Trail.Num());
+	for (int32 i = 0; i < Trail.Num(); ++i)
+	{
+		RouteH[i] = SampleHeight(T, Trail[i]);
+	}
+	// Smooth longitudinal grade while staying anchored to endpoint heights (especially ridge peaks & pool shores)
+	for (int32 Pass = 0; Pass < 4; ++Pass)
+	{
+		for (int32 i = 1; i + 1 < Trail.Num(); ++i)
+		{
+			RouteH[i] = 0.25f * RouteH[i - 1] + 0.5f * RouteH[i] + 0.25f * RouteH[i + 1];
+		}
+	}
+
+	FVector2D Lo2(BIG_NUMBER, BIG_NUMBER), Hi2(-BIG_NUMBER, -BIG_NUMBER);
+	for (const FVector2D& P : Trail)
+	{
+		Lo2.X = FMath::Min(Lo2.X, P.X); Lo2.Y = FMath::Min(Lo2.Y, P.Y);
+		Hi2.X = FMath::Max(Hi2.X, P.X); Hi2.Y = FMath::Max(Hi2.Y, P.Y);
+	}
+	const float Reach = HalfWidth + Blend;
+	const int32 X0 = FMath::Clamp(FMath::FloorToInt((Lo2.X - Reach) / T.Spec.CellSize), 0, T.NumX - 1);
+	const int32 X1 = FMath::Clamp(FMath::CeilToInt((Hi2.X + Reach) / T.Spec.CellSize), 0, T.NumX - 1);
+	const int32 Y0 = FMath::Clamp(FMath::FloorToInt((Lo2.Y - Reach + T.SizeY * 0.5f) / T.Spec.CellSize), 0, T.NumY - 1);
+	const int32 Y1 = FMath::Clamp(FMath::CeilToInt((Hi2.Y + Reach + T.SizeY * 0.5f) / T.Spec.CellSize), 0, T.NumY - 1);
+
+	for (int32 Y = Y0; Y <= Y1; ++Y)
+	{
+		for (int32 X = X0; X <= X1; ++X)
+		{
+			const int32 Idx = T.Index(X, Y);
+			if (T.WaterSurface[Idx] > -BIG_NUMBER * 0.5f)
+			{
+				continue;
+			}
+			const FVector2D L = T.SampleLocal(X, Y);
+			// Never alter flat site pads (Start/Goal flatness & EndSound invariant)
+			bool bOnSitePad = false;
+			for (const FNagaraSite& Site : T.Sites)
+			{
+				if (FVector2D::DistSquared(L, Site.Local) < FMath::Square(T.Spec.PadRadius + 250.f))
+				{
+					bOnSitePad = true;
+					break;
+				}
+			}
+			if (bOnSitePad)
+			{
+				continue;
+			}
+			float TargetH = T.Height[Idx];
+			const float Dist = LandmarkDistToRoute(L, Trail, &TargetH, RouteH);
+			if (Dist >= Reach)
+			{
+				continue;
+			}
+			const float W = Dist <= HalfWidth ? 1.f : 1.f - LandSmooth01((Dist - HalfWidth) / FMath::Max(Blend, 1.f));
+			T.Height[Idx] = FMath::Lerp(T.Height[Idx], TargetH, W);
+		}
+	}
+}
+
+void NagaraTerrain::BuildScenicLandmarks(FNagaraTerrain& T, FRandomStream& Rng)
+{
+	T.ScenicLandmarks.Reset();
+	if (T.Sites.Num() < 2 || T.NumX < 10 || T.NumY < 10)
+	{
+		return;
+	}
+	const float MinSiteClear = T.Spec.PadRadius + 2400.f;
+	const float EndClear = FMath::Max(T.Spec.WaterClearOfEnds + 1200.f, 7400.f);
+	const float SafeMaxX = (T.Biome == ENagaraBiome::Highland)
+		? (T.SizeX - NagaraTerrain::BlendFar - 9500.f)
+		: (T.SizeX - 12000.f);
+
+	auto NearestSite = [&](const FVector2D& P) -> int32
+	{
+		int32 Best = INDEX_NONE;
+		float BestD2 = BIG_NUMBER;
+		for (int32 i = 0; i < T.Sites.Num(); ++i)
+		{
+			const float D2 = FVector2D::DistSquared(T.Sites[i].Local, P);
+			if (D2 < BestD2)
+			{
+				BestD2 = D2;
+				Best = i;
+			}
+		}
+		return Best;
+	};
+
+	auto AddTrailFromNearestSite = [&](FNagaraScenicLandmark& Lm, const FVector2D& Dest) -> bool
+	{
+		const int32 SIdx = NearestSite(Dest);
+		if (!T.Sites.IsValidIndex(SIdx))
+		{
+			return false;
+		}
+		TArray<FVector2D> Path = FindWalkPath(T, T.Sites[SIdx].Local, Dest);
+		if (Path.Num() < 4 || Path.Num() > 42)
+		{
+			return false;
+		}
+		Lm.Trail = MoveTemp(Path);
+		CarveBranchTrail(T, Lm.Trail, 200.f, 260.f);
+		return true;
+	};
+
+	// 1. Place 1-2 scenic waterfalls cascading from hill/slope drops into smooth shallow wadeable plunge pools
+	int32 WaterfallsBuilt = 0;
+	const int32 WantWaterfalls = (T.Biome == ENagaraBiome::Wetlands) ? 1 : 2;
+	for (int32 Try = 0; Try < 220 && WaterfallsBuilt < WantWaterfalls; ++Try)
+	{
+		const float X = Rng.FRandRange(18000.f, FMath::Max(26000.f, SafeMaxX));
+		const float Y = Rng.FRandRange(-T.SizeY * 0.38f, T.SizeY * 0.38f);
+		const FVector2D P(X, Y);
+		if (SampleEdgeDistance(T, P) < 4800.f || SampleWaterDepth(T, P) > 0.f)
+		{
+			continue;
+		}
+		if (NearAnySiteOrEnd(T, P, MinSiteClear + 1200.f, EndClear + 1000.f))
+		{
+			continue;
+		}
+		bool bTooClose = false;
+		for (const FNagaraScenicLandmark& Existing : T.ScenicLandmarks)
+		{
+			if (FVector2D::Distance(Existing.Point, P) < 28000.f) { bTooClose = true; break; }
+		}
+		if (bTooClose)
+		{
+			continue;
+		}
+
+		// Inspect uphill vs downhill gradient direction to orient the cascade facing open ground
+		const float C = T.Spec.CellSize * 2.f;
+		const float GradX = (SampleHeight(T, P + FVector2D(C, 0.f)) - SampleHeight(T, P - FVector2D(C, 0.f))) / (2.f * C);
+		const float GradY = (SampleHeight(T, P + FVector2D(0.f, C)) - SampleHeight(T, P - FVector2D(0.f, C))) / (2.f * C);
+		const FVector2D SlopeVec(GradX, GradY);
+		const FVector2D DownDir = SlopeVec.SizeSquared() > 0.002f ? -SlopeVec.GetSafeNormal() : FVector2D(-1.f, 0.f);
+
+		const FVector2D PoolCenter = P + DownDir * 950.f;
+		const FVector2D LipPoint = P - DownDir * 600.f;
+		if (SampleEdgeDistance(T, PoolCenter) < 4200.f || NearAnySiteOrEnd(T, PoolCenter, MinSiteClear, EndClear))
+		{
+			continue;
+		}
+		if (SlopeDegAt(T, PoolCenter) > 16.f)
+		{
+			continue;
+		}
+
+		const float PoolRadius = Rng.FRandRange(720.f, 920.f);
+		const float BankOuter = PoolRadius + 460.f;
+		// Keep plunge pool clear of existing rivers/lakes AND keep its basin on gentle ground (< 20 deg) so no water touches a wall
+		bool bBadBasin = false;
+		float MinRingZ = BIG_NUMBER, MaxRingZ = -BIG_NUMBER;
+		for (int32 k = 0; k < 16; ++k)
+		{
+			const float Ang = 2.f * PI * k / 16.f;
+			const FVector2D Probe = PoolCenter + FVector2D(FMath::Cos(Ang), FMath::Sin(Ang)) * (PoolRadius + 240.f);
+			if (SlopeDegAt(T, Probe) > 20.f) { bBadBasin = true; break; }
+			const float HZ = SampleHeight(T, Probe);
+			MinRingZ = FMath::Min(MinRingZ, HZ);
+			MaxRingZ = FMath::Max(MaxRingZ, HZ);
+		}
+		if (bBadBasin || (MaxRingZ - MinRingZ) > 240.f)
+		{
+			continue;
+		}
+		const int32 WX0 = FMath::Clamp(FMath::FloorToInt((PoolCenter.X - PoolRadius - 1800.f) / T.Spec.CellSize), 0, T.NumX - 1);
+		const int32 WX1 = FMath::Clamp(FMath::CeilToInt((PoolCenter.X + PoolRadius + 1800.f) / T.Spec.CellSize), 0, T.NumX - 1);
+		const int32 WY0 = FMath::Clamp(FMath::FloorToInt((PoolCenter.Y - PoolRadius - 1800.f + T.SizeY * 0.5f) / T.Spec.CellSize), 0, T.NumY - 1);
+		const int32 WY1 = FMath::Clamp(FMath::CeilToInt((PoolCenter.Y + PoolRadius + 1800.f + T.SizeY * 0.5f) / T.Spec.CellSize), 0, T.NumY - 1);
+		for (int32 YY = WY0; YY <= WY1 && !bBadBasin; ++YY)
+		{
+			for (int32 XX = WX0; XX <= WX1; ++XX)
+			{
+				if (T.WaterSurface[T.Index(XX, YY)] > -BIG_NUMBER * 0.5f) { bBadBasin = true; break; }
+			}
+		}
+		if (bBadBasin)
+		{
+			continue;
+		}
+
+		const FVector2D ShorePoint = PoolCenter + DownDir * (PoolRadius + 340.f);
+		if (SampleWaterDepth(T, ShorePoint) > 0.f || NearAnySiteOrEnd(T, ShorePoint, T.Spec.PadRadius + 1800.f, EndClear))
+		{
+			continue;
+		}
+
+		const float PoolSurface = MinRingZ - 14.f;
+		const float LipTopZ = FMath::Max(SampleHeight(T, LipPoint), PoolSurface + Rng.FRandRange(520.f, 880.f));
+		const float DropHeight = LipTopZ - PoolSurface;
+		if (DropHeight < 460.f || DropHeight > 1100.f)
+		{
+			continue;
+		}
+
+		FNagaraScenicLandmark Lm;
+		Lm.Kind = ENagaraLandmarkKind::Waterfall;
+		Lm.Point = PoolCenter;
+		Lm.CliffTop = LipPoint;
+		Lm.FlowDir = DownDir;
+		Lm.DropHeight = DropHeight;
+		Lm.Width = Rng.FRandRange(640.f, 920.f);
+		Lm.PoolRadius = PoolRadius;
+		Lm.PoolSurface = PoolSurface;
+		if (!AddTrailFromNearestSite(Lm, ShorePoint))
+		{
+			continue;
+		}
+
+		// Carve gentle shallow dish plunge basin (<= 38 cm deep, slope < 12 deg -> WetWalls == 0 & WaterSmooth step <= 40 cm)
+		const float Phase = Rng.FRandRange(0.f, 2.f * PI);
+		const int32 PX0 = FMath::Clamp(FMath::FloorToInt((PoolCenter.X - BankOuter) / T.Spec.CellSize), 1, T.NumX - 2);
+		const int32 PX1 = FMath::Clamp(FMath::CeilToInt((PoolCenter.X + BankOuter) / T.Spec.CellSize), 1, T.NumX - 2);
+		const int32 PY0 = FMath::Clamp(FMath::FloorToInt((PoolCenter.Y - BankOuter + T.SizeY * 0.5f) / T.Spec.CellSize), 1, T.NumY - 2);
+		const int32 PY1 = FMath::Clamp(FMath::CeilToInt((PoolCenter.Y + BankOuter + T.SizeY * 0.5f) / T.Spec.CellSize), 1, T.NumY - 2);
+		for (int32 YY = PY0; YY <= PY1; ++YY)
+		{
+			for (int32 XX = PX0; XX <= PX1; ++XX)
+			{
+				const FVector2D Q = T.SampleLocal(XX, YY);
+				const FVector2D Rel = Q - PoolCenter;
+				const float Ang = FMath::Atan2(Rel.Y, Rel.X);
+				const float WobbleR = PoolRadius * (1.f + 0.14f * FMath::Sin(Ang * 3.f + Phase) + 0.08f * FMath::Cos(Ang * 5.f - Phase));
+				const float D = Rel.Size();
+				const int32 Idx = T.Index(XX, YY);
+				if (D < WobbleR)
+				{
+					const float TNorm = D / WobbleR;
+					const float Depth = 38.f * (1.f - LandSmooth01(TNorm));
+					T.Height[Idx] = PoolSurface - Depth;
+					T.WaterSurface[Idx] = PoolSurface;
+				}
+				else if (D < BankOuter)
+				{
+					const float EdgeAlpha = LandSmooth01((D - WobbleR) / FMath::Max(BankOuter - WobbleR, 1.f));
+					T.Height[Idx] = FMath::Lerp(PoolSurface + 6.f, T.Height[Idx], EdgeAlpha);
+				}
+			}
+		}
+
+		T.ScenicLandmarks.Add(MoveTemp(Lm));
+		++WaterfallsBuilt;
+	}
+
+	// 2. Place 1-2 scenic Cliff Overlooks / Mountain Ridge vistas on hills & rim bluffs with carved walkable trails
+	int32 OverlooksBuilt = 0;
+	TArray<FNagaraHill> SortedHills = T.Hills;
+	SortedHills.Sort([](const FNagaraHill& A, const FNagaraHill& B) { return A.Height > B.Height; });
+	for (const FNagaraHill& H : SortedHills)
+	{
+		if (OverlooksBuilt >= 2)
+		{
+			break;
+		}
+		if (H.Height < 900.f)
+		{
+			continue;
+		}
+		const FVector2D Vista = H.Centre + H.Crest * (H.HalfLength * 0.35f);
+		if (Vista.X < 15000.f || Vista.X > SafeMaxX || SampleEdgeDistance(T, Vista) < 4200.f || SampleWaterDepth(T, Vista) > 0.f)
+		{
+			continue;
+		}
+		if (NearAnySiteOrEnd(T, Vista, MinSiteClear, EndClear))
+		{
+			continue;
+		}
+		bool bTooClose = false;
+		for (const FNagaraScenicLandmark& Existing : T.ScenicLandmarks)
+		{
+			if (FVector2D::Distance(Existing.Point, Vista) < 25000.f) { bTooClose = true; break; }
+		}
+		if (bTooClose)
+		{
+			continue;
+		}
+
+		// Steep side faces +90 deg left of Crest; flatten a cozy 5.5m overlook landing on the crest
+		const FVector2D SteepOut(-H.Crest.Y, H.Crest.X);
+		const float VistaZ = SampleHeight(T, Vista);
+		const float PadR = 460.f, PadB = 520.f;
+		const int32 PX0 = FMath::Clamp(FMath::FloorToInt((Vista.X - PadR - PadB) / T.Spec.CellSize), 1, T.NumX - 2);
+		const int32 PX1 = FMath::Clamp(FMath::CeilToInt((Vista.X + PadR + PadB) / T.Spec.CellSize), 1, T.NumX - 2);
+		const int32 PY0 = FMath::Clamp(FMath::FloorToInt((Vista.Y - PadR - PadB + T.SizeY * 0.5f) / T.Spec.CellSize), 1, T.NumY - 2);
+		const int32 PY1 = FMath::Clamp(FMath::CeilToInt((Vista.Y + PadR + PadB + T.SizeY * 0.5f) / T.Spec.CellSize), 1, T.NumY - 2);
+		for (int32 YY = PY0; YY <= PY1; ++YY)
+		{
+			for (int32 XX = PX0; XX <= PX1; ++XX)
+			{
+				const float D = FVector2D::Distance(T.SampleLocal(XX, YY), Vista);
+				if (D < PadR + PadB)
+				{
+					const int32 Idx = T.Index(XX, YY);
+					if (T.WaterSurface[Idx] > -BIG_NUMBER * 0.5f) { continue; }
+					const float W = D <= PadR ? 0.f : LandSmooth01((D - PadR) / PadB);
+					T.Height[Idx] = FMath::Lerp(VistaZ, T.Height[Idx], W);
+				}
+			}
+		}
+
+		FNagaraScenicLandmark Lm;
+		Lm.Kind = (H.Size >= 2) ? ENagaraLandmarkKind::MountainRidge : ENagaraLandmarkKind::CliffOverlook;
+		Lm.Point = Vista;
+		Lm.CliffTop = Vista + SteepOut * 550.f;
+		Lm.FlowDir = SteepOut;
+		Lm.DropHeight = H.Height * 0.55f;
+		Lm.Width = 900.f;
+		if (!AddTrailFromNearestSite(Lm, Vista))
+		{
+			continue;
+		}
+		T.ScenicLandmarks.Add(MoveTemp(Lm));
+		++OverlooksBuilt;
+	}
+}

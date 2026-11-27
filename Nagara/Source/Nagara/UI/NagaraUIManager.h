@@ -28,10 +28,16 @@ public:
 
 	/** Creates (or reuses from the stack's pool) a screen and activates it on top of the menu stack */
 	UNagaraScreen* PushScreen(TSubclassOf<UNagaraScreen> ScreenClass);
+	/** Creates a menu screen and runs Init before building/activating it */
+	UNagaraScreen* PushScreen(TSubclassOf<UNagaraScreen> ScreenClass, TFunctionRef<void(UNagaraScreen&)> Init);
 	/** Same on the dialog layer; Init runs before the dialog is built and shown */
 	UNagaraScreen* PushDialog(TSubclassOf<UNagaraScreen> DialogClass, TFunctionRef<void(UNagaraScreen&)> Init);
 	/** A dialog closed: focus goes back to the menu under it */
 	void NotifyDialogClosed();
+	/** True when any menu or modal dialog is currently active */
+	bool HasActiveUI() const;
+	/** When enabled (gameplay HUD screens), closing the last UI stack item restores game input and unpauses */
+	void SetAutoRestoreOnEmpty(bool bEnable) { bAutoRestoreOnEmpty = bEnable; }
 	/** Removes every screen; with bRestoreGameInput input goes back to the game, cursor hidden */
 	void ClearAll(bool bRestoreGameInput);
 
@@ -40,6 +46,9 @@ public:
 private:
 
 	UNagaraRootLayout* EnsureLayout();
+	void HandleStackDisplayedChanged(UCommonActivatableWidget* NewActive);
 
 	TWeakObjectPtr<UNagaraRootLayout> Layout;
+	bool bAutoRestoreOnEmpty = false;
+	bool bClearing = false;
 };

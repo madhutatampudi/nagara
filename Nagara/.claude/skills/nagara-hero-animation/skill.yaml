@@ -1,0 +1,5 @@
+name: "nagara-hero-animation"
+title: "Nagara Hero Animation"
+description: "Fix the Eternal Warrior hero animation in Nagara UE 5.8: hand-keyed polish, hand clipping into the body, stiff retargeted clips, and root motion for attacks."
+category: "Work and knowledge"
+include_in_prompt: false

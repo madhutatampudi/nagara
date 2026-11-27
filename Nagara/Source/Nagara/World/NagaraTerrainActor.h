@@ -70,6 +70,8 @@ public:
 	float GroundZAt(const FVector& World) const;
 	/** Water depth at a world point; 0 where dry */
 	float WaterDepthAt(const FVector& World) const;
+	/** Interpolated terrain layer masks (0..1) at World */
+	void SampleSurfaceMasks(const FVector& World, float& OutRock, float& OutDirt, float& OutWet) const;
 	/** World location of a site's pad centre */
 	FVector SiteLocation(int32 Site) const;
 

@@ -20,7 +20,7 @@ mel = unreal.MaterialEditingLibrary
 MP = unreal.MaterialProperty
 
 MAT_DIR = "/Game/World/Materials"
-TEX = "/Game/World/Textures/Ground"
+TEX = "/Game/World/Fab/Textures/Ground"
 PATH = MAT_DIR + "/M_NagaraGroundV2"
 
 COL = unreal.MaterialSamplerType.SAMPLERTYPE_COLOR
@@ -39,11 +39,36 @@ def tex(set_name, kind):
     return t
 
 
-if assets.does_asset_exist(PATH):
-    m = unreal.load_asset(PATH)
-    mel.delete_all_material_expressions(m)
-else:
-    m = tools.create_asset("M_NagaraGroundV2", MAT_DIR, unreal.Material, unreal.MaterialFactoryNew())
+def fresh_master_material():
+    """Recreate M_NagaraGroundV2 cleanly without stale CachedExpressionData texture refs."""
+    if assets.does_asset_exist(PATH):
+        fallback = assets.load_asset("/Engine/EngineMaterials/WorldGridMaterial")
+        for b in ("Highland", "Wetlands", "Riverlands", "Deepwood"):
+            mi_p = f"{MAT_DIR}/MI_Ground_{b}"
+            if assets.does_asset_exist(mi_p):
+                mi_obj = assets.load_asset(mi_p)
+                mel.set_material_instance_parent(mi_obj, fallback)
+                assets.save_loaded_asset(mi_obj, False)
+        levels = unreal.get_editor_subsystem(unreal.LevelEditorSubsystem)
+        actors_sub = unreal.get_editor_subsystem(unreal.EditorActorSubsystem)
+        for mpath in ("/Game/Maps/Lvl_ForestWorldV2", "/Game/Maps/Lvl_ForestWorld", "/Game/Maps/Lvl_Mission1"):
+            if assets.does_asset_exist(mpath) and levels.load_level(mpath):
+                changed = False
+                for a in actors_sub.get_all_level_actors():
+                    if a.get_class().get_name() == "NagaraMapGenerator":
+                        if a.get_editor_property("terrain_mat") == assets.load_asset(PATH):
+                            a.set_editor_property("terrain_mat", None)
+                            changed = True
+                if changed:
+                    levels.save_current_level()
+        # Open a blank map before deleting so loaded world releases package ref
+        unreal.EditorLoadingAndSavingUtils.new_blank_map(False)
+        if not assets.delete_asset(PATH):
+            raise RuntimeError("Could not delete existing M_NagaraGroundV2 cleanly")
+    return tools.create_asset("M_NagaraGroundV2", MAT_DIR, unreal.Material, unreal.MaterialFactoryNew())
+
+
+m = fresh_master_material()
 m.set_editor_property("tangent_space_normal", False)
 
 _y = [0]
@@ -233,26 +258,26 @@ return normalize(N + d * Strength);"""
 G_A, G_B, G_R, G_E, G_W = "01 Ground A", "02 Ground B", "03 Rock", "04 Earth", "05 Wet"
 G_BL, G_D, G_M, G_Q = "06 Blend", "07 Distance", "08 Macro", "09 Quality"
 
-a_dh = texture_param("A_DH", tex("forest_floor", "DH"), COL, G_A)
-a_nra = texture_param("A_NRA", tex("forest_floor", "NRA"), LIN, G_A)
+a_dh = texture_param("A_DH", tex("wild_grass", "DH"), COL, G_A)
+a_nra = texture_param("A_NRA", tex("wild_grass", "NRA"), LIN, G_A)
 a_tile, a_tile_far = scalar("A_Tile", 300.0, G_A), scalar("A_TileFar", 1300.0, G_A)
-a_tint = colour("A_Tint", (1, 1, 1), G_A)
-b_dh = texture_param("B_DH", tex("brown_mud_leaves_01", "DH"), COL, G_B)
-b_nra = texture_param("B_NRA", tex("brown_mud_leaves_01", "NRA"), LIN, G_B)
+a_tint = colour("A_Tint", (0.96, 1.12, 0.88), G_A)
+b_dh = texture_param("B_DH", tex("forest_floor", "DH"), COL, G_B)
+b_nra = texture_param("B_NRA", tex("forest_floor", "NRA"), LIN, G_B)
 b_tile, b_tile_far = scalar("B_Tile", 300.0, G_B), scalar("B_TileFar", 1300.0, G_B)
 b_tint = colour("B_Tint", (1, 1, 1), G_B)
 b_threshold, b_softness = scalar("B_Threshold", 0.5, G_B), scalar("B_Softness", 0.25, G_B)
-r_dh = texture_param("R_DH", tex("mossy_rock", "DH"), COL, G_R)
-r_nra = texture_param("R_NRA", tex("mossy_rock", "NRA"), LIN, G_R)
+r_dh = texture_param("R_DH", tex("granite_cliff", "DH"), COL, G_R)
+r_nra = texture_param("R_NRA", tex("granite_cliff", "NRA"), LIN, G_R)
 r_tile = scalar("R_Tile", 500.0, G_R)
 r_tint = colour("R_Tint", (1, 1, 1), G_R)
 r_top_cos = scalar("R_TopCos", 0.70, G_R)
-e_dh = texture_param("E_DH", tex("forrest_ground_01", "DH"), COL, G_E)
-e_nra = texture_param("E_NRA", tex("forrest_ground_01", "NRA"), LIN, G_E)
+e_dh = texture_param("E_DH", tex("forest_path", "DH"), COL, G_E)
+e_nra = texture_param("E_NRA", tex("forest_path", "NRA"), LIN, G_E)
 e_tile = scalar("E_Tile", 300.0, G_E)
-e_tint = colour("E_Tint", (1, 1, 1), G_E)
-w_dh = texture_param("W_DH", tex("roots", "DH"), COL, G_W)
-w_nra = texture_param("W_NRA", tex("roots", "NRA"), LIN, G_W)
+e_tint = colour("E_Tint", (1.06, 0.98, 0.86), G_E)
+w_dh = texture_param("W_DH", tex("moist_fallen_leaves", "DH"), COL, G_W)
+w_nra = texture_param("W_NRA", tex("moist_fallen_leaves", "NRA"), LIN, G_W)
 w_tile = scalar("W_Tile", 350.0, G_W)
 w_tint = colour("W_Tint", (1, 1, 1), G_W)
 w_layer = scalar("W_LayerStrength", 1.0, G_W)
@@ -265,9 +290,9 @@ far_start, far_end = scalar("FarStart", 1500.0, G_D), scalar("FarEnd", 6000.0, G
 detail_cull = scalar("DetailCull", 15000.0, G_D)
 macro_tex = texture_param("MacroTex", unreal.load_asset(f"{TEX}/T_GroundMacro"), LIN, G_M)
 macro_tile1, macro_tile2 = scalar("MacroTile1", 6000.0, G_M), scalar("MacroTile2", 23000.0, G_M)
-macro_low = colour("MacroTintLow", (0.90, 0.92, 0.88), G_M)
-macro_high = colour("MacroTintHigh", (1.08, 1.05, 0.98), G_M)
-shade_low, shade_high = scalar("ShadeLow", 0.88, G_M), scalar("ShadeHigh", 1.08, G_M)
+macro_low = colour("MacroTintLow", (0.68, 0.78, 0.66), G_M)
+macro_high = colour("MacroTintHigh", (0.88, 0.94, 0.82), G_M)
+shade_low, shade_high = scalar("ShadeLow", 0.72, G_M), scalar("ShadeHigh", 0.98, G_M)
 
 # ------------------------------------------------------------------ inputs (5.1)
 wp = node(unreal.MaterialExpressionWorldPosition)
@@ -395,25 +420,26 @@ log(f"M_NagaraGroundV2 built: {mel.get_num_material_expressions(m)} nodes; sampl
 # Order: Highland, Wetlands, Riverlands, Deepwood (the generator's BiomeGroundMats index). Tints are PROPOSED:
 # with neutral tints the scanned grass and forest floor read as dry straw, so Riverlands and Deepwood are pulled
 # toward green as the old material did. The owner sets the final values from screenshots.
+# ------------------------------------------------------------------ biome instances (100% Fab Quixel Megascans)
+# Order: Highland, Wetlands, Riverlands, Deepwood (the generator's BiomeGroundMats index).
+# Electric Dreams Env look: vibrant mossy forest floor, eroded ochre loam paths/banks (E), damp glossy river cobbles/gravel (W).
 BIOMES = {
-    # 2026-11-17 (C43): the dry gravel and straw read as desert under the dark mood; a forest floor with leafy grass,
-    # tinted cool, keeps the mountain rock and rocky trails. PROPOSED, the owner judges from screenshots.
-    "Highland": dict(A="forest_floor", B="leafy_grass", R="rock_face_03", E="rocky_trail", W="brown_mud_02",
-                     A_Tile=380, A_TileFar=1650, B_Tile=280, B_TileFar=1200, B_Threshold=0.50, B_Softness=0.45,
-                     R_Tile=600, E_Tile=320, W_Tile=350, W_Darken=0.70, W_Roughness=0.40, W_SheenStrength=0.5,
-                     A_Tint=(0.62, 0.78, 0.50), B_Tint=(0.72, 0.88, 0.52)),
-    "Wetlands": dict(A="mud_forest", B="muddy_tracks", R="mossy_rock", E="rocky_trail", W="brown_mud_02",
-                     A_Tile=320, A_TileFar=1400, B_Tile=400, B_TileFar=1700, B_Threshold=0.55, B_Softness=0.20,
-                     R_Tile=520, E_Tile=320, W_Tile=350, W_Darken=0.60, W_Roughness=0.30, W_SheenStrength=0.7,
-                     A_Tint=(0.80, 0.92, 0.62), B_Tint=(0.88, 0.95, 0.72)),  # PROPOSED: a mossy cast on the mud
-    "Riverlands": dict(A="leafy_grass", B="grass_path_2", R="river_small_rocks", E="grass_path_2", W="coast_sand_01",
-                       A_Tile=280, A_TileFar=1200, B_Tile=300, B_TileFar=1300, B_Threshold=0.50, B_Softness=0.30,
-                       R_Tile=350, E_Tile=300, W_Tile=300, W_Darken=0.75, W_Roughness=0.40, W_SheenStrength=0.5,
-                       A_Tint=(0.58, 0.85, 0.40), B_Tint=(0.70, 0.88, 0.48), E_Tint=(0.85, 0.9, 0.7)),
-    "Deepwood": dict(A="forest_floor", B="brown_mud_leaves_01", R="rock_wall_08", E="forrest_ground_01", W="roots",
-                     A_Tile=380, A_TileFar=1650, B_Tile=320, B_TileFar=1400, B_Threshold=0.45, B_Softness=0.25,
-                     R_Tile=600, E_Tile=320, W_Tile=400, W_Darken=0.65, W_Roughness=0.35, W_SheenStrength=0.6,
-                     A_Tint=(0.55, 0.78, 0.42), B_Tint=(0.80, 0.82, 0.62)),
+    "Highland": dict(A="mossy_forest_floor", B="pine_forest_floor", R="granite_cliff", E="trampled_forest_path", W="gravel_on_soil",
+                     A_Tile=320, A_TileFar=1450, B_Tile=300, B_TileFar=1350, B_Threshold=0.40, B_Softness=0.34,
+                     R_Tile=540, E_Tile=270, W_Tile=280, W_Darken=0.72, W_Roughness=0.08, W_SheenStrength=0.88,
+                     A_Tint=(0.56, 0.84, 0.42), B_Tint=(0.58, 0.72, 0.44), E_Tint=(0.78, 0.68, 0.54), R_Tint=(0.64, 0.66, 0.62), W_Tint=(0.62, 0.64, 0.60)),
+    "Wetlands": dict(A="mossy_forest_floor", B="moist_fallen_leaves", R="mossy_boulder", E="trampled_forest_path", W="gravel_on_soil",
+                     A_Tile=310, A_TileFar=1400, B_Tile=310, B_TileFar=1400, B_Threshold=0.44, B_Softness=0.28,
+                     R_Tile=520, E_Tile=270, W_Tile=280, W_Darken=0.68, W_Roughness=0.06, W_SheenStrength=0.92,
+                     A_Tint=(0.56, 0.82, 0.46), B_Tint=(0.62, 0.68, 0.46), E_Tint=(0.72, 0.62, 0.48), R_Tint=(0.62, 0.68, 0.60), W_Tint=(0.58, 0.62, 0.56)),
+    "Riverlands": dict(A="mossy_forest_floor", B="forest_floor", R="icelandic_boulder", E="trampled_forest_path", W="gravel_on_soil",
+                       A_Tile=300, A_TileFar=1350, B_Tile=300, B_TileFar=1300, B_Threshold=0.44, B_Softness=0.30,
+                       R_Tile=500, E_Tile=265, W_Tile=270, W_Darken=0.72, W_Roughness=0.06, W_SheenStrength=0.90,
+                       A_Tint=(0.58, 0.86, 0.44), B_Tint=(0.60, 0.74, 0.46), E_Tint=(0.80, 0.70, 0.56), R_Tint=(0.66, 0.68, 0.64), W_Tint=(0.64, 0.66, 0.62)),
+    "Deepwood": dict(A="mossy_forest_floor", B="pine_forest_floor", R="granite_cliff", E="trampled_forest_path", W="moist_fallen_leaves",
+                     A_Tile=330, A_TileFar=1500, B_Tile=310, B_TileFar=1400, B_Threshold=0.40, B_Softness=0.30,
+                     R_Tile=540, E_Tile=270, W_Tile=310, W_Darken=0.66, W_Roughness=0.12, W_SheenStrength=0.82,
+                     A_Tint=(0.52, 0.80, 0.38), B_Tint=(0.56, 0.68, 0.42), E_Tint=(0.74, 0.64, 0.50), R_Tint=(0.60, 0.64, 0.60), W_Tint=(0.56, 0.60, 0.54)),
 }
 
 for biome, spec in BIOMES.items():

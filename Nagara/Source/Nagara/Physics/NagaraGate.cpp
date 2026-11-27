@@ -49,3 +49,11 @@ float ANagaraGate::GetOpenAlpha() const
 	const float Full = OpenOffset.Size();
 	return Full > KINDA_SMALL_NUMBER ? FVector::Dist(Door->GetRelativeLocation(), ClosedLocation) / Full : 0.f;
 }
+
+void ANagaraGate::SetGateMaterial(UMaterialInterface* Mat)
+{
+	if (Door && Mat)
+	{
+		Door->SetMaterial(0, Mat);
+	}
+}

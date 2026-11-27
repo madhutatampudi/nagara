@@ -50,7 +50,7 @@ private:
 
 	enum class EStage : uint8
 	{
-		Warmup, LightCombo, Finisher, HeavyString, Charged, Block, PerfectBlock, GuardBreak, Dodge, PlainHit, Riposte, Astra, AstraSerpent, AstraBastion, AstraStorm, Death, AIFight, Done
+		Warmup, LightCombo, MeleeSparks, Finisher, HeavyString, Charged, Block, PerfectBlock, GuardBreak, Dodge, PlainHit, Riposte, Astra, AstraSerpent, AstraBastion, AstraStorm, Death, AIFight, Done
 	};
 
 	struct FRow
@@ -91,6 +91,7 @@ private:
 	float PlayerHPBefore = 0.f;
 	int32 StaggersBefore = 0;
 	int32 HistoryBefore = 0;
+	int32 SparkPeak = 0; // most live melee spark particles seen during the MeleeSparks stage
 	FVector Mark = FVector::ZeroVector;
 	TArray<FVector> PropStart;
 	float ClosestFighter = 1.0e9f;

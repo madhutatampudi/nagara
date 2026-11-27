@@ -92,5 +92,5 @@ namespace NagaraUI
 
 	inline float EaseOutCubic(float T) { T = FMath::Clamp(T, 0.f, 1.f); const float U = 1.f - T; return 1.f - U * U * U; }
 	/** Frame-rate independent approach factor for an ease with rate K per second */
-	inline float Approach(float Dt, float K) { return 1.f - FMath::Exp(-FMath::Max(Dt, 0.f) * K); }
+	inline float Approach(float UiDt, float K) { return 1.f - FMath::Exp(-FMath::Max(UiDt, 0.f) * K); }
 }

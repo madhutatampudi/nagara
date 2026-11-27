@@ -1,6 +1,7 @@
 // NAGARA - first enemy.
 
 #include "NagaraEnemy.h"
+#include "NagaraEnemyCoordinatorSubsystem.h"
 #include "Kismet/GameplayStatics.h"
 #include "Components/WidgetComponent.h"
 #include "NagaraPhysicsSubsystem.h"
@@ -9,15 +10,31 @@
 #include "CombatLifeBar.h"
 #include "Animation/AnimInstance.h"
 #include "Animation/AnimMontage.h"
+#include "Components/CapsuleComponent.h"
+#include "Components/PointLightComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
-#include "Components/WidgetComponent.h"
 #include "Engine/World.h"
 #include "GameFramework/CharacterMovementComponent.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogNagaraEnemy, Log, All);
 
 static UBrainComponent* FindBrain(const APawn* Pawn);
+
+namespace
+{
+	void MarkEnemyUnwalkable(USceneComponent* Root, USkeletalMeshComponent* Mesh)
+	{
+		for (UPrimitiveComponent* Comp : { Cast<UPrimitiveComponent>(Root), Cast<UPrimitiveComponent>(Mesh) })
+		{
+			if (Comp)
+			{
+				Comp->CanCharacterStepUpOn = ECB_No;
+				Comp->SetWalkableSlopeOverride(FWalkableSlopeOverride(WalkableSlope_Unwalkable, 0.f));
+			}
+		}
+	}
+}
 
 ANagaraEnemy::ANagaraEnemy()
 {
@@ -35,20 +52,122 @@ ANagaraEnemy::ANagaraEnemy()
 	GuardShield->SetHiddenInGame(true);
 	GuardShield->ComponentTags.Add(TEXT("NagaraGuard"));
 
+	TellLight = CreateDefaultSubobject<UPointLightComponent>(TEXT("TellLight"));
+	TellLight->SetupAttachment(RootComponent);
+	TellLight->SetRelativeLocation(FVector(45.f, 0.f, 70.f));
+	TellLight->SetAttenuationRadius(340.f);
+	TellLight->SetIntensity(0.f);
+	TellLight->SetCastShadows(false);
+	TellLight->SetVisibility(false);
+
+	// Never let the player step or root-motion climb onto an enemy capsule or mesh
+	MarkEnemyUnwalkable(GetCapsuleComponent(), GetMesh());
+
 	MaxHP = 90.f;
 }
 
 void ANagaraEnemy::BeginPlay()
 {
 	Super::BeginPlay();
+	MarkEnemyUnwalkable(GetCapsuleComponent(), GetMesh());
 	// the template sets CurrentHP in its constructor; per-instance MaxHP overrides (elite enemies) need it here
 	CurrentHP = MaxHP;
 	Poise = MaxPoise;
+	OrbitDir = FMath::RandBool() ? 1.f : -1.f;
+	NextAttackDelay = FMath::FRandRange(MinAttackDelay, MaxAttackDelay);
 	LifeBarComp = FindComponentByClass<UWidgetComponent>(); // the template's life bar (private there)
 	SavedMaxWalkSpeed = GetCharacterMovement()->MaxWalkSpeed;
+	if (UNagaraEnemyCoordinatorSubsystem* Coord = GetWorld() ? GetWorld()->GetSubsystem<UNagaraEnemyCoordinatorSubsystem>() : nullptr)
+	{
+		Coord->RegisterEnemy(this);
+	}
 	if (bPassive)
 	{
 		LockAI();
+	}
+}
+
+void ANagaraEnemy::EndPlay(const EEndPlayReason::Type EndPlayReason)
+{
+	CancelTellAndReleaseToken();
+	if (UNagaraEnemyCoordinatorSubsystem* Coord = GetWorld() ? GetWorld()->GetSubsystem<UNagaraEnemyCoordinatorSubsystem>() : nullptr)
+	{
+		Coord->UnregisterEnemy(this);
+	}
+	Super::EndPlay(EndPlayReason);
+}
+
+float ANagaraEnemy::GetTellProgress() const
+{
+	if (ActiveTell == ENagaraEnemyTell::None || !GetWorld())
+	{
+		return 0.f;
+	}
+	const double Len = FMath::Max(TellFireTime - TellStartTime, 0.05);
+	return FMath::Clamp(float((GetWorld()->GetTimeSeconds() - TellStartTime) / Len), 0.f, 1.f);
+}
+
+void ANagaraEnemy::StartTell(bool bCharged)
+{
+	if (!GetWorld())
+	{
+		return;
+	}
+	bTellCharged = bCharged;
+	ActiveTell = bCharged ? ENagaraEnemyTell::ChargedRed : ENagaraEnemyTell::NormalGold;
+	TellStartTime = GetWorld()->GetTimeSeconds();
+	const float Dur = bCharged ? ChargedTellDuration : NormalTellDuration;
+	TellFireTime = TellStartTime + Dur;
+	if (TellLight)
+	{
+		TellLight->SetLightColor(bCharged ? FLinearColor(1.f, 0.14f, 0.10f) : FLinearColor(1.f, 0.78f, 0.22f));
+		TellLight->SetIntensity(bCharged ? 5500.f : 3200.f);
+		TellLight->SetVisibility(true);
+	}
+}
+
+void ANagaraEnemy::FireTelegraphedAttack(APawn* Target)
+{
+	const bool bCharged = bTellCharged;
+	ActiveTell = ENagaraEnemyTell::None;
+	if (TellLight)
+	{
+		TellLight->SetVisibility(false);
+		TellLight->SetIntensity(0.f);
+	}
+	if (Target)
+	{
+		FRotator Facing = (Target->GetActorLocation() - GetActorLocation()).GetSafeNormal2D().Rotation();
+		Facing.Pitch = 0.f;
+		SetActorRotation(Facing);
+	}
+	if (bCharged)
+	{
+		DoAIChargedAttack();
+	}
+	else
+	{
+		DoAIComboAttack();
+	}
+	TimeInReach = 0.f;
+	NextAttackDelay = FMath::FRandRange(MinAttackDelay, MaxAttackDelay);
+}
+
+void ANagaraEnemy::CancelTellAndReleaseToken()
+{
+	ActiveTell = ENagaraEnemyTell::None;
+	if (TellLight)
+	{
+		TellLight->SetVisibility(false);
+		TellLight->SetIntensity(0.f);
+	}
+	if (bHoldingAttackToken)
+	{
+		bHoldingAttackToken = false;
+		if (UNagaraEnemyCoordinatorSubsystem* Coord = GetWorld() ? GetWorld()->GetSubsystem<UNagaraEnemyCoordinatorSubsystem>() : nullptr)
+		{
+			Coord->ReleaseAttackToken(this, HeldTokenCost, false);
+		}
 	}
 }
 
@@ -57,11 +176,16 @@ void ANagaraEnemy::Tick(float DeltaSeconds)
 	Super::Tick(DeltaSeconds);
 
 	const double Now = GetWorld()->GetTimeSeconds();
-	Poise = NagaraCombat::RegenPoise(Poise, MaxPoise, PoiseRegenRate, float(Now - LastHitTime), PoiseRegenDelay, DeltaSeconds);
+	if (!bStaggered)
+	{
+		const float EffRegen = NagaraEnemyRules::ComputeEffectivePoiseRegen(PoiseRegenRate, CurrentHP / FMath::Max(MaxHP, 1.f), MinPoiseRegenScale);
+		Poise = NagaraCombat::RegenPoise(Poise, MaxPoise, EffRegen, float(Now - LastHitTime), PoiseRegenDelay, DeltaSeconds);
+	}
 
 	if (bStaggered && Now >= StaggerEndTime)
 	{
 		bStaggered = false;
+		Poise = MaxPoise;
 		if (!bGuarding && !bPassive && IsCombatAlive())
 		{
 			UnlockAI();
@@ -97,9 +221,7 @@ void ANagaraEnemy::Tick(float DeltaSeconds)
 		}
 	}
 
-	// Attack pressure. The template StateTree sometimes walks up to the player and then stands there for
-	// 10-20 s (measured by the route check), so an awake enemy that has had the player in reach long enough
-	// swings on its own. The watchdog also frees an attack that never started playing.
+	// Attack pressure + Attack Token coordination + Tell flash
 	if (!bPassive && !bAILocked && !bStaggered && !bGuarding && IsCombatAlive())
 	{
 		const UAnimInstance* Anim = GetMesh()->GetAnimInstance();
@@ -108,7 +230,12 @@ void ANagaraEnemy::Tick(float DeltaSeconds)
 		if (AttackStuckTime > 1.f)
 		{
 			AttackStuckTime = 0.f;
+			CancelTellAndReleaseToken();
 			AttackMontageEnded(nullptr, true);
+		}
+		else if (!bIsAttacking && ActiveTell == ENagaraEnemyTell::None && bHoldingAttackToken)
+		{
+			CancelTellAndReleaseToken();
 		}
 
 		APawn* Target = PlayerPawn ? PlayerPawn : UGameplayStatics::GetPlayerPawn(this, 0);
@@ -116,37 +243,56 @@ void ANagaraEnemy::Tick(float DeltaSeconds)
 		const float Reach = GetSimpleCollisionRadius() + 34.f + AttackReach;
 		const bool bInReach = TargetCombat && TargetCombat->IsCombatAlive()
 			&& FVector::DistSquared2D(Target->GetActorLocation(), GetActorLocation()) < FMath::Square(Reach);
-		// The timer runs while the player is nearby, not only while touching: the template AI circles just
-		// outside striking distance and only brushes past, so waiting for time spent in reach rarely paid off.
 		const bool bEngaged = TargetCombat && TargetCombat->IsCombatAlive()
 			&& FVector::DistSquared2D(Target->GetActorLocation(), GetActorLocation()) < FMath::Square(EngageDistance);
 		TimeInReach = bEngaged ? TimeInReach + DeltaSeconds : 0.f;
-		if (bEngaged && !bInReach && !bIsAttacking && TimeInReach >= NextAttackDelay + 0.5f)
+
+		if (ActiveTell != ENagaraEnemyTell::None)
 		{
-			// overdue and still hovering: step in
+			if (Target)
+			{
+				const FVector ToTarget = (Target->GetActorLocation() - GetActorLocation()).GetSafeNormal2D();
+				if (!ToTarget.IsNearlyZero())
+				{
+					const FRotator Cur = GetActorRotation();
+					SetActorRotation(FMath::RInterpTo(Cur, FRotator(0.f, ToTarget.Rotation().Yaw, 0.f), DeltaSeconds, 10.f));
+				}
+			}
+			if (Now >= TellFireTime)
+			{
+				FireTelegraphedAttack(Target);
+			}
+		}
+		else if (bEngaged && !bInReach && !bIsAttacking && TimeInReach >= NextAttackDelay + 0.5f)
+		{
 			AddMovementInput((Target->GetActorLocation() - GetActorLocation()).GetSafeNormal2D(), 1.f);
 		}
-		if (bInReach && !bIsAttacking && TimeInReach >= NextAttackDelay)
+		else if (bInReach && !bIsAttacking && TimeInReach >= NextAttackDelay)
 		{
-			FRotator Facing = (Target->GetActorLocation() - GetActorLocation()).GetSafeNormal2D().Rotation();
-			Facing.Pitch = 0.f;
-			SetActorRotation(Facing);
-			if (FMath::FRand() < ChargedAttackChance)
+			const bool bWantCharged = FMath::FRand() < ChargedAttackChance;
+			const int32 Cost = bWantCharged ? ChargedTokenCost : NormalTokenCost;
+			UNagaraEnemyCoordinatorSubsystem* Coord = GetWorld()->GetSubsystem<UNagaraEnemyCoordinatorSubsystem>();
+			const bool bAcquired = !Coord || Coord->TryAcquireAttackToken(this, Cost, false);
+			if (bAcquired)
 			{
-				DoAIChargedAttack();
+				bHoldingAttackToken = (Coord != nullptr);
+				HeldTokenCost = Cost;
+				StartTell(bWantCharged);
 			}
-			else
+			else if (Target)
 			{
-				DoAIComboAttack();
+				// Token pool busy: circle smoothly around target instead of dogpiling
+				const FVector ToTarget = (Target->GetActorLocation() - GetActorLocation()).GetSafeNormal2D();
+				const FVector Strafe = FVector::CrossProduct(ToTarget, FVector::UpVector) * OrbitDir;
+				AddMovementInput(Strafe, 0.55f);
 			}
-			TimeInReach = 0.f;
-			NextAttackDelay = FMath::FRandRange(MinAttackDelay, MaxAttackDelay);
 		}
 	}
 	else
 	{
 		TimeInReach = 0.f;
 		AttackStuckTime = 0.f;
+		CancelTellAndReleaseToken();
 	}
 
 	if (bPassive && IsCombatAlive())
@@ -174,6 +320,7 @@ static UBrainComponent* FindBrain(const APawn* Pawn)
 
 void ANagaraEnemy::LockAI()
 {
+	CancelTellAndReleaseToken();
 	if (bAILocked)
 	{
 		return;
@@ -216,6 +363,7 @@ void ANagaraEnemy::UnlockAI()
 
 void ANagaraEnemy::NagaraAttackMontageEnded(UAnimMontage* Montage, bool bInterrupted)
 {
+	CancelTellAndReleaseToken();
 	if (bAILocked)
 	{
 		bPendingAttackComplete = true; // report it when the stagger/guard ends
@@ -330,9 +478,14 @@ ENagaraHitResult ANagaraEnemy::ReceiveCombatHit(const FNagaraHit& Hit)
 			Damage *= GuardDamageMultiplier;
 		}
 	}
+	else if (bStaggered)
+	{
+		// Enemies staggered open take amplified punish damage until their posture recovers
+		Damage *= StaggerDamageMultiplier;
+	}
 	else
 	{
-		bStagger = NagaraCombat::ApplyPoiseDamage(Poise, Hit.PoiseDamage, MaxPoise);
+		bStagger = NagaraEnemyRules::ApplyPoiseDamageHoldBreak(Poise, Hit.PoiseDamage);
 	}
 
 	ApplyHP(Damage);
@@ -373,6 +526,7 @@ void ANagaraEnemy::ForceStagger(float Duration, AActor* Source)
 
 void ANagaraEnemy::Stagger(float Duration, bool bHeavy)
 {
+	CancelTellAndReleaseToken();
 	if (bGuarding)
 	{
 		bGuarding = false;
@@ -380,6 +534,7 @@ void ANagaraEnemy::Stagger(float Duration, bool bHeavy)
 	}
 	LockAI();
 	bStaggered = true;
+	Poise = 0.f;
 	++StaggerCount;
 	StaggerEndTime = GetWorld()->GetTimeSeconds() + Duration;
 
@@ -440,6 +595,7 @@ float ANagaraEnemy::TakeDamage(float Damage, FDamageEvent const& DamageEvent, AC
 
 void ANagaraEnemy::HandleDeath()
 {
+	CancelTellAndReleaseToken();
 	bGuarding = false;
 	bStaggered = false;
 	GuardShield->SetHiddenInGame(true);
@@ -514,10 +670,14 @@ void ANagaraEnemy::DoAttackTrace(FName DamageSourceBone)
 
 void ANagaraEnemy::ResetForTest()
 {
+	CancelTellAndReleaseToken();
 	CurrentHP = MaxHP;
 	Poise = MaxPoise;
+	LastHitTime = -100.0;
 	bStaggered = false;
 	bGuarding = false;
+	TimeInReach = 0.f;
+	AttackStuckTime = 0.f;
 	GuardShield->SetHiddenInGame(true);
 	if (LifeBarWidget)
 	{
@@ -527,4 +687,35 @@ void ANagaraEnemy::ResetForTest()
 	{
 		UnlockAI();
 	}
+}
+
+void ANagaraEnemy::ResetEncounterEnemy(const FTransform& HomeTransform, bool bPutToSleep)
+{
+	if (!IsCombatAlive())
+	{
+		return;
+	}
+	CancelTellAndReleaseToken();
+	CurrentHP = MaxHP;
+	Poise = MaxPoise;
+	LastHitTime = -100.0;
+	bStaggered = false;
+	bGuarding = false;
+	GuardShield->SetHiddenInGame(true);
+	TimeInReach = 0.f;
+	AttackStuckTime = 0.f;
+	if (UAnimInstance* Anim = GetMesh()->GetAnimInstance())
+	{
+		Anim->Montage_Stop(0.1f);
+	}
+	SetActorLocationAndRotation(HomeTransform.GetLocation(), HomeTransform.Rotator(), false, nullptr, ETeleportType::TeleportPhysics);
+	if (GetCharacterMovement())
+	{
+		GetCharacterMovement()->StopMovementImmediately();
+	}
+	if (LifeBarWidget)
+	{
+		LifeBarWidget->SetLifePercentage(1.f);
+	}
+	SetPassive(bPutToSleep);
 }

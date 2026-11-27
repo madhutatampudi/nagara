@@ -5,6 +5,7 @@
 #include "NagaraCombatComponent.h"
 #include "NagaraAstraTypes.h"
 #include "NagaraEnemy.h"
+#include "NagaraHitSparks.h"
 #include "NagaraPhysicsSubsystem.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
@@ -250,7 +251,34 @@ void ANagaraCombatCheck::Tick(float DeltaSeconds)
 			const float Dmg = EnemyHPBefore - E->CurrentHP;
 			Record(TEXT("LightCombo"), Seq.Contains(TEXT("Light1 Light2 Light3")) && Dmg >= 20.f,
 				FString::Printf(TEXT("steps [%s] enemy damage %.0f"), *Seq.TrimEnd(), Dmg));
-			EnterStage(EStage::Finisher);
+			EnterStage(EStage::MeleeSparks);
+		}
+		break;
+
+	case EStage::MeleeSparks: // a landed light hit throws sparks from the pooled effect actor (see NagaraHitSparks)
+		if (Step == 0)
+		{
+			if (T < 0.5) { break; }
+			E->ResetForTest(); E->CurrentHP = 1000.f;
+			PlaceEnemyInFront(E, 160.f);
+			FacePlayerToward(E->GetActorLocation());
+			EnemyHPBefore = E->CurrentHP;
+			SparkPeak = 0;
+			P->DoLightAttack();
+			Step = 1;
+		}
+		else if (Step == 1)
+		{
+			// the effect's own count, not the flag that asked for it: live particles in the sparks actor
+			const ANagaraHitSparks* Sparks = C->GetHitSparks();
+			SparkPeak = FMath::Max(SparkPeak, Sparks ? Sparks->GetLiveParticleCount() : 0);
+			if ((T > 0.8 && PlayerIdle()) || T > 3.0)
+			{
+				const float Dmg = EnemyHPBefore - E->CurrentHP;
+				Record(TEXT("MeleeSparks"), Dmg > 0.f && SparkPeak > 0,
+					FString::Printf(TEXT("enemy damage %.0f, peak live spark particles %d"), Dmg, SparkPeak));
+				EnterStage(EStage::Finisher);
+			}
 		}
 		break;
 
@@ -270,7 +298,11 @@ void ANagaraCombatCheck::Tick(float DeltaSeconds)
 		else if (Step == 2 && bNewStep && CurStep == TEXT("Light2")) { P->DoHeavyAttackStart(); P->DoHeavyAttackEnd(); Step = 3; }
 		else if (Step == 3 && bNewStep && CurStep == TEXT("Heavy")) { P->DoLightAttack(); Step = 4; }
 		else if (Step == 4 && bNewStep && CurStep == TEXT("Finisher")) { Step = 5; }
-		else if (Step == 5 && T > 0.1 && Mark.IsZero()) { Mark = FVector(1); Screenshot(TEXT("Finisher")); }
+		else if (Step == 5 && T > 0.1 && Mark.IsZero())
+		{
+			Mark = FVector(1);
+			Screenshot(TEXT("Finisher"));
+		}
 		else if ((Step >= 1 && T > 1.0 && PlayerIdle()) || T > 8.0)
 		{
 			const TArray<FName>& H = C->GetStepHistory();
@@ -373,8 +405,9 @@ void ANagaraCombatCheck::Tick(float DeltaSeconds)
 			StaggersBefore = E->GetStaggerCount();
 			P->DoBlockStart();
 			Step = 1;
+			StageStart = GetWorld()->GetTimeSeconds();
 		}
-		else if (Step == 1 && T > 0.35)
+		else if (Step == 1 && T > 0.05)
 		{
 			PlaceEnemyInFront(E, 160.f); // defence stages test the player's rules, so the attacker is always in front
 			PlayerHPBefore = C->GetHP();
@@ -468,18 +501,13 @@ void ANagaraCombatCheck::Tick(float DeltaSeconds)
 			FacePlayerToward(E->GetActorLocation());
 			HistoryBefore = C->GetStepHistory().Num();
 			P->DoBlockStart();
-			Step = 1;
-			StageStart = GetWorld()->GetTimeSeconds();
-		}
-		else if (Step == 1 && T > 0.05)
-		{
-			PlaceEnemyInFront(E, 160.f);
 			const ENagaraHitResult R = E->DeliverSwingTo(P, false); // perfect block opens the riposte window
 			EnemyHPBefore = E->CurrentHP;
 			P->DoLightAttack();
 			P->DoBlockEnd();
 			Rows.Add({ TEXT("_riposte_block"), R == ENagaraHitResult::PerfectBlocked, UEnum::GetValueAsString(R) });
 			Step = 2;
+			StageStart = GetWorld()->GetTimeSeconds();
 		}
 		else if (Step == 2 && ((T > 1.0 && PlayerIdle()) || T > 5.0))
 		{

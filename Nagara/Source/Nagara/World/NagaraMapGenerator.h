@@ -20,6 +20,7 @@ class ANagaraPressurePlate;
 class ANagaraPushableBlock;
 class ANagaraRouteGoal;
 class ANagaraTerrain;
+struct FNagaraTerrain;
 class UHierarchicalInstancedStaticMeshComponent;
 class UMaterialInterface;
 class UStaticMesh;
@@ -67,6 +68,14 @@ public:
 	UPROPERTY(EditAnywhere, Category="World V2")
 	bool bWorldV2 = false;
 
+	/** Mission 1 map: carve the fixed path (NagaraTerrain::Mission1Route) into the generated world, so it is the same every time */
+	UPROPERTY(EditAnywhere, Category="Map|World")
+	bool bFixedRoute = false;
+
+	/** Story Act I map (Lvl_Mission1): widens Mission 1 route, suppresses Open World camps/loops, and builds Story beats */
+	UPROPERTY(EditAnywhere, Category="Map|World")
+	bool bStoryMode = false;
+
 	/** Material of the generated ground (M_NagaraGround: blends by the tiles' vertex colour) */
 	UPROPERTY(EditAnywhere, Category="World V2") TObjectPtr<UMaterialInterface> TerrainMat;
 
@@ -79,13 +88,17 @@ public:
 	UPROPERTY(EditAnywhere, Category="World V2", meta=(ClampMin=0, ClampMax=4))
 	float DensityScale = 1.f;
 
-	/** Multiplies undergrowth only, on top of DensityScale (1.6 since the game was capped at 30 FPS, 2026-11-16) */
-	UPROPERTY(EditAnywhere, Category="World V2", meta=(ClampMin=0, ClampMax=4))
-	float PlantRichness = 1.6f;
+	/** Multiplies undergrowth only, on top of DensityScale (sunlit lush grass update, paired with tight cull distance) */
+	UPROPERTY(EditAnywhere, Category="World V2", meta=(ClampMin=0, ClampMax=5))
+	float PlantRichness = 2.2f;
 
 	/** Wildflower and grass meadows per hectare of open ground: patches of several plant clumps, 7-12 m across */
 	UPROPERTY(EditAnywhere, Category="World V2", meta=(ClampMin=0, ClampMax=5))
-	float MeadowsPerHectare = 0.6f;
+	float MeadowsPerHectare = 1.6f;
+
+	/** Extra carpet-grass & path-verge density multiplier along trails, waterbanks, boulders, and meadows */
+	UPROPERTY(EditAnywhere, Category="World V2", meta=(ClampMin=0.2, ClampMax=6))
+	float GrassDensityBoost = 2.4f;
 
 	/** Small groups of loose stones per hectare, anywhere flat and dry; no collision */
 	UPROPERTY(EditAnywhere, Category="World V2", meta=(ClampMin=0, ClampMax=10))
@@ -166,6 +179,10 @@ public:
 	UPROPERTY(EditAnywhere, Category="Models") TArray<TObjectPtr<UStaticMesh>> RockMeshes;
 	/** Rock faces that clad cliffs and the wall around the level */
 	UPROPERTY(EditAnywhere, Category="Models") TArray<TObjectPtr<UStaticMesh>> CliffMeshes;
+	/** Curved cascading water sheet mesh for waterfalls (SM_Nagara_WaterfallChute) */
+	UPROPERTY(EditAnywhere, Category="Models") TObjectPtr<UStaticMesh> WaterfallChuteMesh;
+	/** Radial swirling splash foam disc at waterfall plunge pools (SM_Nagara_WaterfallFoamRing) */
+	UPROPERTY(EditAnywhere, Category="Models") TObjectPtr<UStaticMesh> WaterfallFoamMesh;
 	/** Stumps, fallen trunks and roots */
 	UPROPERTY(EditAnywhere, Category="Models") TArray<TObjectPtr<UStaticMesh>> DeadwoodMeshes;
 
@@ -198,6 +215,31 @@ public:
 	UPROPERTY(EditAnywhere, Category="Models") TArray<TObjectPtr<UStaticMesh>> RuinColumnMeshes;
 	UPROPERTY(EditAnywhere, Category="Models") TArray<TObjectPtr<UStaticMesh>> BannerMeshes;
 
+	/** Handcrafted dark obsidian + gold bridge span (`SM_Bridge`) */
+	UPROPERTY(EditAnywhere, Category="Models") TObjectPtr<UStaticMesh> BridgeMesh;
+	/** Handcrafted stratified mossy cliff shelves (`SM_Nagara_Cliff_Stratified_*`) */
+	UPROPERTY(EditAnywhere, Category="Models") TArray<TObjectPtr<UStaticMesh>> StratifiedCliffMeshes;
+	/** Handcrafted walk-through caves and temple grottos (`SM_Nagara_Cave_*`) */
+	UPROPERTY(EditAnywhere, Category="Models") TArray<TObjectPtr<UStaticMesh>> CaveMeshes;
+	/** Handcrafted ancient stone paver walkways (`SM_Nagara_Walkway_Pavers_A`) */
+	UPROPERTY(EditAnywhere, Category="Models") TArray<TObjectPtr<UStaticMesh>> WalkwayPaverMeshes;
+	/** Handcrafted ancient stepped flagstones (`SM_Nagara_Walkway_Steps_A`) */
+	UPROPERTY(EditAnywhere, Category="Models") TArray<TObjectPtr<UStaticMesh>> WalkwayStepMeshes;
+	/** Towering buttressed forest trunks with overhead god-ray canopy (`SM_Nagara_CathedralTrunk_*`) */
+	UPROPERTY(EditAnywhere, Category="Models") TArray<TObjectPtr<UStaticMesh>> CathedralTrunkMeshes;
+	/** Gnarled mossy root arches spanning trails and canyons (`SM_Nagara_RootArch_A`) */
+	UPROPERTY(EditAnywhere, Category="Models") TArray<TObjectPtr<UStaticMesh>> RootArchMeshes;
+	/** Towering vertical karst rock spires rising out of canopy (`SM_Nagara_KarstSpire_A`) */
+	UPROPERTY(EditAnywhere, Category="Models") TArray<TObjectPtr<UStaticMesh>> KarstSpireMeshes;
+	/** Vine-draped stratified rock overhangs framing gorges and cave mouths (`SM_Nagara_CliffOverhang_A`) */
+	UPROPERTY(EditAnywhere, Category="Models") TArray<TObjectPtr<UStaticMesh>> OverhangMeshes;
+	/** Moss-draped decaying fallen trunks for stream banks & trail shoulders (`SM_Nagara_FallenLog_A`) */
+	UPROPERTY(EditAnywhere, Category="Models") TArray<TObjectPtr<UStaticMesh>> FallenLogMeshes;
+	/** Broad mid-story jungle canopy frond clusters (`SM_Nagara_JungleCanopy_A`) */
+	UPROPERTY(EditAnywhere, Category="Models") TArray<TObjectPtr<UStaticMesh>> JungleCanopyMeshes;
+	/** Top-pivoted draping vines hung from cliff overhangs, grotto arches and waterfall lips */
+	UPROPERTY(EditAnywhere, Category="Models") TArray<TObjectPtr<UStaticMesh>> HangingVineMeshes;
+
 	/** How far east of the goal chunk's centre the temple stands: its steps then end at the centre */
 	UPROPERTY(EditAnywhere, Category="Models", meta=(Units="cm"))
 	float TempleOffset = 520.f;
@@ -216,11 +258,11 @@ public:
 
 	/** Clumps of plants per forest chunk (other chunks use a share of this) */
 	UPROPERTY(EditAnywhere, Category="Models", meta=(ClampMin=0, ClampMax=400))
-	int32 UndergrowthPerChunk = 26;
+	int32 UndergrowthPerChunk = 42;
 
 	/** Small plants are not drawn beyond this distance */
 	UPROPERTY(EditAnywhere, Category="Models", meta=(ClampMin=1000, Units="cm"))
-	float UndergrowthCullDistance = 6500.f;
+	float UndergrowthCullDistance = 5800.f;
 
 	/** Multiplies tree height (1 = 11 to 19 m) */
 	UPROPERTY(EditAnywhere, Category="Models", meta=(ClampMin=0.2, ClampMax=3))
@@ -340,8 +382,19 @@ private:
 
 	// ---- v2 world
 	void BuildWorldV2(int32 Seed, int32 Level);
+	void BuildStoryAct1Route();
 	void ScatterForestV2();
+	void BuildScenicLandmarksV2();
 	void BuildBorderV2();
+	void AddWaterfallFeature(const FVector& LipWorld, const FVector& PoolWorld, const FVector2D& FlowDir2D, float FallWidth, float DropHeight, FRandomStream& Rng);
+	void AddPathVergeFoliage(const TArray<FVector2D>& Route, float HalfWidth, int32 SeedOffset);
+	void AddMountainPassDressing(const TArray<FVector2D>& Route, float HalfWidth, int32 SeedOffset);
+	void ScatterSlopeCliffsAndBoulders(const FNagaraTerrain& T, FRandomStream& Rng);
+	void AddHandcraftedWalkway(const TArray<FVector2D>& Route, float SampleSpacing, int32 SeedOffset, bool bMainTrail);
+	void AddHandcraftedCaveSegment(const FVector2D& A, const FVector2D& B, float YawDeg, bool bTempleMouth, FRandomStream& Rng);
+	void AddStratifiedCliffWall(const FVector& Base, float YawDeg, float Scale, FRandomStream& Rng);
+	void AddCathedralColonnade(const TArray<FVector2D>& Route, int32 SeedOffset);
+	void AddKarstSpiresAndLogs(const FNagaraTerrain& T, FRandomStream& Rng);
 	void UpdateStreamingV2(const FVector& PlayerLocation);
 	/** Fog and sunlight for the biome at the hero, blended toward the next or previous one in the bands */
 	void ApplyAtmosphere(const FVector& At);
@@ -382,7 +435,9 @@ private:
 	UPROPERTY() TObjectPtr<UStaticMesh> CylinderMesh;
 	UPROPERTY() TObjectPtr<UStaticMesh> SphereMesh;
 	UPROPERTY() TArray<TObjectPtr<UHierarchicalInstancedStaticMeshComponent>> BatchComponents;
+	UPROPERTY() TArray<TObjectPtr<UMaterialInstanceDynamic>> StoryMIDs;
 	UPROPERTY() TObjectPtr<ANagaraTerrain> Terrain;
+	TArray<FVector2D> StoryRouteLocal;
 	/** v2: world location of each site's pad centre, indexed like Layout.Chunks */
 	TArray<FVector> SiteCenters;
 	/** v2: ground the hero has come within 60 m of, one byte per SeenCell square */

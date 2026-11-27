@@ -190,6 +190,27 @@ struct FNagaraRegion
  * Local space: X runs 0..SizeX from start to goal, Y runs -SizeY/2..+SizeY/2, heights are cm above the generator.
  * Sample (x, y) sits at (x * CellSize, -SizeY/2 + y * CellSize); arrays are indexed y * NumX + x.
  */
+enum class ENagaraLandmarkKind : uint8
+{
+	CliffOverlook,
+	MountainRidge,
+	Waterfall
+};
+
+/** Scenic destination (waterfall plunge basin, mountain crest, or cliff lookout) paired with a walkable dirt spur trail */
+struct FNagaraScenicLandmark
+{
+	ENagaraLandmarkKind Kind = ENagaraLandmarkKind::Waterfall;
+	FVector2D Point = FVector2D::ZeroVector;
+	FVector2D CliffTop = FVector2D::ZeroVector;
+	FVector2D FlowDir = FVector2D(1.f, 0.f);
+	float DropHeight = 700.f;
+	float Width = 750.f;
+	float PoolRadius = 900.f;
+	float PoolSurface = 0.f;
+	TArray<FVector2D> Trail;
+};
+
 struct FNagaraTerrain
 {
 	int32 Seed = 0;
@@ -235,9 +256,17 @@ struct FNagaraTerrain
 	/** The triangle hills laid over the land (none where Spec.bNoHills) */
 	TArray<FNagaraHill> Hills;
 
+	/** Optional carved path polyline (e.g. Mission1Route) so terrain materials & tree scatter keep it clear */
+	TArray<FVector2D> CarvedRoute;
+	float CarvedHalfWidth = 0.f;
+	float CarvedBlend = 0.f;
+
 	int32 Index(int32 X, int32 Y) const { return Y * NumX + X; }
 	bool IsInside(int32 X, int32 Y) const { return X >= 0 && Y >= 0 && X < NumX && Y < NumY; }
 	FVector2D SampleLocal(int32 X, int32 Y) const { return FVector2D(X * Spec.CellSize, -SizeY * 0.5f + Y * Spec.CellSize); }
+
+	/** Waterfalls, cliff overlooks and mountain ridge vistas with carved walkable trails */
+	TArray<FNagaraScenicLandmark> ScenicLandmarks;
 };
 
 namespace NagaraTerrain
@@ -248,6 +277,11 @@ namespace NagaraTerrain
 
 	/** Ground height at a local point, interpolated between samples; clamped to the map */
 	NAGARA_API float SampleHeight(const FNagaraTerrain& T, const FVector2D& Local);
+	/** Carves a fixed corridor along a route (local points, cm): ground within HalfWidth of the route is set to the
+	 *  route's height there, blending out over Blend cm. Used by the mission 1 map so its path is always the same. */
+	NAGARA_API void CarvePath(FNagaraTerrain& T, const TArray<FVector2D>& Route, float HalfWidth, float Blend);
+	/** The fixed mission 1 route: the generator's start and goal sites with four bends between them (placeholder layout). */
+	NAGARA_API TArray<FVector2D> Mission1Route(const FNagaraTerrain& T);
 	/** Steepness of the ground at a local point, in degrees */
 	NAGARA_API float SlopeDegAt(const FNagaraTerrain& T, const FVector2D& Local);
 	/** Water depth at a local point; 0 where dry */
@@ -322,4 +356,8 @@ namespace NagaraTerrain
 	NAGARA_API int32 CountSites(const FNagaraTerrain& T, ENagaraChunkType Type);
 	/** A shortest walk over walkable ground from one local point to another, a point every WalkCell; empty if none */
 	NAGARA_API TArray<FVector2D> FindWalkPath(const FNagaraTerrain& T, const FVector2D& From, const FVector2D& To);
+	/** Grades a walkable dirt/gravel scenic branch trail into T without mutating T.CarvedRoute */
+	NAGARA_API void CarveBranchTrail(FNagaraTerrain& T, const TArray<FVector2D>& Trail, float HalfWidth = 200.f, float Blend = 260.f);
+	/** Places scenic waterfalls, cliff overlooks, mountain ridge viewpoints and walkable trails leading to them */
+	void BuildScenicLandmarks(FNagaraTerrain& T, FRandomStream& Rng);
 }

@@ -84,9 +84,15 @@ void UNagaraHeroAnimInstance::NativeUpdateAnimation(float DeltaSeconds)
 			}
 			LastStepName = Step;
 		}
+		I.bSwordInHand = Hero->IsSwordInHand();
 		if (const UStaticMeshComponent* Sw = Hero->GetSword())
 		{
-			I.BladeLocal = Sw->GetRelativeRotation().RotateVector(FVector::ForwardVector);
+			FVector MinB, MaxB;
+			Sw->GetLocalBounds(MinB, MaxB);
+			const FVector Ext = (MaxB - MinB) * 0.5f;
+			const FVector Axis = (Ext.Z > Ext.X && Ext.Z >= Ext.Y) ? FVector::UpVector
+				: (Ext.Y > Ext.X ? FVector::RightVector : FVector::ForwardVector);
+			I.BladeLocal = Sw->GetRelativeRotation().RotateVector(Axis);
 		}
 	}
 	bWasAttacking = I.bAttacking;
@@ -466,7 +472,7 @@ void FNagaraHeroAnimProxy::ApplyMeleeAndGuard(FCSPose<FCompactPose>& CS, const F
 	}
 
 	// ---- block guard ----
-	const bool bGuard = Settings.bGuardPose && In.bBlocking;
+	const bool bGuard = Settings.bGuardPose && In.bBlocking && In.MontageWeight < 0.25f;
 	BlockW = Ease(BlockW, bGuard ? 1.f : 0.f, Dt, bGuard ? Settings.GuardRaiseSpeed : Settings.GuardLowerSpeed);
 	if (BlockW > 0.001f)
 	{
@@ -561,7 +567,7 @@ void FNagaraHeroAnimProxy::SimulateCloth(FCSPose<FCompactPose>& CS, const FBoneC
 	AddCap(BoneCache.Pelvis, BoneCache.Pelvis, Settings.RadiusPelvis);   AddCap(BoneCache.Spine1, BoneCache.Spine3, Settings.RadiusTorso);
 	{
 		const FCompactPoseBoneIndex WB = BoneCache.Weapon;
-		if (WB.GetInt() != INDEX_NONE && Settings.RadiusBlade > 0.f)
+		if (In.bSwordInHand && WB.GetInt() != INDEX_NONE && Settings.RadiusBlade > 0.f)
 		{
 			const FTransform WT = CS.GetComponentSpaceTransform(WB);
 			const FVector Dir = WT.GetRotation().RotateVector(In.BladeLocal).GetSafeNormal();
@@ -596,7 +602,11 @@ void FNagaraHeroAnimProxy::SimulateCloth(FCSPose<FCompactPose>& CS, const FBoneC
 
 		bool bReset = !Ch.bInit || Ch.Pos.Num() != N + 1;
 		if (!bReset) { for (int32 i = 0; i <= N; ++i) { if (FVector::DistSquared(Ch.Pos[i], Target[i]) > FMath::Square(150.f)) { bReset = true; break; } } }
-		if (bReset) { Ch.Pos = TArray<FVector>(Target.GetData(), Target.Num()); Ch.Prev = Ch.Pos; Ch.bInit = true; }
+		if (bReset)
+		{
+			if (Ch.bInit) { ++DbgWinResets; }   // a snap of a live chain: a visible pop
+			Ch.Pos = TArray<FVector>(Target.GetData(), Target.Num()); Ch.Prev = Ch.Pos; Ch.bInit = true;
+		}
 		if (Substeps <= 0) { /* no step this frame: keep last simulated positions */ }
 
 		for (int32 Step = 0; Step < Substeps; ++Step)
@@ -619,7 +629,10 @@ void FNagaraHeroAnimProxy::SimulateCloth(FCSPose<FCompactPose>& CS, const FBoneC
 					if (Len > KINDA_SMALL_NUMBER) { Ch.Pos[i] = Ch.Pos[i - 1] + D * (Rest[i - 1] / Len); }
 					for (const FCap& C : Caps)
 					{
+						// If the pinned root sits inside this capsule (e.g., waist belt vs torso), do not lever Ch.Pos[1] outward to fight an immovable anchor
+						const bool bAnchorInside = (i == 1) && (FMath::PointDistToSegmentSquared(Target[0], C.A, C.B) < FMath::Square(C.R + 0.5f));
 						// node vs capsule
+						if (!bAnchorInside)
 						{
 							const FVector Closest = FMath::ClosestPointOnSegment(Ch.Pos[i], C.A, C.B);
 							const FVector Off = Ch.Pos[i] - Closest;
@@ -632,6 +645,7 @@ void FNagaraHeroAnimProxy::SimulateCloth(FCSPose<FCompactPose>& CS, const FBoneC
 							}
 						}
 						// segment vs capsule: a thin limb or the blade can't slip between two nodes
+						if (!bAnchorInside)
 						{
 							FVector PSeg, PCap;
 							FMath::SegmentDistToSegmentSafe(Ch.Pos[i - 1], Ch.Pos[i], C.A, C.B, PSeg, PCap);
@@ -640,13 +654,18 @@ void FNagaraHeroAnimProxy::SimulateCloth(FCSPose<FCompactPose>& CS, const FBoneC
 							if (Dist < C.R)
 							{
 								const FVector Dir = Dist > KINDA_SMALL_NUMBER ? Off / Dist : (Target[i] - PCap).GetSafeNormal();
-								// move the free end so the contact point clears the capsule (pinned root never moves)
 								const float SegLen = FVector::Dist(Ch.Pos[i - 1], Ch.Pos[i]);
-								const float Alpha = SegLen > KINDA_SMALL_NUMBER ? FMath::Clamp(FVector::Dist(Ch.Pos[i - 1], PSeg) / SegLen, 0.25f, 1.f) : 1.f;
-								Ch.Pos[i] += Dir * FMath::Min((C.R - Dist) / Alpha, 10.f);
+								const float Alpha = SegLen > KINDA_SMALL_NUMBER ? FMath::Clamp(FVector::Dist(Ch.Pos[i - 1], PSeg) / SegLen, 0.5f, 1.f) : 1.f;
+								Ch.Pos[i] += Dir * FMath::Min((C.R - Dist) / Alpha, 6.f);
 								MaxPush = FMath::Max(MaxPush, C.R - Dist);
 							}
 						}
+					}
+					// Re-project segment length after collision so cloth never stretches past Rest[i-1]
+					{
+						const FVector D2 = Ch.Pos[i] - Ch.Pos[i - 1];
+						const float Len2 = D2.Size();
+						if (Len2 > KINDA_SMALL_NUMBER) { Ch.Pos[i] = Ch.Pos[i - 1] + D2 * (Rest[i - 1] / Len2); }
 					}
 					if (Ch.Pos[i].Z < FloorZ) { Ch.Pos[i].Z = FloorZ; }
 				}
@@ -671,4 +690,16 @@ void FNagaraHeroAnimProxy::SimulateCloth(FCSPose<FCompactPose>& CS, const FBoneC
 		}
 	}
 	DebugClothPush = MaxPush;
+
+	// once a second: resets, the largest collision push, and the hero's speed (to line the numbers up with the walk)
+	DbgWinMaxPush = FMath::Max(DbgWinMaxPush, MaxPush);
+	DbgLogTimer += Dt;
+	if (DbgLogTimer >= 1.f)
+	{
+		UE_LOG(LogTemp, Display, TEXT("NAGARA_CLOTH resets %d  max push %.1f cm  chains %d  hero speed %.0f cm/s"),
+			DbgWinResets, DbgWinMaxPush, Chains.Num(), In.Speed);
+		DbgWinResets = 0;
+		DbgWinMaxPush = 0.f;
+		DbgLogTimer = 0.f;
+	}
 }

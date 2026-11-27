@@ -367,11 +367,16 @@ void UNagaraGameUserSettings::ApplyAudio(UWorld* World)
 		return;
 	}
 
+	CachedSoundMix = Mix;
+	CachedSoundClasses.Reset();
+	CachedSoundClasses.AddUnique(Master);
+
 	const float M = VolumeMaster / 100.f;
 	auto Override = [&](const FSoftObjectPath& Path, float Volume)
 	{
 		if (USoundClass* Class = Cast<USoundClass>(Path.TryLoad()))
 		{
+			CachedSoundClasses.AddUnique(Class);
 			UGameplayStatics::SetSoundMixClassOverride(World, Mix, Class, Volume, 1.f, 0.f, /*bApplyToChildren*/ false);
 		}
 	};

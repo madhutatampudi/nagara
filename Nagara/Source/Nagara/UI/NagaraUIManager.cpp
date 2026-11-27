@@ -10,6 +10,9 @@
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
 #include "Input/CommonUIActionRouterBase.h"
+#include "Kismet/GameplayStatics.h"
+#include "NagaraCharacter.h"
+#include "NagaraCombatComponent.h"
 #include "Widgets/CommonActivatableWidgetContainer.h"
 
 UNagaraUIManager* UNagaraUIManager::Get(const APlayerController* PC)
@@ -40,6 +43,14 @@ UNagaraRootLayout* UNagaraUIManager::EnsureLayout()
 		if (L)
 		{
 			L->EnsureBuilt();
+			if (UCommonActivatableWidgetStack* MS = L->GetMenuStack())
+			{
+				MS->OnDisplayedWidgetChanged().AddUObject(this, &UNagaraUIManager::HandleStackDisplayedChanged);
+			}
+			if (UCommonActivatableWidgetStack* DS = L->GetModalStack())
+			{
+				DS->OnDisplayedWidgetChanged().AddUObject(this, &UNagaraUIManager::HandleStackDisplayedChanged);
+			}
 			L->AddToPlayerScreen(100);
 			Layout = L;
 		}
@@ -61,6 +72,18 @@ UNagaraScreen* UNagaraUIManager::PushScreen(TSubclassOf<UNagaraScreen> ScreenCla
 		return nullptr;
 	}
 	return Stack->AddWidget<UNagaraScreen>(ScreenClass);
+}
+
+UNagaraScreen* UNagaraUIManager::PushScreen(TSubclassOf<UNagaraScreen> ScreenClass, TFunctionRef<void(UNagaraScreen&)> Init)
+{
+	UNagaraRootLayout* L = EnsureLayout();
+	UCommonActivatableWidgetStack* Stack = L ? L->GetMenuStack() : nullptr;
+	if (!Stack || !ScreenClass)
+	{
+		UE_LOG(LogNagara, Error, TEXT("NAGARA_UI cannot open a screen (no player controller or layout)"));
+		return nullptr;
+	}
+	return Stack->AddWidget<UNagaraScreen>(ScreenClass, Init);
 }
 
 UNagaraScreen* UNagaraUIManager::PushDialog(TSubclassOf<UNagaraScreen> DialogClass, TFunctionRef<void(UNagaraScreen&)> Init)
@@ -100,8 +123,46 @@ void UNagaraUIManager::NotifyDialogClosed()
 	}
 }
 
+bool UNagaraUIManager::HasActiveUI() const
+{
+	const UNagaraRootLayout* L = Layout.Get();
+	if (!L)
+	{
+		return false;
+	}
+	UNagaraRootLayout* Mut = const_cast<UNagaraRootLayout*>(L);
+	const bool bMenu = Mut->GetMenuStack() && Mut->GetMenuStack()->GetActiveWidget() != nullptr;
+	const bool bModal = Mut->GetModalStack() && Mut->GetModalStack()->GetActiveWidget() != nullptr;
+	return bMenu || bModal;
+}
+
+void UNagaraUIManager::HandleStackDisplayedChanged(UCommonActivatableWidget* NewActive)
+{
+	if (bClearing || !bAutoRestoreOnEmpty || NewActive != nullptr || HasActiveUI())
+	{
+		return;
+	}
+	ClearAll(true);
+	if (APlayerController* PC = GetPlayerController())
+	{
+		if (UWorld* World = PC->GetWorld())
+		{
+			UGameplayStatics::SetGamePaused(World, false);
+		}
+		if (ANagaraCharacter* Hero = Cast<ANagaraCharacter>(PC->GetPawn()))
+		{
+			if (UNagaraCombatComponent* Combat = Hero->GetCombat())
+			{
+				Combat->ResetHeldInputs();
+			}
+		}
+	}
+}
+
 void UNagaraUIManager::ClearAll(bool bRestoreGameInput)
 {
+	bClearing = true;
+	bAutoRestoreOnEmpty = false;
 	if (UNagaraRootLayout* L = Layout.Get())
 	{
 		if (UCommonActivatableWidgetStack* Modal = L->GetModalStack()) { Modal->ClearWidgets(); }
@@ -112,6 +173,7 @@ void UNagaraUIManager::ClearAll(bool bRestoreGameInput)
 			Layout.Reset();
 		}
 	}
+	bClearing = false;
 	if (!bRestoreGameInput)
 	{
 		return;

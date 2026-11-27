@@ -312,8 +312,8 @@ FNavigationReply UNagaraButton::NativeOnNavigation(const FGeometry& MyGeometry, 
 void UNagaraButton::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
 {
 	Super::NativeTick(MyGeometry, InDeltaTime);
-	const float Dt = FMath::Clamp(InDeltaTime, 0.f, 0.1f);
-	Time += Dt;
+	const float UiDt = FMath::Clamp(InDeltaTime, 0.f, 0.1f);
+	Time += UiDt;
 
 	const bool bFocused = IsFocusedNow();
 	if (bFocused && !bWasFocused)
@@ -335,8 +335,8 @@ void UNagaraButton::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
 	{
 		return; // settled: no widget writes
 	}
-	Lit = bCalm ? TargetLit : FMath::Lerp(Lit, TargetLit, NagaraUI::Approach(Dt, 14.f));
-	Press = bCalm ? TargetPress : FMath::Lerp(Press, TargetPress, NagaraUI::Approach(Dt, 28.f));
+	Lit = bCalm ? TargetLit : FMath::Lerp(Lit, TargetLit, NagaraUI::Approach(UiDt, 14.f));
+	Press = bCalm ? TargetPress : FMath::Lerp(Press, TargetPress, NagaraUI::Approach(UiDt, 28.f));
 	if (!bMoving) { Lit = TargetLit; Press = TargetPress; }
 	ApplyVisuals(false);
 }

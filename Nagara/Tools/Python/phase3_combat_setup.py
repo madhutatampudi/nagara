@@ -132,7 +132,7 @@ MAT_GOLD = unreal.load_asset("/Game/Physics/Materials/MI_Nagara_Gold")
 MAT_STONE = unreal.load_asset("/Game/Physics/Materials/MI_Nagara_Stone")
 MAT_FIRE = color_material("MI_Nagara_Fire", (1.0, 0.32, 0.04))
 MAT_BLADE = color_material("MI_Nagara_Blade", (0.75, 0.78, 0.8))
-MAT_RAIDER = color_material("MI_Nagara_Raider", (0.22, 0.28, 0.12))   # mossy forest green-brown
+MAT_RAIDER = color_material("MI_Nagara_Raider", (0.14, 0.11, 0.09))   # dark weathered umber-slate (emerald reserved for player/Astra)
 
 # ------------------------------------------------------------------ combo data
 
@@ -339,7 +339,7 @@ props = []
 for i in range(8):
     ang = i * math.pi / 4.0
     props.append(spawn(crate_cls, V(astra_spot.x + math.cos(ang) * 320, astra_spot.y + math.sin(ang) * 320, 30), None, f"AstraCrate_{i}"))
-sign("AGNI ASTRA [E]", V(-1100, 0, 350), yaw=0.0)
+sign("AGNI ASTRA [E]", V(-1100, 0, 350), yaw=180.0)
 
 check = spawn(unreal.NagaraCombatCheck, V(0, 0, 0), None, "CombatCheck")
 check.set_editor_property("enemy_class", raider_cls)

@@ -42,6 +42,12 @@ public:
 	UPROPERTY(Config)
 	FString NewRunMap = TEXT("/Game/Maps/Lvl_ForestWorldV2");
 
+	UPROPERTY(Config)
+	FString StoryModeMap = TEXT("/Game/Maps/Lvl_Mission1");
+
+	UPROPERTY(Config)
+	FString StoryAct2Map = TEXT("/Game/Maps/Lvl_ForgottenForest");
+
 	virtual void OnBack() override;
 
 protected:
@@ -75,8 +81,8 @@ private:
 	void OpenCredits();
 	void AskQuit();
 
-	void TickIntro(float Dt, bool bCalm);
-	void TickAmbient(const FVector2D& Size, const FVector2D& LocalCursor, float Dt, bool bCalm);
+	void TickIntro(float UiDt, bool bCalm);
+	void TickAmbient(const FVector2D& Size, const FVector2D& LocalCursor, float UiDt, bool bCalm);
 	void RespawnMote(int32 Index, const FVector2D& Size, bool bAnywhere);
 	void SkipIntro() { IntroTime = 10.f; }
 	float TrunkX() const;

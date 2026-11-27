@@ -102,6 +102,41 @@ float ANagaraTerrain::WaterDepthAt(const FVector& World) const
 	return NagaraTerrain::SampleWaterDepth(Terrain, ToLocal(World));
 }
 
+void ANagaraTerrain::SampleSurfaceMasks(const FVector& World, float& OutRock, float& OutDirt, float& OutWet) const
+{
+	OutRock = 0.f;
+	OutDirt = 0.f;
+	OutWet = 0.f;
+	if (!bBuilt || Terrain.NumX <= 0 || Terrain.NumY <= 0)
+	{
+		return;
+	}
+	const int32 Expected = Terrain.NumX * Terrain.NumY;
+	if (RockMask.Num() != Expected || DirtMask.Num() != Expected || WetMask.Num() != Expected)
+	{
+		return;
+	}
+	const FVector2D Local = ToLocal(World);
+	const float C = Terrain.Spec.CellSize;
+	const float FX = FMath::Clamp(Local.X / C, 0.f, float(Terrain.NumX - 1));
+	const float FY = FMath::Clamp((Local.Y + Terrain.SizeY * 0.5f) / C, 0.f, float(Terrain.NumY - 1));
+	const int32 X0 = FMath::Clamp(FMath::FloorToInt(FX), 0, Terrain.NumX - 1);
+	const int32 Y0 = FMath::Clamp(FMath::FloorToInt(FY), 0, Terrain.NumY - 1);
+	const int32 X1 = FMath::Min(X0 + 1, Terrain.NumX - 1);
+	const int32 Y1 = FMath::Min(Y0 + 1, Terrain.NumY - 1);
+	const float TX = FX - X0;
+	const float TY = FY - Y0;
+	auto SampleArr = [&](const TArray<uint8>& Arr) -> float
+	{
+		const float A = FMath::Lerp(float(Arr[Terrain.Index(X0, Y0)]), float(Arr[Terrain.Index(X1, Y0)]), TX);
+		const float B = FMath::Lerp(float(Arr[Terrain.Index(X0, Y1)]), float(Arr[Terrain.Index(X1, Y1)]), TX);
+		return FMath::Lerp(A, B, TY) / 255.f;
+	};
+	OutRock = SampleArr(RockMask);
+	OutDirt = SampleArr(DirtMask);
+	OutWet = SampleArr(WetMask);
+}
+
 FVector ANagaraTerrain::SiteLocation(int32 Site) const
 {
 	return Terrain.Sites.IsValidIndex(Site) ? ToWorld(Terrain.Sites[Site].Local, Terrain.Sites[Site].Height) : GetActorLocation();
@@ -197,10 +232,17 @@ void ANagaraTerrain::PrepareMasks()
 			}
 		}
 	}
-	// trodden earth on every pad
-	const float Reach = T.Spec.PadRadius + 400.f;
+	// trodden earth ONLY on built hubs/camps/ruins with organic noise-feathered rims (never polka dots on wild meadows/forests)
 	for (const FNagaraSite& S : T.Sites)
 	{
+		const ENagaraChunkType SType = S.Chunk.Type;
+		if (SType != ENagaraChunkType::Start && SType != ENagaraChunkType::Goal && SType != ENagaraChunkType::Camp
+			&& SType != ENagaraChunkType::Ruin && SType != ENagaraChunkType::Elite)
+		{
+			continue;
+		}
+		const float HubRadius = (SType == ENagaraChunkType::Camp || SType == ENagaraChunkType::Start || SType == ENagaraChunkType::Goal) ? 95.f : 75.f;
+		const float Reach = HubRadius + 110.f;
 		const int32 X0 = FMath::Max(0, FMath::FloorToInt((S.Local.X - Reach) / C));
 		const int32 X1 = FMath::Min(T.NumX - 1, FMath::CeilToInt((S.Local.X + Reach) / C));
 		const int32 Y0 = FMath::Max(0, FMath::FloorToInt((S.Local.Y + T.SizeY * 0.5f - Reach) / C));
@@ -209,9 +251,118 @@ void ANagaraTerrain::PrepareMasks()
 		{
 			for (int32 X = X0; X <= X1; ++X)
 			{
-				const float D = FVector2D::Distance(T.SampleLocal(X, Y), S.Local);
-				const uint8 W = uint8(255.f * (1.f - TileSmooth01((D - T.Spec.PadRadius + 300.f) / 700.f)));
+				const FVector2D Pt = T.SampleLocal(X, Y);
+				const float EdgeNoise = 75.f * FMath::PerlinNoise2D(Pt * 0.006f);
+				const float D = FVector2D::Distance(Pt, S.Local) + EdgeNoise;
+				const uint8 W = uint8(190.f * (1.f - TileSmooth01((D - HubRadius) / 145.f)));
 				DirtMask[T.Index(X, Y)] = FMath::Max(DirtMask[T.Index(X, Y)], W);
+			}
+		}
+	}
+	auto PaintRouteDirt = [&](const TArray<FVector2D>& Route, float HalfW, float BlendW)
+	{
+		if (Route.Num() < 2 || HalfW <= 0.f)
+		{
+			return;
+		}
+		const float PathReach = HalfW + FMath::Max(BlendW, 200.f);
+		FVector2D Lo(BIG_NUMBER, BIG_NUMBER), Hi(-BIG_NUMBER, -BIG_NUMBER);
+		for (const FVector2D& Pt : Route)
+		{
+			Lo.X = FMath::Min(Lo.X, Pt.X); Lo.Y = FMath::Min(Lo.Y, Pt.Y);
+			Hi.X = FMath::Max(Hi.X, Pt.X); Hi.Y = FMath::Max(Hi.Y, Pt.Y);
+		}
+		const int32 X0 = FMath::Clamp(FMath::FloorToInt((Lo.X - PathReach) / T.Spec.CellSize), 0, T.NumX - 1);
+		const int32 X1 = FMath::Clamp(FMath::CeilToInt((Hi.X + PathReach) / T.Spec.CellSize), 0, T.NumX - 1);
+		const int32 Y0 = FMath::Clamp(FMath::FloorToInt((Lo.Y - PathReach + T.SizeY * 0.5f) / T.Spec.CellSize), 0, T.NumY - 1);
+		const int32 Y1 = FMath::Clamp(FMath::CeilToInt((Hi.Y + PathReach + T.SizeY * 0.5f) / T.Spec.CellSize), 0, T.NumY - 1);
+		for (int32 Y = Y0; Y <= Y1; ++Y)
+		{
+			for (int32 X = X0; X <= X1; ++X)
+			{
+				const FVector2D P = T.SampleLocal(X, Y);
+				float Best = BIG_NUMBER;
+				for (int32 i = 0; i + 1 < Route.Num(); ++i)
+				{
+					const FVector2D A = Route[i], B = Route[i + 1];
+					const FVector2D AB = B - A;
+					const float Len2 = FVector2D::DotProduct(AB, AB);
+					const float U = Len2 > KINDA_SMALL_NUMBER ? FMath::Clamp(FVector2D::DotProduct(P - A, AB) / Len2, 0.f, 1.f) : 0.f;
+					Best = FMath::Min(Best, FVector2D::Distance(P, A + AB * U));
+				}
+				if (Best <= PathReach)
+				{
+					const uint8 W = Best <= HalfW
+						? 255
+						: uint8(255.f * (1.f - TileSmooth01((Best - HalfW) / FMath::Max(BlendW, 1.f))));
+					DirtMask[T.Index(X, Y)] = FMath::Max(DirtMask[T.Index(X, Y)], W);
+				}
+			}
+		}
+	};
+
+	// keep trodden dirt narrow so emerald grass & wildflowers surround the trail & clearings naturally
+	PaintRouteDirt(T.CarvedRoute, T.CarvedHalfWidth * 0.34f, 130.f);
+	if (T.Sites.IsValidIndex(T.StartSite) && T.CarvedRoute.Num() >= 2)
+	{
+		// Keep Start archway courtyard lush mossy grass rather than a flat brown carved trail circle
+		const FVector2D StartLoc = T.Sites[T.StartSite].Local;
+		for (int32 Y = 0; Y < T.NumY; ++Y)
+		{
+			for (int32 X = 0; X < T.NumX; ++X)
+			{
+				const float D = FVector2D::Distance(T.SampleLocal(X, Y), StartLoc);
+				if (D < 520.f)
+				{
+					const float Keep = FMath::Clamp((D - 180.f) / 340.f, 0.f, 1.f);
+					DirtMask[T.Index(X, Y)] = uint8(float(DirtMask[T.Index(X, Y)]) * Keep);
+				}
+			}
+		}
+	}
+	for (const FNagaraScenicLandmark& Lm : T.ScenicLandmarks)
+	{
+		PaintRouteDirt(Lm.Trail, 115.f, 140.f);
+		if (Lm.Kind == ENagaraLandmarkKind::Waterfall)
+		{
+			const float SprayR = Lm.PoolRadius + 500.f;
+			const int32 X0 = FMath::Clamp(FMath::FloorToInt((Lm.Point.X - SprayR) / T.Spec.CellSize), 0, T.NumX - 1);
+			const int32 X1 = FMath::Clamp(FMath::CeilToInt((Lm.Point.X + SprayR) / T.Spec.CellSize), 0, T.NumX - 1);
+			const int32 Y0 = FMath::Clamp(FMath::FloorToInt((Lm.Point.Y - SprayR + T.SizeY * 0.5f) / T.Spec.CellSize), 0, T.NumY - 1);
+			const int32 Y1 = FMath::Clamp(FMath::CeilToInt((Lm.Point.Y + SprayR + T.SizeY * 0.5f) / T.Spec.CellSize), 0, T.NumY - 1);
+			for (int32 Y = Y0; Y <= Y1; ++Y)
+			{
+				for (int32 X = X0; X <= X1; ++X)
+				{
+					const float D = FVector2D::Distance(T.SampleLocal(X, Y), Lm.Point);
+					if (D <= SprayR)
+					{
+						const uint8 Wet = D <= Lm.PoolRadius ? 255 : uint8(255.f * (1.f - TileSmooth01((D - Lm.PoolRadius) / 500.f)));
+						const int32 Idx = T.Index(X, Y);
+						WetMask[Idx] = FMath::Max(WetMask[Idx], Wet);
+					}
+				}
+			}
+		}
+		else
+		{
+			// scenic cliff & ridge landing terrace in dirt/gravel
+			const float TerraceR = 520.f;
+			const int32 X0 = FMath::Clamp(FMath::FloorToInt((Lm.Point.X - TerraceR) / T.Spec.CellSize), 0, T.NumX - 1);
+			const int32 X1 = FMath::Clamp(FMath::CeilToInt((Lm.Point.X + TerraceR) / T.Spec.CellSize), 0, T.NumX - 1);
+			const int32 Y0 = FMath::Clamp(FMath::FloorToInt((Lm.Point.Y - TerraceR + T.SizeY * 0.5f) / T.Spec.CellSize), 0, T.NumY - 1);
+			const int32 Y1 = FMath::Clamp(FMath::CeilToInt((Lm.Point.Y + TerraceR + T.SizeY * 0.5f) / T.Spec.CellSize), 0, T.NumY - 1);
+			for (int32 Y = Y0; Y <= Y1; ++Y)
+			{
+				for (int32 X = X0; X <= X1; ++X)
+				{
+					const float D = FVector2D::Distance(T.SampleLocal(X, Y), Lm.Point);
+					if (D <= TerraceR)
+					{
+						const uint8 Dirt = D <= 320.f ? 245 : uint8(245.f * (1.f - TileSmooth01((D - 320.f) / 200.f)));
+						DirtMask[T.Index(X, Y)] = FMath::Max(DirtMask[T.Index(X, Y)], Dirt);
+					}
+				}
 			}
 		}
 	}

@@ -57,6 +57,9 @@ public:
 	UFUNCTION(BlueprintCallable, Category="Encounter")
 	void StartEncounter();
 
+	/** Resets an active (uncleared) encounter cleanly back to Dormant when retrying a Story checkpoint */
+	void ResetForCheckpoint();
+
 	UFUNCTION(BlueprintPure, Category="Encounter")
 	ENagaraEncounterState GetState() const { return State; }
 
@@ -83,5 +86,6 @@ private:
 	void SetState(ENagaraEncounterState NewState);
 
 	ENagaraEncounterState State = ENagaraEncounterState::Dormant;
+	TArray<FTransform> InitialEnemyTransforms;
 	FTimerHandle PollTimer;
 };

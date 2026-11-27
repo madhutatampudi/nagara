@@ -16,6 +16,7 @@ class UNagaraComboData;
 class UPrimitiveComponent;
 class ANagaraAstraBurst;
 class ANagaraAstraEffect;
+class ANagaraHitSparks;
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FNagaraCombatStepEvent, FName, StepName);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FNagaraCombatHitEvent, ENagaraHitResult, Result);
@@ -91,8 +92,30 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Combat|Dodge")
 	TObjectPtr<UAnimSequenceBase> DodgeAnim;
 
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Combat|Dodge")
+	TObjectPtr<UAnimSequenceBase> DodgeBackAnim;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Combat|Dodge")
+	TObjectPtr<UAnimSequenceBase> DodgeLeftAnim;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Combat|Dodge")
+	TObjectPtr<UAnimSequenceBase> DodgeRightAnim;
+
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Combat|Dodge", meta=(ClampMin=0.1))
 	float DodgeAnimRate = 1.4f;
+
+	/** Sekiro sword-guard & deflect animations */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Combat|Block")
+	TObjectPtr<UAnimSequenceBase> BlockRaiseAnim;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Combat|Block")
+	TObjectPtr<UAnimSequenceBase> BlockDeflectAnim;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Combat|Block")
+	TObjectPtr<UAnimSequenceBase> BlockHitAnim;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Combat|Block")
+	TObjectPtr<UAnimSequenceBase> BlockGuardBreakAnim;
 
 	/** Hit-stun after an unblocked hit */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Combat|Reactions", meta=(ClampMin=0, Units="s"))
@@ -128,6 +151,10 @@ public:
 	/** Small flash spawned on a perfect block */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Combat|Feel")
 	TSubclassOf<ANagaraAstraBurst> PerfectBlockFXClass;
+
+	/** Melee blows throw sparks (gold) or an emerald ring (guarded) from one pooled effect actor. Off = no melee sparks. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Combat|Feel")
+	bool bMeleeHitSparks = true;
 
 	// ---------------- Legacy Agni burst (orange prototype; kept working, used only if bUseLegacyAgniAstra) ----------------
 
@@ -325,6 +352,9 @@ public:
 
 	/** Names of every attack step started, oldest first (runtime checks and debugging) */
 	const TArray<FName>& GetStepHistory() const { return StepHistory; }
+
+	/** Melee hit sparks actor (null until the first blow that needs one) */
+	class ANagaraHitSparks* GetHitSparks() const { return HitSparks.Get(); }
 	ENagaraHitResult GetLastHitResult() const { return LastHitResult; }
 
 	/** Short combat message for the HUD ("BLOCKED", "GUARD BROKEN"...) and when it was raised */
@@ -335,9 +365,30 @@ public:
 	/** Full heal and back to idle (respawn and tests) */
 	void ResetCombat();
 
+	/** Teleports owner back to RespawnTransform (restoring walking) and resets combat cleanly */
+	void Respawn();
+
+	/** Clears held block / heavy / buffered inputs cleanly when opening Pause or modal UI */
+	void ResetHeldInputs();
+
+	/** Raises a timed HUD combat feedback callout (e.g. Parry, Rested, Boon) */
+	void SetFeedback(const FString& Text, const FLinearColor& Color);
+
 	/** Restores health (not while dead) */
 	UFUNCTION(BlueprintCallable, Category="Combat")
 	void Heal(float Amount);
+
+	/** Adds permanent/run Max HP bonus (and heals the delta if alive) */
+	void AddMaxHP(float Delta, bool bHealDelta = true);
+
+	/** Applies a picked Specialist Boon by Id (scales stacks up to MaxRank) */
+	void ApplyBoon(FName BoonId);
+	int32 GetBoonRank(FName BoonId) const;
+	const TMap<FName, int32>& GetActiveBoons() const { return ActiveBoonRanks; }
+	void ClearBoons();
+
+	const FNagaraDeathTelemetry& GetDeathTelemetry() const { return DeathTelemetry; }
+	void SetTrapDamageContext(const FText& TrapName);
 
 	// ---------------- run modifiers (pickups and relics set these; reset each run) ----------------
 
@@ -349,6 +400,12 @@ public:
 
 	/** Scales movement speed outside attacks and blocks */
 	UPROPERTY(BlueprintReadWrite, Category="Combat|Run") float SpeedMultiplier = 1.f;
+
+	/** Scales incoming Astra energy gain */
+	UPROPERTY(BlueprintReadWrite, Category="Combat|Run") float AstraEnergyGainMultiplier = 1.f;
+
+	/** Scales Astra cooldowns (0.75 = 25% faster recharge) */
+	UPROPERTY(BlueprintReadWrite, Category="Combat|Run") float AstraCooldownMultiplier = 1.f;
 
 	/** Terrain effect on movement (wading through a ford); set every frame by the level, 1 = none */
 	UPROPERTY(BlueprintReadWrite, Category="Combat|Run") float EnvironmentSpeedScale = 1.f;
@@ -395,13 +452,11 @@ private:
 	void FaceBestTarget();
 	AActor* FindTarget(const FVector& Desired, float Radius, float ConeDegrees) const;
 	void SetDesiredYawToward(const AActor* Target, bool bSnap);
-	void SetFeedback(const FString& Text, const FLinearColor& Color);
 	void NotifyDangerAhead();
 	void ApplyStepToActor(AActor* Target, UPrimitiveComponent* HitComponent, const FNagaraAttackStep& Step, const FVector& ImpactPoint);
 	void ApplyDamageAmount(float Amount);
 	void Stagger(float Duration, bool bHeavy);
 	void Die();
-	void Respawn();
 	void DoAstraBurst();
 	void LegacyAgniAstra();
 	int32 AstraIndex(ENagaraAstraType Type) const;
@@ -415,6 +470,7 @@ private:
 	void HitStop(AActor* Other);
 	void PlayReact(UAnimSequenceBase* Anim, float Rate = 1.f);
 	void SpawnFX(TSubclassOf<ANagaraAstraBurst> FXClass, const FVector& Location, float Radius);
+	void PlayMeleeHitFX(const FVector& Location, bool bBlocked);
 
 	void OnAttackBlendingOut(UAnimMontage* Montage, bool bInterrupted, int32 Id);
 
@@ -446,7 +502,9 @@ private:
 
 	double DodgeStartTime = 0.0;
 	double LastDodgeEndTime = -100.0;
+	double LastDodgeCounterTime = -100.0;
 	double LastPerfectBlockTime = -100.0;
+	double LastHurtTime = -100.0;
 	FVector DodgeDir = FVector::ForwardVector;
 
 	double StateEndTime = 0.0;
@@ -481,11 +539,20 @@ private:
 	float SavedGlobalDilation = 1.f;
 	TArray<TWeakObjectPtr<AActor>> HitStopActors;
 
+	/** Melee hit sparks actor, made on the first blow that needs one */
+	TWeakObjectPtr<ANagaraHitSparks> HitSparks;
+
 	ENagaraHitResult LastHitResult = ENagaraHitResult::Ignored;
 	FTransform RespawnTransform;
 
 	/** Owner component tagged "NagaraGuard", shown while blocking */
 	TWeakObjectPtr<UPrimitiveComponent> GuardVisual;
+
+	void ApplyBoonRadialStrike(float Radius, float Damage, float PoiseDamage, bool bGuardBreak, AActor* ExcludeActor = nullptr);
+
+	FNagaraDeathTelemetry DeathTelemetry;
+	TMap<FName, int32> ActiveBoonRanks;
+	float BaseMaxHP = 100.f;
 
 	bool bDefaultOrientToMovement = true;
 	bool bDefaultUseControllerDesiredRotation = false;

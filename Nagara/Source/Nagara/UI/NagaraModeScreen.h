@@ -28,12 +28,15 @@ protected:
 
 private:
 
-	void BeginLoading();
-	void OpenOpenWorld();
+	void BeginLoading(const FString& MapPath, bool bStoryMode);
+	void OpenPendingMap();
 
 	UPROPERTY() TObjectPtr<UWidget> FrameWidget = nullptr;
 	UPROPERTY() TObjectPtr<UWidget> LoadingLayer = nullptr;
 	UPROPERTY() TObjectPtr<UImage> LoadingBar = nullptr;
+	UPROPERTY() TObjectPtr<UTextBlock> LoadingLabel = nullptr;
+	FString PendingMap;
+	bool bPendingStory = false;
 	bool bLoading = false;
 	int32 LoadTicks = 0;
 	float LoadTime = 0.f;

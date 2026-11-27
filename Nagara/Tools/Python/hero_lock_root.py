@@ -7,9 +7,14 @@ import unreal
 a = unreal.get_editor_subsystem(unreal.EditorAssetSubsystem)
 lib = unreal.AnimationLibrary
 DST = "/Game/Characters/EternalWarrior/Anims/"
+# Locomotion only (2026-11-23). Attacks, dash and Astra casts keep their root travel: they are root-motion clips.
+LOCO = ("EW_MF_Unarmed_", "EW_MM_Idle", "EW_BS_", "EW_MM_Fall", "EW_MM_Land", "EW_MM_Jump")
 fixed = 0
 for p in a.list_assets(DST, recursive=False, include_folder=False):
     obj = p.split(".")[0]
+    name = obj.split("/")[-1]
+    if not name.startswith(LOCO):
+        continue
     d = a.load_asset(obj)
     if d is None or d.get_class().get_name() != "AnimSequence":
         continue

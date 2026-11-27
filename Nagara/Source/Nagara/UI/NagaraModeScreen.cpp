@@ -2,6 +2,7 @@
 
 #include "NagaraModeScreen.h"
 #include "NagaraConfirmDialog.h"
+#include "NagaraStorySubsystem.h"
 #include "NagaraTitleScreen.h"
 #include "NagaraUIManager.h"
 #include "NagaraUIStyle.h"
@@ -14,6 +15,7 @@
 #include "Components/TextBlock.h"
 #include "Components/VerticalBox.h"
 #include "Components/VerticalBoxSlot.h"
+#include "Engine/GameInstance.h"
 #include "GameFramework/PlayerController.h"
 #include "Kismet/GameplayStatics.h"
 #include "Misc/PackageName.h"
@@ -47,19 +49,18 @@ void UNagaraModeScreen::BuildTree()
 	if (UOverlaySlot* S = FrameOv->AddChildToOverlay(Plates)) { S->SetHorizontalAlignment(HAlign_Left); S->SetVerticalAlignment(VAlign_Top); S->SetPadding(FMargin(143.f, 149.f, 0.f, 0.f)); }
 	if (UOverlaySlot* S = Root->AddChildToOverlay(FrameBox)) { S->SetHorizontalAlignment(HAlign_Center); S->SetVerticalAlignment(VAlign_Center); S->SetPadding(FMargin(0.f, 36.f, 0.f, 0.f)); }
 
-	// STORY MODE: a plate with a small "COMING SOON" line under its name; it cannot be chosen
+	// STORY MODE (now playable: Chapter I continuous trail & Ember Camp)
 	UOverlay* StoryRow = WidgetTree->ConstructWidget<UOverlay>(UOverlay::StaticClass());
 	Plates->AddChildToVerticalBox(StoryRow);
 	AddItem(StoryRow, ENagaraButtonKind::Plate, LOCTEXT("Story", "STORY MODE"), 30.f);
-	UTextBlock* Soon = MakeText(LOCTEXT("ComingSoon", "COMING SOON"), 13.f, NagaraUI::GoldDim(), true, 300);
-	Soon->SetVisibility(ESlateVisibility::HitTestInvisible);
-	if (UOverlaySlot* S = StoryRow->AddChildToOverlay(Soon)) { S->SetHorizontalAlignment(HAlign_Center); S->SetVerticalAlignment(VAlign_Bottom); S->SetPadding(FMargin(0.f, 0.f, 0.f, 34.f)); }
-	SetItemEnabled(0, false);
+	UTextBlock* StoryTag = MakeText(LOCTEXT("StoryChapterTag", "CHAPTER I  ·  THE RUINS"), 12.f, NagaraUI::Gold(), true, 240);
+	StoryTag->SetVisibility(ESlateVisibility::HitTestInvisible);
+	if (UOverlaySlot* S = StoryRow->AddChildToOverlay(StoryTag)) { S->SetHorizontalAlignment(HAlign_Center); S->SetVerticalAlignment(VAlign_Bottom); S->SetPadding(FMargin(0.f, 0.f, 0.f, 32.f)); }
 
 	AddItem(Plates, ENagaraButtonKind::Plate, LOCTEXT("OpenWorld", "OPEN WORLD"), 30.f);
 	AddItem(Plates, ENagaraButtonKind::Plate, LOCTEXT("Back", "BACK"), 30.f);
 	WrapNavigation(Plates, true);
-	FocusIndex = 1; // OPEN WORLD
+	FocusIndex = 0; // STORY MODE
 
 	PromptText = MakeText(FText::GetEmpty(), 16.f, NagaraUI::Parchment());
 	if (UOverlaySlot* S = Root->AddChildToOverlay(PromptText)) { S->SetHorizontalAlignment(HAlign_Right); S->SetVerticalAlignment(VAlign_Bottom); S->SetPadding(FMargin(0.f, 0.f, 64.f, 26.f)); }
@@ -74,8 +75,8 @@ void UNagaraModeScreen::BuildTree()
 	UTextBlock* LoadTitle = MakeText(LOCTEXT("Loading", "LOADING"), 40.f, NagaraUI::Gold(), true, 500);
 	LoadTitle->SetJustification(ETextJustify::Center);
 	if (UVerticalBoxSlot* S = LoadCol->AddChildToVerticalBox(LoadTitle)) { S->SetHorizontalAlignment(HAlign_Center); }
-	UTextBlock* LoadSub = MakeText(LOCTEXT("LoadingSub", "Entering the forest..."), 16.f, NagaraUI::Muted(), false, 120);
-	if (UVerticalBoxSlot* S = LoadCol->AddChildToVerticalBox(LoadSub)) { S->SetHorizontalAlignment(HAlign_Center); S->SetPadding(FMargin(0.f, 8.f, 0.f, 26.f)); }
+	LoadingLabel = MakeText(LOCTEXT("LoadingSub", "Entering the forest..."), 16.f, NagaraUI::Muted(), false, 120);
+	if (UVerticalBoxSlot* S = LoadCol->AddChildToVerticalBox(LoadingLabel)) { S->SetHorizontalAlignment(HAlign_Center); S->SetPadding(FMargin(0.f, 8.f, 0.f, 26.f)); }
 	USizeBox* BarTrack = WidgetTree->ConstructWidget<USizeBox>(USizeBox::StaticClass());
 	BarTrack->SetWidthOverride(480.f);
 	BarTrack->SetHeightOverride(6.f);
@@ -108,24 +109,32 @@ bool UNagaraModeScreen::NativeOnHandleBackAction()
 void UNagaraModeScreen::OnActivateItem(int32 Index)
 {
 	if (bLoading) { return; }
+	const UNagaraTitleScreen* Defaults = GetDefault<UNagaraTitleScreen>();
 	switch (Index)
 	{
-	case 0: break;                 // Story mode: coming soon
-	case 1: BeginLoading(); break; // Open world
+	case 0: BeginLoading(Defaults->StoryModeMap, true); break;
+	case 1: BeginLoading(Defaults->NewRunMap, false); break;
 	case 2: CloseScreen(); break;
 	}
 }
 
-void UNagaraModeScreen::BeginLoading()
+void UNagaraModeScreen::BeginLoading(const FString& MapPath, bool bStoryMode)
 {
 	// fail-closed: a wrong map path shows a message instead of loading nothing
-	const FString Map = GetDefault<UNagaraTitleScreen>()->NewRunMap;
-	if (Map.IsEmpty() || !FPackageName::DoesPackageExist(Map))
+	if (MapPath.IsEmpty() || !FPackageName::DoesPackageExist(MapPath))
 	{
-		UE_LOG(LogNagara, Error, TEXT("NAGARA_UI Open World: level %s not found (DefaultGame.ini [/Script/Nagara.NagaraTitleScreen] NewRunMap)"), *Map);
-		UNagaraConfirmDialog::Open(GetOwningPlayer(), LOCTEXT("NoMapTitle", "Cannot start"), LOCTEXT("NoMapBody", "The first level could not be found. Nothing was changed."),
+		UE_LOG(LogNagara, Error, TEXT("NAGARA_UI Mode Select: level %s not found"), *MapPath);
+		UNagaraConfirmDialog::Open(GetOwningPlayer(), LOCTEXT("NoMapTitle", "Cannot start"), LOCTEXT("NoMapBody", "The selected level could not be found. Nothing was changed."),
 			LOCTEXT("Ok", "OK"), FText::GetEmpty(), nullptr);
 		return;
+	}
+	PendingMap = MapPath;
+	bPendingStory = bStoryMode;
+	if (LoadingLabel)
+	{
+		LoadingLabel->SetText(bStoryMode
+			? LOCTEXT("LoadingStorySub", "Entering the broken outer trail...")
+			: LOCTEXT("LoadingSub", "Entering the forest..."));
 	}
 	bLoading = true;
 	LoadTicks = 0;
@@ -148,20 +157,33 @@ void UNagaraModeScreen::NativeTick(const FGeometry& MyGeometry, float InDeltaTim
 	}
 	if (++LoadTicks == 6) // let the loading screen paint before the (blocking) level load starts
 	{
-		OpenOpenWorld();
+		OpenPendingMap();
 	}
 }
 
-void UNagaraModeScreen::OpenOpenWorld()
+void UNagaraModeScreen::OpenPendingMap()
 {
-	const FString Map = GetDefault<UNagaraTitleScreen>()->NewRunMap;
 	APlayerController* PC = GetOwningPlayer();
-	UE_LOG(LogNagara, Display, TEXT("NAGARA_UI Open World -> %s"), *Map);
+	if (UGameInstance* GI = PC ? PC->GetGameInstance() : GetGameInstance())
+	{
+		if (UNagaraStorySubsystem* Story = GI->GetSubsystem<UNagaraStorySubsystem>())
+		{
+			if (bPendingStory)
+			{
+				Story->StartStorySession(1);
+			}
+			else
+			{
+				Story->StartOpenWorldSession();
+			}
+		}
+	}
+	UE_LOG(LogNagara, Display, TEXT("NAGARA_UI %s -> %s"), bPendingStory ? TEXT("Story Mode") : TEXT("Open World"), *PendingMap);
 	if (UNagaraUIManager* UI = GetUIManager())
 	{
 		UI->ClearAll(true); // game input before the level loads
 	}
-	UGameplayStatics::OpenLevel(PC ? static_cast<UObject*>(PC) : static_cast<UObject*>(this), FName(*Map));
+	UGameplayStatics::OpenLevel(PC ? static_cast<UObject*>(PC) : static_cast<UObject*>(this), FName(*PendingMap));
 }
 
 #undef LOCTEXT_NAMESPACE

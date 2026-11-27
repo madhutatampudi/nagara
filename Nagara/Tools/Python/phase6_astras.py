@@ -229,35 +229,71 @@ mel.connect_material_property(emissive, "", MP.MP_EMISSIVE_COLOR)
 finish_material(m)
 M_BARRIER = m
 
-# --- M_AstraCrackDecal: emerald crack ring on the ground (fades with the decal's fade in/out)
+# --- M_AstraCrackDecal: crisp emerald fissure pattern (outer + inner rings + 4 intersecting radial cracks)
 M_DECAL = None
 try:
     m = fresh_material("M_AstraCrackDecal")
-    m.set_editor_property("material_domain", unreal.MaterialDomain.MD_DEFERRED_DECAL)
+    m.set_editor_property("material_domain", unreal.MaterialDomain.MD_SURFACE)
+    m.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_UNLIT)
     m.set_editor_property("blend_mode", unreal.BlendMode.BLEND_TRANSLUCENT)
+    m.set_editor_property("two_sided", True)
     g = Graph(m)
-    uv = g.node(unreal.MaterialExpressionTextureCoordinate, -1600)
-    centre = g.node(unreal.MaterialExpressionConstant2Vector, -1600)
+    uv = g.node(unreal.MaterialExpressionTextureCoordinate, -1800)
+    centre = g.node(unreal.MaterialExpressionConstant2Vector, -1800)
     centre.set_editor_property("r", 0.5)
     centre.set_editor_property("g", 0.5)
+    offset_uv = g.op(unreal.MaterialExpressionSubtract, uv, centre)
     dist = g.op(unreal.MaterialExpressionDistance, uv, centre)
-    # ring at radius 0.36 (of 0.5), soft edges: 1 - |d - 0.36| * 9, saturated
-    off = g.op(unreal.MaterialExpressionSubtract, dist, g.const(0.36))
-    absn = g.node(unreal.MaterialExpressionAbs)
-    g.link(off, "", absn, "")
-    band = g.op(unreal.MaterialExpressionSubtract, g.const(1.0), g.mul(absn, g.const(9.0)))
-    ring = g.node(unreal.MaterialExpressionSaturate)
-    g.link(band, "", ring, "")
-    # inner scorch: a dim filled disc
-    inner = g.op(unreal.MaterialExpressionSubtract, g.const(1.0), g.mul(dist, g.const(2.2)))
-    inner_s = g.node(unreal.MaterialExpressionSaturate)
-    g.link(inner, "", inner_s, "")
-    shape = g.op(unreal.MaterialExpressionAdd, ring, g.mul(inner_s, g.const(0.35)))
-    life = g.node(unreal.MaterialExpressionDecalLifetimeOpacity, -1600)
-    opacity = g.mul(shape, life)
+
+    def mask_comp(vec, ch_r, ch_g):
+        cm = g.node(unreal.MaterialExpressionComponentMask, -1200)
+        cm.set_editor_property("r", ch_r)
+        cm.set_editor_property("g", ch_g)
+        cm.set_editor_property("b", False)
+        cm.set_editor_property("a", False)
+        g.link(vec, "", cm, "")
+        return cm
+
+    du = mask_comp(offset_uv, True, False)
+    dv = mask_comp(offset_uv, False, True)
+
+    def ring_band(rad, sharpness):
+        off = g.op(unreal.MaterialExpressionSubtract, dist, g.const(rad))
+        ab = g.node(unreal.MaterialExpressionAbs)
+        g.link(off, "", ab, "")
+        raw = g.op(unreal.MaterialExpressionSubtract, g.const(1.0), g.mul(ab, g.const(sharpness)))
+        sat = g.node(unreal.MaterialExpressionSaturate)
+        g.link(raw, "", sat, "")
+        return sat
+
+    def scalar_line(expr, sharpness):
+        ab = g.node(unreal.MaterialExpressionAbs)
+        g.link(expr, "", ab, "")
+        raw = g.op(unreal.MaterialExpressionSubtract, g.const(1.0), g.mul(ab, g.const(sharpness)))
+        sat = g.node(unreal.MaterialExpressionSaturate)
+        g.link(raw, "", sat, "")
+        return sat
+
+    ring_outer = ring_band(0.36, 15.0)
+    ring_inner = ring_band(0.16, 18.0)
+    rings = g.op(unreal.MaterialExpressionMax, ring_outer, ring_inner)
+    s0 = scalar_line(du, 18.0)
+    s1 = scalar_line(dv, 18.0)
+    s2 = scalar_line(g.mul(g.op(unreal.MaterialExpressionAdd, du, dv), g.const(0.7071)), 18.0)
+    s3 = scalar_line(g.mul(g.op(unreal.MaterialExpressionSubtract, du, dv), g.const(0.7071)), 18.0)
+    spokes = g.op(unreal.MaterialExpressionMax, g.op(unreal.MaterialExpressionMax, s0, s1), g.op(unreal.MaterialExpressionMax, s2, s3))
+    cracks = g.op(unreal.MaterialExpressionMax, rings, spokes)
+
+    # Full strength across 0..0.40, smooth falloff to 0 by radius 0.48 so square corners never clip harshly
+    edge = g.op(unreal.MaterialExpressionSubtract, g.const(0.48), dist)
+    edge_s = g.node(unreal.MaterialExpressionSaturate)
+    g.link(g.mul(edge, g.const(8.0)), "", edge_s, "")
+    shape = g.mul(cracks, edge_s)
+    alpha_fade = g.scalar("AlphaFade", 1.0)
+    opacity = g.node(unreal.MaterialExpressionSaturate)
+    g.link(g.mul(g.mul(shape, g.const(1.15)), alpha_fade), "", opacity, "")
     mel.connect_material_property(opacity, "", MP.MP_OPACITY)
-    mel.connect_material_property(g.mul(g.mul(g.vector("Color", EMERALD), g.scalar("Glow", 6.0)), opacity), "", MP.MP_EMISSIVE_COLOR)
-    mel.connect_material_property(g.vector("BaseColor", (0.02, 0.05, 0.03)), "", MP.MP_BASE_COLOR)
+    mel.connect_material_property(g.mul(g.mul(g.vector("Color", EMERALD), g.scalar("Glow", 4.0)), g.mul(shape, alpha_fade)), "", MP.MP_EMISSIVE_COLOR)
     finish_material(m)
     M_DECAL = m
 except Exception as e:  # decals are optional: the effects skip the decal when no material is set
@@ -281,6 +317,30 @@ def instance(name, parent, rgb, glow_value):
 MI_EMERALD = instance("MI_Astra_Emerald", M_ENERGY, EMERALD, 10.0)
 MI_GOLD = instance("MI_Astra_Gold", M_ENERGY, GOLD, 8.0)
 MI_BARRIER = instance("MI_Astra_Barrier", M_BARRIER, EMERALD, 5.0)
+
+# --- M_AstraRing: crisp hollow ground shockwave ring (transparent center & outer clip so floor & hero stay clear)
+m = fresh_material("M_AstraRing")
+m.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_UNLIT)
+m.set_editor_property("blend_mode", unreal.BlendMode.BLEND_TRANSLUCENT)
+m.set_editor_property("two_sided", True)
+m.set_editor_property("used_with_instanced_static_meshes", True)
+g = Graph(m)
+r_uv = g.node(unreal.MaterialExpressionTextureCoordinate, -1800)
+r_c = g.node(unreal.MaterialExpressionConstant2Vector, -1800)
+r_c.set_editor_property("r", 0.5)
+r_c.set_editor_property("g", 0.5)
+r_dist = g.op(unreal.MaterialExpressionDistance, r_uv, r_c)
+r_off = g.op(unreal.MaterialExpressionSubtract, r_dist, g.const(0.43))
+r_abs = g.node(unreal.MaterialExpressionAbs)
+g.link(r_off, "", r_abs, "")
+r_band_raw = g.op(unreal.MaterialExpressionSubtract, g.const(1.0), g.mul(r_abs, g.const(16.0)))
+r_band = g.node(unreal.MaterialExpressionSaturate)
+g.link(r_band_raw, "", r_band, "")
+r_alpha = g.mul(r_band, instance_fade(g))
+mel.connect_material_property(g.mul(g.mul(g.vector("Color", EMERALD), g.scalar("Glow", 4.0)), r_alpha), "", MP.MP_EMISSIVE_COLOR)
+mel.connect_material_property(g.mul(r_alpha, g.scalar("RingOpacity", 0.85)), "", MP.MP_OPACITY)
+finish_material(m)
+M_RING = m
 
 # ------------------------------------------------------------------ effect Blueprints
 
@@ -310,6 +370,7 @@ for name, cls in EFFECTS:
     cdo.set_editor_property("gold_material", MI_GOLD)
     cdo.set_editor_property("stone_material", MAT_STONE)
     cdo.set_editor_property("shape_material", MI_BARRIER)
+    cdo.set_editor_property("ring_material", M_RING)
     if M_DECAL is not None:
         cdo.set_editor_property("decal_material", M_DECAL)
     bp.modify()

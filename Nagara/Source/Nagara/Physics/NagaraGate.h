@@ -29,6 +29,8 @@ public:
 	UFUNCTION(BlueprintPure, Category="Gate")
 	float GetOpenAlpha() const;
 
+	void SetGateMaterial(class UMaterialInterface* Mat);
+
 protected:
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Components")

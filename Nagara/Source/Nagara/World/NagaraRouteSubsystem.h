@@ -23,6 +23,15 @@ public:
 	UFUNCTION(BlueprintCallable, Category="Nagara|Route")
 	void SetObjective(const FText& Objective) { ObjectiveText = Objective; }
 
+	/** Bottom-center non-blocking speaker whisper for story dialogue & companion guidance */
+	UFUNCTION(BlueprintCallable, Category="Nagara|Route")
+	void ShowWhisper(const FText& Speaker, const FText& Line, float Duration = 4.f);
+
+	/** Sets or clears a world-space compass target (First Light, Ember Camp, Shrine, etc.) */
+	UFUNCTION(BlueprintCallable, Category="Nagara|Route")
+	void SetGuideTarget(const FVector& WorldLoc, bool bHasTarget = true);
+	void ClearGuideTarget() { bHasGuideTarget = false; }
+
 	void NotifyRoomEntered(ANagaraRoomModule* Room);
 	void NotifySecretFound(const FText& Name);
 	void NotifyRouteComplete();
@@ -35,6 +44,14 @@ public:
 	float GetBannerAge() const;
 	float GetBannerDuration() const { return BannerDuration; }
 	const FText& GetObjective() const { return ObjectiveText; }
+
+	const FText& GetWhisperSpeaker() const { return WhisperSpeaker; }
+	const FText& GetWhisperLine() const { return WhisperLine; }
+	float GetWhisperAge() const;
+	float GetWhisperDuration() const { return WhisperDuration; }
+
+	bool HasGuideTarget() const { return bHasGuideTarget; }
+	FVector GetGuideTarget() const { return GuideTarget; }
 
 	ANagaraRoomModule* GetCurrentRoom() const { return CurrentRoom.Get(); }
 	int32 GetRoomsVisited() const { return VisitedRooms.Num(); }
@@ -52,6 +69,14 @@ private:
 	double BannerTime = -1000.0;
 	float BannerDuration = 3.5f;
 	FText ObjectiveText;
+
+	FText WhisperSpeaker;
+	FText WhisperLine;
+	double WhisperTime = -1000.0;
+	float WhisperDuration = 4.f;
+
+	bool bHasGuideTarget = false;
+	FVector GuideTarget = FVector::ZeroVector;
 
 	TWeakObjectPtr<ANagaraRoomModule> CurrentRoom;
 	TSet<TWeakObjectPtr<ANagaraRoomModule>> VisitedRooms;

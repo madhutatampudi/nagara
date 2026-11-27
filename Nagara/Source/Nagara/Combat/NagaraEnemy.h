@@ -6,9 +6,11 @@
 #include "CoreMinimal.h"
 #include "CombatEnemy.h"
 #include "NagaraCombatTarget.h"
+#include "NagaraEnemyRules.h"
 #include "NagaraEnemy.generated.h"
 
 class UAnimSequenceBase;
+class UPointLightComponent;
 class UStaticMeshComponent;
 
 UCLASS(abstract)
@@ -137,9 +139,41 @@ public:
 	UFUNCTION(BlueprintCallable, Category="Nagara")
 	void SetPassive(bool bNewPassive);
 
+	// ---------------- Telegraph, Tokens & Posture ----------------
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Nagara|Telegraph", meta=(ClampMin=0.25, Units="s"))
+	float NormalTellDuration = 0.36f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Nagara|Telegraph", meta=(ClampMin=0.36, Units="s"))
+	float ChargedTellDuration = 0.56f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Nagara|Tokens", meta=(ClampMin=1, ClampMax=4))
+	int32 NormalTokenCost = 1;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Nagara|Tokens", meta=(ClampMin=1, ClampMax=4))
+	int32 ChargedTokenCost = 2;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Nagara|Poise", meta=(ClampMin=0.1, ClampMax=1.0))
+	float MinPoiseRegenScale = 0.35f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Nagara|Poise", meta=(ClampMin=1.0, ClampMax=3.0))
+	float StaggerDamageMultiplier = 1.6f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Nagara|Identity")
+	FText EnemyDisplayName = NSLOCTEXT("NagaraEnemy", "RaiderName", "Forest Raider");
+
+	UFUNCTION(BlueprintPure, Category="Nagara|Telegraph") ENagaraEnemyTell GetActiveTell() const { return ActiveTell; }
+	UFUNCTION(BlueprintPure, Category="Nagara|Telegraph") float GetTellProgress() const;
+	UFUNCTION(BlueprintPure, Category="Nagara|Poise") float GetPostureFill() const { return NagaraEnemyRules::ComputePostureFill(Poise, MaxPoise); }
+	FText GetDisplayName() const { return EnemyDisplayName; }
+
+	/** Resets alive encounter enemy cleanly back to its starting spot (Story checkpoint retry) */
+	void ResetEncounterEnemy(const FTransform& HomeTransform, bool bPutToSleep = true);
+
 protected:
 
 	virtual void BeginPlay() override;
+	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 
 	/** The template's life bar widget, looked up at BeginPlay */
 	UPROPERTY(Transient)
@@ -149,10 +183,18 @@ protected:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Components")
 	TObjectPtr<UStaticMeshComponent> GuardShield;
 
+	/** Pre-swing tell light (gold normal vs crimson guard-break; off when idle) */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Components")
+	TObjectPtr<UPointLightComponent> TellLight;
+
 private:
 
 	/** Replaces the template's attack-end handler so a stagger can hold the StateTree attack task */
 	void NagaraAttackMontageEnded(UAnimMontage* Montage, bool bInterrupted);
+
+	void StartTell(bool bCharged);
+	void FireTelegraphedAttack(APawn* Target);
+	void CancelTellAndReleaseToken();
 
 	void Stagger(float Duration, bool bHeavy);
 	void LockAI();
@@ -176,4 +218,12 @@ private:
 	float NextAttackDelay = 1.2f;
 	float AttackStuckTime = 0.f;
 	float StateTraceTime = 0.f;
+
+	ENagaraEnemyTell ActiveTell = ENagaraEnemyTell::None;
+	bool bTellCharged = false;
+	double TellStartTime = 0.0;
+	double TellFireTime = 0.0;
+	bool bHoldingAttackToken = false;
+	int32 HeldTokenCost = 1;
+	float OrbitDir = 1.f;
 };

@@ -1,9 +1,8 @@
-"""NAGARA Phase 5 - detailed surface materials from Poly Haven (CC0) texture sets.
+"""NAGARA Map Update - detailed world-aligned surface materials from Fab (Quixel Megascans) 2K PBR sets.
 
-Imports the 2K sets in D:/AI/Game/Downloads/PolyHaven (colour, DirectX normal, AO/roughness/metal), builds one
-world-aligned master material (M_NagaraSurface) and re-parents the existing forest material instances onto it.
-World-aligned projection matters here: the levels are built from scaled cubes and cylinders, so ordinary UVs
-would stretch. Both the handcrafted route and the generated runs pick the new look up without being rebuilt.
+Imports/wires the prepared 2K sets in D:/AI/Game/Downloads/Fab/_prepared/Textures/Surface (B, DirectX N, ORM)
+into /Game/World/Fab/Textures/Surface, rebuilds M_NagaraSurface, and re-parents all MI_Forest_* instances
+onto 100% Fab textures (zero Poly Haven textures).
 
 Run headless:
   UnrealEditor-Cmd.exe Nagara.uproject -run=pythonscript -script="<abs path>" -unattended -nullrhi
@@ -15,26 +14,31 @@ assets = unreal.get_editor_subsystem(unreal.EditorAssetSubsystem)
 tools = unreal.AssetToolsHelpers.get_asset_tools()
 mel = unreal.MaterialEditingLibrary
 
-SRC = "D:/AI/Game/Downloads/PolyHaven"
-TEX_DIR = "/Game/World/Textures"
+SRC = "D:/AI/Game/Downloads/Fab/_prepared/Textures/Surface"
+TEX_DIR = "/Game/World/Fab/Textures/Surface"
 MAT_DIR = "/Game/World/Materials"
 MASTER = MAT_DIR + "/M_NagaraSurface"
 
-SETS = {  # set -> colour-map file suffix
-    "forest_floor": "diff", "stony_dirt_path": "diff", "mossy_rock": "diff",
-    "rabdentse_ruins_wall": "diff", "bark_brown_02": "diff", "forest_leaves_02": "diffuse",
-}
+SETS = (
+    "mossy_forest_floor",
+    "forest_path",
+    "mossy_boulder",
+    "icelandic_boulder",
+    "trampled_forest_path",
+    "granite_cliff",
+    "moist_fallen_leaves",
+    "wild_grass",
+)
 
 # instance -> (texture set, tile size in cm, tint, desaturation, brightness)
 INSTANCES = {
-    "MI_Forest_Moss": ("forest_floor", 380.0, (0.62, 0.82, 0.50), 0.35, 0.6),  # darker and greener: raw scan is autumn-yellow
-    "MI_Forest_Path": ("stony_dirt_path", 320.0, (1.0, 0.95, 0.88), 0.0, 0.8),
-    "MI_Forest_Rock": ("mossy_rock", 520.0, (1.0, 1.0, 1.0), 0.0, 1.0),
-    "MI_Forest_RuinStone": ("rabdentse_ruins_wall", 420.0, (1.0, 0.97, 0.92), 0.0, 1.1),
-    "MI_Forest_Bark": ("bark_brown_02", 260.0, (1.0, 0.95, 0.9), 0.0, 1.0),
-    # canopies: the leaf-litter pattern, recoloured green
-    "MI_Forest_Leaves": ("forest_leaves_02", 300.0, (0.20, 0.60, 0.16), 1.0, 2.2),
-    "MI_Forest_LeavesDark": ("forest_leaves_02", 300.0, (0.09, 0.34, 0.11), 1.0, 2.2),
+    "MI_Forest_Moss": ("mossy_forest_floor", 320.0, (0.48, 0.84, 0.36), 0.06, 0.96),
+    "MI_Forest_Path": ("trampled_forest_path", 290.0, (0.76, 0.64, 0.46), 0.10, 0.88),
+    "MI_Forest_Rock": ("mossy_boulder", 420.0, (0.74, 0.80, 0.72), 0.15, 0.88),
+    "MI_Forest_RuinStone": ("granite_cliff", 340.0, (0.34, 0.36, 0.38), 0.48, 0.58),
+    "MI_Forest_Bark": ("moist_fallen_leaves", 240.0, (0.52, 0.44, 0.36), 0.25, 0.72),
+    "MI_Forest_Leaves": ("mossy_forest_floor", 280.0, (0.36, 0.70, 0.28), 0.45, 0.92),
+    "MI_Forest_LeavesDark": ("mossy_forest_floor", 280.0, (0.20, 0.46, 0.20), 0.45, 0.82),
 }
 
 
@@ -44,16 +48,17 @@ def log(msg):
 
 # ------------------------------------------------------------------ textures
 
-def import_texture(set_name, suffix, kind):
+def import_texture(set_name, kind):
     name = f"T_{set_name}_{kind}"
-    path = f"{TEX_DIR}/{name}"
+    folder = f"{TEX_DIR}/{set_name}"
+    path = f"{folder}/{name}"
     if not assets.does_asset_exist(path):
-        src = f"{SRC}/{set_name}/{set_name}_{suffix}_2k.jpg"
+        src = f"{SRC}/{set_name}/{name}.png"
         if not os.path.exists(src):
             raise RuntimeError("missing source texture " + src)
         task = unreal.AssetImportTask()
         task.set_editor_property("filename", src)
-        task.set_editor_property("destination_path", TEX_DIR)
+        task.set_editor_property("destination_path", folder)
         task.set_editor_property("destination_name", name)
         task.set_editor_property("automated", True)
         task.set_editor_property("replace_existing", True)
@@ -65,38 +70,45 @@ def import_texture(set_name, suffix, kind):
     if kind == "N":
         tex.set_editor_property("compression_settings", unreal.TextureCompressionSettings.TC_NORMALMAP)
         tex.set_editor_property("srgb", False)
-    elif kind == "ARM":
+    elif kind == "ORM":
         tex.set_editor_property("compression_settings", unreal.TextureCompressionSettings.TC_MASKS)
         tex.set_editor_property("srgb", False)
     else:
         tex.set_editor_property("srgb", True)
+    tex.set_editor_property("max_texture_size", 2048)
     assets.save_loaded_asset(tex, False)
     return tex
 
 
 textures = {}
-for set_name, diff_suffix in SETS.items():
+for set_name in SETS:
     textures[set_name] = {
-        "D": import_texture(set_name, diff_suffix, "D"),
-        "N": import_texture(set_name, "nor_dx", "N"),
-        "ARM": import_texture(set_name, "arm", "ARM"),
+        "D": import_texture(set_name, "B"),
+        "N": import_texture(set_name, "N"),
+        "ARM": import_texture(set_name, "ORM"),
     }
-log(f"textures ready: {len(textures) * 3}")
+log(f"Fab textures ready: {len(textures) * 3}")
 
 # ------------------------------------------------------------------ master material
 
 if assets.does_asset_exist(MASTER):
-    master = assets.load_asset(MASTER)
-    mel.delete_all_material_expressions(master)
-else:
-    master = tools.create_asset("M_NagaraSurface", MAT_DIR, unreal.Material, unreal.MaterialFactoryNew())
+    fallback = assets.load_asset("/Engine/EngineMaterials/WorldGridMaterial")
+    for inst_name in INSTANCES:
+        mi_p = f"{MAT_DIR}/{inst_name}"
+        if assets.does_asset_exist(mi_p):
+            mi_obj = assets.load_asset(mi_p)
+            mel.set_material_instance_parent(mi_obj, fallback)
+            assets.save_loaded_asset(mi_obj, False)
+    if not assets.delete_asset(MASTER):
+        raise RuntimeError("Could not delete old M_NagaraSurface cleanly")
+master = tools.create_asset("M_NagaraSurface", MAT_DIR, unreal.Material, unreal.MaterialFactoryNew())
 
 WAT = unreal.load_asset("/Engine/Functions/Engine_MaterialFunctions01/Texturing/WorldAlignedTexture")
 WAN = unreal.load_asset("/Engine/Functions/Engine_MaterialFunctions01/Texturing/WorldAlignedNormal")
 if not WAT or not WAN:
     raise RuntimeError("engine WorldAligned material functions not found")
 
-default = textures["forest_floor"]
+default = textures["mossy_forest_floor"]
 
 
 def expr(cls, x, y):
@@ -177,11 +189,27 @@ mel.connect_material_property(ao, "", unreal.MaterialProperty.MP_AMBIENT_OCCLUSI
 mel.connect_material_property(rough, "", unreal.MaterialProperty.MP_ROUGHNESS)
 mel.connect_material_property(nrm, "XYZ Texture", unreal.MaterialProperty.MP_NORMAL)
 
+master.set_editor_property("tangent_space_normal", False)
 master.set_editor_property("used_with_instanced_static_meshes", True)
+master.set_editor_property("used_with_skeletal_mesh", True)
 mel.layout_material_expressions(master)
 mel.recompile_material(master)
 assets.save_loaded_asset(master, False)
 log("master material built: " + MASTER)
+
+# Also enable skeletal-mesh + ISM usage on M_NagaraPlain so skeletal NPCs never fall back to grey default material.
+plain_path = MAT_DIR + "/M_NagaraPlain"
+if assets.does_asset_exist(plain_path):
+    plain = assets.load_asset(plain_path)
+    p_chg = False
+    for prop in ("used_with_instanced_static_meshes", "used_with_skeletal_mesh"):
+        if not plain.get_editor_property(prop):
+            plain.set_editor_property(prop, True)
+            p_chg = True
+    if p_chg:
+        mel.recompile_material(plain)
+        assets.save_loaded_asset(plain, False)
+        log("enabled skeletal_mesh + ISM usage on M_NagaraPlain")
 
 # ------------------------------------------------------------------ instances
 

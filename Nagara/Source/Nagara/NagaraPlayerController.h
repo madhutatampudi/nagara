@@ -50,6 +50,8 @@ protected:
 
 	/** Gameplay initialization */
 	virtual void BeginPlay() override;
+	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
+	virtual void OnPossess(APawn* InPawn) override;
 
 	/** Input mapping context setup */
 	virtual void SetupInputComponent() override;
@@ -59,4 +61,19 @@ public:
 	/** Returns true if the player should use UMG touch controls */
 	bool ShouldUseTouchControls() const;
 
+	UFUNCTION(BlueprintCallable, Category="Input|UI")
+	void TogglePause();
+
+	UFUNCTION(BlueprintCallable, Category="Input|Interact")
+	void HandleInteractKey();
+
+private:
+
+	void HandlePlayerDied();
+	void OpenDeathScreenAfterDelay();
+	void HandleAppWillDeactivate();
+
+	FDelegateHandle AppDeactivateHandle;
+	FTimerHandle DeathScreenTimer;
+	TWeakObjectPtr<class UNagaraCombatComponent> BoundCombat;
 };

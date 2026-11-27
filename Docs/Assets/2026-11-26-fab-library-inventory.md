@@ -1,0 +1,847 @@
+# Fab My Library Complete Catalog (2026-11-26)
+
+816/820 listings extracted across all 9 Fab library categories (4 oldest 3D entries cut off by Fab bot check).
+
+
+## VFX (89) — 89 entries
+
+- Item Destruction FX: https://www.fab.com/listings/b23c6751-60f1-40b2-8ee7-5e4dc7f9c9e8
+- Fog Particles: https://www.fab.com/listings/dea59576-45a7-4a02-a1e1-4b0947265a19
+- Free Slash VFX - Particle System: https://www.fab.com/listings/192cfced-5884-4104-98ec-adf39fd2a88f
+- Free RPG VFX Sprite Sheet Starter Pack: https://www.fab.com/listings/ac9355c4-4e44-4878-b6b1-e62644ee6d02
+- Game VFX - Magic Circle(FREE): https://www.fab.com/listings/3669e149-4ca7-4ccb-8cd1-4b308a07e3cd
+- Talisman VFX: https://www.fab.com/listings/8e6bf595-3666-4026-a7ed-2c7f0e2e9a06
+- MagicCircle VFX: https://www.fab.com/listings/78873187-c121-4b6d-b776-f275b941bae2
+- Mixed VFX: https://www.fab.com/listings/6518971c-c8ca-47d7-8611-1ff068b78dd5
+- Stylized Smoke VFX - Fully Customizable & Easy to Tweak: https://www.fab.com/listings/172235df-7a05-4d60-ac7b-23472e530ee7
+- Fluid Orb Vdb Effects Pack Loop: https://www.fab.com/listings/0e81a2b4-2adc-40a1-a425-ba3cc5c8ab7f
+- Floating Island Vdb Pack: https://www.fab.com/listings/2314fbc1-278f-4807-ba3f-f0c71135f32b
+- Money VFX: https://www.fab.com/listings/260fb23c-cb9c-4def-b0de-3fdb9e6fc445
+- JPEG Compression FX: https://www.fab.com/listings/9bd90e2c-af50-49f4-86cc-f6fff4d1776f
+- Light Vortex Shader - Dynamic Light Effects for Stunning Visuals: https://www.fab.com/listings/49f5d158-1797-478e-94ba-858b331db5a9
+- Geometric shapes audiovisual: https://www.fab.com/listings/6b8efa09-6880-4175-806c-3caa5b2587ed
+- Neon Heart Power Progress Bar: https://www.fab.com/listings/48089d66-3b49-4030-ac2f-74e69d19fcab
+- Realistic Atmosphere: https://www.fab.com/listings/318bf364-ad54-4c61-b6d6-61b45594ca53
+- CRT Post Process Effect: https://www.fab.com/listings/147ffdf9-737c-4c4b-a3ac-c0f23725dae9
+- Colorama: https://www.fab.com/listings/231a9014-4e71-4be8-b3d4-6ed14c98a790
+- Stylized Portal Shader - The first steps in learning shaders: https://www.fab.com/listings/09c25974-9702-42f0-8265-67cf982824b7
+- Simplest Aura Anime shader: https://www.fab.com/listings/bed27399-79fa-40b0-9ef4-ff450e947f78
+- Cloudz: Hi5: https://www.fab.com/listings/428cf73d-0ab3-48f3-a19a-471bd3bb94b5
+- VFX Scan Effect Shader V2: https://www.fab.com/listings/9b26095e-e200-4537-a84a-06a44df9b910
+- KCISA -Korean Traditional Pattern Effect: https://www.fab.com/listings/5f4b0f22-91fd-4a51-a772-9b0f8617f0d7
+- Stylized Domes and Hologram Shaders: https://www.fab.com/listings/911d688c-5542-4e4f-85b0-f0e4c68bb30f
+- Post Process LUTS: https://www.fab.com/listings/b0dfa51e-f2bc-49ce-aa6c-e9622d21c5a4
+- Lightshaft Genie: https://www.fab.com/listings/4dcdb084-81b4-4b37-85d6-9d812e3995c0
+- Basic Shield VFX: https://www.fab.com/listings/6e8c049b-b728-423b-97a6-2d4c52348942
+- Portal Travel: https://www.fab.com/listings/53558156-9008-4478-a6df-f2f423b0f045
+- Basic Fire VFX – Real-Time Flame Effect: https://www.fab.com/listings/531d2a9f-2358-47b5-82d6-9417559377ac
+- VDB Explosion Pack 1: https://www.fab.com/listings/782794a5-81e1-43c6-a80c-f2ab0439c77e
+- Stylized PostProcess FX Pack – Vol. 1: https://www.fab.com/listings/e92d1160-04f8-416b-9f0f-26a92c8e8e19
+- Procedural Color Mask Shader: https://www.fab.com/listings/5906d4c2-1bca-4d1e-acce-e2212176910e
+- Muzzle Flash (Niagara System): https://www.fab.com/listings/435b3bcb-d7f5-467d-99aa-2edc97a6c5fd
+- Stylized Portals VFX: https://www.fab.com/listings/e3cb6293-e29f-4b94-810a-65daf84ffec9
+- Stylized Barrier Shader: https://www.fab.com/listings/701cdbe7-1ee1-4d75-89a7-ddf75fe89a92
+- Stylized Shaders Pack: https://www.fab.com/listings/fb5ac4b8-f8e3-413f-ae46-18a84774ca80
+- VFX - Low Poly Fire Particles: https://www.fab.com/listings/f72a4bc1-7ac9-48c2-89be-58d5a8eded31
+- Free Niagara Pack: https://www.fab.com/listings/cc942f1c-1766-446a-bee2-3baabf95a71e
+- Eroding Circle Niagara System: https://www.fab.com/listings/2e438fb0-b962-4f4f-83a5-dd6c72053b48
+- Rainbow Lens Flare VFX: https://www.fab.com/listings/0b7b579c-d909-404b-8de7-d77e03d7c0f2
+- Poo VFX: https://www.fab.com/listings/7b7a32dc-da62-49e6-b9d6-41968d9a346c
+- Pee VFX: https://www.fab.com/listings/ad10c6d2-303b-4e68-9cbb-8614ad308674
+- RPG - Cinematic Flame Attack VFX [FREE]: https://www.fab.com/listings/541d5516-9b2b-49e3-931a-833342b51d0b
+- M5 VFX Vol2. Fire and Flames(Niagara): https://www.fab.com/listings/c5b0270a-a295-4644-a4be-42cb1e56a197
+- Cinematic Indoor Explosion: https://www.fab.com/listings/cea1bcc8-651c-4ce6-ac75-328354168d42
+- Anime Stars VFX: https://www.fab.com/listings/19c8d9c8-90c7-4950-a88d-3f4f54a58931
+- Particles and Wind Control System: https://www.fab.com/listings/f673ef70-1c66-4c7f-8751-9f84ddb8b083
+- World Edge Clouds Vdb Effects Pack: https://www.fab.com/listings/f512f5c9-a65c-4b0e-83b9-b7a713baf6a2
+- Stylized Domes Shader: https://www.fab.com/listings/879d4e43-5a9f-4d42-aafe-aca06b5584a5
+- Shockwave Distortion: https://www.fab.com/listings/db0d837f-3c94-4a67-86a8-5653ebddce12
+- Realistic Fire & Explosion VFX Vol.1 - FREE Starter Pack: https://www.fab.com/listings/2adf4e4e-5f1d-4543-9e8c-192fe3c9a8ed
+- Easy Zoom Blur: https://www.fab.com/listings/d21785da-63e2-4818-a4fb-c5e475f662db
+- PSX - Pro Shader Material: https://www.fab.com/listings/fe31c26f-0ada-44e5-b0f4-d6549000b692
+- Free Flame Vfx Pack: https://www.fab.com/listings/30953ced-726e-4a2d-a432-1662886b66e5
+- Niagara Footstep VFX (Footstep VFX, Footstep Particles): https://www.fab.com/listings/49dc53b7-0a5f-4905-8951-e42aaf1135e4
+- Distortion VFX: https://www.fab.com/listings/4f001dd6-88d3-4189-9dde-150f6c7f71c9
+- Fire VDB Pack Loop: https://www.fab.com/listings/f28ba983-21d5-4baf-ad39-b5597093b590
+- Free Niagara Particles (CC BY 4.0): https://www.fab.com/listings/183732bc-c2fb-465c-9453-f70a1ce7ba2c
+- Free Sci-Fi VTOL Dust & Engine Vapor FX: https://www.fab.com/listings/03152868-7c84-4363-bafc-322031e95513
+- Basic VFX Pack (Free): https://www.fab.com/listings/75698e52-edfc-4f76-a86c-b4f26fcf5a29
+- Free Arrow Trail: https://www.fab.com/listings/b8ff3ab4-0e81-4335-bbf0-fea15f6fcdfc
+- Niagara Slash: https://www.fab.com/listings/9baf4a11-d63a-4d9c-8ee1-bfedfd3eb696
+- Free Torch Fire: https://www.fab.com/listings/7437ae0c-d67c-4f0a-af81-d03774cfdb82
+- Stylized Volumetric Clouds Shader: https://www.fab.com/listings/3dcea533-24d9-4aa7-bbf6-bdf876c1f3eb
+- NEON WEX - Free Muzzle Flash FX: https://www.fab.com/listings/f81d7b34-525f-4700-9794-cb436a71dfb0
+- Free Blood VFX: https://www.fab.com/listings/e91427a9-d3dd-448e-96ce-357a7c233107
+- Candle VFX: https://www.fab.com/listings/98e82577-7a94-4a30-b5b4-b5a2d6073061
+- Free Magic Niagara: https://www.fab.com/listings/d0fe50c4-6ebe-40d5-b78a-56960832f49e
+- Zap VFX: https://www.fab.com/listings/ee38d7fd-b1a9-4a94-bfd2-10772cf9c69e
+- Vertex Collapse VFX: https://www.fab.com/listings/57565a25-e29a-49b1-86f2-264960a787f3
+- Easy Censor: https://www.fab.com/listings/321041f1-4742-426f-a0e1-0f26da4724cb
+- Invisible VFX: https://www.fab.com/listings/055b155a-77ee-4b6a-9fdb-09fb095eab95
+- Stylized Laser Beam VFX – Free: https://www.fab.com/listings/e63c140a-4ef9-448a-8e58-133ae1487534
+- Stylish Fire VFX (Free asset): https://www.fab.com/listings/01e8534c-5877-4ce2-8948-9a696100de11
+- Easy Shockwaves VFX: https://www.fab.com/listings/7aa80a1a-eab6-4036-a1cc-ebbcb89fbac9
+- Spline Particle: https://www.fab.com/listings/f5ff4a99-2b4c-4a49-a5e9-75700d00274d
+- Perfect Fire VFX: https://www.fab.com/listings/d2136c01-8d35-403f-a637-146e8173bdb3
+- Fog Area: https://www.fab.com/listings/b68cca49-60ce-4460-a8de-433c683d720a
+- Tentacles VFX: https://www.fab.com/listings/2301965d-18e8-4df5-8613-a4cebd7915de
+- Wind VFX: https://www.fab.com/listings/9a43e3f8-1375-4dbc-b8c6-bfe10fe8a7cd
+- Clouds Tunnel Vdb Effects Pack Loop: https://www.fab.com/listings/7f0d28f5-aff1-400a-8468-391b96652902
+- [18] Free Spells Niagara: https://www.fab.com/listings/967b7892-d46c-4d75-8121-33418a6899ce
+- Realistic Starter VFX Pack Vol 2: https://www.fab.com/listings/ac2818b3-7d35-4cf5-a1af-cbf8ff5c61c1
+- Easy Impact Frames: https://www.fab.com/listings/15cb7c95-3220-43fe-8d68-c67c73e83eba
+- Stylized Fire VFX: https://www.fab.com/listings/d2855faa-e4df-4acd-8f08-07dd5933d276
+- Absorption FX: https://www.fab.com/listings/81550176-a90e-4e07-8817-c8d1a1d3884b
+- Free Pack - Water Shader URP: https://www.fab.com/listings/465890d8-5e0f-4df2-86cc-0d56e72e46f4
+- Free Pack - Fire Effects: https://www.fab.com/listings/6a37cbca-8d50-449d-a5b8-25cbff85e001
+
+## Animations (48) — 48 entries
+
+- Brawler Animations - Free: https://www.fab.com/listings/b2b4661b-2059-4e9a-98a2-7352b4f7a671
+- FREE Dramatic Death – Animation Performances for NPCs & Cinematics: https://www.fab.com/listings/5aab4fdc-7cea-4acd-b1ff-2ca3b3706c02
+- Character Interaction Add-On Vol.01: https://www.fab.com/listings/b451d0b5-424c-4671-bf7d-2c92df836e9a
+- Mage Collection Samples - Free: https://www.fab.com/listings/78f85a52-4132-4ce1-bb87-0c9e3a45a42a
+- RIGIPO AI Text to Animation - FREE Animations: https://www.fab.com/listings/06433d81-a8dc-45c8-8bfa-914efacbab97
+- Sit, Squat & Kneel - Lifestyle Animation Pack Vol.1: https://www.fab.com/listings/15fed869-d6bd-4e3e-b32e-8ebc19d366e6
+- Qi Gong animations (Motion Cast - FREE02): https://www.fab.com/listings/95351f6b-3c56-4405-a35a-1e170a1913c2
+- Gold Bar animated Background and Logo reveal: https://www.fab.com/listings/63ff93f9-d1ed-4060-a90d-e854c3c673f6
+- Free Animation Pack: https://www.fab.com/listings/542135c0-074c-4710-aab8-2accf3cacd03
+- UE4 Mannequin: Mobile: https://www.fab.com/listings/0092a035-599b-48d8-8d75-34d3cda99889
+- American Sign Language Animation Pack - Alphabet and Common Words: https://www.fab.com/listings/8b86712f-74d7-4ccc-b381-972680fa20ca
+- Lit Moves Emotes Mocap: https://www.fab.com/listings/af5e93e1-656d-4573-bfae-34727e96f03b
+- 10 Variety Game Animations: https://www.fab.com/listings/942e86f1-55ce-457e-878e-f54a3c8d729f
+- Camera Shakes Free Pack - BP Camera Shakes for Unreal Engine: https://www.fab.com/listings/2a7ed076-9afa-4633-8dcf-b3e45f0b9772
+- Motorcycle Interaction Animset FREE: https://www.fab.com/listings/995ce0ad-f8bc-4878-928b-a4a53d5c914c
+- Basic Walk Cycle Animation Pack: https://www.fab.com/listings/39fc275c-2dbf-4d3e-a934-b64b4be012e8
+- External Wing -human fly pose-: https://www.fab.com/listings/2c381dc6-91a5-4030-92da-0b14e2a890cd
+- Various Attitudes animations (Motion Cast - FREE01): https://www.fab.com/listings/b849a192-611b-42c4-b5b8-7f42c88ec842
+- Simple First-Person Flashlight Animations V1: https://www.fab.com/listings/1b3c04f5-3a87-44a0-9f72-d27a56c02646
+- Mudra Samples: https://www.fab.com/listings/022a1479-a15b-46c6-8ee0-e38bc9c920ae
+- Concrete Block FPS Animation Pack: https://www.fab.com/listings/76bce009-f180-4a08-bf7f-c7ade02ca63a
+- FPS Animation Pack_AKS74U: https://www.fab.com/listings/75e66639-af8e-4c88-9dc6-d183d2553a61
+- Sport Gym Fitness Workout animations Wheelchair: https://www.fab.com/listings/335e3b0d-dcf9-4678-a1ab-2290ae2112e0
+- Mega Spear Animation Pack: https://www.fab.com/listings/a6f8de4a-b0a3-4b9b-8afc-bd6f1bf20bfa
+- Zombie Animation Pack: Standard: https://www.fab.com/listings/82b55c77-c706-4634-839e-29ba827dac8d
+- FREE Character Emote Pack: https://www.fab.com/listings/4efbbb58-1434-4742-9d27-0b65fda95589
+- RamsterZ Free Anims Volume 1: https://www.fab.com/listings/9319491d-0e91-422c-9b67-ad4bf6c01a02
+- MoCap Online Free Animation Pack: https://www.fab.com/listings/64c53af0-dcb7-4483-9d65-5cbc84bd9a93
+- AK-47 with animations: https://www.fab.com/listings/b22749a4-1e5d-4dc7-bcb9-473a00eb7d06
+- MoCap Dances Sample Pack: https://www.fab.com/listings/0a0b4ebf-888d-4b2f-b530-a6ad58c14601
+- Free Animation Set - Zipline - Skydiving - Glide - Paraglider - Dash - Falling: https://www.fab.com/listings/f036035a-9edf-407a-99d3-4ef97924ddac
+- Free Interaction Animation: https://www.fab.com/listings/db51ee37-e209-4834-a7f5-7e71c14011ad
+- MC Sample Animation Pack: https://www.fab.com/listings/fba58a40-dc18-475a-b726-b04345f39697
+- Sport Gym Fitness Workout DEMO animations: https://www.fab.com/listings/1964ab53-9fef-4661-8bc4-f2ec1cb72378
+- Look Through Window Animation Pack: https://www.fab.com/listings/7bf0a63b-d530-450b-a11f-a7c3e6a44b72
+- Free Anims Mix Pack: https://www.fab.com/listings/6eea6416-92c7-498e-a005-f5d604690bcb
+- Free Animation Pack: https://www.fab.com/listings/8de31c5d-93bc-4bd4-9606-ca789ce91b99
+- Free Sample Animation Set: https://www.fab.com/listings/5b737d10-b4cd-4294-8f6b-757b9088039d
+- Free Animations Pack 2: https://www.fab.com/listings/223581b5-2619-4632-9762-0097a108e7a3
+- Free Crawl Animation: https://www.fab.com/listings/4a257c13-e58d-4078-b431-d41eea9516c7
+- Struggle to Ascension – Animation Pack: https://www.fab.com/listings/4fe0bc20-6373-4320-9a94-fdda76833c3f
+- Dynamic Falling & Rolling Animation Pack - Free Asset: https://www.fab.com/listings/68aca290-3b17-4acc-93f7-719d980f17f9
+- Free Animations Pack: https://www.fab.com/listings/9e93d929-36e8-45f9-b925-325db1b9385d
+- 60 Finger Poses: https://www.fab.com/listings/270419de-d3d7-4a7e-ae95-fc7781fe56ba
+- First Person Rifle Animation: https://www.fab.com/listings/ceee0b8a-5ed1-4bc9-999d-d9a67f4ae384
+- Dead Bodies Sitting & Lying Poses – Mocap Pack: https://www.fab.com/listings/63ed216a-416f-4337-a2a9-0a3ba69aa6f2
+- Free Animation Library: https://www.fab.com/listings/481ef75b-892b-424f-a213-f1cc058c9c19
+- Free Pack - Basic Motions: https://www.fab.com/listings/6c1ce1a7-51a5-4ed7-ba6c-de49dc25363c
+
+## Tools & Plugins (6) — 6 entries
+
+- Weapon Trail Lite - Free Sword Trail from One Anim Notify: https://www.fab.com/listings/23736c5f-e97e-49c2-8c45-fc619aed616e
+- LE Extended Standard Library: https://www.fab.com/listings/0aadd41b-c02d-4f63-9009-bffad0070ebc
+- UI Effect Function Library: https://www.fab.com/listings/00621b21-3d59-422e-8bf0-cac99bb01f2b
+- Niagara UI Renderer: https://www.fab.com/listings/1bd04141-c553-4b63-8ee9-277595475195
+- MetaHuman Animator Markerless Motion Capture Plugin: https://www.fab.com/listings/4095b8e0-3eff-44f1-acb4-cb40b99228b9
+- OpenRigLogic Sample Content: https://www.fab.com/listings/27a81942-69bf-498e-a41f-004d0d2db37b
+
+## Tutorials & Examples (12) — 12 entries
+
+- Slay Animation Sample: https://www.fab.com/listings/ef920974-4e1d-4ca9-afe2-277f5adcfe53
+- ML Deformer Sample: https://www.fab.com/listings/4c1f2eee-3004-4466-8c86-796e2e94d562
+- MetaHumans: https://www.fab.com/listings/0281d63e-71f7-4e07-a344-5fa721ac4d35
+- Electric Dreams Env: https://www.fab.com/listings/d79688f5-29be-4fb2-a650-2d4a813f5306
+- Mutable Sample: https://www.fab.com/listings/209e82f6-ad40-4253-b565-d2f65b12efe7
+- Lyra Starter Game: https://www.fab.com/listings/93faede1-4434-47c0-85f1-bf27c0820ad0
+- Cassini Sample: https://www.fab.com/listings/3f7cd12c-30b3-47d6-90c2-8604ed068ab7
+- Project Titan: https://www.fab.com/listings/c05aac82-4c1a-4e42-96b3-be668dc40fca
+- Game Animation Sample: https://www.fab.com/listings/880e319a-a59e-4ed2-b268-b32dac7fa016
+- City Sample: https://www.fab.com/listings/4898e707-7855-404b-af0e-a505ee690e68
+- Stack O Bot: https://www.fab.com/listings/b4dfff49-0e7d-4c4b-a6c5-8a0315831c9c
+- Content Examples: https://www.fab.com/listings/4d251261-d98c-48e2-baee-8f4e47c67091
+
+## Game Systems (39) — 39 entries
+
+- Procedural Asteroid Field Tool: https://www.fab.com/listings/7682cc66-36ad-4b70-a6c3-f37dcd04f266
+- Material system with physics: https://www.fab.com/listings/0f165df0-f977-4a22-bb49-23a10e74e63e
+- Easy Building Generator: https://www.fab.com/listings/83f1aef0-46c6-4eb6-94e9-84401f493327
+- KCISA - Korean Traditional Spline Builder: https://www.fab.com/listings/d3e46093-29fe-4d2e-8e28-7ce7487aefb6
+- Composition Lines: https://www.fab.com/listings/ae7aa280-67f1-42d1-b99d-0f42afe945ab
+- Procedural Spline Mesh Generator – Modular Environment Tool-Smart Spline Series: https://www.fab.com/listings/ca60e908-a974-4689-9d99-f86d9c1bfa30
+- POLE & CABLE GENERATOR: https://www.fab.com/listings/29bf5721-b9c0-4d11-baae-fa236c22770c
+- Build Your Environment: https://www.fab.com/listings/88ff5a7c-0608-4e4e-804b-f7810ff038f6
+- Chunk Level Generator: https://www.fab.com/listings/74a708b3-2cb7-485b-b813-5facda36340b
+- Parametric Cornell Box: https://www.fab.com/listings/a40d4c18-6743-4675-a3a0-f2c991d4c195
+- HexMap Generator Toolkit: https://www.fab.com/listings/155ba982-3923-406b-b44b-5485ca1726d2
+- Rubix Cube: https://www.fab.com/listings/c18855df-554a-421c-84c6-4c0f3b33434b
+- Granular Toolkit (MetaSounds): https://www.fab.com/listings/d11c5a7d-3660-49fb-870a-5b742faef884
+- Spatial Audio Tools: Splines & Metasound Blenders: https://www.fab.com/listings/3e471eb2-2611-4ea2-a366-7fa7db93bb84
+- Spline: Ropes - Hoses - Sci-fi: https://www.fab.com/listings/68a4693d-b55b-4550-bcce-126f3211245c
+- Reaction Quest: https://www.fab.com/listings/59c33f9a-1975-417a-bf09-346e74579eb5
+- SoftField Core [Framework]: https://www.fab.com/listings/e2b3aff7-37ee-4794-9686-51d5e518f2d9
+- Biomes in a Box — PCG Graph for Landscapes: https://www.fab.com/listings/9de2e94e-df06-4d36-ab54-097806c3968a
+- Dynamic Grass System Lite: https://www.fab.com/listings/cfacaa0b-8c81-48d9-8abb-fb3d2c1c2e0e
+- Simple Array: https://www.fab.com/listings/06cbd6ed-3b20-41be-af4e-e1957181db4f
+- Spline Mesh Placer – Procedural Mesh Placement Tool: https://www.fab.com/listings/47f5c286-000f-4d07-b49d-0fc6be9a741c
+- Procedural City Billboard System: https://www.fab.com/listings/dee4ee2e-f47a-492f-87a1-1d47dd88ca6e
+- DBV Universal Platform: https://www.fab.com/listings/bc56418e-03fe-45db-8d88-71e823445f20
+- Virtual Photography Kit: https://www.fab.com/listings/eda6f450-7836-425b-9d2c-af9f70b16be0
+- StylizedWeather: https://www.fab.com/listings/21a0542c-d0af-4743-81da-d53b6f18e48d
+- Blockout Toolkit: https://www.fab.com/listings/e7abea5c-b385-4517-ac42-c0e892c11601
+- VolumeCloud-Using RayMarching Create Volumetric Shader: https://www.fab.com/listings/76ed837c-8a83-4f07-bf9c-ac8dc1205aab
+- Ultimate Bridge Creator: https://www.fab.com/listings/34b07a69-69ec-4413-9301-7451869f73a7
+- Noted Pro: https://www.fab.com/listings/50271ef2-67bd-420f-ba01-0745f8956f7b
+- Cinematic Car Rig Lite: Physics-Free Car Rigging & Animation Blueprint: https://www.fab.com/listings/47e6e4ee-f50d-4730-b39a-f5c350e4705b
+- Advanced Landscape Auto Material: https://www.fab.com/listings/707fc1df-bbb8-4edc-8c40-9b3f9be356bd
+- [Free] Dynamic Sky & Light Manager: https://www.fab.com/listings/83f525a4-4220-4e15-9382-0b45ddab9947
+- [FREE] Planet Project for Unreal Engine 5: https://www.fab.com/listings/fc591129-a147-4684-acbb-38a990e30c3a
+- Good SKY: https://www.fab.com/listings/6eb8de95-710e-45cf-a029-e48e709aef03
+- [Free] Procedural Building Generator: https://www.fab.com/listings/783058bc-1afc-472a-96b1-289ad13c6aa9
+- Tether & Tow Force Manager: https://www.fab.com/listings/da0efe5b-62e7-4d2b-8e8b-d31ad4e311a5
+- Advanced Companion Drone System: https://www.fab.com/listings/205d550d-0a5f-4d5c-9f3e-8f6254b9dc4f
+- Free API Wrappers: https://www.fab.com/listings/edc0ed2b-ccf6-4258-9327-831da335817c
+- 3D Platformer Game Bundle - Rail Grinding / Ziplines / Homing Attack & Dash Pads: https://www.fab.com/listings/1898b906-d481-4a05-8515-f2b4d3b28378
+
+## UI (34) — 34 entries
+
+- Basic RPG UI Starter Kit: https://www.fab.com/listings/a9ebd665-564f-42a9-b96c-8888776471c7
+- Sue Health Bar: https://www.fab.com/listings/7353ed43-faf3-443c-9692-80c2d1e98607
+- Easy Crosshair – Free Pack (20 Textures): https://www.fab.com/listings/de40757a-69f1-4d2d-87e7-141d3bfca085
+- GUI Parts: https://www.fab.com/listings/695e149d-93e3-42bb-b021-4f1bbf6eac2a
+- 110+ Dark Fantasy Eye Icons 01: https://www.fab.com/listings/1d1aaded-e6d8-4ff7-8176-172efe53aa0c
+- 70+ Dark Fantasy Mask Icons 01: https://www.fab.com/listings/7d5549db-5eb9-4d6c-807e-cb09ebb01cae
+- 60+ Dark Fantasy Hand Icons 01: https://www.fab.com/listings/4a1f40a0-2cd0-4a7d-9834-190fb27edcd6
+- 50+ Dark Fantasy Pentagram Icons 01: https://www.fab.com/listings/db3791ef-92d7-413d-9cc3-4cacb885348f
+- 50+ Dark Fantasy Shield Icons 01: https://www.fab.com/listings/e26d68c4-7cfb-4e75-b955-8b498fcca16c
+- 100+ Dark Fantasy Potion Icons 01: https://www.fab.com/listings/b21a629f-1d9c-41d5-979b-e360af500c12
+- 70+ Dark Fantasy Hourglass Icons 01: https://www.fab.com/listings/efd1351b-b49c-40f6-b5ee-51bd82a97592
+- 100+ Dark Fantasy Scroll Icons 01: https://www.fab.com/listings/e636509d-dab5-48c2-80c2-a90ca13aa17c
+- Sci-Fi Avatar Pack: https://www.fab.com/listings/43aa4d04-30e5-4327-bcf3-19b74038f7dd
+- Dark Fantasy Weapons & Status Effects - 2D Icons (Vol. 03 & Vol. 04): https://www.fab.com/listings/69037187-8537-4282-844d-baadf5151e1d
+- Neon Cyber Avatars: https://www.fab.com/listings/2a5b0f0f-f50f-41d2-b9ef-1acad477a153
+- Dark Fantasy Runes, Scrolls & Books - 2D Icons (Vol. 02): https://www.fab.com/listings/6a6f913f-8c9f-43cc-9023-62246eef15f2
+- Free Game Icons Sampler - 24 Fantasy & Sci-Fi Icons: https://www.fab.com/listings/12879283-c9a9-49a1-920d-92d4aa910e03
+- Dark Fantasy Loot & Dungeon Props - 2D Icons (Vol. 05 & Vol. 06): https://www.fab.com/listings/31090fd8-ba08-49b5-9eb2-f5c5611ecd12
+- 20 Classic Fantasy Potions - RPG Icon Pack (Vol. 01): https://www.fab.com/listings/b551e4b9-6f41-4532-94e9-b9b7882045ad
+- Dark Fantasy Armor & Materials - 2D Icons (Vol. 07 & Vol. 08): https://www.fab.com/listings/9a75b81f-2d19-4e1c-9050-239830b5448c
+- Dark Fantasy Arcane & Holy Spells - 2D Icons (Vol. 21 & Vol. 22): https://www.fab.com/listings/cfc0dd4b-bd9b-439f-af94-49e21b24510a
+- Dark Fantasy Ores, Gems & Traps - 2D Icons (Vol. 15 & Vol. 16): https://www.fab.com/listings/28eb7bf3-ea92-4402-ae28-a6e252f42774
+- Dark Fantasy Nature & Frost Spells - 2D Icons (Vol. 25 & Vol. 26): https://www.fab.com/listings/50dc49fc-b6e5-4a6c-b4fb-a60355e04c11
+- Stylized FPS UI Lite: https://www.fab.com/listings/efa87732-1594-4478-b776-c26849576f62
+- 120+ Dark Fantasy Backgrounds 01: https://www.fab.com/listings/f8ef9a4f-f2a7-4f8a-a3b9-a9770e7a89b0
+- 🌀 Slider X: https://www.fab.com/listings/a40d0798-4c63-4d5f-8804-75093bc40eda
+- Basic Graphics Settings: https://www.fab.com/listings/259719c4-33b8-4ebe-a36c-6ce99e26f72f
+- Illustrated Graphics Settings: https://www.fab.com/listings/ffcb5725-91aa-4114-847f-088074e51cc2
+- Menu Builder Carousel: https://www.fab.com/listings/d9419cc7-ffeb-4348-b842-2e146e66a1a9
+- Craft Resources Icons: https://www.fab.com/listings/3b8cee16-7a22-4ddc-bd63-9b7650813855
+- Neutral Lighting Scene: https://www.fab.com/listings/f0f65364-76d9-485a-8b2e-7292aef736f5
+- FREE 15 Survival Flat Icons: https://www.fab.com/listings/0233a76f-2eb9-4558-993b-ad33708998ab
+- Free 15 Sci-Fi Flat Icons: https://www.fab.com/listings/6a87102f-0aaa-462c-96f6-581fd4cd1541
+- PC Keyboard & Mouse Icon Pack (UI Icons, Input Icons, Keyboard, Mouse, UI Pack): https://www.fab.com/listings/b07743bb-31ad-476b-a942-ae47c3a0f82c
+
+## Audio (117) — 117 entries
+
+- 8-Bit RPG Adventure Music Pack I: https://www.fab.com/listings/35c23586-d1b5-4d0d-a47d-41d0d9349694
+- Free Casual Platformer Puzzle Music Pack: https://www.fab.com/listings/0ed8c8f8-e5d7-43b1-8dd2-21b910ea9132
+- Ultimate Game SFX Collection – Action, Horror, Ambient, Medical, Futuristic & He: https://www.fab.com/listings/51e20338-666f-4100-b863-a0577540055f
+- Music Loops Mini Set: https://www.fab.com/listings/04fcb94c-7661-4916-9415-5200e284db07
+- Aurora Sound Track: https://www.fab.com/listings/1a79e5b7-3b32-44ad-b58b-c56d50f59550
+- Lo-Fi Music Pack Vol. 1: https://www.fab.com/listings/eab17bd0-8cad-4f8e-a35d-c90aa5d4e04e
+- EFM Sci-Fi Ambient Music Loop VOL.1: https://www.fab.com/listings/6f30f2fa-3b65-4deb-91b7-9441c635ab29
+- Warlord - Announcer Pack: https://www.fab.com/listings/90d3b6a6-8666-41ef-948c-a4bd6b763477
+- Kart Racer - Music Pack (EDM - Electronic): https://www.fab.com/listings/ff66ccc4-dc16-41dc-a06a-76ea364b83f8
+- Dragon - Announcer Pack: https://www.fab.com/listings/5282776f-a74b-427c-802b-3f41fbf0d35f
+- Urok the Orc – Orcish Voice Pack: https://www.fab.com/listings/bdd04dbb-c345-4032-8947-a036481c2b81
+- Dungeon I Lite Version RPG Adventure Music Pack: https://www.fab.com/listings/8e3f22f1-96d7-4a31-abfd-d4435769479f
+- Retro Fantasy RPG Music Starter Pack - 15 Tracks & 30 Files, 16-bit & Low Poly: https://www.fab.com/listings/7e9aa8c5-b1bc-44f9-9348-cc4300824cdd
+- Droid - Announcer Pack: https://www.fab.com/listings/2e83fa69-9bc9-4154-a5b0-6a64e39aeeca
+- Grenadier - Announcer Pack: https://www.fab.com/listings/e09a418d-9718-4b89-8be7-c9edf780880b
+- Sample AI Voice Pack: https://www.fab.com/listings/45b7b510-30bd-478d-ac83-25ea20a3af37
+- NPC Merchants (Male) - Voice Pack: https://www.fab.com/listings/c88aaad3-1852-40ba-8b34-2be11cf34496
+- Ultimate Fantasy Music Bundle - LITE Version: https://www.fab.com/listings/ec8de18c-2564-4a30-8703-f109dc063c76
+- Seasons - A Synth Music Pack: https://www.fab.com/listings/037e7743-5f31-467c-af56-e80a97417ce7
+- Numb - Ambient Music Pack: https://www.fab.com/listings/ad9a4adb-0578-4f43-8ba7-df6459683d48
+- Dark Ominous Ambient Music - Grimytheus Vol. 1: https://www.fab.com/listings/97a14122-e013-4bd5-90bb-cc94e69e01bc
+- Dreamcore Amnesia (Music Loops): https://www.fab.com/listings/6530f15c-c27d-4655-a1a5-44c1ca6c23d9
+- Cozy UI Sound Effects Lite - 30 Soft Interface SFX (Free): https://www.fab.com/listings/e9ab3085-40d1-42ba-9b3f-9298cc3eb196
+- Footsteps Sounds - Volume 02: https://www.fab.com/listings/672beb9d-cfae-4cc6-ac61-7a954df4780b
+- Horror UI Sound Effects Lite - 30 Dark Interface SFX (Free): https://www.fab.com/listings/9c6ee702-be06-4f07-9532-f9464a9b7e70
+- Free Music Starter Pack for Games, Video & Streams: https://www.fab.com/listings/370a6996-9e73-4d4d-bdd4-5c44109774d8
+- Dark Fantasy Studio – Forgotten Realms – 9 Fantasy RPG Tracks + 7 Loops: https://www.fab.com/listings/c2a457ef-d1d4-4e49-98ce-0ab82994ade7
+- Dark Fantasy Studio – Spectre – 10 Horror Tracks + 16 Loops: https://www.fab.com/listings/c08f3582-bcce-45d8-a83d-4cbec5439e5b
+- Enigma Dimensions Sound Effects: https://www.fab.com/listings/b4fc19ab-0775-474a-bbe2-7b5cb900a45e
+- Paragon: Male Announcer: https://www.fab.com/listings/09fefd2b-c019-4901-ae8a-b0d626caa18c
+- LABYRINTH – 60 Cinematic Sound Effects: https://www.fab.com/listings/dba5b2d4-5082-44af-ba5c-6a0f10b85da1
+- Free Music Pack - 15 Seamless Game Music Loops, 5 Genres: https://www.fab.com/listings/0e3b555e-75c4-4945-ad90-d81d929ef077
+- Fun House Music (Electronic - EDM): https://www.fab.com/listings/0cc44a0f-3515-4acc-8be3-682defe43ba3
+- Liquid Drum and Bass: https://www.fab.com/listings/3f9bc28e-3cd3-4348-84f8-1eae16397bdd
+- Midnight Mode Vol.3 - Retro soundtrack: https://www.fab.com/listings/1ac7b95b-d321-46b2-844c-55f5ba6ffa93
+- Multiple Music: https://www.fab.com/listings/f075c59f-84eb-49e0-b412-3315b8486797
+- Damage Vocalizations (Male) - Voice Pack: https://www.fab.com/listings/e61741f5-822a-47ff-8fe4-f1a7f1b236f0
+- METALLIC – 50 Impact Sound Effects: https://www.fab.com/listings/dd15984f-4267-4bd5-81f0-ca106c3044ed
+- Deadly Creatures Sound Effects Pack 1: https://www.fab.com/listings/9d4c3cc6-1720-447a-981c-ba1349cf2810
+- Midnight Mode Vol.5 - Retro Soundtrack: https://www.fab.com/listings/bbaf3447-2214-46d1-94eb-14bab41fc256
+- Tri-Sky Electronic Ambience Music: https://www.fab.com/listings/5ae66082-78b9-45e8-80bd-0ffafb8e969c
+- Vintage varimu compressor in Metasound: https://www.fab.com/listings/45d2abc8-364f-4af5-9f4d-e661b69df95a
+- 24 Console Start-up Sounds: https://www.fab.com/listings/bbff14d6-fc84-417d-ac73-930f25e122eb
+- Horizon Kits - Adventure Music (Free): https://www.fab.com/listings/06a9d846-5002-4660-9ebf-7711828dad27
+- Forest of Whispers - Fantasy Music Pack Vol. 1: https://www.fab.com/listings/24d9c14f-b98d-4a32-8d0b-c4bf5358db09
+- Midnight Mode Vol.1 - Night themed music: https://www.fab.com/listings/56376bb1-02f3-4026-a7e2-e3c48ea3a88b
+- Back In Time Loops and Sound Effects: https://www.fab.com/listings/9ddafd1d-162a-4cb8-99a2-287443318a02
+- RPG Orchestral Essentials (Free Sample): https://www.fab.com/listings/09989cf6-d9ff-4e37-ac41-3626934b8948
+- RPG Music Pack: Starter Pack I: https://www.fab.com/listings/cf55d924-34aa-4655-accf-0bcbdc4cfaea
+- Free Stylized Beats: https://www.fab.com/listings/4d187136-e9e8-4b3d-832f-50eabc3b630a
+- Free Fantasy Music Pack: https://www.fab.com/listings/2423c639-983b-4378-903c-d4b1428924e8
+- Promo Sound FX - Free: https://www.fab.com/listings/875e3bdb-8e39-444a-94c1-12c4cf1f2ac9
+- voyage of visions: https://www.fab.com/listings/0b45ae3e-9c94-4cb3-a16d-62a6260593a4
+- Dark Ambient Music - Into Insanity Vol. 2: https://www.fab.com/listings/5c5ecdb0-fb84-455d-8ca0-3eab828a9b07
+- Machine Rooms: https://www.fab.com/listings/1ffc687c-0ace-41e2-935f-16049ecf31fd
+- Music For Your RPG: https://www.fab.com/listings/e9097cd2-e99a-4ad4-9b94-e2dafed7d0ff
+- VENUS Ambient (Music Pack): https://www.fab.com/listings/f63dea83-0167-4fdc-a7ac-cfc4b73bd8f9
+- Health & Damage System Sound Effects Pack: https://www.fab.com/listings/79ef918f-ffb7-430b-aed4-f837223b0cde
+- Battle Drum Loops (FREE Music Pack): https://www.fab.com/listings/a53de57c-0286-48ce-8855-27e50ec1d21c
+- FREE Cyber Metal Music Pack: https://www.fab.com/listings/7172caf5-b79f-4d07-92ef-8df989241113
+- Cyberwave Audio Pack: https://www.fab.com/listings/10aa4195-63a1-4535-8a98-d6ad1f0f3ef7
+- The Alerted NPC (Male) - Voice Pack: https://www.fab.com/listings/d0338974-61c6-4700-ad72-94df7b8257ca
+- Fantasy Music and Ambience (Dark & Emotional) [Freebie]: https://www.fab.com/listings/74da9207-ab48-4c80-a11e-f2105b4fc865
+- Classical Music Box Collection: https://www.fab.com/listings/eb1fd2cc-6e37-43c8-862d-762f5bee31f5
+- Cinematic Trailer Music - Collection: https://www.fab.com/listings/5f4bde0d-c28b-46a6-9309-73c96d1c5b27
+- Radio Soldier - Announcer: https://www.fab.com/listings/997023b8-f3e1-4852-9c4a-612fca193799
+- Fantasy Music Starter Pack v 2.0 - Orchestral Music (Free Pack): https://www.fab.com/listings/09bdff8c-c268-41af-b55b-c1879faf9f21
+- LOW END IMPACTS VOLUME ONE (GRAND, CINEMATIC, LOW, OR BASSY HITS): https://www.fab.com/listings/0f520f78-a255-40c2-b688-3de34a5511c8
+- Armazi's Sound Portfolio – Free Pack: https://www.fab.com/listings/b2939ce5-908c-4f80-80fb-e8916e3948d1
+- Glitch Noises: https://www.fab.com/listings/1770761a-dabc-4a85-99c0-b94e6f486e98
+- Backrooms Music: https://www.fab.com/listings/3033bfd0-a6d2-4ca2-aff0-25a1f8ad07c1
+- Whoosh Sound Effects Pack Lite Edition: https://www.fab.com/listings/33aeddb7-4091-42df-9d8e-00fa080dbb60
+- Echo Fragments – Sci-Fi Cinematic Game Music Pack: https://www.fab.com/listings/46686f42-4205-446b-81ef-317eda5372f0
+- Metasounds Game Example Pack: https://www.fab.com/listings/3513ebf7-5994-460e-9860-88f8894cca16
+- Free Action RPG Music Pack: https://www.fab.com/listings/e6534487-9be4-4cdf-bad0-772225c75ace
+- Aggression - Adaptive Metal Combat Loop (Free Demo): https://www.fab.com/listings/db392c78-9397-4152-99f8-00f329f6e17c
+- Free Crowd Cheering Sounds: https://www.fab.com/listings/76688ccd-ca05-44a8-a281-0053f27cc9ad
+- Ambient Music Pack: https://www.fab.com/listings/43a75cff-b935-4e66-8079-d3e8c946029a
+- Dark Horror Ambient Music - Grimytheus Vol. 2: https://www.fab.com/listings/a7ec99a5-95d5-4b46-ac30-094ca36862c6
+- SFX Essentials (Free Sample): https://www.fab.com/listings/c1913024-9011-41c6-95e9-3273724c3bd0
+- Free Dungeons Music Pack: https://www.fab.com/listings/15255e09-d39f-4978-9bc9-4e37c2235332
+- Free City Ambiences: https://www.fab.com/listings/0e525517-8240-491c-85cc-53bc2802df44
+- Backrooms Entity Sound Effects: https://www.fab.com/listings/513b7612-e55d-4d75-875e-96e12c6ec555
+- UI SFX Free Pack: https://www.fab.com/listings/a6ca37d8-2df5-42ac-905f-377e387b74ef
+- Free City & Nature Sounds: https://www.fab.com/listings/15f8225f-057b-4536-af62-7a43ec328632
+- Sounds of Horror: https://www.fab.com/listings/d3d4c35a-9921-4014-a3b6-b2c33fd971af
+- Free Realistic Sword Sound Effects Pack: https://www.fab.com/listings/041c5773-f40e-4ae6-bb8b-8a3f36b20c27
+- Free Thunder Sounds: https://www.fab.com/listings/c832a656-f75c-45fc-bdb1-8fb702a7ba90
+- TII 3Step SCI-FI Audio Package: https://www.fab.com/listings/2c1c5f76-a287-4c3d-9787-6cf286b53916
+- SCI-FI UI SOUND EFFECTS PACK: https://www.fab.com/listings/d3d9b060-7b69-4130-91d3-c96c2f3cb549
+- 5 FREE FPS Menu Music Themes (Modern Military): https://www.fab.com/listings/9ddd6c52-b3f0-4351-8659-4f39f4c054bc
+- Neo Dubstep Music v3: https://www.fab.com/listings/391999f3-c771-4858-a0fc-884355c74cba
+- Human Vocalizations: https://www.fab.com/listings/98259abf-477f-4015-8abe-2c9f62eaefdb
+- SUBMERGE: https://www.fab.com/listings/8b531a0f-4b55-442c-99a8-aec7c94449a6
+- Free Modular Magic SFX: https://www.fab.com/listings/f0422e67-33d3-4c6e-b7a1-1059193960de
+- General Whoosh SFX: https://www.fab.com/listings/9ed96dfb-bf8f-40d5-902d-af450d1adc91
+- Cyber Metal Step v14: https://www.fab.com/listings/d1e8e58d-3937-4582-849c-66c299b907b4
+- Horror Ambient Sound Effects Pack_01: https://www.fab.com/listings/85cf0752-628a-4ed2-b68d-0234cc7ad8c2
+- Dreamcore Music Vol. 2: https://www.fab.com/listings/fe8a0103-ca5e-4e73-a606-f6f2b9b40752
+- Free Weapon Sound Effects: https://www.fab.com/listings/1697af22-7e2a-410e-b8c0-88239216520d
+- Procedural Heartbeat: https://www.fab.com/listings/98b91605-159b-4407-8f15-cdeeb46ecd99
+- Interface & Item Sounds Pack: https://www.fab.com/listings/78e31bcc-adfc-4816-8e10-609320deeeb1
+- Cyber Punk Music v11: https://www.fab.com/listings/663ac2c5-4a1b-48ce-836e-988bcaeac09d
+- Procedural Sea Waves: https://www.fab.com/listings/2b11f781-970a-4c37-9ab2-90d16137555f
+- Fantasy Music Collection FREE: https://www.fab.com/listings/8c34c78c-8177-4673-86ef-361b3a62d796
+- LAMENT: https://www.fab.com/listings/bc6fb7a2-d006-4cb8-9fde-607ea9759df7
+- Weird Backrooms Ambience: https://www.fab.com/listings/2d8ef9c9-f1db-423e-ac70-b9b2aa4f3e1d
+- Auto Footsteps Utility: https://www.fab.com/listings/610dd0fd-8eda-4704-a1eb-19fe22d45a00
+- Path of Adventure - Free Music Pack for JRPG: https://www.fab.com/listings/d1dad56d-7c2f-4214-bbb2-401c462f584d
+- ENTROPY: https://www.fab.com/listings/5e7a7c28-07cf-4676-bd8b-8725d06423c0
+- Footsteps Mini Sound Pack: https://www.fab.com/listings/baf07baa-d485-4d37-bf73-dab6a50ed4bb
+- Essential Ambience SFX: https://www.fab.com/listings/c4e9f60e-f1c1-433c-8b1b-fb5867da0d64
+- Atmoshpheric Worlds - FREE Game Music Pack - No AI: https://www.fab.com/listings/c9e03a63-9359-4929-9c8a-a680309dbd3f
+- Small Sound Kit: https://www.fab.com/listings/7191b22b-b183-4d21-8beb-cb29f641f333
+- Essential Footsteps SFX: https://www.fab.com/listings/d8833d76-3270-41d5-8fd0-efeae4057750
+- 50 Free Game Sounds Pack: https://www.fab.com/listings/b8cc7270-5e0c-4ef7-a277-6a1d4b69358d
+- Modern Pistols SFX: https://www.fab.com/listings/3a3822f6-8f07-4139-8d53-e93bc760f3f5
+
+## 3D Models (254/258) — 254 entries
+
+- Monster for Survival Game PBR Polyart: https://www.fab.com/listings/9fdd1645-600d-460f-be4b-0b6421b7cf38
+- Demon Bull - Free Sample Animated Low Poly Enemy Character: https://www.fab.com/listings/864e1596-2c55-4ea4-96e5-5e2a6a83e58f
+- Free Stylized Goblin Enemy Character: https://www.fab.com/listings/0ff9c3e4-9dea-4b5e-98c8-9f0965c34879
+- FREE Sword + Animation: https://www.fab.com/listings/32408edf-a782-41e8-8002-208ba200347d
+- Urban Warrior - Free Game Ready Rig: https://www.fab.com/listings/5f79efdf-813a-4248-a588-5533de2965a9
+- Dynamic Orbs System: https://www.fab.com/listings/2379b3e1-e9c8-4175-b984-4009b01a634f
+- Fresnel Node (Free Project Files): https://www.fab.com/listings/38da94c2-b7ba-4474-bf34-093f6f227337
+- Disintegrate Objects - Geometry Nodes (Free Download): https://www.fab.com/listings/e9098494-c93d-49bc-9261-f0de688e4f35
+- Vuena Free Mega Starter - 68 CC0 Game Assets (GLB, FBX): https://www.fab.com/listings/86731b53-2408-4365-86ea-4e71888321c4
+- COMBAT EQS AI: https://www.fab.com/listings/517b6789-19bf-47db-9f55-facfa417559f
+- Forest ground rock group: https://www.fab.com/listings/cc8d2842-5c8b-4561-a546-d78e7ee98c3d
+- Nordic Forest Ground Patch Root: https://www.fab.com/listings/52f62a34-7159-48b8-bb26-d96b6681d67b
+- MEDIEVAL STRONGHOLD: https://www.fab.com/listings/76eeba6b-1eef-4202-b729-7812c0d5a9da
+- Office Building 001: https://www.fab.com/listings/ecc74855-21c1-42a7-8a63-6bf1fd66c61a
+- Stone well: https://www.fab.com/listings/848faec1-a33c-4263-b531-42ddeae02539
+- KCISA -House Of Changwon: https://www.fab.com/listings/f663f513-e7ef-4bd3-b612-2f83ffb9cd9f
+- Stone Pillar - Intact & Broken Variations: https://www.fab.com/listings/bfc1b365-2a75-4b95-ac2f-f7f1549b88e2
+- Modular Housing Basic: https://www.fab.com/listings/9e7a1479-01e2-45cc-8898-590445d538f6
+- ZenUV - Modular Sci-Fi Kit: https://www.fab.com/listings/2a390990-4bfb-49c7-bed4-9aa8169bb13e
+- Stylized Medieval City: https://www.fab.com/listings/1474be0c-6f51-44ad-a44f-7146ae42a298
+- Old Broken Pillar: https://www.fab.com/listings/dbee3498-0ce5-4b2b-b0dc-e11643c69a8e
+- Rock Pack Vol 01: https://www.fab.com/listings/f66023d1-7951-4c62-8ad5-121b4b0df349
+- Modern House Pack Vol.1: https://www.fab.com/listings/47ebf30c-a2a8-45f8-b282-7c5f424ced4f
+- Optimal Gas Station: https://www.fab.com/listings/b4e88a64-2388-4c46-bf0a-b48be046f722
+- Car Dealer: https://www.fab.com/listings/06ac3ca0-175f-4331-b232-62ad1011b24e
+- Metro Maintenance Station Pack: https://www.fab.com/listings/5d13e67d-dabc-4809-a731-f5c1cab099fb
+- Angled Concrete Wall Section with Heavy Damage: https://www.fab.com/listings/0b06ec58-10ec-4c1c-8755-310e08fdbc33
+- Dusty Urban Alley Corner: https://www.fab.com/listings/7dba410c-cadd-431d-aecd-20ac3d3ba4ac
+- Stylized NYC Street Props: https://www.fab.com/listings/a2442500-d061-4b60-8d38-8dd4898120ab
+- Infinity Toilet Commode: https://www.fab.com/listings/97465398-6188-45e3-a3df-d39f1cd60fd7
+- Maridalen Ruins: https://www.fab.com/listings/1bb299e1-fc4c-4115-b39a-dde723288d17
+- Arabic Neoclassical Tall Residential Complex Building: https://www.fab.com/listings/3bfa0491-13d2-487b-8609-b9e040a30906
+- SICKA MOULDING SET: https://www.fab.com/listings/06a18d91-f9d9-4d12-9300-6148f7185f5e
+- Post-Apocalyptic Factory Overgrown Factory Facility & Vehicles: https://www.fab.com/listings/c0226253-11f0-425d-8b2c-df9c42c73f49
+- Stylized Gothic Greatsword - Dark Fantasy Blood Ruby Sword - Game Ready: https://www.fab.com/listings/7a6a9de8-f74e-4aca-8d0a-27061300478d
+- Stylized Elemental Sword Pack – Fire, Void, Nature, Ice: https://www.fab.com/listings/f45f3c07-891b-42d4-9433-9bdd505c1b6e
+- Dark Fantasy Weapon Pack: https://www.fab.com/listings/7aee70c9-cbc8-45fe-9a8a-c5183899e80e
+- Shattered Oath - Broken Fantasy Longsword (Game-Ready PBR): https://www.fab.com/listings/9a341477-f9e2-44d6-95be-e8752e93ba6c
+- Ruinbreaker Hammer: https://www.fab.com/listings/eab00515-e130-4e22-b23e-b7d709fca8bc
+- GIFT Fantasy Dao Sword Kryven Blade - PBR Game Ready: https://www.fab.com/listings/0191eee4-8c1c-41dd-ad5c-16180f9158ec
+- GIFT Fantasy Longsword Oath - 2 Skins: https://www.fab.com/listings/187ba3d2-e4d4-4a47-86eb-b828426b8117
+- red scifi katana: https://www.fab.com/listings/ec6f2549-f8f9-4805-981b-534868d14aee
+- Seven Swords v2: https://www.fab.com/listings/9184a25a-4124-4b3f-8909-f7d2c6104c8e
+- Free Bundle Axe [Stylized Fantasy]: https://www.fab.com/listings/38f75d3e-2969-48db-8877-ebe0378d885e
+- FREE Axe Sylvaxe [Stylized Fantasy] FREE: https://www.fab.com/listings/789130e2-8515-4971-b292-00637764e63b
+- Free - Stylized Dark Sword: https://www.fab.com/listings/cfb429b8-62ce-48eb-bcb8-f133a03f5f52
+- Thornblade Sword: https://www.fab.com/listings/c2d48a7a-7006-42c7-b82c-a9fe70f35ff9
+- Dark Knight Longsword: https://www.fab.com/listings/cc7c30c4-c2a8-42cd-88d3-92727f3a15ca
+- Atris swords: https://www.fab.com/listings/df37d20d-7aec-4f53-97d3-6df47cbb7ac8
+- Mushroom on Tree_Baked Lighting Map: https://www.fab.com/listings/ecea053a-7ac2-429e-b26b-3a60fda4f2f6
+- Mushrooms: https://www.fab.com/listings/17a8192f-0195-4b7f-9df6-6e4921eebc20
+- Lighting Pack 2 - Forked Lightning: https://www.fab.com/listings/66380a75-0159-4651-85ec-49f5d11cbd96
+- Curve to Lightning Generator - Procedural Geometry Nodes: https://www.fab.com/listings/e2131874-28a2-4aed-8185-58f01ab2fb70
+- Vegetation: https://www.fab.com/listings/a8d25beb-b638-4814-90d6-39d0a8713dd6
+- Kalmia_ Latifolia_ Galaxy: https://www.fab.com/listings/99d3654b-08bd-4a42-901a-e89a74444941
+- Maple Tree Scan Trunk 4 LOD: https://www.fab.com/listings/12f0205f-ae20-4ed7-89f7-ebaa3593a2a9
+- Grass Clumps: https://www.fab.com/listings/70b6ac17-a842-48d9-81e4-41f80fe160d9
+- tropical Vegetation: Banana Plants: https://www.fab.com/listings/9dfde0b8-807c-4390-96ae-afa6a95aa573
+- Realistic Trees Pack of 2 Free: https://www.fab.com/listings/b988606a-788e-4032-abf4-f50fccada472
+- KHS - Billemotdonggul Lava Tube Pack: https://www.fab.com/listings/dd5161df-b9b5-424c-85c3-af7527ce301c
+- Free Sample - Realistic Rock Set (Limestone Rock Strata): https://www.fab.com/listings/d2c74eb7-4278-40ab-861a-fdca41855f5a
+- KV 🌳 Beech Tree 01 — Cinematic Animated Tree: https://www.fab.com/listings/fb155516-1b56-47b9-82ae-bba8343fad9b
+- interactive Open World Foliage: https://www.fab.com/listings/eba98f8c-d99a-4f60-8495-5db0e62666ff
+- 7 different autumn leaves: https://www.fab.com/listings/41d425a0-bba9-4e91-98ac-79af99b31edf
+- Megaplants: European Beech Saplings: https://www.fab.com/listings/6867d008-fc3a-404e-9e53-087eccdcd722
+- Megaplants: European Aspen Saplings: https://www.fab.com/listings/ee68054a-7a06-454f-adda-ba90bbcbd333
+- temperate Vegetation: Foliage Collection: https://www.fab.com/listings/6a5ae8db-d80f-4b23-b276-87da390cfe56
+- Nordic Forest Rock Small: https://www.fab.com/listings/8a4a9ccd-ab58-44ed-9ec1-d8609d2fe50a
+- European Black Alder: https://www.fab.com/listings/9de7ce19-5813-42d2-a5f0-5e6447006f72
+- FREE 4x4km Coastal Landscape Sample: https://www.fab.com/listings/fe1373c0-969d-4ebf-a8f0-9468fd29d239
+- Nordic Beach Rocks: https://www.fab.com/listings/018fca2e-a705-4bbc-ab46-ceaec4a813e9
+- Megaplants: Japanese Knotweed: https://www.fab.com/listings/0e591865-17f2-419d-8cd6-589809eed5df
+- Icelandic Porous Rocks: https://www.fab.com/listings/559ccca3-e4ac-4fbc-8612-4c8ad977cad7
+- Forest Rocky Ground: https://www.fab.com/listings/976486ee-3be9-4c78-8599-e6a5104423f6
+- Environment - Rock Collection 04 (Free): https://www.fab.com/listings/a51e61ac-98fa-4c54-ab23-fc533687afb7
+- Lakeside - Exterior Scene: https://www.fab.com/listings/0e46893b-43b0-423d-a4d7-7624f2ef3250
+- Lowpoly Environment - Nature - Free - MEDIEVAL FANTASY SERIES: https://www.fab.com/listings/d9327821-8977-439a-b2b7-d0a53e4c8728
+- Plants Scene Free!: https://www.fab.com/listings/1f181df7-9dfa-4388-ab2b-af40e654137c
+- Game ready grass: https://www.fab.com/listings/ce4a3934-00e7-4343-8553-8667d4c4bd1c
+- Lighting Pack - Chain Lighting: https://www.fab.com/listings/9288fb50-8554-427d-a754-063879964e56
+- Wooden Log: https://www.fab.com/listings/8ec9b7c5-f1ca-44d1-beb3-b27c5ed70668
+- Huge Nordic Coastal Cliff: https://www.fab.com/listings/970dc292-d411-47b8-abf8-504173387415
+- Temperate Vegetation: Wild Berries: https://www.fab.com/listings/b6307eff-f99f-48ae-bc3e-4d15b56eda11
+- Monument Valley–Style Desert Rock Tower 01: https://www.fab.com/listings/51234468-75a2-4e4f-8bbf-997ec08bdfa1
+- Stylized Nature Set: https://www.fab.com/listings/ac774c74-0424-435e-8996-21ae6de158db
+- Icelandic Boulder: https://www.fab.com/listings/bf0e0b90-55ea-40be-a9e3-b3de4a5ad003
+- Tree Branch: https://www.fab.com/listings/84fbe572-ce49-47a9-af7b-734477085b82
+- Temperate Vegetation: Fern Collection: https://www.fab.com/listings/b778bd8f-524c-42b6-b60c-4caac59029c1
+- tropical Vegetation: Ground Plants: https://www.fab.com/listings/ef6db212-dfcf-4a50-8ade-fbca49963240
+- Black Spruce Tree Pack (Nanite Voxelized with Bone Driven Wind Animation): https://www.fab.com/listings/25dad35a-16f9-43e0-8f4c-41c69265701d
+- Plant Series – Palm Tree: https://www.fab.com/listings/0f9f40f9-e23b-4057-8525-f8651976f252
+- Realistic Grass Pack For Games Free!: https://www.fab.com/listings/de42da54-9196-4832-870d-577549132888
+- tropical Vegetation: Pandanus Plants: https://www.fab.com/listings/55f17946-a4cf-4dac-955a-e97160600fe7
+- Forest ground soil pine - free: https://www.fab.com/listings/729cfcec-a21d-451e-b035-651eca796d12
+- Imposter Tree Pack (Desert): https://www.fab.com/listings/d165b01e-e091-4f0a-87bd-1bb6bbb2d648
+- temperate Vegetation: Ground Foliage: https://www.fab.com/listings/4c5226fa-0dd0-4ab1-b49a-523b72ef4107
+- Rock Gravel Ground Modules Scan: https://www.fab.com/listings/b3566ddd-3048-4a4c-bbba-b7ba295b6db2
+- Nordic Beach Rocks: https://www.fab.com/listings/80de6243-15d8-4a4e-892b-c8223df27330
+- Small Beach Rock: https://www.fab.com/listings/b98d423e-5a23-4e2d-bf47-610518d4a9c8
+- Tree: https://www.fab.com/listings/28820c60-aebe-441d-afbe-2113741b451c
+- Fir trees pack (9 models+LODS and billboards): https://www.fab.com/listings/0015d682-64e8-4d70-9ea6-d5f6faaa22be
+- Lily Of The Valley: https://www.fab.com/listings/3528efbe-e631-4ad0-9ae1-0b977b7ea547
+- Ribbon Grass: https://www.fab.com/listings/6b7af6c8-e24b-4beb-a943-4ddb35d2db87
+- Elderberry: https://www.fab.com/listings/d72dd7bb-d514-4a14-8b4b-3333c99057fb
+- Alexandra Palm: https://www.fab.com/listings/de222652-2e7f-45e0-9710-0bbed55a753e
+- Animal Skull: https://www.fab.com/listings/b9b11113-4a79-44cb-922c-0eccd48b0135
+- Starfish: https://www.fab.com/listings/0ed53ffd-2df3-4352-821d-f46059dad9cb
+- Bilberry: https://www.fab.com/listings/0fe0b0f0-c39a-4162-808a-4aafea7a1d7b
+- Wood Sorrel: https://www.fab.com/listings/c30ed226-e544-4a10-9314-6c9601afdaec
+- Grass Vegitation Mix: https://www.fab.com/listings/e351d09f-5042-4c0e-866e-40c8bebb35f3
+- Aloe Vera: https://www.fab.com/listings/a671b417-5ff6-4029-a7a2-edf5b1e19184
+- Violet Wood Sorrel: https://www.fab.com/listings/bdcf3408-c6bc-4541-9fd7-378848b27705
+- Bigleaf Hydrangea: https://www.fab.com/listings/b8220edc-bf7f-4ab4-8618-3ae8209ac433
+- Plant Models Vol 60: https://www.fab.com/listings/ff443ae7-800f-483e-bca2-02bf13546217
+- temperate Vegetation: Meadow Flowers: https://www.fab.com/listings/e648b1bd-11f6-4895-bd43-15e399c80297
+- Mixed firewood branches: https://www.fab.com/listings/a3359442-e36c-4a41-a230-88111c5f8e33
+- Old West VOL 7 - Foliage: https://www.fab.com/listings/78a6b75f-4687-4ba6-ab4b-d863d0af9491
+- Bolete Mushrooms: https://www.fab.com/listings/83c5683b-19c3-483f-bf9e-1e2c35de1ba8
+- Sunflower: https://www.fab.com/listings/c6ba9469-a345-4965-82b5-a2d780448bfd
+- Dead Shrubs: https://www.fab.com/listings/d8fbec55-5d03-41ba-bce3-1c7ee42512a4
+- Wheat Grass: https://www.fab.com/listings/9070350f-dea8-40ec-ba57-0777a2c1fb24
+- Norway Maple: https://www.fab.com/listings/1f65d477-f44e-4ccb-95c1-788c99e33b56
+- Ram Skull: https://www.fab.com/listings/32ad44d9-0bea-4aef-aced-91d92873103a
+- Mayu's Stylized Trees: https://www.fab.com/listings/7b36c38a-08ac-441d-a8b0-cc2a72220c4b
+- Stylized Home Plants FREE.: https://www.fab.com/listings/7b43ea8f-0435-4862-907c-58e678183bea
+- Limestone Rubble: https://www.fab.com/listings/6a6bfa70-8307-4b76-b55f-7fad9cbfcdea
+- Free Stylized Lava Rock: https://www.fab.com/listings/88d6d0a4-5ece-4a7a-8c9a-45a12331c6c0
+- PSG - Realistic Abies lasiocarpa: https://www.fab.com/listings/56e54e6d-7f18-4e43-9b9d-20b26d09e833
+- Gigantic Tundra Terrain: https://www.fab.com/listings/e28da231-e92e-4def-a065-14402bf30d29
+- Beach Cliff: https://www.fab.com/listings/5737994b-d48c-49a9-baf1-210fd4ac58c8
+- Icelandic Rock: https://www.fab.com/listings/0b27f406-e4ef-47ea-a033-8acac0862ac9
+- Massive Nordic Coastal Cliff: https://www.fab.com/listings/fea6c4dd-7005-4ca1-89b3-6fff4e35c5e8
+- Stylized Plants in Pots: https://www.fab.com/listings/4c300dab-9fa5-4bdf-9509-6b0d934622a5
+- Desert Western Cliff Layered XL 14: https://www.fab.com/listings/23639c4c-ca70-49f1-b462-afaa454252b2
+- Real Stones Pack 01: https://www.fab.com/listings/f4991f54-ed65-4218-9cdc-99002d42f5aa
+- AV Acer X freemanii Freeman Maple Sapindaceae Tree set 03: https://www.fab.com/listings/115f4a08-746e-4162-a9aa-96e1c546e405
+- temperate Vegetation: optimized Grass Library: https://www.fab.com/listings/8b68642e-35f4-438e-82b4-799fc2228303
+- temperate Vegetation: Spruce Forest: https://www.fab.com/listings/f8044501-17a2-498f-b198-5f1bc71ee87a
+- Megaplants: Rowan Saplings: https://www.fab.com/listings/af446386-b634-4879-9323-365ea8ba7272
+- European Hornbeam: https://www.fab.com/listings/c6f917b6-ffcb-4b86-9d9f-5274ba7f6a8e
+- FREE Stylized Rocks: https://www.fab.com/listings/3edeea52-d490-4ffd-8b51-70376f5ec82d
+- Broom Creeper: https://www.fab.com/listings/6e8480da-eec3-430d-b7b2-cae4d47a9f4a
+- Forest Boulder: https://www.fab.com/listings/97f473d2-8ef8-4414-a554-db85f3f1d911
+- Mobile Trees Model: https://www.fab.com/listings/87f57389-c909-415d-8533-863c221a1530
+- Lichened Rocky Ground: https://www.fab.com/listings/5ddb2798-6805-4f83-944b-5a7c23bf1851
+- Huge Nordic Coastal Cliff: https://www.fab.com/listings/b8f36286-30a9-4ed9-a770-bf27023505c1
+- Icelandic Porous Rock: https://www.fab.com/listings/5fc66c1c-7dfd-4e4c-ae11-882c25c1d9e4
+- Simple Rocks: https://www.fab.com/listings/309ce8dc-1135-4a21-9ea3-0134c18c5f1e
+- Trees and bush Pack LOWPOLY: https://www.fab.com/listings/56107089-69f1-4d88-b54a-9a75b1ec0964
+- Free Birch Biome Sample: https://www.fab.com/listings/fd8126f6-4dea-4023-9213-2af433743995
+- Free Low poly Pebbles & Stones: https://www.fab.com/listings/378c3348-c5b5-4e98-a2d7-39f366a78448
+- Limestone Rocks: https://www.fab.com/listings/def04cd0-311d-4d3e-a61a-5a420c7de44b
+- European Beech: https://www.fab.com/listings/d11cc01d-9422-41b7-950f-416c9ce79caf
+- DZ Sample Trees: https://www.fab.com/listings/7c95ac5f-246e-42fb-9d2a-4807db87f69d
+- Pine Tree Pack (Imposter): https://www.fab.com/listings/1be6afff-f5db-4a8b-9fa3-ba554b9fe3f6
+- Unreal Engine - Free Nanite Plants Tree Grass Shrub Sample Collection 3D model: https://www.fab.com/listings/728a2a8b-9702-4525-afa5-b4a9b3fb636f
+- Broadleaf Lady Palm: https://www.fab.com/listings/65df339a-ec8a-4a55-86c4-69b2d4517e8d
+- Burnt Tree Trunk: https://www.fab.com/listings/6cd450da-7818-4144-a05a-14207239beed
+- Mossy Stump: https://www.fab.com/listings/d6c068bb-fceb-46b2-9841-008b9b999c58
+- Megaplants: Giant Bamboo: https://www.fab.com/listings/73f94dc9-9642-4c44-9f8e-c37eebe3205c
+- Light Foliage: https://www.fab.com/listings/30e6c98c-6634-4b7e-b142-2c3cdfde6e1e
+- Megaplants: European Aspen: https://www.fab.com/listings/ffa90e1a-e420-43d6-ade3-daa4bc189a0a
+- Megaplants: Japanese Cypress: https://www.fab.com/listings/0843f3cf-41c1-4980-b46a-3df5742ddaef
+- Granite Rock: https://www.fab.com/listings/f749d09f-9309-43cb-ae0d-41c39cab58d7
+- Icelandic Moss Clusters: https://www.fab.com/listings/d97d55d3-4dbb-4afd-be86-b42519f8ddb0
+- Megaplants: Norway Maple Forest: https://www.fab.com/listings/e789ad04-cf79-4973-adb0-85c794d77144
+- Dead Tree: https://www.fab.com/listings/1b9a3d2c-9b2c-4641-bd76-993a9f5b5feb
+- Free Stylized + LowPoly Rocks: https://www.fab.com/listings/fbf1b818-a5bf-4ecd-90ec-4f8c778f437b
+- Lichen Rock Cluster: https://www.fab.com/listings/9e727dda-02f2-465c-88c6-dce82ccefff3
+- Megaplants: Japanese Medlar: https://www.fab.com/listings/cda29265-b74d-4210-82e0-b5e9ed28809d
+- Megaplants: Aleppo Pine: https://www.fab.com/listings/a441387b-c3e0-4982-82c4-5f661ccca6dd
+- FREE Stylized Foliage: https://www.fab.com/listings/b494d1c5-8d02-48c4-9038-54bb8970a26f
+- Megaplants: European Spindle: https://www.fab.com/listings/f32d5cdc-de95-4ec1-a0b1-fc501ea5e0c5
+- Free Shrubs Pack (Ultra Realistic Wind): https://www.fab.com/listings/7ca465ab-fb9c-4d6b-bddb-82c20f604657
+- Megaplants: Yoshino Cherry: https://www.fab.com/listings/97f6cdb0-810d-470d-9e3a-3c9f059e6763
+- Rock Environment Pack: https://www.fab.com/listings/06a642fd-6639-4831-9230-18c91cae5ec2
+- Snow Embankment: https://www.fab.com/listings/3d107ff1-74c8-47ae-82b5-c5e9e2146beb
+- Megaplants: European Hornbeam: https://www.fab.com/listings/43679e75-6ed0-4b03-9288-9e2bc49376d2
+- Megaplants: Greasewood: https://www.fab.com/listings/1b8d0a76-276f-406e-9536-330243bb42cf
+- HighPoly Tree Model: https://www.fab.com/listings/2f1f43fe-fd59-42ff-967d-c8eb1a0785e7
+- Boxwood: https://www.fab.com/listings/ae90090d-cafb-4431-a74f-8cded15f93e1
+- Icelandic Rock: https://www.fab.com/listings/718ed88a-226f-4034-97ce-4f6b61793a62
+- Canyon Sandstone Rocky Ground: https://www.fab.com/listings/48fe8bc5-934c-4376-9a27-b012e130746f
+- Sharp Cliff: https://www.fab.com/listings/975dd55b-a53f-4ce7-84f6-94a096250631
+- Desert Western Ledge Rock Small 07: https://www.fab.com/listings/9643956b-9e34-46d9-9ae3-00c22405ee16
+- Desert Western Cluster Rock Medium 05: https://www.fab.com/listings/a5d13b13-f192-4d38-b2ab-78557c9f6e52
+- Ancient Temple Jungle Roots: https://www.fab.com/listings/d30849f6-13cd-4e6f-9664-d7db13b5555f
+- Fallen Log: https://www.fab.com/listings/8c058dd2-d70a-4f3d-b797-bf4e80730ad5
+- Mossy Forest Boulder: https://www.fab.com/listings/8cf6b5fa-fc74-4e00-aa37-8cb239bf9782
+- Mossy Forest Roots: https://www.fab.com/listings/a2051e20-d064-49d2-b478-b0c446143d4d
+- Icelandic Boulder: https://www.fab.com/listings/9feea5ee-39bc-4f6f-b670-243793934b24
+- Granite Cliff: https://www.fab.com/listings/9253e224-5522-4052-82e2-2447e62ff80f
+- Forest European Broadleaf Embankment Riverbed M 02: https://www.fab.com/listings/57591c70-0593-4b76-8ce6-31567e57b18d
+- Mossy Tree Log: https://www.fab.com/listings/a0514804-5e08-428f-94be-4f725ed07157
+- Fallen Pine Tree: https://www.fab.com/listings/39ae2493-34bc-4430-8b21-96ea79325a34
+- Nordic Forest Cliff Large: https://www.fab.com/listings/3a67a52f-0d3c-4f84-aa60-67b771062e0a
+- Bolete Mushrooms: https://www.fab.com/listings/6c750219-c6fb-437c-8db2-209c4e90ac8a
+- Beech Fern: https://www.fab.com/listings/00b15724-f11f-448d-8710-3167dab82cda
+- Lady Fern: https://www.fab.com/listings/3eead001-af7f-4b65-afcc-89c368f089bc
+- Rush Daffodil: https://www.fab.com/listings/dc7775d0-4839-4fbd-9357-806218064850
+- Yellow Flower: https://www.fab.com/listings/297473a0-b4d1-4b9d-bf70-e6dffa397624
+- Goldenrods: https://www.fab.com/listings/d3fd133b-2160-4bbc-93b8-f8a0083e9689
+- Blue Lupin: https://www.fab.com/listings/e652a744-2003-407e-abdf-745de209776a
+- Field Poppy: https://www.fab.com/listings/66cb2706-bc30-4f26-92ec-cad48723bd4a
+- Toad Rush: https://www.fab.com/listings/28b1be7e-9524-4548-8fff-0b3ca40b6152
+- Cotton Grass: https://www.fab.com/listings/6b9ba65d-5c47-4f95-a0ca-c08dbefac066
+- Tall Grass: https://www.fab.com/listings/d0e4e978-f881-4cc0-865e-faeb15ec70b9
+- Wild Grass: https://www.fab.com/listings/50d9a417-73ed-4132-9421-6be3d4f7432e
+- Grass Clumps: https://www.fab.com/listings/d22b2fc3-9389-4d39-894c-5369a7e49ddf
+- Megaplants: Common Bulrush: https://www.fab.com/listings/764be2a2-72e0-4fb8-8108-532a4a3dc046
+- Megaplants: Norway Spruce: https://www.fab.com/listings/f87364c9-10a2-4834-8566-a0291c717758
+- Megaplants: Elder: https://www.fab.com/listings/fe7a58b3-19fe-4249-b496-2214b32650b3
+- Megaplants: Common Hazel: https://www.fab.com/listings/27ded0d2-8bb2-4e44-a795-3a35725af218
+- Megaplants: European Beech: https://www.fab.com/listings/cefe5722-9c31-4aa2-9ee2-e5426610d5e6
+- Megaplants: Goat Willow: https://www.fab.com/listings/7186b73d-7bca-4095-b195-15f050262c64
+- Megaplants: Black Alder: https://www.fab.com/listings/9257b627-e37a-4112-82c7-4a99c1a8aec6
+- Megaplants: Silver Birch: https://www.fab.com/listings/94262633-61ed-4f4b-993e-dbc24af3e6ba
+- Megaplants: Baltic Pine Saplings: https://www.fab.com/listings/ae732b47-14db-422e-b11d-c93537cb5165
+- Historic Gemstone Mineral Chrysoprase Stone Hard 01: https://www.fab.com/listings/86751cc3-d07e-4b1f-9d18-3aae2b3c4778
+- Historic Gemstone Mineral Jasper Stone Hard 01: https://www.fab.com/listings/60b17d0c-aee5-42a2-bc46-a689e6d86fba
+- Historic Miscellaneous Basket Wicker Old 04: https://www.fab.com/listings/3a90bb8a-90a2-4989-83f6-4f1f6d0ca622
+- Historic Miscellaneous Stand Wood Old 05: https://www.fab.com/listings/854ffc09-e07f-45c2-9569-37cb7c4ab9c2
+- Historic Miscellaneous Basket Wicker Old 03: https://www.fab.com/listings/2ff093a2-3380-4b64-bfb7-719600367b20
+- Historic Miscellaneous Bowl Wood Old 10: https://www.fab.com/listings/7add130d-69bd-4d61-85a4-91845757e070
+- Historic Miscellaneous Calabash Mixed Old 01: https://www.fab.com/listings/5c4fb2df-d7e9-4c97-94a5-882ba9d28ef4
+- Historic Miscellaneous Ball Wicker Old: https://www.fab.com/listings/6bf896ea-b7c4-49b8-a12a-970673f77c1e
+- Historic Miscellaneous Book Mixed Old 10: https://www.fab.com/listings/f611a3c1-cd05-4d6b-9c1c-0ae47b1aef1a
+- Historic Miscellaneous Handle Metal Rusty 05: https://www.fab.com/listings/b03ff7bd-396c-4dc9-9fb0-cc8ea9c98b5b
+- Historic Miscellaneous Candelabra Metal Rusty 02: https://www.fab.com/listings/7dcfb96c-ddcb-4d0b-aa4e-0aa6fc7c1244
+- Historic Gemstone Mineral Azurite Stone Hard: https://www.fab.com/listings/bc2a2a43-34e5-4d10-8b3c-5e6d01224210
+- Historic Miscellaneous Egg Shell Old: https://www.fab.com/listings/54a5ae7b-dd82-4de0-8b4e-f2cd11b69558
+- Historic Gemstone Mineral Unakite Stone Hard 01: https://www.fab.com/listings/638ca838-95d5-4220-b4f2-8bd03edf395d
+- Historic Miscellaneous Crate Wood Old 04: https://www.fab.com/listings/c80d7739-f6cf-4bba-8708-9352e5c7c25b
+- Historic Miscellaneous Crate Wood Old 03: https://www.fab.com/listings/97941e10-431c-4f1f-a9cf-83e21ea5cf8e
+- Historic Miscellaneous Decorative Metal Rusty 05: https://www.fab.com/listings/97a87054-08bf-4e09-abdb-d620cd6e3441
+- Historic Gemstone Mineral Jasper Stone Hard 02: https://www.fab.com/listings/fe5579e1-59cf-4d60-93e3-c907ea3a605e
+- Historic Gemstone Mineral Unakite Stone Hard 02: https://www.fab.com/listings/8515b296-5b32-4f46-9900-6c6032eb0c50
+- Historic Miscellaneous Bowl Wood Old 08: https://www.fab.com/listings/09c4d2ad-561c-4925-bb6d-3d4e63feebff
+- Nordic Forest Cluster Medium: https://www.fab.com/listings/b10a5b93-0ef7-4eb0-acef-4d5353f0220b
+- Granite Rock: https://www.fab.com/listings/d1777536-668e-47c7-8506-e600d0900eed
+- Nordic Forest Cluster Rock Small: https://www.fab.com/listings/f186c225-178a-482b-a122-5508a318a4f0
+- Forest Terrain: https://www.fab.com/listings/8a8981c4-bb94-4184-84b7-6c70d7c75ef1
+- Underground Tunnel: https://www.fab.com/listings/6c9e3f18-0b5e-4240-9aea-eecb515175c1
+- SciFi Beast06 Bull: https://www.fab.com/listings/126120a3-996e-4dc3-94f1-6550f0adac03
+- Megaplants: Baltic Pine: https://www.fab.com/listings/a2b04e81-5075-479f-a9d2-4940022f330a
+- Megaplants: Dry Common Reed: https://www.fab.com/listings/00299cb6-8602-4736-8565-4b19b41f5686
+- Megaplants: Dead Pine: https://www.fab.com/listings/bc9e4e89-fcf4-4be6-b0f0-8b37395a72de
+- Megaplants: Lingonberry: https://www.fab.com/listings/9c7557e5-2104-424e-902c-fccd9adbeb59
+- Megaplants: Small Balsam: https://www.fab.com/listings/c9ceb7a5-a730-4bc8-8f36-677a47c4ba10
+- Megaplants: Ginkgo: https://www.fab.com/listings/53f033c3-00ec-425b-b44e-65c04fdbd2b0
+- Megaplants: Black Poplar: https://www.fab.com/listings/6b22075c-53b6-4973-a6a5-9f4ccd6a72a8
+- Megaplants: Wood Anemone: https://www.fab.com/listings/636348cc-22c5-49ea-b93c-ff60af8384c7
+- Megaplants: Bilberry: https://www.fab.com/listings/5ed2fbb3-9da1-4718-847e-5b02dd2beedc
+- Megaplants: Huckleberry Oak: https://www.fab.com/listings/ccd9583a-c459-458c-af11-b48138c2bdcc
+
+## Material & Textures (217) — 217 entries
+
+- Marble 001: https://www.fab.com/listings/4a6c367c-8431-4333-bd94-20bde0f5b6cc
+- DGXL Landscape Material: https://www.fab.com/listings/2cc347c0-55e2-43c9-bb2f-d991fb8126c0
+- Dust Smudge Alpha: https://www.fab.com/listings/aa9df2dd-fc67-4ce2-8767-359f5a51aa83
+- Soft Dust Fade Alpha: https://www.fab.com/listings/747b78bb-d1ce-4466-a73c-aa3a92fb86c2
+- Green Suncrack Paint 01: https://www.fab.com/listings/7ad46cea-bbbf-4c5a-b18d-01551eadc15e
+- Asphalt Rough 01: https://www.fab.com/listings/b51c238d-9b8f-48ff-8340-9ff75d141806
+- Lava Rock Material s1: https://www.fab.com/listings/be8416c7-d180-4d27-a57c-879f682d0a19
+- Free Lava Material – Unreal Engine Scene + 4K Textures: https://www.fab.com/listings/dac5f176-9ee6-4f6f-84ab-fae2bdce0abc
+- Dolomites — Free Mountain/Cliff Tileable Surface (8K): https://www.fab.com/listings/a0b22e42-5c9a-4506-8ad7-bc14d5175578
+- Grassy Meadow Ground 04 – Photo Scanned Seamless Material: https://www.fab.com/listings/5743b825-ba16-4048-be20-37188bbad04f
+- Fog Of War PostProcess: https://www.fab.com/listings/69c6a295-d5ac-41f6-8772-e45c161b62f1
+- Forest Floor: https://www.fab.com/listings/5d63ad80-bb70-4239-9bbd-2f0405002512
+- Forest Floor: https://www.fab.com/listings/341a95cf-c1d3-4bd4-98a2-3cbf285918a3
+- Forest Floor: https://www.fab.com/listings/1c904bdc-8712-498a-882f-e5e8fff11914
+- Forest Floor: https://www.fab.com/listings/66ea2075-8a3d-46a5-9807-a721c4b04446
+- Forest Floor: https://www.fab.com/listings/7b706e36-f787-4bc5-9cdb-d1301760f990
+- Forest Floor: https://www.fab.com/listings/b38be5a6-a5b2-4591-8b82-20b6b24efd9f
+- Forest Floor: https://www.fab.com/listings/95f47239-9d21-4b71-ab9f-c1b29b7c4399
+- Forest Floor: https://www.fab.com/listings/3463d6dc-43fb-4bb2-9d54-9590cf23257e
+- Forest Floor: https://www.fab.com/listings/b3219add-70e7-4e9e-8f0d-7dde01d15ae8
+- Rotten Animal Skin: https://www.fab.com/listings/7082ef89-7269-4e73-9224-5a6b69b3e296
+- Animal Skin: https://www.fab.com/listings/b5141da2-6c33-49a4-84da-dec11ec30315
+- Rotten Animal Skin: https://www.fab.com/listings/77de1529-7084-4c56-9fdd-a0f3f0e6c3ad
+- Animal Flesh: https://www.fab.com/listings/9a81b6a9-3ecb-47d5-bd6c-197ec6018099
+- Animal Skin: https://www.fab.com/listings/44474c17-4157-42b2-9fda-2096b7851a6b
+- Animal Flesh: https://www.fab.com/listings/77f82c3c-ef5b-4df9-aa45-39537922b673
+- Plain Weave Cotton: https://www.fab.com/listings/c8bdbf72-6b2d-45be-a6bf-a9f2fac235eb
+- IrisPro - Standard Eye Pack For Metahuman: https://www.fab.com/listings/ec8cabcf-a26d-454e-8953-1241f1400be4
+- Dirty Floor Tiles: https://www.fab.com/listings/2eeb0644-6cdc-473c-8ea4-95cb6ebb8e6d
+- Dry Fallen Leaves: https://www.fab.com/listings/091b8553-6607-4026-809d-2081621b6a49
+- Striped Asphalt: https://www.fab.com/listings/7573f762-6b97-405c-aa35-744411897a7b
+- Old Terrazzo Tiles: https://www.fab.com/listings/ac944688-4d8c-49de-a235-ab2aa203b35e
+- Asphalt Road: https://www.fab.com/listings/673d4ee4-db90-47a6-8520-38bcb8a43b24
+- Swimming Pool Tiles: https://www.fab.com/listings/256e0a7e-44f0-4e4b-b839-ab5fcf02ad58
+- Rusty Metal Sheet: https://www.fab.com/listings/54c7decd-5aac-491c-ad3f-cdfde8d4b1c8
+- Trampled Snow: https://www.fab.com/listings/9fc0937c-dead-4ff8-8879-43c02affa3cf
+- Military Trenches Ground Dirt Fine 03: https://www.fab.com/listings/95faa37b-832d-4772-8142-f16016c1277d
+- Fresh Windswept Snow: https://www.fab.com/listings/66bdf9eb-6dd6-4b39-901c-b146da015c31
+- Wooden Planks: https://www.fab.com/listings/7bce4eb0-4531-416b-8def-3846f7a84407
+- Weathered Concrete Wall: https://www.fab.com/listings/9485cd8b-02f5-42c0-9cfd-097b5b7b7f55
+- Cobblestone Pavement Material 4K / 2K – Seamless PBR Texture: https://www.fab.com/listings/9169a9b3-a22f-40ce-8060-34b9f789c5da
+- Castle Floor Stone: https://www.fab.com/listings/cbd4fd7d-4222-4b21-9948-b28dc0814c5b
+- Black Brick Facade: https://www.fab.com/listings/6a8dcd47-e97f-43fb-9de2-76906e860f7e
+- Film and VHS Filters: https://www.fab.com/listings/bb546f05-f027-4dfb-85db-ed01efb41fb8
+- Fresh Windswept Snow: https://www.fab.com/listings/42fed755-3f2e-4537-bb0d-da59fbe7ded9
+- Worn Pavement: https://www.fab.com/listings/77e2d2e8-7bbb-4989-a44c-1ee69ef2d829
+- Seychelles Beige Marble Tiles: https://www.fab.com/listings/f96f2fbe-6935-4adb-820a-895c8968b0f5
+- Uncut Grass: https://www.fab.com/listings/1b93f569-aa1d-4f06-8452-03216dfbc1a1
+- MixedMaterials: https://www.fab.com/listings/60e0ea0f-5166-42cf-9d81-7c9d8d5454a6
+- Smooth Concrete: https://www.fab.com/listings/e703ecbc-53cc-46a7-bbbd-9a564dabb321
+- Military Trenches Ground Dirt Coarse 01: https://www.fab.com/listings/75fd28b8-8cdd-48a6-8d78-cbe786ac66fe
+- Terrazzo Tiles: https://www.fab.com/listings/3ea5b1f7-e5a1-4a20-bf5b-7f2feb8292a2
+- Free Material Pack: https://www.fab.com/listings/18d537b6-cbcc-4dd8-af96-104a3e563654
+- Hard Surface Wear Alpha v1 - Starter Pack: https://www.fab.com/listings/4b5bb3db-2d68-41ca-8ae0-d7e2bea07840
+- Military Trenches Ground Dirt Coarse 02: https://www.fab.com/listings/7d8085e2-e1f5-4d96-9f56-a97f858680a7
+- Military Trenches Detail Sandbag Canvas: https://www.fab.com/listings/b57f711b-8745-463b-8c4e-43dd313dc3ff
+- Brick Wall: https://www.fab.com/listings/5d318a8f-90b5-44c2-b805-0d563a512e4c
+- Grassy Soil: https://www.fab.com/listings/9b88de26-81a2-44ca-bd6b-c61dc41b9fb3
+- Black and White Tiles: https://www.fab.com/listings/d0fd1820-71a1-4754-afe6-19eb035abf3a
+- Military Trenches Ground Dirt Fine 04: https://www.fab.com/listings/67b111d9-726c-4116-b9cd-21589f355cd3
+- Black Hole · Raymarched Material: https://www.fab.com/listings/a15ec3ff-d601-4c25-8338-f12082425b43
+- Rectangular Marble Tiles: https://www.fab.com/listings/aa74e60d-2148-455a-a4c5-04c6cf227636
+- Sand: https://www.fab.com/listings/eb2c26b6-a8c0-4d06-ae0f-5e6d38195302
+- Damaged Wall Plaster: https://www.fab.com/listings/8aac8806-896c-4243-b44a-605baae3dba2
+- Black Marble Tiles: https://www.fab.com/listings/d91de271-0a1c-4c23-bcbf-a272214f50b1
+- Sidewalk Tiles: https://www.fab.com/listings/abe17341-ab7c-43d9-942c-6e2375c4112a
+- Marble Tiles: https://www.fab.com/listings/cfaa9d77-2e14-4933-8994-7946c455d52a
+- Coarse Snow: https://www.fab.com/listings/7f029a80-7dce-481c-aefc-833448d720da
+- Fabric Clothes Cotton Plain Weave White: https://www.fab.com/listings/5b36dee7-0dfc-4d85-929f-85e07554b807
+- Smooth Concrete Wall: https://www.fab.com/listings/dc8c0d63-596d-4058-8e43-766b2e9175d6
+- Asphalt Fresh: https://www.fab.com/listings/d656c99c-e792-4880-b832-7835dd450395
+- Roof Tiles: https://www.fab.com/listings/92cabbd6-4518-4243-92fa-ae5e3b88ba4b
+- Realistic Asphalt Material PBR: https://www.fab.com/listings/47c3d18d-4b25-4407-8230-8c98c1e3994c
+- Cast In Situ Concrete: https://www.fab.com/listings/ddfda3c1-ea43-456b-af9b-8a98c4158c79
+- Ziarat White Marble: https://www.fab.com/listings/3a50ef74-5bf8-442a-ad74-37e31c53683c
+- 20 Heightmaps 4K and Auto-landscape materials: https://www.fab.com/listings/2b1c66b2-1f60-4a14-b1da-af08daa72177
+- Stylized Landscape and Grass: https://www.fab.com/listings/93e420a3-f606-46c6-8e6b-fa6f1c045b9e
+- Dirty Sidewalk Tiles: https://www.fab.com/listings/56e29fef-54e0-4218-adc2-b7093d2209bd
+- Tokyo Wall Tiles: https://www.fab.com/listings/aa2b5025-973d-4efc-8ede-5992f7e807d2
+- Dirty Metal: https://www.fab.com/listings/17d58a5d-f1a8-4417-9e6f-f21ed6fc7031
+- Graffiti Street Art Decals: https://www.fab.com/listings/8dd2a8b5-3e85-48ff-9872-893cd6c509d3
+- Scratched Painted Metal: https://www.fab.com/listings/ef4f6dd7-4d8d-4a59-b0cf-ac12edbdc2cf
+- Melting Snow: https://www.fab.com/listings/20fbd35a-aa7a-4a6c-be10-8a852725a7df
+- Dry Mud Ground: https://www.fab.com/listings/d1a6f282-b0ba-4a0a-9746-4eeea4057d2a
+- Grid material: https://www.fab.com/listings/f530e3f4-93e7-4827-a8f1-ee1a22e19f2a
+- Aurora Borealis — Real-Time Material: https://www.fab.com/listings/24563336-bea6-41e9-ab61-08ccbba1b484
+- Alien Biomass Materials: https://www.fab.com/listings/ee2d53e0-524f-497c-b629-ceec250957b6
+- Rippled Sand: https://www.fab.com/listings/a6bcc789-dd82-4b9a-861f-01bbe3f1a1fe
+- Fresh Snow: https://www.fab.com/listings/b863b084-b253-4bb6-8acd-8b703d04aba7
+- Military Trenches Ground Dirt Rough 01: https://www.fab.com/listings/d588d839-36d4-4ca7-a5aa-453a871052d5
+- Old Damaged Wood: https://www.fab.com/listings/3ced280f-679d-48e3-9334-855c24496fb7
+- Desert Outback Ground Mud Rocky 01: https://www.fab.com/listings/83242895-3230-4b2d-a75b-09cab0a308b4
+- Swamp Water: https://www.fab.com/listings/2a492fae-856e-4a43-958b-62b768be287b
+- Realistic wall and brick Material Set 2k V.1.04: https://www.fab.com/listings/719ac4b1-6db7-47f5-8bc1-9544d7ab2a64
+- Magic Fluid: https://www.fab.com/listings/b46595c8-0b66-4fa6-8aaf-0e52b5fb5a44
+- Stylized Surface Lite – Free Vertex Paint Layered Material (UE5): https://www.fab.com/listings/ca9af8a8-0b1e-4c80-8c75-86cab5b3a7f6
+- Scifi Material Pack: https://www.fab.com/listings/5450f0ae-52b1-4194-890e-097d0427617a
+- Stylized Toon Shader · Bands, Hatching and Outlines: https://www.fab.com/listings/150bf056-1900-4ca0-8e75-e615ab354023
+- Stylized Stone Material Pack: https://www.fab.com/listings/55e36996-ef44-48d3-80b8-d37aa02b31af
+- Reactive Slime Material: https://www.fab.com/listings/fdeb61ac-0914-4ada-a55b-0a4d9a6cca1b
+- Concrete 07 - Scanned Photogrammetry Materials: https://www.fab.com/listings/4d4f8296-6d92-4839-85a6-6858662af969
+- Stone Tiles Material Pack: https://www.fab.com/listings/ae84413a-31e5-40b7-a840-26279a3deea2
+- Concrete Surface: https://www.fab.com/listings/b38606b6-9ff9-4f52-9d19-9b0ef3fc3c30
+- Industrial Brick Ruin Wall Brick Rough 03: https://www.fab.com/listings/07ce0a27-3b31-43e0-a31e-dc5e141b4594
+- Ceramic Tiles Material Pack: https://www.fab.com/listings/a5a86a4b-6776-447d-8d45-44c14949abb6
+- Roads 05 - Scanned Photogrammetry Materials: https://www.fab.com/listings/c3c8f49c-c7d1-4b7e-9ef0-4b57bedbee0f
+- Tree Bark Material Pack: https://www.fab.com/listings/4524ac14-ab1b-42ed-b114-93b9987938b4
+- Old Rotten Wood: https://www.fab.com/listings/37389440-c925-4060-9154-be8d2e548c80
+- Red Roof Tiles: https://www.fab.com/listings/9303c8fc-27ac-4681-ba19-8538254c09ec
+- Bardiglio Marble: https://www.fab.com/listings/aa5a47b7-46ca-4652-b500-dd5a1d906248
+- Debris 14 A: https://www.fab.com/listings/b25a9e59-9064-4b97-87c7-7faae00ec656
+- Metal Panels Facade: https://www.fab.com/listings/3f982370-680b-48a7-b242-f0449d160e7a
+- Landscape Pro 2.0 Auto-Generated Material: https://www.fab.com/listings/1ac647da-b1bc-4e72-a56d-60aaeb6918e1
+- White Ceramic Tiles: https://www.fab.com/listings/2cabb880-1929-4e69-9a72-5c148c8a45a8
+- Desert Sand: https://www.fab.com/listings/ce9dc546-e1d5-458a-8714-0b584ed08beb
+- Organic Surface Material: https://www.fab.com/listings/e41a57c0-4685-48cf-bed4-d77be4963b5a
+- StampIT! Collection - FREE Examples: https://www.fab.com/listings/11388bc3-c13a-4c2f-b7d0-578022969a60
+- MetaRoad: CitySample Pack: https://www.fab.com/listings/fac286e8-31ff-4edc-bfc0-ae5a21ad5cd7
+- Fabric Material Pack: https://www.fab.com/listings/56541b76-497a-4b76-b497-0016761b98ef
+- Red Brick Wall: https://www.fab.com/listings/7d5b8684-bd22-44a6-892d-b2c2d872a248
+- Coral Beach Sand: https://www.fab.com/listings/4d2eeaef-8b06-4bc3-af4c-f8944a398b79
+- Destroyed American Road: https://www.fab.com/listings/1e668e4d-96b0-4ec2-bec3-02a4972a1523
+- Old Decorative Wallpaper: https://www.fab.com/listings/106a4c05-9779-4b88-9705-d28c3c540f89
+- Mossy Grass: https://www.fab.com/listings/64575651-a81e-4c59-ae38-3ad9c75f737e
+- Crafted Wood Material - 7 Stylized PBR Flooring & Crafted Wood Materials: https://www.fab.com/listings/98b0bdde-ae81-4042-9574-89ff8e7cb5f3
+- Cracked Wall Plaster: https://www.fab.com/listings/24afd982-72fd-4614-a49c-1c2a13399863
+- Water Materials: https://www.fab.com/listings/063155ea-d9d2-4f29-b09f-33270b0bc861
+- Advanced Glass Material Pack: https://www.fab.com/listings/aa73c72c-0eb9-4745-88ff-34e82e32551d
+- Beach Sand: https://www.fab.com/listings/ca1b321a-7d6c-48f4-a269-b33c938ee17a
+- Stony Soil: https://www.fab.com/listings/b9d8ad1b-503d-4e49-872f-cd8e6aa85515
+- Fresh Snow: https://www.fab.com/listings/6b239c80-a0e3-48a4-a9bd-fdbb47ad539e
+- Wood Planks: https://www.fab.com/listings/2f3201b4-93a0-4c86-a154-ee31e35b2781
+- Desert Outback Ground Dirt Rocky 09: https://www.fab.com/listings/8f29c375-0294-4682-a264-aba5c156c039
+- Mossy Ground: https://www.fab.com/listings/00f12ffe-e039-482b-8818-2ed8939a5fff
+- Grass: https://www.fab.com/listings/b955074d-b540-4519-94fe-7f362d269476
+- Chiselled Wood: Sample Material Pack: https://www.fab.com/listings/ecc54ab1-abb0-4198-93ad-6617e265b229
+- Free Galaxy Shader: https://www.fab.com/listings/de5a1bca-cbae-4609-b813-6ee9c5740eca
+- [FREE Project] VDB Nebula for Unreal Engine 5.3+: https://www.fab.com/listings/668b1f95-9db2-4a7b-b2d2-46a626890fcf
+- Asphalt Road: https://www.fab.com/listings/fc52e5d3-8c95-4e0e-af45-0763cbd3ffd9
+- Space Nebula Skyboxes - Project Sample: https://www.fab.com/listings/05d67c91-26cc-4a28-90f1-ac8b66984f92
+- Landscape Material: https://www.fab.com/listings/6602874e-ef24-48c9-9055-a7ac07384696
+- Grass Cut: https://www.fab.com/listings/25b144b3-c2a4-4720-bfc0-1f062dc71eb1
+- Advanced Realistic Glass: https://www.fab.com/listings/da1e2508-e250-4924-bf17-aa0427022912
+- Grass: https://www.fab.com/listings/2f4c8d27-9de0-43c4-ae85-1038b4eda16a
+- Pack Bonus Textures: https://www.fab.com/listings/e878d7dc-7be6-4868-935a-dd6bcca5501b
+- Fresh Windswept Snow: https://www.fab.com/listings/e5b901fc-88a4-4a85-8138-579c8d0fc246
+- Brick Wall Worn: https://www.fab.com/listings/499d9ba7-f361-491c-b66e-c16c89bac34a
+- Banyan Bark: https://www.fab.com/listings/7f005254-8cd3-4194-b5ae-dada270235b3
+- Concrete Pavement: https://www.fab.com/listings/95544273-7917-4ce1-af1b-854b4d687596
+- Soundproofed Ceiling: https://www.fab.com/listings/95611ada-07c7-442c-8a71-adf7511c6998
+- Scratched Polyvinyl Carbonate Plastic: https://www.fab.com/listings/3b7302b3-4b27-4c84-835e-9b11dca5bc14
+- Flaked Paint Wall: https://www.fab.com/listings/a833ff8e-1957-4e18-b5e5-3c609742e8b6
+- Damaged Concrete Wall: https://www.fab.com/listings/1c0dbf8b-18be-4bfb-845b-81bb5c2d0c16
+- Military Trenches Ground Dirt Fine 02: https://www.fab.com/listings/5d55a266-0a07-42cd-8727-09bada3996bd
+- Fresh Windswept Snow: https://www.fab.com/listings/6ac5c478-8f2c-47cc-88e1-ac36aac010c8
+- Concrete Wall: https://www.fab.com/listings/fc2a8068-e229-4b03-badd-098cc3a99aaf
+- Mossy Soil: https://www.fab.com/listings/774099d3-41c4-4a2a-bf06-61f8b5459d79
+- Precast Concrete Wall: https://www.fab.com/listings/55ea2ef8-604e-44e2-a0c8-a2a7533c2c18
+- Fine American Road: https://www.fab.com/listings/8367fe77-3a6e-4184-9c72-5eccc5106b1f
+- Forest Path: https://www.fab.com/listings/6614ed94-d322-48eb-aa7c-658c2d7db47e
+- Military Trenches Ground Dirt Rough 02: https://www.fab.com/listings/b0736626-9234-4a61-a27f-7c0abcef9da0
+- Soil Cracked: https://www.fab.com/listings/11835abd-b528-4a7e-a1d1-594b9810902c
+- Wild Grass: https://www.fab.com/listings/459a98c9-6424-4a96-a625-1d915f153c8b
+- Paper: https://www.fab.com/listings/0cc4ae7e-2d83-4d88-ae92-600a8c7c2ffc
+- Old Decorative Wallpaper: https://www.fab.com/listings/7ca1ec6d-6207-4b8c-ad79-e6d7ec6e2437
+- Metal Material Pack PBR: https://www.fab.com/listings/ec4b0dc8-37f4-41b9-913b-8cc84b4664bf
+- Real Materials - Samples: https://www.fab.com/listings/b1700076-5b67-4b59-b7f3-2b4a0f8d27ef
+- Brick Facade: https://www.fab.com/listings/0300d8e5-4ec6-4342-9afe-d2f54cc709e4
+- Stone Surface: https://www.fab.com/listings/6bc35f28-1843-425b-978f-e343b85a1cb3
+- Free Stylized Grass: https://www.fab.com/listings/ef945a92-a9c5-4d2e-a6cd-2e790ddaa8e8
+- Stylised Materials: Sample Pack: https://www.fab.com/listings/7e1f11a9-3c12-45ad-a569-b68f8f81444c
+- Plain Weave Cotton: https://www.fab.com/listings/2b6cec2f-17cb-4313-8e26-ee6393169df4
+- Travertine Marble: https://www.fab.com/listings/3960dde2-40d3-467d-b972-409d044d10a5
+- Old Fort Wall: https://www.fab.com/listings/1e253866-d890-402a-8a81-2dcb3b55510f
+- Fresh Windswept Snow: https://www.fab.com/listings/718bf922-2d5f-41c0-a7a2-cc80a8f985f6
+- Stone Wall: https://www.fab.com/listings/c75d016c-c908-40dd-9a07-4e2e4edc719d
+- Fabric Generic Jute Plain Weave: https://www.fab.com/listings/60b9ca37-09eb-4393-b90e-f1d9c474f8b9
+- Fancy dev grid material for layout blocking, greyboxing, blockout: https://www.fab.com/listings/5339b13f-9361-4a91-bdf5-746f56c7371e
+- Smart Height Dirt - Procedural Mask & Educational Breakdown: https://www.fab.com/listings/9dabae8f-cb4e-4c12-9c42-f9181617555d
+- Wooden Planks: https://www.fab.com/listings/bfb804ec-90db-4cee-90fb-c4d9f05e82ae
+- Layered Rock: https://www.fab.com/listings/43a3a283-6d3b-455f-84d1-e7b21e4b908d
+- Thai Trampled Beach Sand: https://www.fab.com/listings/f25d2c2b-d276-45a2-a4eb-981b03cc1534
+- Stone Pavement: https://www.fab.com/listings/4b22725d-d091-4b67-aa43-7477146c7c56
+- Uncut Grass: https://www.fab.com/listings/69f0e5f2-0fce-43f5-b737-b3d18de2eb62
+- Grass Material Pack: https://www.fab.com/listings/d42c8d0d-a8f0-48b7-93d8-eff2bc266446
+- Coal Ash: https://www.fab.com/listings/83550d6e-50a8-4493-ba20-09dbaa30ac4d
+- Free Stylized Stone Wall 01A - Material: https://www.fab.com/listings/bcbc00a4-48e2-402a-a907-1ae1f6a20b4f
+- PBR Material Building&Human-Made Sample Pack1: https://www.fab.com/listings/709d4902-60d6-41b8-8b60-1cd96cf4a11a
+- Dusty Concrete Floor: https://www.fab.com/listings/52ca2331-ffac-4b12-bddc-a72dffcff548
+- Clean Snow: https://www.fab.com/listings/a8080c7e-824d-4abb-a980-05f23aafd902
+- Brick Wall: https://www.fab.com/listings/d146cec9-ad9b-46ca-b4b7-8aa047e1b0b4
+- Arabescato Marble Tiles: https://www.fab.com/listings/75d70692-35a2-47c4-a506-e935b2f1ff71
+- Snow Cliff: https://www.fab.com/listings/3e6971d7-95c0-4d0b-a9c0-0430758de77f
+- Fine Road: https://www.fab.com/listings/62344e73-b18e-44de-b197-a606e0994cf1
+- Mossy Rocky Ground: https://www.fab.com/listings/a07ba95e-d76b-4476-a42c-0d1cc2eb24c8
+- Ground Roots: https://www.fab.com/listings/760f04b5-e148-4df1-84a2-9606f0be7c52
+- Mossy Rock: https://www.fab.com/listings/27ff00ee-c600-4353-98db-30bf34affe5f
+- Rock Granite With Lichen: https://www.fab.com/listings/6286942b-20ed-4bc7-af59-17d93d5e3838
+- Layered Rock Cliff: https://www.fab.com/listings/735138b2-e1cc-4687-9099-9ca5bda4469d
+- Rock Cliff: https://www.fab.com/listings/22762313-071f-4017-a721-b29c5a2f1a87
+- Nordic Moss: https://www.fab.com/listings/b0c9cca4-e9aa-4a5f-8d9f-ba4b7168001a
+- Trampled Forest Path: https://www.fab.com/listings/d3634d90-b9b4-419e-acfc-7739cc5257e8
+- Forest Path: https://www.fab.com/listings/b7a8a798-5bf2-4039-a09d-a06f47521c27
+- Wild Grass: https://www.fab.com/listings/00f1b788-8d3d-441b-acd9-ba0f6a796a35
+- Icelandic Rocky Ground: https://www.fab.com/listings/8d5d8607-af25-4efe-9fbc-fde6a1a5224c
+- Sand: https://www.fab.com/listings/b8a6684c-8afb-4a4e-85da-10693b106a58
+- River Bank Rocks: https://www.fab.com/listings/16ae60c9-73e2-4e2d-910a-eb4b5a39275c
+- Gravel on Soil: https://www.fab.com/listings/d1f24f95-7093-4bb0-8aea-afeb7eec805d
+- Moist Chunky Mud: https://www.fab.com/listings/80b01ee6-81a3-48c8-92eb-979f9aebcdb8
+- Swamp Floor: https://www.fab.com/listings/9f225476-603f-45d7-88cc-ebebfa03bfaa
+- Soil Mud: https://www.fab.com/listings/01a37c9a-d12d-4ec4-8add-2a2c244efabd
+- Moist Fallen Leaves: https://www.fab.com/listings/1eb8ff02-d0f9-4ac7-ac7b-bf6ded352635
+- Rocky Forest Floor: https://www.fab.com/listings/58ac3569-1e6d-4d2a-9460-6ce1a0918164
+- Pine Forest Floor: https://www.fab.com/listings/470a0512-bcf7-47f4-b59e-3e8e0e57e99d
+- Forest Floor: https://www.fab.com/listings/dae56d09-862c-4f77-9e72-a41281c49633
+- Mossy Forest Floor: https://www.fab.com/listings/31b154e8-dea5-49c8-9b29-6362fe1a4a8d
+- Damp Roots: https://www.fab.com/listings/504d066d-b093-4cdd-8971-e689cb5f321a

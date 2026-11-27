@@ -112,30 +112,29 @@ def instance(name, parent, scalars=None, colours=None):
 
 
 ruin = unreal.load_asset("/Game/World/Materials/MI_Forest_RuinStone")
-trunk = unreal.load_asset("/Game/World/Models/tree_small_02/tree_small_02_1k/Materials/tree_small_02_trunk")
-leaves = unreal.load_asset("/Game/World/Models/tree_small_02/tree_small_02_1k/Materials/tree_small_02_leaves")
-for needed in (ruin, trunk, leaves):
+bark = unreal.load_asset("/Game/World/Materials/MI_Forest_Bark")
+leaves = unreal.load_asset("/Game/World/Fab/Materials/MI_Fab_BeechFern") or unreal.load_asset("/Game/World/Materials/MI_Forest_LeavesDark")
+for needed in (ruin, bark, leaves):
     if not needed:
-        raise RuntimeError("a source material is missing: run phase5_textures.py and phase5_model_materials.py first")
+        raise RuntimeError("a source material is missing: run phase5_textures.py first")
 
 SLOTS = {
-    # dressed stone a little cleaner and paler than the forest's ruins; the trim paler again so mouldings read
-    "Stone": instance("MI_Build_Stone", ruin, {"TileSize": 320.0, "Brightness": 1.6, "Desaturation": 0.45}),
-    "StoneTrim": instance("MI_Build_StoneTrim", ruin, {"TileSize": 200.0, "Brightness": 2.1, "Desaturation": 0.6}),
-    "StoneDark": instance("MI_Build_StoneDark", ruin, {"TileSize": 320.0, "Brightness": 0.7}),
-    # weathered copper: deep teal with paler verdigris patches
-    "Copper": instance("MI_Build_Copper", plain, {"Roughness": 0.5, "Metallic": 0.55}, {"ColorA": lin(0.03, 0.20, 0.18), "ColorB": lin(0.12, 0.38, 0.30)}),
-    "Gold": instance("MI_Build_Gold", plain, {"Roughness": 0.32, "Metallic": 1.0}, {"ColorA": lin(0.78, 0.50, 0.12), "ColorB": lin(0.62, 0.38, 0.08)}),
-    "Wood": instance("MI_Build_Wood", plain, {"Roughness": 0.75, "Metallic": 0.0}, {"ColorA": lin(0.085, 0.040, 0.018), "ColorB": lin(0.15, 0.075, 0.035)}),
-    "Glass": instance("MI_Build_Glass", plain, {"Roughness": 0.12, "Metallic": 0.4}, {"ColorA": lin(0.008, 0.035, 0.045), "ColorB": lin(0.015, 0.06, 0.07)}),
-    "Lamp": instance("MI_Build_Lamp", plain, {"Roughness": 0.4, "Glow": 14.0}, {"ColorA": lin(1.0, 0.62, 0.22), "ColorB": lin(1.0, 0.72, 0.3)}),
-    "Bark": instance("MI_Build_SacredBark", trunk, {"MossAmount": 0.75}),
-    # the scan's leaves drained of green and tinted: a violet blossom that varies a little from spray to spray
-    "Blossom": instance("MI_Build_Blossom", leaves, {"Greyness": 1.0, "LightThrough": 0.7}, {"LeafTintA": lin(2.3, 1.15, 3.1), "LeafTintB": lin(3.0, 1.5, 3.0)}),
+    # dark basalt obsidian temples & archways matching art direction + reference images, with warm antique gold trim
+    "Stone": instance("MI_Build_Stone", ruin, {"TileSize": 300.0, "Brightness": 0.48, "Desaturation": 0.52}),
+    "StoneTrim": instance("MI_Build_StoneTrim", ruin, {"TileSize": 200.0, "Brightness": 0.74, "Desaturation": 0.42}),
+    "StoneDark": instance("MI_Build_StoneDark", ruin, {"TileSize": 300.0, "Brightness": 0.30, "Desaturation": 0.58}),
+    # weathered obsidian-bronze: dark slate with subtle warm bronze patina (emerald stays reserved for Astra and player)
+    "Copper": instance("MI_Build_Copper", plain, {"Roughness": 0.45, "Metallic": 0.65}, {"ColorA": lin(0.025, 0.028, 0.035), "ColorB": lin(0.055, 0.052, 0.048)}),
+    "Gold": instance("MI_Build_Gold", plain, {"Roughness": 0.28, "Metallic": 1.0}, {"ColorA": lin(0.88, 0.60, 0.15), "ColorB": lin(0.70, 0.44, 0.10)}),
+    "Wood": instance("MI_Build_Wood", plain, {"Roughness": 0.75, "Metallic": 0.0}, {"ColorA": lin(0.065, 0.032, 0.015), "ColorB": lin(0.11, 0.055, 0.026)}),
+    "Glass": instance("MI_Build_Glass", plain, {"Roughness": 0.45, "Metallic": 0.1}, {"ColorA": lin(0.012, 0.014, 0.016), "ColorB": lin(0.022, 0.024, 0.026)}),
+    "Lamp": instance("MI_Build_Lamp", plain, {"Roughness": 0.5, "Glow": 0.55}, {"ColorA": lin(0.88, 0.48, 0.14), "ColorB": lin(0.95, 0.58, 0.22)}),
+    "Bark": bark,
+    "Blossom": leaves,
     "Leaf": leaves,
     # dyed cloth for banners and awnings, and fired clay for pots
-    "Cloth": instance("MI_Build_Cloth", plain, {"Roughness": 0.85}, {"ColorA": lin(0.035, 0.16, 0.075), "ColorB": lin(0.05, 0.22, 0.10)}),
-    "ClothRed": instance("MI_Build_ClothRed", plain, {"Roughness": 0.85}, {"ColorA": lin(0.30, 0.035, 0.025), "ColorB": lin(0.40, 0.06, 0.04)}),
+    "Cloth": instance("MI_Build_Cloth", plain, {"Roughness": 0.85}, {"ColorA": lin(0.025, 0.025, 0.032), "ColorB": lin(0.045, 0.042, 0.048)}),
+    "ClothRed": instance("MI_Build_ClothRed", plain, {"Roughness": 0.85}, {"ColorA": lin(0.10, 0.02, 0.018), "ColorB": lin(0.14, 0.03, 0.022)}),
     "Clay": instance("MI_Build_Clay", plain, {"Roughness": 0.7}, {"ColorA": lin(0.36, 0.15, 0.07), "ColorB": lin(0.28, 0.11, 0.05)}),
 }
 

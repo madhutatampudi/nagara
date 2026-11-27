@@ -24,3 +24,20 @@ Decisions made by the user that change or extend the original brief (`NAGARA_Cla
 |---|---|---|
 | Mid-range laptop (dev machine: Ryzen 7 6800H, RTX 3050 Ti 4 GB, 16 GB RAM) | 60 FPS at 1080p on "High" scalability (`scalability 2`) | Physics arena: ~110 FPS High, ~63 FPS Epic (`scalability 3`) |
 | Minimum spec | To be set after profiling | — |
+
+## Owner decisions, 2026-11-25 ("go with your recommendation")
+
+The owner accepted the recommended option for each open point in the studio round 1 reports (`Docs/Plans/2026-11-25-studio-round1-*.md`). Status: APPROVED by owner. Nothing is built yet; each build step still follows the phase order in the brief.
+
+| Item | Decision | Replaces / affects |
+|---|---|---|
+| Look | First step is the cheap mood pass (fog density and distance, teal/gold grading with vignette and bloom, sky haze, Astra and marker emissive fix, taller denser trees). No downloads. Pockets, trails and the tree download list come after, and the download needs owner approval first. | `Docs/Design/2026-11-16-dark-forest-look-design.md` (still needs its own sign-off on the pocket layout) |
+| Story mission count | 6 missions: Waking in the ruins, The camp, The sunken shrine, The cold courtyard (optional, brings in the angry newcomer survivor), The Forest Guardian, Back at camp. | Replaces the approved 5 in the 2026-11-22 Story Mode entry above |
+| First relic | A plain forest worker's survey tool with no Astra link. The Astra and specialist link stays OPEN. | Relic canon, Story Bible §2A.5 (OPEN item unchanged) |
+| Forest Guardian | A territorial beast guarding something. Killing it or driving it off is neither good nor evil. | Mission 4 boss (placeholder) |
+| Story death | Retry from the last checkpoint, nothing lost. The loop stays a mission 5 reveal. | Story Mode only; Open World run reset is unchanged |
+| Return point after death | The camp. | Story Mode |
+| Saving | Autosave at checkpoints and on quit, one slot. Starting this needs its own phase approval after the shell work. | Phase 6 (not yet approved to start) |
+| Build order | Shell gaps first (pause, death screen with Retry, checkpoints, save), then `Lvl_Mission1`, then NPCs, relic and boss. | Playthrough plan |
+
+Still OPEN (not covered by this decision): checkpoint banking, how Story Mode and Open World relate, objective guidance, the hooded stranger's purpose, the first loop hint, and who teaches the first fight.
