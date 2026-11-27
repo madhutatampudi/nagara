@@ -1,5 +1,16 @@
 ﻿# NAGARA â€” Change Log
 
+## 2026-11-28 (Claude Code) - Five world looks, world picker, loading screen, packaging settings (BUILT, CHECKED IN EDITOR; packaged build NOT YET MADE)
+
+- **Owner's request:** each world should look different with world-specific textures ("use what we have, go ahead with your table"); pick each map from the start menu; a proper loading screen; a runnable .exe; commit everything. Design: `Docs/Design/2026-11-28-world-looks-menu-loading-build-design.md`.
+- **Cause found:** `ed_import_curated.py` (2026-11-27) had set all four biome ground materials to the same textures and the same bright green, and every world used the same trees, plants and rock.
+- **Five looks:** `NagaraWorlds` light and density per world (`FNagaraWorldLook`, `ApplyLook`); generator `WorldAssets` (per-world ground, trees, plants, rock, formation rock; soft references, only the chosen world loads); `Tools/Python/world_looks.py` builds `MI_Ground_World1..5` from the scanned ground sets and sets the lists on `Lvl_ForestWorldV2`. No downloads were needed. World 4 uses hornbeams plus island trees instead of the great/sacred trees (landmark models).
+- **World picker:** OPEN WORLD opens a page with worlds 1-5, RANDOM WORLD and BACK (`UNagaraRunSubsystem::ChooseWorld`). A death still moves the player to a different world; the goal leads on to the next.
+- **Loading screen:** `UNagaraLoadingScreenSubsystem` (engine movie player, Slate on the loading thread): NAGARA, the destination (world name or chapter), a spinner and a controls tip, on every map load including goal and death reloads; it covers the world build because that runs in BeginPlay, before the load completes.
+- **Packaging:** `DefaultGame.ini` cooks only the four reachable maps plus the folders loaded by path at runtime; Development build into `D:\AI\Game\Build` (git-ignored). Fixed a game-target-only compile error (C4756 on `INFINITY` in `NagaraSettingsTests.cpp`).
+- **Verified:** build clean; focused tests 24/24; new `Nagara.World.Layouts.LooksDiffer` seen failing (world 5 given world 1's look), then passing. Closed-shot tours of all five worlds looked at: each reads as its own place. `MapCheck` worlds 1-5: 14/15, 14/15, 13/15, 13/15, 13/15; the only failures are build time 5.2-5.8 s (C62/C69); VideoMem PASS and Perf 29-30 FPS on all five.
+- **Not done:** the packaged build. The first attempt compiled half-written code (my error: source edited during the package build); the second was stopped by Claude Code because the PC ran critically low on memory, during the game-code compile. The menu world page and the loading screen have not been seen running yet (C70). Tour shots: world 1 camera inside tree trunks at 3 stops; world 4 stop 4 shows a bright line across the water.
+
 ## 2026-11-28 (Claude Code) - Open world look: misty light back, island trees, no floating grass, scanned rock only, more plants (BUILT, CHECKED; owner review owed)
 
 - **Owner's request (looking at world 5):** some textures not rendering properly, grass floating in the air, more grass and plants, textures low quality and low-poly, scene "very bright", use the trees of the 2026-11-26 shot.
