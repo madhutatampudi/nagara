@@ -527,83 +527,13 @@ for mi_name, ring_flag, spd, tu, tv in [
 log("Built M_NagaraWaterfall + Chute & Foam MIs")
 
 
-# ------------------------------------------------------------------ 4b. Upgrade M_NagaraWater (sunlit animated turquoise)
-
-water_mat_path = "/Game/World/Materials/M_NagaraWater"
-if assets.does_asset_exist(water_mat_path):
-    wm = assets.load_asset(water_mat_path)
-    mel.delete_all_material_expressions(wm)
-else:
-    wm = tools.create_asset("M_NagaraWater", "/Game/World/Materials", unreal.Material, unreal.MaterialFactoryNew())
-wm.set_editor_property("blend_mode", unreal.BlendMode.BLEND_TRANSLUCENT)
-wm.set_editor_property("two_sided", True)
-wm.set_editor_property("used_with_instanced_static_meshes", True)
-
-w_wp = make_expr(wm, unreal.MaterialExpressionWorldPosition, -1100, -100)
-w_tm = make_expr(wm, unreal.MaterialExpressionTime, -1100, 120)
-w_nrm_tex = make_expr(wm, unreal.MaterialExpressionTextureObjectParameter, -900, 240)
-w_nrm_tex.set_editor_property("parameter_name", "RippleNormalTex")
-w_nrm_tex.set_editor_property("texture", surf_tex["icelandic_boulder"]["N"])
-w_nrm_tex.set_editor_property("sampler_type", SAMPLER.SAMPLERTYPE_NORMAL)
-w_mac_tex = make_expr(wm, unreal.MaterialExpressionTextureObjectParameter, -900, 400)
-w_mac_tex.set_editor_property("parameter_name", "SurfaceMacroTex")
-w_mac_tex.set_editor_property("texture", macro_tex)
-w_mac_tex.set_editor_property("sampler_type", SAMPLER.SAMPLERTYPE_LINEAR_COLOR)
-
-w_col_param = vec_p(wm, "WaterColor", lin(0.06, 0.34, 0.44), -900, -320)
-w_op_param = scalar_p(wm, "WaterOpacity", 0.72, -900, -180)
-w_spd = scalar_p(wm, "WaveSpeed", 0.08, -900, 560)
-w_tile = scalar_p(wm, "WaveTile", 0.0022, -900, 640)
-
-w_hlsl = make_expr(wm, unreal.MaterialExpressionCustom, -450, 0)
-w_hlsl.set_editor_property("output_type", unreal.CustomMaterialOutputType.CMOT_FLOAT4)
-w_inps = []
-for nm in ("WP", "Time", "NrmTex", "MacTex", "Speed", "Tile"):
-    i = unreal.CustomInput()
-    i.set_editor_property("input_name", nm)
-    w_inps.append(i)
-w_hlsl.set_editor_property("inputs", w_inps)
-w_hlsl.set_editor_property(
-    "code",
-    "float2 uv1 = WP.xy * Tile + float2(Time * Speed, Time * Speed * 0.63);\n"
-    "float2 uv2 = WP.xy * (Tile * 1.45) - float2(Time * Speed * 0.85, -Time * Speed * 0.48);\n"
-    "float3 n1 = NrmTex.Sample(NrmTexSampler, uv1).xyz * 2.0 - 1.0;\n"
-    "float3 n2 = NrmTex.Sample(NrmTexSampler, uv2).xyz * 2.0 - 1.0;\n"
-    "float3 wsN = normalize(float3((n1.x + n2.x) * 0.32, (n1.y + n2.y) * 0.32, 1.0));\n"
-    "float foam = smoothstep(0.66, 0.90, MacTex.Sample(MacTexSampler, uv1 * 0.4).r * 0.5 + MacTex.Sample(MacTexSampler, uv2 * 0.5).g * 0.5);\n"
-    "return float4(wsN, foam);"
-)
-conn(w_wp, "", w_hlsl, "WP")
-conn(w_tm, "", w_hlsl, "Time")
-conn(w_nrm_tex, "", w_hlsl, "NrmTex")
-conn(w_mac_tex, "", w_hlsl, "MacTex")
-conn(w_spd, "", w_hlsl, "Speed")
-conn(w_tile, "", w_hlsl, "Tile")
-
-w_nrm_out = make_expr(wm, unreal.MaterialExpressionComponentMask, -200, 120)
-w_nrm_out.set_editor_property("r", True); w_nrm_out.set_editor_property("g", True); w_nrm_out.set_editor_property("b", True); w_nrm_out.set_editor_property("a", False)
-conn(w_hlsl, "", w_nrm_out, "")
-w_foam_out = make_expr(wm, unreal.MaterialExpressionComponentMask, -200, 260)
-w_foam_out.set_editor_property("r", False); w_foam_out.set_editor_property("g", False); w_foam_out.set_editor_property("b", False); w_foam_out.set_editor_property("a", True)
-conn(w_hlsl, "", w_foam_out, "")
-
-w_foam_blend = make_expr(wm, unreal.MaterialExpressionMultiply, -200, 340)
-conn(w_foam_out, "", w_foam_blend, "A")
-conn(scalar_p(wm, "FoamAmount", 0.28, -450, 360), "", w_foam_blend, "B")
-w_base_mix = make_expr(wm, unreal.MaterialExpressionLinearInterpolate, -120, -240)
-conn(w_col_param, "", w_base_mix, "A")
-conn(vec_p(wm, "FoamTint", lin(0.75, 0.92, 0.96), -450, -260), "", w_base_mix, "B")
-conn(w_foam_blend, "", w_base_mix, "Alpha")
-
-mel.connect_material_property(w_base_mix, "", MP.MP_BASE_COLOR)
-mel.connect_material_property(w_nrm_out, "", MP.MP_NORMAL)
-mel.connect_material_property(scalar_p(wm, "Roughness", 0.08, -200, -40), "", MP.MP_ROUGHNESS)
-mel.connect_material_property(w_op_param, "", MP.MP_OPACITY)
-wm.set_editor_property("tangent_space_normal", False)
-mel.layout_material_expressions(wm)
-mel.recompile_material(wm)
-assets.save_loaded_asset(wm, False)
-log("Upgraded M_NagaraWater -> sunlit scrolling normal ripples + turquoise clarity")
+# ------------------------------------------------------------------ 4b. M_NagaraWater (animated ripples)
+# water_material.py is the only builder of the water master and its biome instances (OpenChecks C63).
+import sys
+sys.path.insert(0, "D:/AI/Game/Nagara/Tools/Python")
+import water_material
+water_material.build_all()
+log("Built M_NagaraWater (animated ripples) and MI_Water_* via water_material.py")
 
 
 # ------------------------------------------------------------------ 5. Import All Prepared Meshes

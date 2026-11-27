@@ -1,5 +1,12 @@
 ﻿# NAGARA â€” Change Log
 
+## 2026-11-27 (Claude Code) - Water fixed: animated ripple water replaces the default checkerboard (BUILT, CHECKED; C63 closed)
+
+- **Cause:** `M_NagaraWater` failed to compile for SM6 (`Missing ComponentMask input`), so every river, ford and pool drew the engine's default checkerboard. Two scripts (`fab_import_world.py`, `fab_update_maps.py`) each rebuilt the master in a different way.
+- **Fix:** new `Nagara/Tools/Python/water_material.py` owns the water master and the four `MI_Water_*` instances; the other two scripts call it. The animated ripple look is kept (owner's choice) but built from two Custom nodes (float3 normal, float1 foam), with no ComponentMask nodes. Instances keep the Pass 3 biome colours and opacities and use `T_ED_RippleNormals`.
+- **Verified:** script ran headless (19 expressions, 4 instances); `-NagaraShot` seed 7 has no water warning and the Ford shot shows rippled turquoise water; `MapCheck` L1 seed 7 14/15 with 30/30/30 FPS and Ford PASS (the one failure is the existing VideoMem C61).
+- **Not verified:** water in the other three biomes (levels 2-4) by screenshot; the two big import/map scripts were edited but not re-run end to end.
+
 ## 2026-11-27 (Claude Code) - Pending work committed; C59 suite and C60 Dev Pin run: 3 regressions found (CHECKED, NOT FIXED)
 
 - **Commit `0a7de3d`:** 881 files of uncommitted work from 2026-11-18 to 2026-11-27 (story mode Act I, combat pass, Electric Dreams and Fab content, Pass 3, Dev Pin HUD, docs, tools). `.gitignore` now excludes `Backups/`, `_tmp/`, `Nagara/_backup_*/`, `Nagara/_staging_ui/`, `Content/Temp/`, `__pycache__`, `.claude/settings.local.json` and graphify snapshots.

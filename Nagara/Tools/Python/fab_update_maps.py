@@ -64,48 +64,12 @@ cliff_list = rock_list
 wf_chute = load_req(f"{FAB_MDL}/Waterfalls/SM_Nagara_WaterfallChute")
 wf_foam = load_req(f"{FAB_MDL}/Waterfalls/SM_Nagara_WaterfallFoamRing")
 
-# 2. Ensure M_NagaraWater & MI_Water_* give crystal mirror-reflective shallow jungle pools (Electric Dreams stream look)
-water_master = load_req(f"{MAT_DIR}/M_NagaraWater")
-mel.delete_all_material_expressions(water_master)
-water_master.set_editor_property("blend_mode", unreal.BlendMode.BLEND_TRANSLUCENT)
-water_master.set_editor_property("translucency_lighting_mode", unreal.TranslucencyLightingMode.TLM_SURFACE)
-water_master.set_editor_property("used_with_instanced_static_meshes", True)
-w_col = mel.create_material_expression(water_master, unreal.MaterialExpressionVectorParameter, -300, 0)
-w_col.set_editor_property("parameter_name", "Color")
-w_col.set_editor_property("default_value", unreal.LinearColor(0.03, 0.12, 0.10, 1.0))
-mel.connect_material_property(w_col, "", unreal.MaterialProperty.MP_BASE_COLOR)
-w_op = mel.create_material_expression(water_master, unreal.MaterialExpressionScalarParameter, -300, 150)
-w_op.set_editor_property("parameter_name", "Opacity")
-w_op.set_editor_property("default_value", 0.48)
-mel.connect_material_property(w_op, "", unreal.MaterialProperty.MP_OPACITY)
-w_rgh = mel.create_material_expression(water_master, unreal.MaterialExpressionConstant, -300, 260)
-w_rgh.set_editor_property("r", 0.02)
-mel.connect_material_property(w_rgh, "", unreal.MaterialProperty.MP_ROUGHNESS)
-w_spc = mel.create_material_expression(water_master, unreal.MaterialExpressionConstant, -300, 360)
-w_spc.set_editor_property("r", 0.92)
-mel.connect_material_property(w_spc, "", unreal.MaterialProperty.MP_SPECULAR)
-mel.recompile_material(water_master)
-assets.save_loaded_asset(water_master, False)
-
-water_biome_specs = [
-    ("MI_Water_Highland", (0.04, 0.14, 0.12), 0.46),
-    ("MI_Water_Wetlands", (0.03, 0.05, 0.03), 0.62),
-    ("MI_Water_Riverlands", (0.03, 0.22, 0.19), 0.48),
-    ("MI_Water_Deepwood", (0.04, 0.12, 0.10), 0.52),
-]
-biome_water_mis = []
-for name, col, op in water_biome_specs:
-    path = f"{MAT_DIR}/{name}"
-    if assets.does_asset_exist(path):
-        mi = assets.load_asset(path)
-        mel.set_material_instance_parent(mi, water_master)
-        mel.set_material_instance_vector_parameter_value(mi, "Color", unreal.LinearColor(col[0], col[1], col[2], 1.0))
-        mel.set_material_instance_scalar_parameter_value(mi, "Opacity", op)
-        mel.update_material_instance(mi)
-        assets.save_loaded_asset(mi, False)
-        biome_water_mis.append(mi)
-    else:
-        biome_water_mis.append(water_master)
+# 2. Water: water_material.py is the only builder of M_NagaraWater (animated ripples) and MI_Water_*
+#    (OpenChecks C63: this script used to rebuild the master as a different, simpler material).
+import sys
+sys.path.insert(0, "D:/AI/Game/Nagara/Tools/Python")
+import water_material
+water_master, biome_water_mis = water_material.build_all()
 
 ground_master = load_req(f"{MAT_DIR}/M_NagaraGroundV2")
 biome_ground_mis = [
