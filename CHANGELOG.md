@@ -1,5 +1,13 @@
 ﻿# NAGARA â€” Change Log
 
+## 2026-11-27 (Claude Code) - Pending work committed; C59 suite and C60 Dev Pin run: 3 regressions found (CHECKED, NOT FIXED)
+
+- **Commit `0a7de3d`:** 881 files of uncommitted work from 2026-11-18 to 2026-11-27 (story mode Act I, combat pass, Electric Dreams and Fab content, Pass 3, Dev Pin HUD, docs, tools). `.gitignore` now excludes `Backups/`, `_tmp/`, `Nagara/_backup_*/`, `Nagara/_staging_ui/`, `Content/Temp/`, `__pycache__`, `.claude/settings.local.json` and graphify snapshots.
+- **Passed:** build current; `CompileAllBlueprints` 0/0/0; focused unit suite 44/44; `StoryCheck` 6/6; `RouteCheck` 17/17; `CombatCheck` 17/17 (two runs); smoke boot like `Play.bat 7` (no crash, layout valid, 4710 ms); 29-30 FPS on every map-check spot.
+- **Dev Pin HUD (C60) verified in screenshots:** visible under the minimap with readable PIN / LOC / FOOT / AIM rows when forced on and in live play; hidden by default in `-NagaraShot`. Minor: it clips the minimap `GOAL` label.
+- **Failed (new open checks):** C61 video memory over the 3.1 GB budget after the death loop on 3 of 3 map checks (17-57 MB over; memory grows with each world rebuild). C62 world build time over 5000 ms (L3 5113 ms, L1 5023 ms on one of two runs). C63 `M_NagaraWater` does not compile (`Missing ComponentMask input`), so all water draws the default checkerboard; `fab_import_world.py` and `fab_update_maps.py` both rebuild that material.
+- **Not done:** no fixes made for C61-C63 (awaiting the owner's go-ahead); the full `Automation RunTests Nagara` stress suite (C58) not run.
+
 ## 2026-11-27 (Antigravity Session - Graphify Update, Fab Audit, Dev Pin HUD) - C++ BUILT CLEAN; VISUAL VERIFICATION OWED AS C60
 
 - **Graphify:** 150 new files; merged graph 9,632 nodes / 18,016 edges (was 9,372); 403 communities; graph.json (11.2 MB) + graph.html (9.8 MB) exported; manifest updated.
