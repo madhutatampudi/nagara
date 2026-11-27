@@ -1,5 +1,13 @@
 ﻿# NAGARA â€” Change Log
 
+## 2026-11-27 (Claude Code) - Open world is now one of five hand-picked layouts (step 0 of the five-world design; BUILT, CHECKED)
+
+- **Owner's request:** a more complex, hand-built map (cliffs, rock, caves) and only five possible maps instead of unlimited seeds. Design: `Docs/Design/2026-11-27-five-authored-worlds-design.md` (owner chose five for the whole world).
+- **Built:** `World/NagaraWorlds` (five layouts and their rules); `UNagaraRunSubsystem::BeginWorld` and `GetWorldIndex`; the map generator builds the open world's land from the layout (story mode and `-NagaraSeed` checks unchanged); the level banner shows `World N: <name>`. New switch `-NagaraWorld=N`.
+- **Seeds hand-picked from a survey** (`Nagara.World.Layouts.SeedSurvey -NagaraSurvey`, 40 seeds per biome; terrain generation alone takes about 2.8 s of the build): Highland 1, Wetlands 17, Riverlands 25, Deepwood 30, Highland 12.
+- **Verified:** `Nagara.World.Layouts.*` 4/4 (Journey seen failing first); `MapCheck -NagaraWorld=1` 14/15 (world 1 -> goal -> world 2 -> death -> world 3); only VideoMem fails (C61).
+- **Not yet:** worlds 4 and 5 in the running game (C64); rock formations, caves and layout data files (design steps 1-2).
+
 ## 2026-11-27 (Claude Code) - Water fixed: animated ripple water replaces the default checkerboard (BUILT, CHECKED; C63 closed)
 
 - **Cause:** `M_NagaraWater` failed to compile for SM6 (`Missing ComponentMask input`), so every river, ford and pool drew the engine's default checkerboard. Two scripts (`fab_import_world.py`, `fab_update_maps.py`) each rebuilt the master in a different way.

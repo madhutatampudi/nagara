@@ -2,6 +2,7 @@
 
 #include "NagaraRunSubsystem.h"
 #include "NagaraRunLayout.h"
+#include "NagaraWorlds.h"
 #include "Engine/GameInstance.h"
 #include "Engine/World.h"
 #include "Kismet/GameplayStatics.h"
@@ -48,6 +49,34 @@ int32 UNagaraRunSubsystem::BeginRun(int32 FixedSeed)
 	return Seed;
 }
 
+int32 UNagaraRunSubsystem::BeginWorld()
+{
+	if (WorldIndex == 0)
+	{
+		// first open-world run of the session
+		int32 Forced = 0;
+		if (FParse::Value(FCommandLine::Get(), TEXT("NagaraWorld="), Forced) && Forced > 0)
+		{
+			WorldIndex = NagaraWorlds::ClampIndex(Forced);
+		}
+		else if (FParse::Value(FCommandLine::Get(), TEXT("NagaraSeed="), Forced) && Forced != 0)
+		{
+			WorldIndex = -1; // a reported seed is being reproduced: keep building from raw seeds this session
+		}
+		else
+		{
+			WorldIndex = NagaraWorlds::PickFirst(uint32(Seed));
+		}
+	}
+	if (WorldIndex > 0)
+	{
+		const FNagaraWorldLayout& W = NagaraWorlds::Get(WorldIndex);
+		UE_LOG(LogNagaraRun, Display, TEXT("NAGARA_RUN world %d of %d: %s (PLACEHOLDER name), terrain seed %d, terrain level %d"),
+			W.Index, NagaraWorlds::Count, W.Name, W.TerrainSeed, W.TerrainLevel);
+	}
+	return GetWorldIndex();
+}
+
 void UNagaraRunSubsystem::EndRun(UObject* WorldContext, bool bVictory, float Delay)
 {
 	if (bEnding || !bRunActive)
@@ -66,6 +95,10 @@ void UNagaraRunSubsystem::EndRun(UObject* WorldContext, bool bVictory, float Del
 	UE_LOG(LogNagaraRun, Display, TEXT("NAGARA_RUN loop %d ended (%s), seed %d"), Loop, bVictory ? TEXT("completed") : TEXT("death"), Seed);
 	++Loop;
 	Seed = NagaraRun::NextSeed(Seed);
+	if (WorldIndex > 0)
+	{
+		WorldIndex = NagaraWorlds::PickOther(WorldIndex, uint32(Seed)); // a new loop starts in a different world
+	}
 	ReloadLevel = FName(*UGameplayStatics::GetCurrentLevelName(World, true));
 	World->GetTimerManager().SetTimer(ReloadTimer, this, &UNagaraRunSubsystem::Reload, FMath::Max(Delay, 0.1f), false);
 }
@@ -88,6 +121,10 @@ void UNagaraRunSubsystem::AdvanceLevel(UObject* WorldContext, const FCarry& InCa
 	UE_LOG(LogNagaraRun, Display, TEXT("NAGARA_RUN level %d of loop %d completed, seed %d"), Level, Loop, Seed);
 	++Level;
 	Seed = NagaraRun::NextSeed(Seed);
+	if (WorldIndex > 0)
+	{
+		WorldIndex = NagaraWorlds::Next(WorldIndex); // the journey goes on to the next world
+	}
 	ReloadLevel = FName(*UGameplayStatics::GetCurrentLevelName(World, true));
 	World->GetTimerManager().SetTimer(ReloadTimer, this, &UNagaraRunSubsystem::Reload, FMath::Max(Delay, 0.1f), false);
 }

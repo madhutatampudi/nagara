@@ -1,6 +1,7 @@
-﻿// NAGARA - open level generator.
+// NAGARA - open level generator.
 
 #include "NagaraMapGenerator.h"
+#include "NagaraWorlds.h"
 #include "NagaraBreakableActor.h"
 #include "NagaraCharacter.h"
 #include "NagaraCheckpoint.h"
@@ -390,7 +391,17 @@ void ANagaraMapGenerator::BeginPlay()
 	GRamps.Reset();
 	if (bWorldV2)
 	{
-		BuildWorldV2(Seed, Level);
+		// the open world is one of five hand-picked layouts (NagaraWorlds); story mode and old raw-seed checks are not
+		int32 TerrainSeed = Seed;
+		int32 TerrainLevel = Level;
+		const int32 WorldIdx = (bStoryMode || bFixedRoute) ? 0 : Run->BeginWorld();
+		if (WorldIdx > 0)
+		{
+			TerrainSeed = NagaraWorlds::Get(WorldIdx).TerrainSeed;
+			TerrainLevel = NagaraWorlds::Get(WorldIdx).TerrainLevel;
+		}
+		BuildWorldV2(TerrainSeed, TerrainLevel);
+		Layout.Level = Level;
 	}
 	else
 	{
@@ -473,8 +484,11 @@ void ANagaraMapGenerator::SetUpPlayer()
 		}
 		else
 		{
+			const int32 WorldIdx = Run->GetWorldIndex();
 			Route->ShowBanner(FText::FromString(FString::Printf(TEXT("LEVEL %d"), Run->GetLevel())),
-				FText::FromString(FString::Printf(TEXT("Loop %d   Seed %d"), Run->GetLoop(), Run->GetSeed())), 4.5f);
+				WorldIdx > 0
+					? FText::FromString(FString::Printf(TEXT("Loop %d   World %d: %s"), Run->GetLoop(), WorldIdx, NagaraWorlds::Get(WorldIdx).Name))
+					: FText::FromString(FString::Printf(TEXT("Loop %d   Seed %d"), Run->GetLoop(), Run->GetSeed())), 4.5f);
 			Route->SetObjective(NSLOCTEXT("Nagara", "MapObjective", "Cross the forest to the flame on the high ground"));
 		}
 	}

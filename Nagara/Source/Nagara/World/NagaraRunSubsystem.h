@@ -18,6 +18,13 @@ public:
 	/** Call when a generated level starts. Returns the seed to build from. FixedSeed != 0 forces it. */
 	int32 BeginRun(int32 FixedSeed);
 
+	/** Open world only, after BeginRun: which of the five hand-picked layouts to build (NagaraWorlds), 1..5.
+	 *  -NagaraWorld=N forces one; -NagaraSeed=N (an old seed reproduced for a check) returns 0 = build from the seed. */
+	int32 BeginWorld();
+
+	/** The open-world layout being played (1..5), or 0 when the world comes from a raw seed */
+	UFUNCTION(BlueprintPure, Category="Nagara|Run") int32 GetWorldIndex() const { return FMath::Max(WorldIndex, 0); }
+
 	/** Ends the run and reloads the level into the next loop after Delay seconds. Safe to call more than once. */
 	void EndRun(UObject* WorldContext, bool bVictory, float Delay = 4.f);
 
@@ -78,6 +85,8 @@ private:
 	int32 Level = 1;
 	FCarry Carry;
 	int32 Seed = 0;
+	/** 0 until the open world first asks (BeginWorld); -1 = raw-seed mode for the session */
+	int32 WorldIndex = 0;
 	int32 Deaths = 0;
 	int32 Completions = 0;
 	bool bRunActive = false;
