@@ -53,3 +53,6 @@ graphify-out/.graphify_build_state.json
 graphify-out/.graphify_partition_cache.json
 graphify-out/.graphify_labels.pending.json
 graphify-out/*.sig
+
+# packaged game builds (2026-11-28)
+Build/
