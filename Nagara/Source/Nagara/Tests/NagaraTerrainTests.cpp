@@ -84,6 +84,38 @@ bool FNagaraTerrainSlopeTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FNagaraTerrainRestingTest, "Nagara.World.Terrain.RestingHeight", NagaraTerrainTestFlags)
+bool FNagaraTerrainRestingTest::RunTest(const FString& Parameters)
+{
+	// a 5 x 5 field, 100 cm cells, rising 50 cm per metre along X (about 27 degrees)
+	FNagaraTerrain T;
+	T.Spec.CellSize = 100.f;
+	T.NumX = 5;
+	T.NumY = 5;
+	T.SizeY = 400.f;
+	T.Height.SetNumZeroed(25);
+	for (int32 Y = 0; Y < 5; ++Y)
+	{
+		for (int32 X = 0; X < 5; ++X)
+		{
+			T.Height[T.Index(X, Y)] = X * 50.f;
+		}
+	}
+	const FVector2D C(200.f, 0.f);
+	TestEqual(TEXT("no footprint rests at the centre's height"), NagaraTerrain::RestingHeight(T, C, 0.f), 100.f, 0.01f);
+	TestEqual(TEXT("a 40 cm plant on the slope rests at its downhill edge"), NagaraTerrain::RestingHeight(T, C, 40.f), 90.f, 0.01f);
+	TestEqual(TEXT("a wide model sinks at most 30 cm"), NagaraTerrain::RestingHeight(T, C, 200.f), 70.f, 0.01f);
+	for (float& H : T.Height)
+	{
+		H = 40.f;
+	}
+	TestEqual(TEXT("flat ground: resting height is the ground"), NagaraTerrain::RestingHeight(T, C, 80.f), 40.f, 0.01f);
+	TestTrue(TEXT("the centre is on the map"), NagaraTerrain::OnMap(T, C));
+	TestFalse(TEXT("behind the start is off the map"), NagaraTerrain::OnMap(T, FVector2D(-10.f, 0.f)));
+	TestFalse(TEXT("beyond the side is off the map"), NagaraTerrain::OnMap(T, FVector2D(200.f, 300.f)));
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FNagaraTerrainLevel8Test, "Nagara.World.Terrain.Level8Valid", NagaraTerrainTestFlags)
 bool FNagaraTerrainLevel8Test::RunTest(const FString& Parameters)
 {

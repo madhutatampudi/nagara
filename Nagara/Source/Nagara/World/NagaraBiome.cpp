@@ -173,79 +173,36 @@ R.ShadowTint = FLinearColor(0.93f, 1.01f, 1.04f);   // teal shadows
 		D.HighlightTint = FLinearColor(1.06f, 1.0f, 0.88f);  // gold highlights
 		D.HorizonTreeDistance = 110000.f;
 
-		// Electric Dreams Env benchmark: crisp natural sunlit jungle canopy, deep cool overhang shadows,
-		// cerulean far-peak haze, and emerald-moss ground bounce (keeps foreground crisp while valleys glow).
-		struct FMysticBiomeLook
+		// Electric Dreams pass (2026-11-27) density and water, kept. Its bright midday light (sun 8.6 at 36 degrees, almost no
+		// fog, saturation 1.1) and lawn-green grass tint were removed on 2026-11-28 at the owner's request ("very bright";
+		// wants the misty forest of the 2026-11-26 shot), so each biome's mood-pass light above applies again.
+		// Plants are 30% denser than that pass (owner 2026-11-28: "more grass and plants").
+		struct FDenseBiomeLook
 		{
 			float ForestTrees;
 			float OpenTrees;
 			float ForestPlants;
 			float OpenPlants;
-			FLinearColor GrassA;
-			FLinearColor GrassB;
 			FLinearColor Water;
 			float WaterOp;
-			FLinearColor Fog;
-			float FogDens;
-			float FogFall;
-			FLinearColor SunCol;
-			float SunInt;
-			float SunElev;
-			float SunShafts;
-			float VolThick;
-			float SkyInt;
-			float SkyBlue;
-			float SkyHaze;
-			float Sat;
-			float Exp;
 		};
-		const FMysticBiomeLook Looks[4] = {
-			// Highland: sunlit vibrant green mountain slopes & rocky canyon gorges under crisp blue morning sky
-			{ 86.f, 42.f, 220.f, 155.f, FLinearColor(0.24f, 0.72f, 0.14f), FLinearColor(0.30f, 0.76f, 0.16f),
-			  FLinearColor(0.04f, 0.14f, 0.12f), 0.46f, FLinearColor(0.24f, 0.34f, 0.42f), 0.0085f, 0.09f,
-			  FLinearColor(1.00f, 0.95f, 0.84f), 8.6f, 36.f, 1.6f, 1.00f, 1.48f, 1.95f, 0.82f, 1.12f, -0.10f },
-			// Wetlands: mirror pools & mossy fallen logs beneath filtered sunlit rays
-			{ 74.f, 36.f, 210.f, 140.f, FLinearColor(0.24f, 0.64f, 0.16f), FLinearColor(0.30f, 0.66f, 0.18f),
-			  FLinearColor(0.03f, 0.05f, 0.03f), 0.62f, FLinearColor(0.22f, 0.31f, 0.32f), 0.013f, 0.11f,
-			  FLinearColor(0.99f, 0.93f, 0.80f), 7.9f, 35.f, 1.8f, 1.15f, 1.42f, 1.42f, 1.25f, 1.08f, -0.10f },
-			// Riverlands: clear sunlit jungle gorge, eroded rock creek banks, lush emerald valley
-			{ 78.f, 38.f, 220.f, 155.f, FLinearColor(0.24f, 0.72f, 0.14f), FLinearColor(0.30f, 0.74f, 0.16f),
-			  FLinearColor(0.03f, 0.22f, 0.19f), 0.48f, FLinearColor(0.22f, 0.33f, 0.40f), 0.009f, 0.09f,
-			  FLinearColor(1.00f, 0.96f, 0.85f), 8.8f, 38.f, 1.6f, 1.02f, 1.48f, 1.75f, 0.90f, 1.12f, -0.10f },
-			// Deepwood: cathedral canopy overhead, emerald ferns & wildflowers beneath warm sunbeams
-			{ 84.f, 40.f, 215.f, 150.f, FLinearColor(0.22f, 0.64f, 0.14f), FLinearColor(0.28f, 0.66f, 0.16f),
-			  FLinearColor(0.04f, 0.12f, 0.10f), 0.52f, FLinearColor(0.18f, 0.28f, 0.32f), 0.014f, 0.10f,
-			  FLinearColor(0.99f, 0.92f, 0.78f), 8.2f, 33.f, 2.0f, 1.20f, 1.36f, 1.02f, 1.30f, 1.10f, -0.08f },
+		constexpr float MorePlants = 1.3f;
+		const FDenseBiomeLook Looks[4] = {
+			{ 86.f, 42.f, 220.f, 155.f, FLinearColor(0.04f, 0.14f, 0.12f), 0.46f },   // Highland
+			{ 74.f, 36.f, 210.f, 140.f, FLinearColor(0.03f, 0.05f, 0.03f), 0.62f },   // Wetlands
+			{ 78.f, 38.f, 220.f, 155.f, FLinearColor(0.03f, 0.22f, 0.19f), 0.48f },   // Riverlands
+			{ 84.f, 40.f, 215.f, 150.f, FLinearColor(0.04f, 0.12f, 0.10f), 0.52f },   // Deepwood
 		};
 		for (int32 i = 0; i < 4; ++i)
 		{
-			const FMysticBiomeLook& L = Looks[i];
+			const FDenseBiomeLook& L = Looks[i];
 			P[i].ForestTrees = L.ForestTrees;
 			P[i].OpenTrees = L.OpenTrees;
-			P[i].ForestPlants = L.ForestPlants;
-			P[i].OpenPlants = L.OpenPlants;
+			P[i].ForestPlants = L.ForestPlants * MorePlants;
+			P[i].OpenPlants = L.OpenPlants * MorePlants;
 			P[i].TreeHeightScale = FMath::Max(P[i].TreeHeightScale, 1.55f);
-			P[i].GrassTintA = L.GrassA;
-			P[i].GrassTintB = L.GrassB;
 			P[i].WaterColor = L.Water;
 			P[i].WaterOpacity = L.WaterOp;
-			P[i].FogColor = L.Fog;
-			P[i].FogDensity = L.FogDens;
-			P[i].FogFalloff = L.FogFall;
-			P[i].SunColor = L.SunCol;
-			P[i].SunIntensity = L.SunInt;
-			P[i].SunElevation = L.SunElev;
-			P[i].SunShafts = L.SunShafts;
-			P[i].VolumetricThickness = L.VolThick;
-			P[i].VolumetricDistance = 9000.f;
-			P[i].SkyBlue = L.SkyBlue;
-			P[i].SkyHaze = L.SkyHaze;
-			P[i].SkyLightIntensity = L.SkyInt;
-			P[i].Saturation = L.Sat;
-			P[i].ShadowTint = FLinearColor(0.94f, 0.98f, 1.03f);
-			P[i].HighlightTint = FLinearColor(1.04f, 1.00f, 0.92f);
-			P[i].Vignette = 0.28f;
-			P[i].ExposureBias = L.Exp;
 		}
 		return P;
 	}

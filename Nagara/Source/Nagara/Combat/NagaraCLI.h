@@ -26,6 +26,7 @@ namespace NagaraCLI
 			TEXT("NagaraBenchmark"),
 			TEXT("NagaraTerrainCheck"),
 			TEXT("NagaraShot"),
+			TEXT("NagaraClosedShot"),   // 2026-11-28: was missing, so focus loss paused the tour and the Dev Pin showed
 			TEXT("NagaraUIShot"),
 			TEXT("NagaraIdleShot"),
 			TEXT("NagaraHeroQA"),

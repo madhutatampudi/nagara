@@ -156,6 +156,21 @@ public:
 	UPROPERTY(EditAnywhere, Category="World V2|Closed", meta=(ClampMin=0, Units="cm"))
 	float RimTreeClear = 1800.f;
 
+	/** The five open-world layouts leave out the Blender-made SM_Nagara_Cliff_Stratified_* blocks (low-poly, smeared
+	 *  tops; owner 2026-11-28) and use the scanned kit and quarry cliffs instead; story mode keeps them */
+	UPROPERTY(EditAnywhere, Category="World V2|Closed")
+	bool bClosedScannedRockOnly = true;
+
+	/** A plant or pebble clump whose centre is within this height of the ground gets each piece rested on the ground
+	 *  under it; clumps set higher (on a ledge, bridge or rock) keep their given height */
+	UPROPERTY(EditAnywhere, Category="World V2", meta=(ClampMin=0, Units="cm"))
+	float SnapToGroundTolerance = 120.f;
+
+	/** Most plant clumps per hectare the V2 scatter grid can hold (sets its cell size). Was a fixed 385, which the
+	 *  forest density already filled; 500 is about 30% more grass and plants (owner 2026-11-28). Costs build time. */
+	UPROPERTY(EditAnywhere, Category="World V2", meta=(ClampMin=50, ClampMax=1000))
+	float MaxPlantClumpsPerHectare = 500.f;
+
 	/** The rock-formation kit (Tools/Python/fab_import_kit.py): soft paths, so no map edit is needed to use it */
 	UPROPERTY(EditAnywhere, Category="World V2|Closed") TArray<TSoftObjectPtr<UStaticMesh>> KitFormationCliffs;
 	UPROPERTY(EditAnywhere, Category="World V2|Closed") TArray<TSoftObjectPtr<UStaticMesh>> KitFormationBoulders;
@@ -392,6 +407,11 @@ private:
 	UStaticMesh* PickMesh(const TArray<TObjectPtr<UStaticMesh>>& List, FRandomStream& Rng) const;
 	// set pieces composed from several scanned models
 	void AddPlantCluster(const FVector& P, FRandomStream& Rng, int32 Count, float Radius);
+	/** True when P lies on the height field's ground (within SnapToGroundTolerance), so small models round it can be
+	 *  rested on the ground under each one instead of at P's height */
+	bool OnTerrainGround(const FVector& P) const;
+	/** World height a small model of Footprint cm across rests at, at P's spot on the height field (needs Terrain) */
+	float GroundRestZ(const FVector& P, float Footprint) const;
 	void AddRubble(const FVector& P, FRandomStream& Rng, int32 Count, float Radius);
 	void AddOutcrop(int32 Index, const FVector& P, FRandomStream& Rng, float Size);
 	void AddCairn(const FVector& P, FRandomStream& Rng);

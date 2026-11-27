@@ -1,5 +1,17 @@
 ﻿# NAGARA â€” Change Log
 
+## 2026-11-28 (Claude Code) - Open world look: misty light back, island trees, no floating grass, scanned rock only, more plants (BUILT, CHECKED; owner review owed)
+
+- **Owner's request (looking at world 5):** some textures not rendering properly, grass floating in the air, more grass and plants, textures low quality and low-poly, scene "very bright", use the trees of the 2026-11-26 shot.
+- **Floating grass (bug):** `AddPlantCluster`, the meadow carpets and `AddRubble` put every plant of a clump at the clump centre's height over a 1-3 m spread, so on slopes the downhill plants floated. Each plant now rests on the lowest ground under its footprint (`NagaraTerrain::RestingHeight`, at most 30 cm below its centre). Clumps more than `SnapToGroundTolerance` (120 cm) above the ground (ledges, rocks) keep their height. No random numbers added, so layouts are unchanged.
+- **Brightness:** the Electric Dreams override in `NagaraBiome.cpp` (sun 8.6 at 36 degrees, fog 0.0085, saturation 1.1, lawn-green grass tint) is removed; each biome's mood-pass light (sun about 4 at 12-16 degrees, fog 0.04-0.06, exposure -0.15 to -0.25) applies again. This supersedes the 2026-11-26 "bright crisp sunlit" request. Tree and plant density and water colour from that pass are kept.
+- **Trees:** `Lvl_ForestWorldV2` uses Poly Haven `island_tree_01/02` (1k textures) instead of the six hornbeams, for both tree lists (`Tools/Python/trees_island.py`; `fab_update_maps.py` keeps them on a re-run). Other maps keep the hornbeams.
+- **Low-poly rock:** in the five layouts the Blender-made `SM_Nagara_Cliff_Stratified_A/B` are left out of the cliff, spire, outcrop and formation lists (`bClosedScannedRockOnly`); rock comes from the scanned Fab kit and the quarry cliffs. Story mode unchanged.
+- **More plants:** plant grid cap 385 -> 500 clumps per hectare (`MaxPlantClumpsPerHectare`), plant density x1.3.
+- **Shot runs:** `-NagaraClosedShot` now counts as an automated check, so the Dev Pin panel is hidden and focus loss no longer opens the pause menu.
+- **Verified:** build clean; 26/26 focused tests incl. new `Nagara.World.Terrain.RestingHeight` (seen failing first with the function broken on purpose). `MapCheck -NagaraWorld=5` **12/15**: Layout FAIL x2 (built in 6114 and 5502 ms, limit 5000), VideoMem FAIL (54 MB over in loop 1). `MapCheck -NagaraWorld=3` **13/15**: Layout FAIL x2 (5954 and 6091 ms); VideoMem PASS. Perf 30 FPS at every spot; Camp, Paths, NavReach, Ford PASS. World 5 closed-shot tour looked at.
+- **Not good yet:** build time is about 1 s worse (instances 560-590k -> 660-730k) and world 5 video memory is over budget; ground under the canopy reads very dark; tour stop 5 has the camera inside a tree canopy. Worlds 1, 2, 4 not checked or shot after the change. Island tree textures are 1k (a 2k/4k version would be a download).
+
 ## 2026-11-27 (Claude Code) - Five worlds closed in: ridge spurs with passes, rim rock formations, Fab rock kit (step 1 part; BUILT, CHECKED; owner look review owed C67)
 
 - **Owner's request:** the open world "a bit closed", with cliffs and rock, so no sight line runs down the level.

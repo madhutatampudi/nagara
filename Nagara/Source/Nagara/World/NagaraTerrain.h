@@ -306,6 +306,11 @@ namespace NagaraTerrain
 	NAGARA_API void CarvePath(FNagaraTerrain& T, const TArray<FVector2D>& Route, float HalfWidth, float Blend);
 	/** The fixed mission 1 route: the generator's start and goal sites with four bends between them (placeholder layout). */
 	NAGARA_API TArray<FVector2D> Mission1Route(const FNagaraTerrain& T);
+	/** Height a small model (grass, flowers, pebbles) of Footprint cm across should rest at so none of its edge floats:
+	 *  the lowest ground under its centre and four footprint edge points, never more than 30 cm below the centre */
+	NAGARA_API float RestingHeight(const FNagaraTerrain& T, const FVector2D& Local, float Footprint);
+	/** True when the local point lies on the height field (not beyond its ends or sides) */
+	NAGARA_API bool OnMap(const FNagaraTerrain& T, const FVector2D& Local);
 	/** Steepness of the ground at a local point, in degrees */
 	NAGARA_API float SlopeDegAt(const FNagaraTerrain& T, const FVector2D& Local);
 	/** Water depth at a local point; 0 where dry */

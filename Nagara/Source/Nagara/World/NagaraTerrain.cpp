@@ -1292,6 +1292,28 @@ float NagaraTerrain::SampleHeight(const FNagaraTerrain& T, const FVector2D& Loca
 	return FMath::Lerp(FMath::Lerp(H00, H10, AX), FMath::Lerp(H01, H11, AX), AY);
 }
 
+float NagaraTerrain::RestingHeight(const FNagaraTerrain& T, const FVector2D& Local, float Footprint)
+{
+	const float Centre = SampleHeight(T, Local);
+	const float R = FMath::Max(Footprint, 0.f) * 0.5f;
+	float Low = Centre;
+	if (R > 0.f)
+	{
+		const FVector2D Offsets[4] = { FVector2D(R, 0.f), FVector2D(-R, 0.f), FVector2D(0.f, R), FVector2D(0.f, -R) };
+		for (const FVector2D& O : Offsets)
+		{
+			Low = FMath::Min(Low, SampleHeight(T, Local + O));
+		}
+	}
+	return FMath::Max(Low, Centre - 30.f);
+}
+
+bool NagaraTerrain::OnMap(const FNagaraTerrain& T, const FVector2D& Local)
+{
+	return T.NumX >= 2 && T.NumY >= 2 && Local.X >= 0.f && Local.X <= (T.NumX - 1) * T.Spec.CellSize
+		&& FMath::Abs(Local.Y) <= T.SizeY * 0.5f;
+}
+
 float NagaraTerrain::SlopeDegAt(const FNagaraTerrain& T, const FVector2D& Local)
 {
 	const float C = T.Spec.CellSize;

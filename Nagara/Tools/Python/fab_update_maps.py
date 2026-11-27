@@ -210,6 +210,13 @@ for mpath in WORLD_MAPS + STATIC_STYLE_MAPS:
             ed_flowers = load_sms([
                 f"{ed_mdl}/Plants/SM_ED_YellowArchangel_01", f"{ed_mdl}/Plants/SM_ED_YellowArchangel_04",
             ])
+            # owner 2026-11-28: the open world uses the Poly Haven island trees again (trees_island.py); other maps keep hornbeams
+            island_trees = load_sms([
+                "/Game/World/Models/island_tree_01/island_tree_01_1k/StaticMeshes/island_tree_01_1k",
+                "/Game/World/Models/island_tree_02/island_tree_02_1k/StaticMeshes/island_tree_02_1k",
+            ])
+            if mpath == "/Game/Maps/Lvl_ForestWorldV2" and island_trees:
+                ed_trees = island_trees
             a.set_editor_property("tree_meshes", ed_trees)
             a.set_editor_property("root_meshes", ed_roots)
             a.set_editor_property("bridge_mesh", load_sm(f"{bld_dir}/SM_Bridge/SM_Bridge"))

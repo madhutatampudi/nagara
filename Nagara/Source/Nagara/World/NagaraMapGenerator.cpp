@@ -819,6 +819,27 @@ void ANagaraMapGenerator::Tick(float DeltaSeconds)
 
 void ANagaraMapGenerator::BuildLevel()
 {
+	// the five layouts use scanned rock only: the Blender-made stratified blocks read low-poly, with smeared tops
+	// (owner 2026-11-28). Lists are restored when the level is built, so story mode is unchanged.
+	auto ScannedOnly = [this](const TArray<TObjectPtr<UStaticMesh>>& From)
+	{
+		if (!bClosedWorld || !bClosedScannedRockOnly)
+		{
+			return From;
+		}
+		TArray<TObjectPtr<UStaticMesh>> Kept;
+		for (const TObjectPtr<UStaticMesh>& M : From)
+		{
+			if (M && !M->GetName().StartsWith(TEXT("SM_Nagara_Cliff_Stratified")))
+			{
+				Kept.Add(M);
+			}
+		}
+		return Kept.Num() > 0 ? Kept : From;
+	};
+	TGuardValue<TArray<TObjectPtr<UStaticMesh>>> KeepStratified(StratifiedCliffMeshes, ScannedOnly(StratifiedCliffMeshes));
+	TGuardValue<TArray<TObjectPtr<UStaticMesh>>> KeepSpires(KarstSpireMeshes, ScannedOnly(KarstSpireMeshes));
+	TGuardValue<TArray<TObjectPtr<UStaticMesh>>> KeepCliffs(CliffMeshes, ScannedOnly(CliffMeshes));
 	if (!IsWorldV2())
 	{
 		for (int32 i = 0; i < Layout.Chunks.Num(); ++i)
@@ -2689,6 +2710,8 @@ void ANagaraMapGenerator::AddPlantCluster(const FVector& P, FRandomStream& Rng, 
 		Radius *= 1.3f;
 	}
 	const float ClampSmall = FMath::Clamp(SmallPlantScale, 0.85f, 1.15f);
+	const float Wide = float(FMath::Max(Mesh->GetBoundingBox().GetSize().X, Mesh->GetBoundingBox().GetSize().Y));
+	const bool bSnap = OnTerrainGround(P);
 	for (int32 i = 0; i < Count; ++i)
 	{
 		const float Angle = Rng.FRandRange(0.f, 2.f * PI);
@@ -2698,12 +2721,38 @@ void ANagaraMapGenerator::AddPlantCluster(const FVector& P, FRandomStream& Rng, 
 			: (bCarpetGrass ? Rng.FRandRange(32.f, 48.f)
 			: (bFern ? Rng.FRandRange(38.f, 56.f) : Rng.FRandRange(56.f, 86.f)));
 		const float Scale = FMath::Clamp(TargetH / FMath::Max(Tall, 8.f), 0.30f, 1.95f) * ClampSmall;
-		AddModelScaled(Mesh, P + FVector(FMath::Cos(Angle) * Dist, FMath::Sin(Angle) * Dist, -3.f), FRotator(0.f, Rng.FRandRange(0.f, 360.f), 0.f), Scale, false, CullDist);
+		// each plant rests on the ground under it, not at the clump centre's height (2026-11-28: plants floated on slopes)
+		FVector At = P + FVector(FMath::Cos(Angle) * Dist, FMath::Sin(Angle) * Dist, -3.f);
+		if (bSnap)
+		{
+			At.Z = GroundRestZ(At, Wide * Scale) - 3.f;
+		}
+		AddModelScaled(Mesh, At, FRotator(0.f, Rng.FRandRange(0.f, 360.f), 0.f), Scale, false, CullDist);
 	}
+}
+
+bool ANagaraMapGenerator::OnTerrainGround(const FVector& P) const
+{
+	if (!Terrain)
+	{
+		return false;
+	}
+	const FNagaraTerrain& T = Terrain->GetTerrain();
+	const FVector2D L = Terrain->ToLocal(P);
+	// a clump set on a ledge, bridge or rock (well above the height field) keeps the height it was given
+	return NagaraTerrain::OnMap(T, L) && FMath::Abs(Terrain->ToWorld(L, NagaraTerrain::SampleHeight(T, L)).Z - P.Z) <= SnapToGroundTolerance;
+}
+
+float ANagaraMapGenerator::GroundRestZ(const FVector& P, float Footprint) const
+{
+	const FNagaraTerrain& T = Terrain->GetTerrain();
+	const FVector2D L = Terrain->ToLocal(P);
+	return Terrain->ToWorld(L, NagaraTerrain::RestingHeight(T, L, Footprint)).Z;
 }
 
 void ANagaraMapGenerator::AddRubble(const FVector& P, FRandomStream& Rng, int32 Count, float Radius)
 {
+	const bool bSnap = OnTerrainGround(P);
 	for (int32 i = 0; i < Count; ++i)
 	{
 		const bool bPebble = PebbleMeshes.Num() > 0 && Rng.FRand() < 0.6f;
@@ -2716,7 +2765,12 @@ void ANagaraMapGenerator::AddRubble(const FVector& P, FRandomStream& Rng, int32 
 		const float Scale = Rng.FRandRange(35.f, 95.f) / FMath::Max(Widest, 1.f);
 		const float Angle = Rng.FRandRange(0.f, 2.f * PI);
 		const float Dist = Radius * FMath::Sqrt(Rng.FRand());
-		AddModelScaled(Mesh, P + FVector(FMath::Cos(Angle) * Dist, FMath::Sin(Angle) * Dist, -6.f),
+		FVector At = P + FVector(FMath::Cos(Angle) * Dist, FMath::Sin(Angle) * Dist, -6.f);
+		if (bSnap)
+		{
+			At.Z = GroundRestZ(At, Widest * Scale) - 6.f;
+		}
+		AddModelScaled(Mesh, At,
 			FRotator(Rng.FRandRange(-25.f, 25.f), Rng.FRandRange(0.f, 360.f), Rng.FRandRange(-25.f, 25.f)), Scale, false, 9000.f);
 	}
 }
@@ -3462,20 +3516,27 @@ void ANagaraMapGenerator::ScatterForestV2()
 		const float Tall = FMath::Max(float(Mesh->GetBoundingBox().GetSize().Z), 8.f);
 		const float ClampSmall = FMath::Clamp(SmallPlantScale, 0.85f, 1.15f);
 		const float CullDist = FMath::Max(UndergrowthCullDistance * 0.78f, 5200.f);
+		const float Wide = float(FMath::Max(Mesh->GetBoundingBox().GetSize().X, Mesh->GetBoundingBox().GetSize().Y));
+		const bool bSnap = OnTerrainGround(Pos);
 		for (int32 i = 0; i < Count; ++i)
 		{
 			const float Ang = Rng.FRandRange(0.f, 2.f * PI);
 			const float Dist = Radius * FMath::Sqrt(Rng.FRand());
 			const float TargetH = bFlower ? Rng.FRandRange(30.f, 44.f) : (bFern ? Rng.FRandRange(34.f, 50.f) : Rng.FRandRange(30.f, 44.f));
 			const float Scale = FMath::Clamp(TargetH / Tall, 0.30f, 1.95f) * ClampSmall;
-			AddModelScaled(Mesh, Pos + FVector(FMath::Cos(Ang) * Dist, FMath::Sin(Ang) * Dist, -3.f), FRotator(0.f, Rng.FRandRange(0.f, 360.f), 0.f), Scale, false, CullDist);
+			FVector At = Pos + FVector(FMath::Cos(Ang) * Dist, FMath::Sin(Ang) * Dist, -3.f);
+			if (bSnap)
+			{
+				At.Z = GroundRestZ(At, Wide * Scale) - 3.f;
+			}
+			AddModelScaled(Mesh, At, FRotator(0.f, Rng.FRandRange(0.f, 360.f), 0.f), Scale, false, CullDist);
 		}
 	};
 
 	// plants: dense grass carpets, shrubs & wildflowers growing right into clearings while trimming outer unused map border for <4s builds
 	int32 Clumps = 0;
 	const float EffPlantRichness = PlantRichness * FMath::Clamp(GrassDensityBoost * 0.48f, 1.1f, 1.9f);
-	const float MaxPlants = FMath::Min(385.f, FMath::Max(FMath::Max(ForestUndergrowthPerHectare, OpenUndergrowthPerHectare) * EffPlantRichness, 1.f));
+	const float MaxPlants = FMath::Min(MaxPlantClumpsPerHectare, FMath::Max(FMath::Max(ForestUndergrowthPerHectare, OpenUndergrowthPerHectare) * EffPlantRichness, 1.f));
 	const float PlantCell = 10000.f / FMath::Sqrt(MaxPlants);
 	if (UndergrowthMeshes.Num() > 0)
 	{
@@ -4450,7 +4511,7 @@ bool ANagaraMapGenerator::LoadFormationKit()
 	// the closed (360-degree) cliffs and boulders already on the generator join the kit (GAME_NOTES 2026-11-27 Pass 3)
 	for (const TObjectPtr<UStaticMesh>& M : StratifiedCliffMeshes)
 	{
-		if (M && !M->GetName().Contains(TEXT("Quarry")))
+		if (M && !M->GetName().Contains(TEXT("Quarry")) && !(bClosedScannedRockOnly && M->GetName().StartsWith(TEXT("SM_Nagara_Cliff_Stratified"))))
 		{
 			FormCliffs.Add(M);
 		}
