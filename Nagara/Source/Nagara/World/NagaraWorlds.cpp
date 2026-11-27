@@ -9,7 +9,7 @@ namespace
 	const FNagaraWorldLayout GLayouts[NagaraWorlds::Count] = {
 		{ 1, TEXT("Highland Valley"),   1, 1 }, // score 0.872
 		{ 2, TEXT("Wetland Pools"),    17, 2 }, // score 0.866
-		{ 3, TEXT("River Steps"),      25, 3 }, // score 0.893
+		{ 3, TEXT("River Steps"),      17, 3 }, // score 0.892 closed; re-picked 2026-11-27: seed 25 lost its second route to the ridge spurs
 		{ 4, TEXT("Deepwood Gorge"),   30, 4 }, // score 0.862
 		{ 5, TEXT("Highland Pass"),    12, 1 }, // score 0.868
 	};
@@ -48,4 +48,11 @@ int32 NagaraWorlds::PickOther(int32 Index, uint32 Entropy)
 	// one of the Count - 1 others, never the current one
 	const int32 Offset = int32(Mix(Entropy) % uint32(Count - 1)) + 1;
 	return (Current - 1 + Offset) % Count + 1;
+}
+
+FNagaraTerrainSpec NagaraWorlds::TerrainSpec(float InSpurSpacing)
+{
+	FNagaraTerrainSpec Spec;
+	Spec.SpurSpacing = FMath::Max(InSpurSpacing, 0.f);
+	return Spec;
 }

@@ -324,6 +324,88 @@ void NagaraTerrain::BuildOutline(FNagaraTerrain& T, FRandomStream& Rng)
 		Scale *= FMath::Clamp(Target / FMath::Max(Share, 0.01f), 0.7f, 1.4f);
 	}
 
+	// Ridge spurs: tongues of the outside reaching into the land from alternating sides, cut after the share is fitted.
+	// Each is a bell along the level (widest at its root, rounded at its tip); it never leaves the land between its tip
+	// and the far side narrower than MinPlayableWidth + SpurGapMargin, and none stands within EndNeed of the ends.
+	T.SpurMask.Reset();
+	T.SpurTips.Reset();
+	T.SpurDirs.Reset();
+	if (S.SpurSpacing > 0.f)
+	{
+		T.SpurMask.Init(0, Num);
+		const float FromX = FMath::Min(StartAt.X, GoalAt.X) + EndNeed + S.SpurHalfLength;
+		const float ToX = FMath::Max(StartAt.X, GoalAt.X) - EndNeed - S.SpurHalfLength;
+		const int32 Count = ToX > FromX ? FMath::Max(1, FMath::FloorToInt((ToX - FromX) / S.SpurSpacing) + 1) : 0;
+		const float Step = Count > 1 ? (ToX - FromX) / (Count - 1) : 0.f;
+		const bool bFirstLow = Rng.FRand() < 0.5f;
+		// the land's extent per column, read once before any spur is cut
+		TArray<int32> ColLo, ColHi;
+		ColLo.Init(-1, T.NumX);
+		ColHi.Init(-1, T.NumX);
+		for (int32 X = 0; X < T.NumX; ++X)
+		{
+			for (int32 Y = 0; Y < T.NumY; ++Y)
+			{
+				if (Best[T.Index(X, Y)])
+				{
+					ColLo[X] = ColLo[X] < 0 ? Y : ColLo[X];
+					ColHi[X] = Y;
+				}
+			}
+		}
+		const float KeepWidth = S.MinPlayableWidth + S.SpurGapMargin;
+		for (int32 s = 0; s < Count; ++s)
+		{
+			const float Xs = (Count > 1 ? FromX + s * Step : 0.5f * (FromX + ToX)) + Rng.FRandRange(-0.15f, 0.15f) * S.SpurSpacing;
+			const bool bLow = (s % 2 == 0) == bFirstLow;
+			// the pass through the spur: a band along the level, PassFrom from the wall, that stays land
+			const float PassFrom = Rng.FRandRange(S.SpurPassFromMin, S.SpurPassFromMax);
+			const int32 CenterCol = FMath::Clamp(FMath::RoundToInt(Xs / S.CellSize), 0, T.NumX - 1);
+			float TipY = 0.f;
+			for (int32 X = 0; X < T.NumX; ++X)
+			{
+				const float D = FMath::Abs(X * S.CellSize - Xs);
+				if (D >= S.SpurHalfLength || ColLo[X] < 0)
+				{
+					continue;
+				}
+				const float Bell = 0.5f * (1.f + FMath::Cos(PI * D / S.SpurHalfLength));
+				const float Width = (ColHi[X] - ColLo[X]) * S.CellSize;
+				const float Depth = FMath::Clamp(FMath::Min(S.SpurReach * Bell * Width, Width - KeepWidth), 0.f, Width);
+				const float LoY = -Half + ColLo[X] * S.CellSize, HiY = -Half + ColHi[X] * S.CellSize;
+				const float Cut = bLow ? LoY + Depth : HiY - Depth;
+				for (int32 Y = ColLo[X]; Y <= ColHi[X]; ++Y)
+				{
+					const float Ly = -Half + Y * S.CellSize;
+					const float FromWall = bLow ? Ly - LoY : HiY - Ly;
+					const bool bPass = FromWall >= PassFrom && FromWall < PassFrom + S.SpurPassWidth;
+					if ((bLow ? Ly < Cut : Ly > Cut) && !bPass)
+					{
+						Best[T.Index(X, Y)] = 0;
+						T.SpurMask[T.Index(X, Y)] = 1;
+					}
+				}
+				if (X == CenterCol)
+				{
+					TipY = Cut;
+				}
+			}
+			T.SpurTips.Add(FVector2D(Xs, TipY));
+			T.SpurDirs.Add(FVector2D(0.f, bLow ? 1.f : -1.f));
+		}
+		// only the land still joined to the start counts (the width rule keeps it all joined; this is the guard)
+		TArray<uint8> Joined;
+		ShapeFlood(T, Best, 1, Best[StartIndex] ? TArray<int32>{ StartIndex } : TArray<int32>(), Joined);
+		for (int32 i = 0; i < Num; ++i)
+		{
+			if (Best[i] && !Joined[i])
+			{
+				Best[i] = 0;
+				T.SpurMask[i] = 1;
+			}
+		}
+	}
+
 	// signed distance: inside, to the nearest outside sample or the map's end; outside, to the nearest inside sample.
 	// The outline lies halfway between the two.
 	TArray<uint8> Outside;
@@ -361,7 +443,8 @@ void NagaraTerrain::ShapeOutside(FNagaraTerrain& T)
 	// the bank rises from the height of the outline nearest it, never from lower ground beyond, so nothing outside
 	// lies below the land beside it (no pit to drop into over the edge)
 	TArray<float> OutlineHeight;
-	if (!bWetlands)
+	const bool bSpurs = T.SpurMask.Num() == T.EdgeDistance.Num();
+	if (!bWetlands || bSpurs)
 	{
 		TArray<uint8> Inside;
 		Inside.SetNumUninitialized(T.EdgeDistance.Num());
@@ -378,7 +461,13 @@ void NagaraTerrain::ShapeOutside(FNagaraTerrain& T)
 		{
 			continue;
 		}
-		if (bWetlands)
+		// a ridge spur rises as a bank even in the Wetlands: water does not screen a view
+		if (bSpurs && T.SpurMask[i])
+		{
+			// whatever water the Wetlands table left here is gone: the spur is a dry bank
+			T.WaterSurface[i] = -BIG_NUMBER;
+		}
+		if (bWetlands && !(bSpurs && T.SpurMask[i]))
 		{
 			T.Height[i] = FMath::Min(T.Height[i], T.WaterTable - WetDepth * FMath::Clamp(D / WetRamp, 0.f, 1.f));
 			if (T.Height[i] < T.WaterTable)

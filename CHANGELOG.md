@@ -1,5 +1,14 @@
 ﻿# NAGARA â€” Change Log
 
+## 2026-11-27 (Claude Code) - Five worlds closed in: ridge spurs with passes, rim rock formations, Fab rock kit (step 1 part; BUILT, CHECKED; owner look review owed C67)
+
+- **Owner's request:** the open world "a bit closed", with cliffs and rock, so no sight line runs down the level.
+- **Built:** ridge spurs (`FNagaraTerrainSpec::SpurSpacing`, every 300 m from alternating sides, each with a 50 m pass near its root, so there are always two ways on); rock formations along the rim (`PlanRimFormationsV2`/`BuildRimFormationsV2`, cliffs + boulders + scree, trees cleared around them); trees drawn to 450 m instead of 950 m in the closed layouts. `NagaraWorlds::TerrainSpec` gives every layout the same spec. Story mode and `-NagaraSeed` worlds are unchanged (spurs off).
+- **Fab rock kit** in `Content/World/Kit/` (Sharp Cliff, Nordic Coastal Cliff, Rock Pack Vol 01, temple and mossy roots, Forest ground rock group): `Tools/Blender/probe_fab_rock_kit.py`, `prep_fab_rock_kit.py`, `Tools/Python/fab_import_kit.py`. **Forest ground rock group is CC-BY (Treehouseassets): credit it in the game credits.**
+- **Layout 3 (River Steps) re-picked to seed 17:** seed 25 lost its second route to the spurs.
+- **Verified:** `Nagara.World.Layouts.*` 5/5 (new `Closed` seen failing with spurs off, then passing; hidden far land Highland Valley 82->90%, Wetland Pools 13->61%); `MapCheck` worlds 1 (x3: 13/14 once from a Camp flake C65, then 15/15 twice), 3 (14/15, build 5313 ms C62), 4 and 5 (15/15, closes C64); VideoMem PASS in all 6 runs (C61 margin under 1%); `StoryCheck` 6/6; `CompileAllBlueprints` 0.
+- **Not yet / issues:** owner has not seen the closed-layout shots (C67); from the valley floor the rock mostly hides behind forest; flat tops of the stratified cliffs look smeared. One GPU page fault in 9 launches (C66). Caves, Underground Tunnel and Limestone Rock Strata packs (Epic launcher only) not in yet.
+
 ## 2026-11-27 (Claude Code) - Open world is now one of five hand-picked layouts (step 0 of the five-world design; BUILT, CHECKED)
 
 - **Owner's request:** a more complex, hand-built map (cliffs, rock, caves) and only five possible maps instead of unlimited seeds. Design: `Docs/Design/2026-11-27-five-authored-worlds-design.md` (owner chose five for the whole world).

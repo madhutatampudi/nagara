@@ -103,6 +103,24 @@ struct FNagaraTerrainSpec
 	/** How far the ground beyond the outline rises within 30 m: about 45 degrees, steeper than the hero can climb */
 	float EdgeRise = 3000.f;
 
+	// ---- ridge spurs (five-worlds design, "a bit closed", 2026-11-27): tongues of the outer bank reaching into the
+	// land from alternating sides, so the long band becomes a winding valley and no sight line runs down the level.
+	// They are cut after the playable share is fitted (so the band is not widened to make up for them) and rise as banks.
+	/** Spacing of the spurs along the level; 0 = no spurs (story mode and raw-seed checks) */
+	float SpurSpacing = 0.f;
+	/** How far a spur's tip reaches across the land, as a share of the land's width at that column */
+	float SpurReach = 0.58f;
+	/** Half a spur's length along the level at its root */
+	float SpurHalfLength = 9000.f;
+	/** Spurs stop where the land between a tip and the far side would be narrower than MinPlayableWidth plus this */
+	float SpurGapMargin = 3000.f;
+	/** Every spur has a pass cut through it near its root (the "saddle gaps" of the owner's 2026-11-17 choice), so
+	 *  there are always two ways on: round the tip or through the pass. Width of the pass, and how far from the wall
+	 *  it runs (random between the two, so the passes of successive spurs do not line up into a view down the level). */
+	float SpurPassWidth = 5000.f;
+	float SpurPassFromMin = 4000.f;
+	float SpurPassFromMax = 9000.f;
+
 	// ---- hills (handmade-pieces design, sections 3.4 and 4): triangle hills of three sizes over the land
 	/** Test only: no hills, so a test can measure what the hills add */
 	bool bNoHills = false;
@@ -250,6 +268,12 @@ struct FNagaraTerrain
 	/** Signed distance to the world's outline per sample (cm): positive inside the playable land. The ends of the
 	 *  rectangle count as outline too. */
 	TArray<float> EdgeDistance;
+	/** 1 where a ridge spur was cut out of the land (Spec.SpurSpacing); empty when there are none. Spur ground rises as
+	 *  a bank even in the Wetlands, where the rest of the outside is deep water. */
+	TArray<uint8> SpurMask;
+	/** Each spur's tip (local cm) and the direction it points into the land, for the rock formations that dress it */
+	TArray<FVector2D> SpurTips;
+	TArray<FVector2D> SpurDirs;
 	/** True where the point lies inside the outline (NagaraTerrain::SampleEdgeDistance > 0) */
 	bool IsPlayable(const FVector2D& Local) const;
 

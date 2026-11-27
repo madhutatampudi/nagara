@@ -13,6 +13,49 @@
 namespace
 {
 	constexpr EAutomationTestFlags NagaraWorldsTestFlags = EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter;
+
+	/** Share of the playable samples 100-1000 m away (every 32 m) that an eye 170 cm above site Site's pad cannot see;
+	 *  the target is 1 m above its ground. */
+	float SiteHiddenShare(const FNagaraTerrain& T, int32 Site)
+	{
+		const FVector2D Eye2 = T.Sites[Site].Local;
+		const float EyeZ = NagaraTerrain::SampleHeight(T, Eye2) + 170.f;
+		const float Step = T.Spec.CellSize;
+		int32 Targets = 0, Hidden = 0;
+		for (int32 Y = 0; Y < T.NumY; Y += 16)
+		{
+			for (int32 X = 0; X < T.NumX; X += 16)
+			{
+				const FVector2D P = T.SampleLocal(X, Y);
+				const float Dist = FVector2D::Distance(P, Eye2);
+				if (Dist < 10000.f || Dist > 100000.f || !T.IsPlayable(P))
+				{
+					continue;
+				}
+				++Targets;
+				const float TargetZ = NagaraTerrain::SampleHeight(T, P) + 100.f;
+				bool bBlocked = false;
+				for (float S = Step; S < Dist - Step && !bBlocked; S += Step)
+				{
+					const float A = S / Dist;
+					bBlocked = NagaraTerrain::SampleHeight(T, FMath::Lerp(Eye2, P, A)) > FMath::Lerp(EyeZ, TargetZ, A);
+				}
+				Hidden += bBlocked ? 1 : 0;
+			}
+		}
+		return Targets > 0 ? float(Hidden) / Targets : 0.f;
+	}
+
+	/** How closed a layout is along the way: SiteHiddenShare averaged over every site, the places the hero walks to */
+	float LayoutHiddenShare(const FNagaraTerrain& T)
+	{
+		float Sum = 0.f;
+		for (int32 i = 0; i < T.Sites.Num(); ++i)
+		{
+			Sum += SiteHiddenShare(T, i);
+		}
+		return T.Sites.Num() > 0 ? Sum / T.Sites.Num() : 0.f;
+	}
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FNagaraWorldsTableTest, "Nagara.World.Layouts.Table", NagaraWorldsTestFlags)
@@ -81,10 +124,49 @@ bool FNagaraWorldsAllValidTest::RunTest(const FString& Parameters)
 	for (int32 i = 1; i <= NagaraWorlds::Count; ++i)
 	{
 		const FNagaraWorldLayout& W = NagaraWorlds::Get(i);
-		const FNagaraTerrain T = NagaraTerrain::Generate(W.TerrainSeed, W.TerrainLevel);
+		// the land as the game builds it: closed in by ridge spurs
+		const FNagaraTerrain T = NagaraTerrain::Generate(W.TerrainSeed, W.TerrainLevel, NagaraWorlds::TerrainSpec());
 		const FString Problem = NagaraTerrain::Validate(T);
 		TestTrue(FString::Printf(TEXT("layout %d (%s) passes the validator: %s"), i, W.Name, Problem.IsEmpty() ? TEXT("valid") : *Problem), Problem.IsEmpty());
 		TestTrue(FString::Printf(TEXT("layout %d (%s) has two separate routes from start to goal"), i, W.Name), NagaraTerrain::CountSeparateRoutes(T) >= 2);
+	}
+	return true;
+}
+
+// "A bit closed" (owner, 2026-11-27): ridge spurs reach in from alternating sides so the far land is hidden.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FNagaraWorldsClosedTest, "Nagara.World.Layouts.Closed", NagaraWorldsTestFlags)
+bool FNagaraWorldsClosedTest::RunTest(const FString& Parameters)
+{
+	// story mode and raw-seed checks build with the default spec: no spurs, so their land is unchanged
+	const FNagaraTerrain Story = NagaraTerrain::Generate(1, 1);
+	TestEqual(TEXT("the default spec (story mode) cuts no ridge spurs"), Story.SpurTips.Num(), 0);
+	TestEqual(TEXT("the default spec (story mode) has no spur mask"), Story.SpurMask.Num(), 0);
+	for (int32 i = 1; i <= NagaraWorlds::Count; ++i)
+	{
+		const FNagaraWorldLayout& W = NagaraWorlds::Get(i);
+		const FNagaraTerrain Open = NagaraTerrain::Generate(W.TerrainSeed, W.TerrainLevel);
+		const FNagaraTerrain Closed = NagaraTerrain::Generate(W.TerrainSeed, W.TerrainLevel, NagaraWorlds::TerrainSpec());
+		// a spur every 300 m: at least three in the shortest (1.8 km) level
+		TestTrue(FString::Printf(TEXT("layout %d (%s) has at least 3 ridge spurs (got %d)"), i, W.Name, Closed.SpurTips.Num()), Closed.SpurTips.Num() >= 3);
+		int32 SpurCells = 0, Raised = 0;
+		for (int32 k = 0; k < Closed.SpurMask.Num(); ++k)
+		{
+			if (Closed.SpurMask[k])
+			{
+				++SpurCells;
+				// spur ground stands above the land beside it: it is a wall, not a hole or a lake
+				Raised += Closed.WaterSurface[k] <= -BIG_NUMBER * 0.5f ? 1 : 0;
+			}
+		}
+		TestTrue(FString::Printf(TEXT("layout %d (%s) has spur ground"), i, W.Name), SpurCells > 0);
+		TestTrue(FString::Printf(TEXT("layout %d (%s): at least 90%% of spur ground is dry rising bank (%d of %d)"), i, W.Name, Raised, SpurCells),
+			SpurCells > 0 && Raised >= SpurCells * 9 / 10);
+		const float HiddenOpen = LayoutHiddenShare(Open);
+		const float HiddenClosed = LayoutHiddenShare(Closed);
+		AddInfo(FString::Printf(TEXT("layout %d (%s): %d spurs; hidden from its sites on average %.0f%% open -> %.0f%% closed"), i, W.Name,
+			Closed.SpurTips.Num(), HiddenOpen * 100.f, HiddenClosed * 100.f));
+		TestTrue(FString::Printf(TEXT("layout %d (%s): the spurs hide more of the far land from its sites (%.2f open, %.2f closed)"), i, W.Name, HiddenOpen, HiddenClosed),
+			HiddenClosed > HiddenOpen);
 	}
 	return true;
 }
@@ -101,12 +183,20 @@ bool FNagaraWorldsSeedSurveyTest::RunTest(const FString& Parameters)
 	}
 	int32 NumSeeds = 60;
 	FParse::Value(FCommandLine::Get(), TEXT("NagaraSurveySeeds="), NumSeeds);
+	// -NagaraSurveyLevel=N surveys one biome level only; -NagaraSurveyClosed builds the land as the layouts are (spurs)
+	int32 OnlyLevel = 0;
+	FParse::Value(FCommandLine::Get(), TEXT("NagaraSurveyLevel="), OnlyLevel);
+	const FNagaraTerrainSpec Spec = FParse::Param(FCommandLine::Get(), TEXT("NagaraSurveyClosed")) ? NagaraWorlds::TerrainSpec() : FNagaraTerrainSpec();
 	for (int32 Level = 1; Level <= 4; ++Level)
 	{
+		if (OnlyLevel > 0 && Level != OnlyLevel)
+		{
+			continue;
+		}
 		for (int32 Seed = 1; Seed <= NumSeeds; ++Seed)
 		{
 			const double T0 = FPlatformTime::Seconds();
-			const FNagaraTerrain T = NagaraTerrain::Generate(Seed, Level);
+			const FNagaraTerrain T = NagaraTerrain::Generate(Seed, Level, Spec);
 			const double Ms = (FPlatformTime::Seconds() - T0) * 1000.0;
 			const FString Problem = NagaraTerrain::Validate(T);
 			const int32 Routes = Problem.IsEmpty() ? NagaraTerrain::CountSeparateRoutes(T) : 0;

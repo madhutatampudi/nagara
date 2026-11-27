@@ -6,6 +6,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "NagaraTerrain.h"
 
 struct FNagaraWorldLayout
 {
@@ -37,4 +38,11 @@ namespace NagaraWorlds
 
 	/** After a death: a layout different from Index, chosen from Entropy */
 	NAGARA_API int32 PickOther(int32 Index, uint32 Entropy);
+
+	/** Spacing of the ridge spurs that close in every layout ("a bit closed", owner 2026-11-27); the generator's
+	 *  OpenWorldSpurSpacing starts from this */
+	constexpr float SpurSpacing = 30000.f;
+
+	/** The terrain spec every layout is built with: the defaults plus ridge spurs every SpurSpacing */
+	NAGARA_API FNagaraTerrainSpec TerrainSpec(float InSpurSpacing = SpurSpacing);
 }

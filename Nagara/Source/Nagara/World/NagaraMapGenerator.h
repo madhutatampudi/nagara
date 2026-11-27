@@ -129,6 +129,43 @@ public:
 	UPROPERTY(EditAnywhere, Category="World V2", meta=(ClampMin=500, Units="cm"))
 	float BorderInset = 3000.f;
 
+	// ---------------- closed layouts (five-worlds design, "a bit closed", 2026-11-27) ----------------
+	/** Spacing of the ridge spurs that close in the five open-world layouts; 0 leaves the land an open band */
+	UPROPERTY(EditAnywhere, Category="World V2|Closed", meta=(ClampMin=0, Units="cm"))
+	float OpenWorldSpurSpacing = 30000.f; // NagaraWorlds::SpurSpacing
+
+	/** Spacing of the rock formations along the outline of a closed layout */
+	UPROPERTY(EditAnywhere, Category="World V2|Closed", meta=(ClampMin=1500, Units="cm"))
+	float RimFormationSpacing = 3000.f;
+
+	/** Main cliff height of a rim formation (random between the two); spur tips get the upper end and more */
+	UPROPERTY(EditAnywhere, Category="World V2|Closed", meta=(ClampMin=500, Units="cm"))
+	float RimFormationMinHeight = 1800.f;
+	UPROPERTY(EditAnywhere, Category="World V2|Closed", meta=(ClampMin=500, Units="cm"))
+	float RimFormationMaxHeight = 3200.f;
+
+	/** In a closed layout the walls hide the far land: trees, rim cliffs and boulders are not drawn beyond these */
+	UPROPERTY(EditAnywhere, Category="World V2|Closed", meta=(ClampMin=5000, Units="cm"))
+	float ClosedTreeCullDistance = 45000.f;
+	UPROPERTY(EditAnywhere, Category="World V2|Closed", meta=(ClampMin=5000, Units="cm"))
+	float RimCliffCullDistance = 60000.f;
+	UPROPERTY(EditAnywhere, Category="World V2|Closed", meta=(ClampMin=1000, Units="cm"))
+	float RimScreeCullDistance = 9000.f;
+
+	/** No tree within this of a rim formation's foot (nor in front of its face), so the rock is seen, not the canopy */
+	UPROPERTY(EditAnywhere, Category="World V2|Closed", meta=(ClampMin=0, Units="cm"))
+	float RimTreeClear = 1800.f;
+
+	/** The rock-formation kit (Tools/Python/fab_import_kit.py): soft paths, so no map edit is needed to use it */
+	UPROPERTY(EditAnywhere, Category="World V2|Closed") TArray<TSoftObjectPtr<UStaticMesh>> KitFormationCliffs;
+	UPROPERTY(EditAnywhere, Category="World V2|Closed") TArray<TSoftObjectPtr<UStaticMesh>> KitFormationBoulders;
+	UPROPERTY(EditAnywhere, Category="World V2|Closed") TArray<TSoftObjectPtr<UStaticMesh>> KitScree;
+	UPROPERTY(EditAnywhere, Category="World V2|Closed") TArray<TSoftObjectPtr<UStaticMesh>> KitGroundPatches;
+	UPROPERTY(Transient) TArray<TObjectPtr<UStaticMesh>> FormCliffs;
+	UPROPERTY(Transient) TArray<TObjectPtr<UStaticMesh>> FormBoulders;
+	UPROPERTY(Transient) TArray<TObjectPtr<UStaticMesh>> FormScree;
+	UPROPERTY(Transient) TArray<TObjectPtr<UStaticMesh>> FormPatches;
+
 	// ---------------- streaming and camps ----------------
 
 	/** Enemies, traps and pickups exist within this many chunks of the hero */
@@ -351,7 +388,7 @@ private:
 	/** A rock face cladding a vertical rectangle that faces Outward; falls back to a flat slab */
 	void AddCliffFace(const FVector& A, const FVector& B, float ZBottom, float ZTop, const FVector& Outward, FRandomStream& Rng);
 	/** A scanned model turned any way, uniformly scaled, with its lowest point resting on Base */
-	void AddModelScaled(UStaticMesh* Mesh, const FVector& Base, const FRotator& Rot, float Scale, bool bShadow = true, float CullDistance = 0.f);
+	void AddModelScaled(UStaticMesh* Mesh, const FVector& Base, const FRotator& Rot, float Scale, bool bShadow = true, float CullDistance = 0.f, bool bCollide = false);
 	UStaticMesh* PickMesh(const TArray<TObjectPtr<UStaticMesh>>& List, FRandomStream& Rng) const;
 	// set pieces composed from several scanned models
 	void AddPlantCluster(const FVector& P, FRandomStream& Rng, int32 Count, float Radius);
@@ -381,7 +418,33 @@ private:
 	float SurfaceZ(const FNagaraChunk& Chunk) const;
 
 	// ---- v2 world
-	void BuildWorldV2(int32 Seed, int32 Level);
+	/** bClosedLayout: one of the five open-world layouts, closed in by ridge spurs and rim formations */
+	void BuildWorldV2(int32 Seed, int32 Level, bool bClosedLayout = false);
+	/** Where the rock formations go: every ridge spur's tip, then along the outline (closed layouts only). Runs before
+	 *  the forest is scattered, so trees keep clear of them (NearRimFormation). */
+	void PlanRimFormationsV2();
+	/** Builds the planned formations */
+	void BuildRimFormationsV2();
+	/** True on or in front of a planned rim formation (no tree stands there) */
+	bool NearRimFormation(const FVector2D& Local) const;
+	struct FRimPlan
+	{
+		FVector2D Foot;
+		FVector2D Inward;
+		float Height = 0.f;
+		bool bNarrow = false;
+	};
+	TArray<FRimPlan> RimPlan;
+	/** One rock formation: a main cliff with its open back to Inward's opposite, 2-3 overlapping boulders beside it,
+	 *  scree and a ground patch at its foot. Foot is the valley-floor point its face stands on; Height in cm. */
+	void AddRockFormation(const FVector& Foot, const FVector2D& Inward, float Height, FRandomStream& Rng, bool bNarrow = false);
+	/** Land in front of a wall narrower than this (a spur's pass) gets a slim formation: no boulders, small scree */
+	UPROPERTY(EditAnywhere, Category="World V2|Closed", meta=(ClampMin=1000, Units="cm"))
+	float NarrowPassWidth = 6000.f;
+	/** Loads the rock-formation kit (soft paths below) into the Form* lists; false when none of it exists */
+	bool LoadFormationKit();
+	/** True while the built world is one of the closed open-world layouts */
+	bool bClosedWorld = false;
 	void BuildStoryAct1Route();
 	void ScatterForestV2();
 	void BuildScenicLandmarksV2();
@@ -464,6 +527,11 @@ private:
 	// check state
 	bool bCheck = false;
 	bool bShots = false;
+	/** -NagaraClosedShot: a short screenshot tour of a closed layout (valley, spurs, a ridge view) */
+	bool bClosedShots = false;
+	/** Rim formations built (world foot, direction into the land), for the closed tour's close-up stops */
+	TArray<FVector> RimFeet;
+	TArray<FVector2D> RimInward;
 	int32 CheckStage = 0;
 	int32 CheckStep = 0;
 	double CheckStageTime = 0.0;
