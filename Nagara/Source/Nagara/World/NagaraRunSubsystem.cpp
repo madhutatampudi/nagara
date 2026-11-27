@@ -49,6 +49,12 @@ int32 UNagaraRunSubsystem::BeginRun(int32 FixedSeed)
 	return Seed;
 }
 
+void UNagaraRunSubsystem::ChooseWorld(int32 Index)
+{
+	WorldIndex = Index > 0 ? NagaraWorlds::ClampIndex(Index) : NagaraWorlds::PickFirst(uint32(FPlatformTime::Cycles()));
+	UE_LOG(LogNagaraRun, Display, TEXT("NAGARA_RUN menu chose world %d (%s)"), WorldIndex, Index > 0 ? TEXT("picked") : TEXT("random"));
+}
+
 int32 UNagaraRunSubsystem::BeginWorld()
 {
 	if (WorldIndex == 0)

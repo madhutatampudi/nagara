@@ -7,6 +7,7 @@
 
 #include "CoreMinimal.h"
 #include "NagaraTerrain.h"
+#include "NagaraBiome.h"
 
 struct FNagaraWorldLayout
 {
@@ -18,6 +19,28 @@ struct FNagaraWorldLayout
 	int32 TerrainSeed = 0;
 	/** Terrain level fed to NagaraTerrain::Generate: picks the biome and the land's size (1 Highland .. 4 Deepwood) */
 	int32 TerrainLevel = 1;
+};
+
+/** How one layout looks, on top of its biome (five world looks, owner 2026-11-28: "each map should look different").
+ *  Light and density live here as pure data; the meshes and ground material of each look are set on the map's
+ *  generator (WorldLooks, Tools/Python/world_looks.py). Values are PROPOSED for the owner's review. */
+struct FNagaraWorldLook
+{
+	/** PLACEHOLDER working label of the look, shown in logs */
+	const TCHAR* Mood = TEXT("");
+	FLinearColor FogColor = FLinearColor::Black;
+	float FogDensity = 0.05f;
+	FLinearColor SunColor = FLinearColor::White;
+	float SunIntensity = 4.f;
+	/** Degrees above the horizon */
+	float SunElevation = 14.f;
+	float SkyLightIntensity = 0.85f;
+	float Saturation = 0.7f;
+	float ExposureBias = -0.2f;
+	FLinearColor ShadowTint = FLinearColor::White;
+	/** Multipliers on the biome's tree and plant densities */
+	float TreeDensity = 1.f;
+	float PlantDensity = 1.f;
 };
 
 namespace NagaraWorlds
@@ -42,6 +65,13 @@ namespace NagaraWorlds
 	/** Spacing of the ridge spurs that close in every layout ("a bit closed", owner 2026-11-27); the generator's
 	 *  OpenWorldSpurSpacing starts from this */
 	constexpr float SpurSpacing = 30000.f;
+
+	/** The look of a layout (index clamped into 1..Count) */
+	NAGARA_API const FNagaraWorldLook& Look(int32 Index);
+
+	/** A biome profile with a layout's look laid over it: fog, sun, sky light, colour grade and densities.
+	 *  Index 0 (story mode, raw-seed worlds) returns Base unchanged. */
+	NAGARA_API FNagaraBiomeProfile ApplyLook(const FNagaraBiomeProfile& Base, int32 Index);
 
 	/** The terrain spec every layout is built with: the defaults plus ridge spurs every SpurSpacing */
 	NAGARA_API FNagaraTerrainSpec TerrainSpec(float InSpurSpacing = SpurSpacing);

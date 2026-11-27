@@ -21,6 +21,9 @@ public:
 	/** Open world only, after BeginRun: which of the five hand-picked layouts to build (NagaraWorlds), 1..5.
 	 *  -NagaraWorld=N forces one; -NagaraSeed=N (an old seed reproduced for a check) returns 0 = build from the seed. */
 	int32 BeginWorld();
+	/** The menu's world choice for the next open-world run: 1..NagaraWorlds::Count, or 0 for a random world.
+	 *  Replaces any world carried over from an earlier run this session. */
+	void ChooseWorld(int32 Index);
 
 	/** The open-world layout being played (1..5), or 0 when the world comes from a raw seed */
 	UFUNCTION(BlueprintPure, Category="Nagara|Run") int32 GetWorldIndex() const { return FMath::Max(WorldIndex, 0); }

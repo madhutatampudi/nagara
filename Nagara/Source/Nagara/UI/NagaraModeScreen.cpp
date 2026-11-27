@@ -6,6 +6,8 @@
 #include "NagaraTitleScreen.h"
 #include "NagaraUIManager.h"
 #include "NagaraUIStyle.h"
+#include "NagaraRunSubsystem.h"
+#include "NagaraWorlds.h"
 #include "Nagara.h"
 #include "Blueprint/WidgetTree.h"
 #include "Components/Image.h"
@@ -52,15 +54,18 @@ void UNagaraModeScreen::BuildTree()
 	// STORY MODE (now playable: Chapter I continuous trail & Ember Camp)
 	UOverlay* StoryRow = WidgetTree->ConstructWidget<UOverlay>(UOverlay::StaticClass());
 	Plates->AddChildToVerticalBox(StoryRow);
-	AddItem(StoryRow, ENagaraButtonKind::Plate, LOCTEXT("Story", "STORY MODE"), 30.f);
+	ModePlates = Plates;
+	StoryRowPanel = StoryRow;
 	UTextBlock* StoryTag = MakeText(LOCTEXT("StoryChapterTag", "CHAPTER I  ·  THE RUINS"), 12.f, NagaraUI::Gold(), true, 240);
 	StoryTag->SetVisibility(ESlateVisibility::HitTestInvisible);
-	if (UOverlaySlot* S = StoryRow->AddChildToOverlay(StoryTag)) { S->SetHorizontalAlignment(HAlign_Center); S->SetVerticalAlignment(VAlign_Bottom); S->SetPadding(FMargin(0.f, 0.f, 0.f, 32.f)); }
+	StoryTagWidget = StoryTag;
 
-	AddItem(Plates, ENagaraButtonKind::Plate, LOCTEXT("OpenWorld", "OPEN WORLD"), 30.f);
-	AddItem(Plates, ENagaraButtonKind::Plate, LOCTEXT("Back", "BACK"), 30.f);
-	WrapNavigation(Plates, true);
-	FocusIndex = 0; // STORY MODE
+	// the world page: one row per open-world layout (owner 2026-11-28: "option to launch each map")
+	UVerticalBox* Worlds = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass());
+	WorldList = Worlds;
+	if (UOverlaySlot* S = FrameOv->AddChildToOverlay(Worlds)) { S->SetHorizontalAlignment(HAlign_Fill); S->SetVerticalAlignment(VAlign_Top); S->SetPadding(FMargin(150.f, 140.f, 150.f, 0.f)); }
+	Worlds->SetVisibility(ESlateVisibility::Collapsed);
+	ShowModePage();
 
 	PromptText = MakeText(FText::GetEmpty(), 16.f, NagaraUI::Parchment());
 	if (UOverlaySlot* S = Root->AddChildToOverlay(PromptText)) { S->SetHorizontalAlignment(HAlign_Right); S->SetVerticalAlignment(VAlign_Bottom); S->SetPadding(FMargin(0.f, 0.f, 64.f, 26.f)); }
@@ -106,14 +111,86 @@ bool UNagaraModeScreen::NativeOnHandleBackAction()
 	return bLoading ? true : Super::NativeOnHandleBackAction(); // no way out once loading has begun
 }
 
+void UNagaraModeScreen::OnBack()
+{
+	if (bWorldPage)
+	{
+		ShowModePage();
+		return;
+	}
+	Super::OnBack();
+}
+
+void UNagaraModeScreen::ShowModePage()
+{
+	ClearItems();
+	bWorldPage = false;
+	if (WorldList) { WorldList->SetVisibility(ESlateVisibility::Collapsed); }
+	if (ModePlates) { ModePlates->SetVisibility(ESlateVisibility::SelfHitTestInvisible); }
+	if (StoryRowPanel)
+	{
+		AddItem(StoryRowPanel, ENagaraButtonKind::Plate, LOCTEXT("Story", "STORY MODE"), 30.f);
+		if (UOverlay* Row = Cast<UOverlay>(StoryRowPanel.Get()); Row && StoryTagWidget)
+		{
+			StoryTagWidget->RemoveFromParent(); // the chapter tag draws over the plate, so it goes in after the button
+			if (UOverlaySlot* S = Row->AddChildToOverlay(StoryTagWidget)) { S->SetHorizontalAlignment(HAlign_Center); S->SetVerticalAlignment(VAlign_Bottom); S->SetPadding(FMargin(0.f, 0.f, 0.f, 32.f)); }
+		}
+	}
+	AddItem(ModePlates, ENagaraButtonKind::Plate, LOCTEXT("OpenWorld", "OPEN WORLD"), 30.f);
+	AddItem(ModePlates, ENagaraButtonKind::Plate, LOCTEXT("Back", "BACK"), 30.f);
+	WrapNavigation(ModePlates, true);
+	FocusIndex = 0; // STORY MODE
+	if (IsActivated()) { SetFocusIndex(0); } // during BuildTree the screen is not up yet
+}
+
+void UNagaraModeScreen::ShowWorldPage()
+{
+	ClearItems();
+	bWorldPage = true;
+	if (ModePlates) { ModePlates->SetVisibility(ESlateVisibility::Collapsed); }
+	UVerticalBox* List = Cast<UVerticalBox>(WorldList.Get());
+	if (!List)
+	{
+		return;
+	}
+	List->SetVisibility(ESlateVisibility::SelfHitTestInvisible);
+	List->ClearChildren();
+	UTextBlock* Heading = MakeText(LOCTEXT("ChooseWorld", "CHOOSE A WORLD"), 26.f, NagaraUI::Gold(), true, 300);
+	if (UVerticalBoxSlot* S = List->AddChildToVerticalBox(Heading)) { S->SetHorizontalAlignment(HAlign_Center); S->SetPadding(FMargin(0.f, 0.f, 0.f, 18.f)); }
+	for (int32 W = 1; W <= NagaraWorlds::Count; ++W)
+	{
+		// names are PLACEHOLDER working labels (NagaraWorlds)
+		AddItem(List, ENagaraButtonKind::Row, FText::Format(LOCTEXT("WorldRow", "WORLD {0}  ·  {1}"), FText::AsNumber(W),
+			FText::FromString(FString(NagaraWorlds::Get(W).Name).ToUpper())), 22.f);
+	}
+	AddItem(List, ENagaraButtonKind::Row, LOCTEXT("RandomWorld", "RANDOM WORLD"), 22.f);
+	AddItem(List, ENagaraButtonKind::Row, LOCTEXT("WorldBack", "BACK"), 22.f);
+	WrapNavigation(List, true);
+	SetFocusIndex(0);
+}
+
 void UNagaraModeScreen::OnActivateItem(int32 Index)
 {
 	if (bLoading) { return; }
 	const UNagaraTitleScreen* Defaults = GetDefault<UNagaraTitleScreen>();
+	if (bWorldPage)
+	{
+		// rows: worlds 1..Count, RANDOM WORLD, BACK
+		if (Index <= NagaraWorlds::Count)
+		{
+			PendingWorld = Index < NagaraWorlds::Count ? Index + 1 : 0;
+			BeginLoading(Defaults->NewRunMap, false);
+		}
+		else
+		{
+			ShowModePage();
+		}
+		return;
+	}
 	switch (Index)
 	{
 	case 0: BeginLoading(Defaults->StoryModeMap, true); break;
-	case 1: BeginLoading(Defaults->NewRunMap, false); break;
+	case 1: ShowWorldPage(); break;
 	case 2: CloseScreen(); break;
 	}
 }
@@ -134,13 +211,16 @@ void UNagaraModeScreen::BeginLoading(const FString& MapPath, bool bStoryMode)
 	{
 		LoadingLabel->SetText(bStoryMode
 			? LOCTEXT("LoadingStorySub", "Entering the broken outer trail...")
-			: LOCTEXT("LoadingSub", "Entering the forest..."));
+			: (PendingWorld > 0
+				? FText::Format(LOCTEXT("LoadingWorldSub", "Entering world {0}: {1}..."), FText::AsNumber(PendingWorld), FText::FromString(NagaraWorlds::Get(PendingWorld).Name))
+				: LOCTEXT("LoadingSub", "Entering the forest...")));
 	}
 	bLoading = true;
 	LoadTicks = 0;
 	LoadTime = 0.f;
 	if (LoadingLayer) { LoadingLayer->SetVisibility(ESlateVisibility::Visible); } // covers everything and blocks clicks
 	if (FrameWidget) { FrameWidget->SetVisibility(ESlateVisibility::Collapsed); }
+	if (WorldList) { WorldList->SetVisibility(ESlateVisibility::Collapsed); }
 }
 
 void UNagaraModeScreen::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
@@ -176,6 +256,10 @@ void UNagaraModeScreen::OpenPendingMap()
 			{
 				Story->StartOpenWorldSession();
 			}
+		}
+		if (UNagaraRunSubsystem* Run = GI->GetSubsystem<UNagaraRunSubsystem>(); Run && !bPendingStory)
+		{
+			Run->ChooseWorld(PendingWorld); // the UI passes the player's choice on; the run subsystem owns the state
 		}
 	}
 	UE_LOG(LogNagara, Display, TEXT("NAGARA_UI %s -> %s"), bPendingStory ? TEXT("Story Mode") : TEXT("Open World"), *PendingMap);

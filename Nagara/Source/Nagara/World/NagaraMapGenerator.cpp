@@ -415,6 +415,7 @@ void ANagaraMapGenerator::BeginPlay()
 		int32 TerrainSeed = Seed;
 		int32 TerrainLevel = Level;
 		const int32 WorldIdx = (bStoryMode || bFixedRoute) ? 0 : Run->BeginWorld();
+		CurrentWorld = FMath::Max(WorldIdx, 0);
 		if (WorldIdx > 0)
 		{
 			TerrainSeed = NagaraWorlds::Get(WorldIdx).TerrainSeed;
@@ -819,6 +820,35 @@ void ANagaraMapGenerator::Tick(float DeltaSeconds)
 
 void ANagaraMapGenerator::BuildLevel()
 {
+	// the chosen world's own trees, plants and rock (WorldAssets) replace the shared lists while the level is built
+	auto LoadSet = [](const TArray<TSoftObjectPtr<UStaticMesh>>& From, const TArray<TObjectPtr<UStaticMesh>>& Default)
+	{
+		TArray<TObjectPtr<UStaticMesh>> Loaded;
+		for (const TSoftObjectPtr<UStaticMesh>& Soft : From)
+		{
+			if (UStaticMesh* Mesh = Soft.LoadSynchronous())
+			{
+				Loaded.Add(Mesh);
+			}
+		}
+		return Loaded.Num() > 0 ? Loaded : Default;
+	};
+	const FNagaraWorldAssets* Look = CurrentWorldAssets();
+	static const TArray<TSoftObjectPtr<UStaticMesh>> NoSet;
+	TGuardValue<TArray<TObjectPtr<UStaticMesh>>> KeepTrees(TreeMeshes, LoadSet(Look ? Look->Trees : NoSet, TreeMeshes));
+	TGuardValue<TArray<TObjectPtr<UStaticMesh>>> KeepTrunks(CathedralTrunkMeshes, LoadSet(Look ? Look->Trees : NoSet, CathedralTrunkMeshes));
+	TGuardValue<TArray<TObjectPtr<UStaticMesh>>> KeepPlants(UndergrowthMeshes, LoadSet(Look ? Look->Plants : NoSet, UndergrowthMeshes));
+	TGuardValue<TArray<TObjectPtr<UStaticMesh>>> KeepRocks(RockMeshes, LoadSet(Look ? Look->Rocks : NoSet, RockMeshes));
+	TGuardValue<TArray<TSoftObjectPtr<UStaticMesh>>> KeepKitCliffs(KitFormationCliffs,
+		Look && Look->FormationCliffs.Num() > 0 ? Look->FormationCliffs : KitFormationCliffs);
+	TGuardValue<TArray<TSoftObjectPtr<UStaticMesh>>> KeepKitBoulders(KitFormationBoulders,
+		Look && Look->FormationBoulders.Num() > 0 ? Look->FormationBoulders : KitFormationBoulders);
+	if (Look)
+	{
+		UE_LOG(LogNagaraMap, Display, TEXT("NAGARA_RUN world look %d (%s): %d trees, %d plants, %d rocks, %d formation cliffs, ground %s"),
+			CurrentWorld, NagaraWorlds::Look(CurrentWorld).Mood, TreeMeshes.Num(), UndergrowthMeshes.Num(), RockMeshes.Num(),
+			KitFormationCliffs.Num(), Terrain && Terrain->GroundMat ? *Terrain->GroundMat->GetName() : TEXT("none"));
+	}
 	// the five layouts use scanned rock only: the Blender-made stratified blocks read low-poly, with smeared tops
 	// (owner 2026-11-28). Lists are restored when the level is built, so story mode is unchanged.
 	auto ScannedOnly = [this](const TArray<TObjectPtr<UStaticMesh>>& From)
@@ -2731,6 +2761,11 @@ void ANagaraMapGenerator::AddPlantCluster(const FVector& P, FRandomStream& Rng, 
 	}
 }
 
+const FNagaraWorldAssets* ANagaraMapGenerator::CurrentWorldAssets() const
+{
+	return CurrentWorld > 0 && WorldAssets.IsValidIndex(CurrentWorld - 1) ? &WorldAssets[CurrentWorld - 1] : nullptr;
+}
+
 bool ANagaraMapGenerator::OnTerrainGround(const FVector& P) const
 {
 	if (!Terrain)
@@ -3213,7 +3248,7 @@ void ANagaraMapGenerator::BuildWorldV2(int32 Seed, int32 Level, bool bClosedLayo
 	Params.Owner = this;
 	Terrain = GetWorld()->SpawnActor<ANagaraTerrain>(ANagaraTerrain::StaticClass(), Origin, FRotator::ZeroRotator, Params);
 	// the biome's ground tint and water colour
-	const FNagaraBiomeProfile& Profile = NagaraBiome::Profile(T.Biome);
+	const FNagaraBiomeProfile Profile = NagaraWorlds::ApplyLook(NagaraBiome::Profile(T.Biome), CurrentWorld);
 	UMaterialInterface* Ground = TerrainMat ? TerrainMat.Get() : GroundMat.Get();
 	if (TerrainMat)
 	{
@@ -3227,6 +3262,13 @@ void ANagaraMapGenerator::BuildWorldV2(int32 Seed, int32 Level, bool bClosedLayo
 	// -NagaraOldGround keeps the old single tinted material, to compare frame rate and look against the biome's own
 	const bool bOldGround = FParse::Param(FCommandLine::Get(), TEXT("NagaraOldGround"));
 	Terrain->GroundMat = bOldGround ? Ground : PickBiomeMaterial(BiomeGroundMats, BiomeIndex, Ground);
+	if (const FNagaraWorldAssets* Look = CurrentWorldAssets(); Look && !bOldGround && !Look->Ground.IsNull())
+	{
+		if (UMaterialInterface* WorldGround = Look->Ground.LoadSynchronous())
+		{
+			Terrain->GroundMat = WorldGround;
+		}
+	}
 	UE_LOG(LogNagaraMap, Display, TEXT("NAGARA_RUN v2 ground material: %s"), *GetNameSafe(Terrain->GroundMat));
 	Terrain->WaterMat = PickBiomeMaterial(BiomeWaterMats, BiomeIndex, WaterMat.Get());
 	Terrain->Build(T);
@@ -3369,9 +3411,10 @@ void ANagaraMapGenerator::ScatterForestV2()
 	};
 
 	// densities come from the biome, blended toward the next or previous biome in the bands
-	const FNagaraBiomeProfile& Here = NagaraBiome::Profile(T.Biome);
-	const FNagaraBiomeProfile& Next = NagaraBiome::Profile(T.NextBiome.Get(T.Biome));
-	const FNagaraBiomeProfile& Prev = NagaraBiome::Profile(T.PrevBiome.Get(T.Biome));
+	// a world look (NagaraWorlds) lies over the whole layout, its blend bands included, so a world reads as one place
+	const FNagaraBiomeProfile Here = NagaraWorlds::ApplyLook(NagaraBiome::Profile(T.Biome), CurrentWorld);
+	const FNagaraBiomeProfile Next = NagaraWorlds::ApplyLook(NagaraBiome::Profile(T.NextBiome.Get(T.Biome)), CurrentWorld);
+	const FNagaraBiomeProfile Prev = NagaraWorlds::ApplyLook(NagaraBiome::Profile(T.PrevBiome.Get(T.Biome)), CurrentWorld);
 	auto MixRaw = [&](const FVector2D& L, float FNagaraBiomeProfile::* Field)
 	{
 		const float B = NagaraTerrain::SampleBiomeBlend(T, L);
@@ -4749,9 +4792,9 @@ void ANagaraMapGenerator::BuildRimFormationsV2()
 void ANagaraMapGenerator::ApplyAtmosphere(const FVector& At)
 {
 	const FNagaraTerrain& T = Terrain->GetTerrain();
-	const FNagaraBiomeProfile& Here = NagaraBiome::Profile(T.Biome);
+	const FNagaraBiomeProfile Here = NagaraWorlds::ApplyLook(NagaraBiome::Profile(T.Biome), CurrentWorld);
 	const float B = NagaraTerrain::SampleBiomeBlend(T, Terrain->ToLocal(At));
-	const FNagaraBiomeProfile& Other = NagaraBiome::Profile(B >= 0.f ? T.NextBiome.Get(T.Biome) : T.PrevBiome.Get(T.Biome));
+	const FNagaraBiomeProfile Other = NagaraWorlds::ApplyLook(NagaraBiome::Profile(B >= 0.f ? T.NextBiome.Get(T.Biome) : T.PrevBiome.Get(T.Biome)), CurrentWorld);
 	const float A = FMath::Abs(B);
 	static int32 Logged = 0;
 	if (Logged++ == 0)

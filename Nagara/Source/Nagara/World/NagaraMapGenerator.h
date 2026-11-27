@@ -25,6 +25,21 @@ class UHierarchicalInstancedStaticMeshComponent;
 class UMaterialInterface;
 class UStaticMesh;
 
+/** The meshes and ground of one open-world look (owner 2026-11-28: each world looks different). Soft references, so
+ *  only the chosen world's set loads; set on the map by Tools/Python/world_looks.py. An empty list keeps the default. */
+USTRUCT()
+struct FNagaraWorldAssets
+{
+	GENERATED_BODY()
+
+	UPROPERTY(EditAnywhere, Category="Look") TSoftObjectPtr<UMaterialInterface> Ground;
+	UPROPERTY(EditAnywhere, Category="Look") TArray<TSoftObjectPtr<UStaticMesh>> Trees;
+	UPROPERTY(EditAnywhere, Category="Look") TArray<TSoftObjectPtr<UStaticMesh>> Plants;
+	UPROPERTY(EditAnywhere, Category="Look") TArray<TSoftObjectPtr<UStaticMesh>> Rocks;
+	UPROPERTY(EditAnywhere, Category="Look") TArray<TSoftObjectPtr<UStaticMesh>> FormationCliffs;
+	UPROPERTY(EditAnywhere, Category="Look") TArray<TSoftObjectPtr<UStaticMesh>> FormationBoulders;
+};
+
 UCLASS()
 class ANagaraMapGenerator : public AActor
 {
@@ -109,6 +124,8 @@ public:
 
 	/** Ground material per biome, indexed like BiomeWaterMats (MI_Ground_*); the tinted TerrainMat if unset */
 	UPROPERTY(EditAnywhere, Category="World V2") TArray<TObjectPtr<UMaterialInterface>> BiomeGroundMats;
+	/** One look per open-world layout, index 0 = world 1 (NagaraWorlds); see FNagaraWorldAssets */
+	UPROPERTY(EditAnywhere, Category="World V2|Looks") TArray<FNagaraWorldAssets> WorldAssets;
 
 	/** The biome's entry of a per-biome material list, or the fallback when the list has none for it */
 	static UMaterialInterface* PickBiomeMaterial(const TArray<TObjectPtr<UMaterialInterface>>& Mats, int32 BiomeIndex, UMaterialInterface* Fallback);
@@ -465,6 +482,10 @@ private:
 	bool LoadFormationKit();
 	/** True while the built world is one of the closed open-world layouts */
 	bool bClosedWorld = false;
+	/** The open-world layout being built (1..5), 0 for story mode and raw-seed worlds */
+	int32 CurrentWorld = 0;
+	/** The asset set of CurrentWorld, or null */
+	const FNagaraWorldAssets* CurrentWorldAssets() const;
 	void BuildStoryAct1Route();
 	void ScatterForestV2();
 	void BuildScenicLandmarksV2();

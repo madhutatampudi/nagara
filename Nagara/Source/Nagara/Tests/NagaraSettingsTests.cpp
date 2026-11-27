@@ -3,6 +3,7 @@
 // Run: UnrealEditor-Cmd Nagara.uproject -ExecCmds="Automation RunTests Nagara.Settings+Nagara.UI" -TestExit="Automation Test Queue Empty" -nullrhi -unattended
 
 #include "Misc/AutomationTest.h"
+#include <limits>
 #include "UI/NagaraGameUserSettings.h"
 #include "UI/NagaraUIStyle.h"
 #include "UI/NagaraTitleScreen.h"
@@ -21,8 +22,8 @@ bool FNagaraSettingsSanitizeTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("In range stays"), SanitizeFloat(40.f, 0.f, 100.f, 80.f), 40.f);
 	TestEqual(TEXT("Above max clamps"), SanitizeFloat(250.f, 0.f, 100.f, 80.f), 100.f);
 	TestEqual(TEXT("Below min clamps"), SanitizeFloat(-5.f, 0.f, 100.f, 80.f), 0.f);
-	TestEqual(TEXT("NaN falls back to default"), SanitizeFloat(NAN, 0.f, 100.f, 80.f), 80.f);
-	TestEqual(TEXT("Infinity falls back to default"), SanitizeFloat(INFINITY, 0.f, 100.f, 80.f), 80.f);
+	TestEqual(TEXT("NaN falls back to default"), SanitizeFloat(std::numeric_limits<float>::quiet_NaN(), 0.f, 100.f, 80.f), 80.f);
+	TestEqual(TEXT("Infinity falls back to default"), SanitizeFloat(std::numeric_limits<float>::infinity(), 0.f, 100.f, 80.f), 80.f);
 	TestEqual(TEXT("Valid index stays"), SanitizeIndex(2, 4, 0), 2);
 	TestEqual(TEXT("Negative index falls back"), SanitizeIndex(-1, 4, 1), 1);
 	TestEqual(TEXT("Index past the end falls back"), SanitizeIndex(4, 4, 1), 1);

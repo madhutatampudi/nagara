@@ -209,3 +209,26 @@ bool FNagaraWorldsSeedSurveyTest::RunTest(const FString& Parameters)
 }
 
 #endif
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FNagaraWorldsLooksDifferTest, "Nagara.World.Layouts.LooksDiffer", NagaraWorldsTestFlags)
+bool FNagaraWorldsLooksDifferTest::RunTest(const FString& Parameters)
+{
+	// owner 2026-11-28: each world must look different. Worlds 1 and 5 share the Highland biome, so the look has to
+	// separate them: every pair differs clearly in fog colour, sun colour, fog density or sun height.
+	for (int32 A = 1; A <= NagaraWorlds::Count; ++A)
+	{
+		const FNagaraBiomeProfile PA = NagaraWorlds::ApplyLook(NagaraBiome::Profile(NagaraBiome::ForLevel(NagaraWorlds::Get(A).TerrainLevel)), A);
+		for (int32 B = A + 1; B <= NagaraWorlds::Count; ++B)
+		{
+			const FNagaraBiomeProfile PB = NagaraWorlds::ApplyLook(NagaraBiome::Profile(NagaraBiome::ForLevel(NagaraWorlds::Get(B).TerrainLevel)), B);
+			const float FogC = FVector(PA.FogColor.R - PB.FogColor.R, PA.FogColor.G - PB.FogColor.G, PA.FogColor.B - PB.FogColor.B).Size();
+			const float SunC = FVector(PA.SunColor.R - PB.SunColor.R, PA.SunColor.G - PB.SunColor.G, PA.SunColor.B - PB.SunColor.B).Size();
+			const bool bDiffer = FogC > 0.04f || SunC > 0.06f || FMath::Abs(PA.FogDensity - PB.FogDensity) > 0.01f
+				|| FMath::Abs(PA.SunElevation - PB.SunElevation) > 5.f;
+			TestTrue(FString::Printf(TEXT("worlds %d and %d look different (fog colour %.3f, sun colour %.3f apart)"), A, B, FogC, SunC), bDiffer);
+		}
+	}
+	TestEqual(TEXT("story mode (world 0) keeps its biome's fog"), NagaraWorlds::ApplyLook(NagaraBiome::Profile(ENagaraBiome::Deepwood), 0).FogDensity,
+		NagaraBiome::Profile(ENagaraBiome::Deepwood).FogDensity);
+	return true;
+}

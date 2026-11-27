@@ -29,6 +29,9 @@ public class Nagara : ModuleRules
 		// Frame timing for the physics benchmark (GGameThreadTime / GPU cycles)
 		PrivateDependencyModuleNames.AddRange(new string[] { "RenderCore", "RHI" });
 
+		// Loading screen (UI/NagaraLoadingScreen): the engine's movie player draws it on the loading thread
+		PrivateDependencyModuleNames.AddRange(new string[] { "MoviePlayer", "Slate", "SlateCore" });
+
 		// Hero humanize layer: two-bone leg IK (engine runtime module)
 		PrivateDependencyModuleNames.Add("AnimationCore");
 
