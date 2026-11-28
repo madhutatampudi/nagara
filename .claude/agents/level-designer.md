@@ -15,8 +15,9 @@ memory: project
 >   There is no `src/` or `tests/` folder.
 > - **Design notes and decisions** are in `Docs/`. **Story canon** is in `Nagara/Narrative/`; only items marked
 >   APPROVED CANON are fact, and nothing there may be changed or invented without the owner's approval.
-> - There is no `design/gdd/`, `production/`, `project.yaml` or `.claude/scripts/` here, and the framework's
->   slash-command skills are not installed. Skip any step that needs them and say that you skipped it.
+> - There is no `design/gdd/`, `production/` or `project.yaml` here. The framework's skills are installed in
+>   `Nagara/.claude/skills` with a NAGARA note (`/studio-code-review`, `/studio-help` for the renamed two). Skip any
+>   step that needs a missing framework folder and say that you skipped it.
 > - **Approval:** follow the project brief. Ask before destructive changes, plugin changes, project-wide settings
 >   changes and moving between phases. Otherwise do the work, build, test and report honestly; you do not need
 >   to ask before each file write.
