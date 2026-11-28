@@ -404,6 +404,7 @@ void ANagaraMapGenerator::BeginPlay()
 	bCheck = FParse::Param(FCommandLine::Get(), TEXT("NagaraMapCheck"));
 	bShots = FParse::Param(FCommandLine::Get(), TEXT("NagaraShot"));
 	bClosedShots = FParse::Param(FCommandLine::Get(), TEXT("NagaraClosedShot"));
+	bTrailTour = FParse::Param(FCommandLine::Get(), TEXT("NagaraTrailTour"));
 
 	const double Start = FPlatformTime::Seconds();
 	const int32 Seed = Run->BeginRun(FixedSeed);
@@ -632,6 +633,48 @@ void ANagaraMapGenerator::Tick(float DeltaSeconds)
 		else if (CheckStage % 2 == 1 && T > Base + 4.5)
 		{
 			FScreenshotRequest::RequestScreenshot(ShotPath(FString::Printf(TEXT("NagaraClosed_%d.png"), Stop)), true, false);
+			++CheckStage;
+		}
+	}
+	else if (bTrailTour && P && Terrain)
+	{
+		// -NagaraTrailTour (trails step 2 look review): the sharpest bend's rocks, the first fork's, the six mission sites
+		// and a cache's clue stone. The hero stands 12 m back along the trail facing the target, the camera tipped down
+		// so it rides about 4 m up. 6 s per stop so the ground and trees stream in before each shot.
+		const FNagaraTerrain& TT = Terrain->GetTerrain();
+		const double T = Now - CheckStageTime;
+		if (CheckStage == 0 && TrailTourTo.Num() == 0)
+		{
+			PlanTrailTour(TT);
+			if (TrailTourTo.Num() == 0)
+			{
+				UE_LOG(LogNagaraMap, Display, TEXT("NAGARA_SHOT trail tour skipped: this world has no mission sites"));
+				CheckStage = 1000;
+				FPlatformMisc::RequestExit(false, TEXT("NagaraTrailTour"));
+			}
+		}
+		const int32 Stop = CheckStage / 2;
+		const double Base = 4.0 + Stop * 6.0;
+		if (CheckStage < 1000 && Stop >= TrailTourTo.Num())
+		{
+			if (T > Base) { CheckStage = 1000; FPlatformMisc::RequestExit(false, TEXT("NagaraTrailTour")); }
+		}
+		else if (CheckStage < 1000 && CheckStage % 2 == 0 && T > Base)
+		{
+			const FVector2D From = TrailTourFrom[Stop], To = TrailTourTo[Stop];
+			const float Yaw = float(FVector(To.X - From.X, To.Y - From.Y, 0.f).Rotation().Yaw);
+			CheckTeleport(Terrain->ToWorld(From, NagaraTerrain::SampleHeight(TT, From) + 110.f));
+			P->SetActorRotation(FRotator(0.f, Yaw, 0.f));
+			if (APlayerController* PC = Cast<APlayerController>(P->GetController()))
+			{
+				PC->SetControlRotation(FRotator(-15.f, Yaw, 0.f));
+			}
+			UE_LOG(LogNagaraMap, Display, TEXT("NAGARA_SHOT trail stop %d %s: hero at (%.0f, %.0f), looking at (%.0f, %.0f)"), Stop, *TrailTourNames[Stop], From.X, From.Y, To.X, To.Y);
+			++CheckStage;
+		}
+		else if (CheckStage < 1000 && CheckStage % 2 == 1 && T > Base + 4.5)
+		{
+			FScreenshotRequest::RequestScreenshot(ShotPath(FString::Printf(TEXT("NagaraTrail_%d_%s.png"), Stop, *TrailTourNames[Stop])), true, false);
 			++CheckStage;
 		}
 	}
@@ -2974,6 +3017,103 @@ void ANagaraMapGenerator::AddTrailRockClusters(const FNagaraTerrain& T)
 		}
 	}
 	UE_LOG(LogNagaraMap, Display, TEXT("NAGARA_RUN trail rock clusters: %d spots, %d rocks"), Spots.Num(), Placed);
+}
+
+void ANagaraMapGenerator::PlanTrailTour(const FNagaraTerrain& T)
+{
+	TrailTourFrom.Reset();
+	TrailTourTo.Reset();
+	TrailTourNames.Reset();
+	if (MissionSites.Num() == 0)
+	{
+		return;
+	}
+	// the hero's spot: 12 m back along the trail (towards its start) from the trail point nearest the target, or
+	// 12 m on when the target is near the trail's start. Trail INDEX_NONE: the nearest trail.
+	auto Add = [&](const FString& Name, const FVector2D& Target, int32 Trail)
+	{
+		float BestD = BIG_NUMBER, BestS = 0.f, Run = 0.f;
+		int32 BestT = INDEX_NONE;
+		for (int32 t = 0; t < T.Trails.Num(); ++t)
+		{
+			if (Trail != INDEX_NONE && t != Trail)
+			{
+				continue;
+			}
+			const TArray<FVector2D>& L = T.Trails[t].Points;
+			Run = 0.f;
+			for (int32 i = 0; i + 1 < L.Num(); ++i)
+			{
+				const FVector2D AB = L[i + 1] - L[i];
+				const float Len = AB.Size();
+				const float U = Len > KINDA_SMALL_NUMBER ? FMath::Clamp(FVector2D::DotProduct(Target - L[i], AB) / (Len * Len), 0.f, 1.f) : 0.f;
+				const float D = FVector2D::Distance(Target, L[i] + AB * U);
+				if (D < BestD)
+				{
+					BestD = D;
+					BestT = t;
+					BestS = Run + Len * U;
+				}
+				Run += Len;
+			}
+		}
+		if (BestT == INDEX_NONE)
+		{
+			return;
+		}
+		const TArray<FVector2D>& L = T.Trails[BestT].Points;
+		float Total = 0.f;
+		for (int32 i = 0; i + 1 < L.Num(); ++i)
+		{
+			Total += FVector2D::Distance(L[i], L[i + 1]);
+		}
+		const float Want = BestS >= 1200.f ? BestS - 1200.f : FMath::Min(BestS + 1200.f, Total);
+		FVector2D From = L[0];
+		Run = 0.f;
+		for (int32 i = 0; i + 1 < L.Num(); ++i)
+		{
+			const float Len = FVector2D::Distance(L[i], L[i + 1]);
+			if (Run + Len >= Want)
+			{
+				From = FMath::Lerp(L[i], L[i + 1], Len > KINDA_SMALL_NUMBER ? (Want - Run) / Len : 0.f);
+				break;
+			}
+			Run += Len;
+			From = L[i + 1];
+		}
+		TrailTourFrom.Add(From);
+		TrailTourTo.Add(Target);
+		TrailTourNames.Add(Name);
+	};
+	const TArray<FNagaraRockClusterSpot> Spots = NagaraTerrain::TrailRockClusterSpots(T);
+	// bends come after forks in the list, sharpest first, so the first bend is the sharpest that has rocks
+	if (const FNagaraRockClusterSpot* Bend = Spots.FindByPredicate([](const FNagaraRockClusterSpot& S) { return S.Kind == ENagaraRockSpotKind::Bend; }))
+	{
+		Add(TEXT("Bend"), Bend->Local, INDEX_NONE);
+	}
+	if (const FNagaraRockClusterSpot* Fork = Spots.FindByPredicate([](const FNagaraRockClusterSpot& S) { return S.Kind == ENagaraRockSpotKind::Fork; }))
+	{
+		Add(TEXT("Fork"), Fork->Local, INDEX_NONE);
+	}
+	bool bClue = false;
+	for (const FNagaraMissionSite& S : MissionSites)
+	{
+		if (S.Kind != ENagaraMissionKind::CacheHunt)
+		{
+			Add(NagaraMissions::KindName(S.Kind), S.Local, S.TrailIndex);
+			continue;
+		}
+		// a cache lies 40-120 m off the trail: the hero stands 12 m short of it, on the way from its clue stone
+		TrailTourFrom.Add(S.Local + (S.ClueLocal - S.Local).GetSafeNormal() * 1200.f);
+		TrailTourTo.Add(S.Local);
+		TrailTourNames.Add(NagaraMissions::KindName(S.Kind));
+		if (!bClue)
+		{
+			Add(TEXT("Clue"), S.ClueLocal, S.TrailIndex);
+			bClue = true;
+		}
+	}
+	UE_LOG(LogNagaraMap, Display, TEXT("NAGARA_SHOT trail tour: %d stops"), TrailTourTo.Num());
 }
 
 void ANagaraMapGenerator::AddMissionSiteMarkers(const FNagaraTerrain& T)

@@ -587,6 +587,14 @@ private:
 	bool bShots = false;
 	/** -NagaraClosedShot: a short screenshot tour of a closed layout (valley, spurs, a ridge view) */
 	bool bClosedShots = false;
+	/** -NagaraTrailTour: a screenshot tour of world 1's trails and mission sites (rock clusters, markers, a clue stone) */
+	bool bTrailTour = false;
+	/** The tour's stops, terrain local cm: where the hero stands, what the camera looks at, and the shot's name */
+	TArray<FVector2D> TrailTourFrom;
+	TArray<FVector2D> TrailTourTo;
+	TArray<FString> TrailTourNames;
+	/** Fills the trail tour's stops; none when the world has no mission sites */
+	void PlanTrailTour(const FNagaraTerrain& T);
 	/** Rim formations built (world foot, direction into the land), for the closed tour's close-up stops */
 	TArray<FVector> RimFeet;
 	TArray<FVector2D> RimInward;
