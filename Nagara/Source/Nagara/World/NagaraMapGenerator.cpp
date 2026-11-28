@@ -3140,6 +3140,14 @@ void ANagaraMapGenerator::AddMissionSiteMarkers(const FNagaraTerrain& T)
 			// the clue stone stands at the trail's edge on the cache's side; the cache is a low pile of stones
 			const FVector2D ToCache = (S.Local - S.ClueLocal).GetSafeNormal();
 			AddCairn(World(S.ClueLocal + ToCache * (Tr.HalfWidth + 120.f)), Rng);
+			// one stone a player can spot over the grass (a pile of pebbles alone was lost in it, look review 2026-11-28)
+			if (UStaticMesh* Cap = PickMesh(RockMeshes, Rng))
+			{
+				const FVector CapSize = Cap->GetBoundingBox().GetSize();
+				const float Want = Rng.FRandRange(110.f, 140.f);
+				const float CapScale = FMath::Min(Want / FMath::Max(float(CapSize.Z), 1.f), 1.6f * Want / FMath::Max(float(FMath::Max(CapSize.X, CapSize.Y)), 1.f));
+				AddModelScaled(Cap, World(S.Local) - FVector(0.f, 0.f, float(CapSize.Z) * CapScale * 0.15f), FRotator(0.f, Rng.FRandRange(0.f, 360.f), 0.f), CapScale, true, 0.f, true);
+			}
 			AddRubble(World(S.Local), Rng, 6, 160.f);
 			++Clues;
 			continue;

@@ -521,6 +521,6 @@ namespace NagaraTerrain
 	NAGARA_API FString DescribeTrails(const FNagaraTerrain& T);
 	/** Rock-cluster spots beside the trails: one beside each branch where it leaves its parent, then the outsides of
 	 *  sharp bends, sharpest first. Never on a tread, in water, on ground steeper than 35 degrees, within 15 m of the
-	 *  outline or another spot, or in an end's clearing; at most MaxSpots. Empty without trails. */
+	 *  outline or another spot, in an end's clearing or on a site's pad; at most MaxSpots. Empty without trails. */
 	NAGARA_API TArray<FNagaraRockClusterSpot> TrailRockClusterSpots(const FNagaraTerrain& T, int32 MaxSpots = 40);
 }

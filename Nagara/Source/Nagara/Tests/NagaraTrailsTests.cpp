@@ -131,7 +131,7 @@ bool FNagaraTrailsRockClustersTest::RunTest(const FString& Parameters)
 		TestTrue(FString::Printf(TEXT("%s: some spots at bends (got %d)"), *Where, Bends), Bends >= 1);
 
 		const float EndClear = T.Spec.Trails.EndClearingRadius + T.Spec.Trails.EndClearingBlend;
-		int32 OnTread = 0, Wet = 0, Steep = 0, Crowded = 0, InClearing = 0, BadSize = 0;
+		int32 OnTread = 0, Wet = 0, Steep = 0, Crowded = 0, InClearing = 0, BadSize = 0, OnPad = 0;
 		for (int32 i = 0; i < Spots.Num(); ++i)
 		{
 			const FNagaraRockClusterSpot& S = Spots[i];
@@ -147,19 +147,36 @@ bool FNagaraTrailsRockClustersTest::RunTest(const FString& Parameters)
 			{
 				InClearing += Tr.Points.Num() > 0 && FVector2D::Distance(S.Local, Tr.Points.Last()) < EndClear ? 1 : 0;
 			}
+			// a site's pad holds its content (a camp, a trap, a ruin): no rocks on it (look review 2026-11-28)
+			for (const FNagaraSite& Site : T.Sites)
+			{
+				OnPad += FVector2D::Distance(S.Local, Site.Local) < T.Spec.PadRadius ? 1 : 0;
+			}
 		}
 		TestEqual(FString::Printf(TEXT("%s: spots on a trail's tread"), *Where), OnTread, 0);
 		TestEqual(FString::Printf(TEXT("%s: spots in water"), *Where), Wet, 0);
 		TestEqual(FString::Printf(TEXT("%s: spots steeper than 35 degrees"), *Where), Steep, 0);
 		TestEqual(FString::Printf(TEXT("%s: pairs of spots closer than 15 m"), *Where), Crowded, 0);
 		TestEqual(FString::Printf(TEXT("%s: spots inside an end's clearing"), *Where), InClearing, 0);
+		TestEqual(FString::Printf(TEXT("%s: spots on a site's pad"), *Where), OnPad, 0);
 		TestEqual(FString::Printf(TEXT("%s: spots with a radius outside 150-300 cm or a bad outward direction"), *Where), BadSize, 0);
 
-		int32 Branches = 0, Marked = 0;
+		// a fork whose junction lies on a site's pad is marked by the site's own content and cannot hold rocks
+		int32 Branches = 0, Marked = 0, OnPadForks = 0;
 		for (const FNagaraTrail& Tr : T.Trails)
 		{
 			if (Tr.Parent == INDEX_NONE || Tr.Points.Num() == 0)
 			{
+				continue;
+			}
+			bool bJunctionOnPad = false;
+			for (const FNagaraSite& Site : T.Sites)
+			{
+				bJunctionOnPad |= FVector2D::Distance(Tr.Points[0], Site.Local) < T.Spec.PadRadius;
+			}
+			if (bJunctionOnPad)
+			{
+				++OnPadForks;
 				continue;
 			}
 			++Branches;
@@ -172,7 +189,8 @@ bool FNagaraTrailsRockClustersTest::RunTest(const FString& Parameters)
 				}
 			}
 		}
-		TestTrue(FString::Printf(TEXT("%s: at least 80%% of the %d forks have a cluster within 15 m (got %d)"), *Where, Branches, Marked),
+		AddInfo(FString::Printf(TEXT("%s: %d forks on a site's pad, %d of %d others marked"), *Where, OnPadForks, Marked, Branches));
+		TestTrue(FString::Printf(TEXT("%s: at least 80%% of the %d forks off the pads have a cluster within 15 m (got %d)"), *Where, Branches, Marked),
 			Branches > 0 && Marked * 5 >= Branches * 4);
 
 		const TArray<FNagaraRockClusterSpot> Again = NagaraTerrain::TrailRockClusterSpots(T);

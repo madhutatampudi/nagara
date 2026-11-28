@@ -992,6 +992,14 @@ TArray<FNagaraRockClusterSpot> NagaraTerrain::TrailRockClusterSpots(const FNagar
 				return false;
 			}
 		}
+		// a site's pad holds its content (a camp, a trap, a ruin)
+		for (const FNagaraSite& Site : T.Sites)
+		{
+			if (FVector2D::Distance(Spot.Local, Site.Local) < T.Spec.PadRadius)
+			{
+				return false;
+			}
+		}
 		for (const FNagaraRockClusterSpot& O : Out)
 		{
 			if (FVector2D::Distance(Spot.Local, O.Local) < MinSpacing)
