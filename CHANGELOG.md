@@ -1,5 +1,12 @@
 # NAGARA â€” Change Log
 
+## 2026-11-28 (Claude Code) - Unity build fixed: the committed code did not compile (FIXED, BUILT BOTH TARGETS)
+
+- **Found while checking the build was up to date after the commit:** the code compiled only while the files were uncommitted. UBT's adaptive unity compiles git-modified files on their own; once committed, they share unity files and two pairs clashed. `NagaraTerrainTrails.cpp` and `NagaraTerrain.cpp` both had an anonymous-namespace `Smooth01`, and `NagaraHUD.cpp` and `NagaraHUDArt.cpp` both had the palette colours and `A()`. A packaged build would have failed the same way.
+- **Fix:** the trails helper is now `TrailSmooth01` (like `LandSmooth01`, `ShapeSmooth01`). The HUD palette is one shared header, `Combat/NagaraHUDPalette.h`, used by both HUD files with the same values.
+- **Verified:** `NagaraEditor` and the packaged-game target `Nagara` both build with `-DisableAdaptiveUnity` (as a commit or package builds them); `Nagara.World.Trails.*` 4 of 4. Not rerun: the full unit suite and in-game shots (the change renames or shares identical definitions only).
+- **Owner:** no gamepad is connected, so the stray input in one MapCheck was keys typed while the check window had focus (C72 item 3). There is no git remote, so nothing could be pushed.
+
 ## 2026-11-28 (Claude Code) - Minimap and Tab map read a colour grid painted once per world (C72 item 0) (BUILT, CHECKED)
 
 - **Problem:** the round minimap ran the full terrain colour rules for every pixel 10 times a second: 6.0-7.0 ms average, 12.3 ms worst on the game thread (would show as stutter). The Tab map took 58 ms to open.

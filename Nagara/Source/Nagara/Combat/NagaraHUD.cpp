@@ -1,6 +1,7 @@
 // NAGARA - in-game HUD.
 
 #include "NagaraHUD.h"
+#include "NagaraHUDPalette.h"
 #include "NagaraCharacter.h"
 #include "NagaraCombatComponent.h"
 #include "NagaraEnemy.h"
@@ -60,18 +61,11 @@ static TAutoConsoleVariable<int32> CVarShowHUD(
 	TEXT("nagara.HUD.Show"), 1,
 	TEXT("0 = hide the whole HUD (clean screenshots)"));
 
+// palette: obsidian, royal gold, emerald, parchment for body text (shared with NagaraHUDArt.cpp)
+using namespace NagaraHUDPalette;
+
 namespace
 {
-	// palette: obsidian, royal gold, emerald, parchment for body text
-	const FLinearColor Gold(0.86f, 0.66f, 0.22f);
-	const FLinearColor GoldDim(0.55f, 0.42f, 0.16f);
-	const FLinearColor Emerald(0.10f, 0.85f, 0.45f);
-	const FLinearColor Parchment(0.93f, 0.90f, 0.82f);
-	const FLinearColor Obsidian(0.02f, 0.02f, 0.025f);
-	const FLinearColor Blood(0.85f, 0.10f, 0.07f);
-
-	FLinearColor A(const FLinearColor& C, float Alpha) { return FLinearColor(C.R, C.G, C.B, C.A * Alpha); }
-
 	struct FMoveLine { const TCHAR* Input; const TCHAR* Name; const TCHAR* Step; };
 	// Step = the attack that lights the line up while it plays
 	const FMoveLine MoveLines[] = {

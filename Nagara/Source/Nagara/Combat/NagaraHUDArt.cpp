@@ -10,6 +10,7 @@
 // Owner override of the UI rule "emerald is reserved for Astra in the HUD": the health bar is the sheet's green.
 
 #include "NagaraHUD.h"
+#include "NagaraHUDPalette.h"
 #include "NagaraCombatComponent.h"
 #include "NagaraItems.h"
 #include "NagaraMapGenerator.h"
@@ -31,17 +32,12 @@
 #include "Rendering/Texture2DResource.h"
 #include "TextureResource.h"
 
+// the HUD palette, shared with NagaraHUD.cpp
+using namespace NagaraHUDPalette;
+
 namespace
 {
-	const FLinearColor Gold(0.86f, 0.66f, 0.22f);
-	const FLinearColor GoldDim(0.55f, 0.42f, 0.16f);
-	const FLinearColor Emerald(0.10f, 0.85f, 0.45f);
-	const FLinearColor Parchment(0.93f, 0.90f, 0.82f);
-	const FLinearColor Obsidian(0.02f, 0.02f, 0.025f);
-	const FLinearColor Blood(0.85f, 0.10f, 0.07f);
 	const FLinearColor Teal(0.35f, 0.95f, 0.88f);
-
-	FLinearColor A(const FLinearColor& C, float Alpha) { return FLinearColor(C.R, C.G, C.B, C.A * Alpha); }
 
 	// texture sizes (pixels) and the rectangles the code draws into, from hud_art.py's HUD_LAYOUT
 	constexpr float VitalsTexW = 544.f, VitalsTexH = 111.f;

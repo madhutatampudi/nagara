@@ -9,6 +9,11 @@
 - Known flaws: a diagonal wrong-coloured band on the back where the sword was; the pommel tip is slightly short. Normal maps are Blender (OpenGL): flip green on import in UE.
 - Do not run heavy Blender while measuring frame rate on this laptop (it throttles).
 
+## Building
+- UBT's adaptive unity compiles git-modified files on their own, so a name clash between two files' anonymous namespaces only shows once they are committed (or in a packaged build). Before committing or packaging, build with `-DisableAdaptiveUnity` (both `NagaraEditor` and `Nagara` targets; the engine is an installed build, so the game target takes about 1 min). Give per-file helpers a file prefix (`TrailSmooth01`, `LandSmooth01`); the HUD palette lives in `Combat/NagaraHUDPalette.h`.
+- No git remote is configured for `D:\AI\Game` (2026-11-28): `git push` has nowhere to go until one is added.
+- Scripted checks open a game window that takes keyboard focus: do not type while one runs (2026-11-28 a MapCheck got stray keys and jumped a level). No gamepad is connected.
+
 ## Performance
 - Game is capped at 30 FPS (`ANagaraGameMode::FrameRateCap`). Launch switches `-NagaraFrameCap=N` (0 = uncapped) and `-NagaraScreenPct=N`. 67% render scale looked 50-70% faster uncapped but is unproven as a default (C45).
 - Full unit test run takes about 65 minutes (not 5-10).
