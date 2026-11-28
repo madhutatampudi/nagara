@@ -366,6 +366,180 @@ TArray<FVector2D> NagaraTerrain::FindWalkPath(const FNagaraTerrain& T, const FVe
 	return Out;
 }
 
+FString NagaraTerrain::ValidateTrails(const FNagaraTerrain& T)
+{
+	const FNagaraTrailSpec& S = T.Spec.Trails;
+	if (S.Seed == 0)
+	{
+		return T.Trails.Num() == 0 ? FString() : TEXT("trails while the network is off");
+	}
+	if (!T.Sites.IsValidIndex(T.StartSite) || !T.Sites.IsValidIndex(T.GoalSite))
+	{
+		return TEXT("no sites");
+	}
+	if (T.Trails.Num() == 0)
+	{
+		return TEXT("no trails");
+	}
+	auto DistToLine = [](const FVector2D& P, const TArray<FVector2D>& Line)
+	{
+		float Best = Line.Num() == 1 ? FVector2D::Distance(P, Line[0]) : BIG_NUMBER;
+		for (int32 i = 0; i + 1 < Line.Num(); ++i)
+		{
+			const FVector2D AB = Line[i + 1] - Line[i];
+			const float Len2 = AB.SizeSquared();
+			const float U = Len2 > KINDA_SMALL_NUMBER ? FMath::Clamp(FVector2D::DotProduct(P - Line[i], AB) / Len2, 0.f, 1.f) : 0.f;
+			Best = FMath::Min(Best, FVector2D::Distance(P, Line[i] + AB * U));
+		}
+		return Best;
+	};
+	// a tree rooted at the start: the trunk first, every other trail leaving an earlier one
+	const FNagaraTrail& Trunk = T.Trails[0];
+	if (Trunk.Parent != INDEX_NONE || Trunk.Depth != 0 || Trunk.End != ENagaraTrailEnd::Goal || Trunk.Points.Num() < 2)
+	{
+		return TEXT("trail 0 is not the trunk");
+	}
+	if (FVector2D::Distance(Trunk.Points[0], T.Sites[T.StartSite].Local) > T.Spec.PadRadius)
+	{
+		return TEXT("the trunk does not leave the start");
+	}
+	if (FVector2D::Distance(Trunk.Points.Last(), T.Sites[T.GoalSite].Local) > T.Spec.PadRadius)
+	{
+		return TEXT("the trunk does not reach the goal");
+	}
+	for (int32 i = 1; i < T.Trails.Num(); ++i)
+	{
+		const FNagaraTrail& Tr = T.Trails[i];
+		if (Tr.Parent < 0 || Tr.Parent >= i)
+		{
+			return FString::Printf(TEXT("trail %d does not leave an earlier trail"), i);
+		}
+		if (Tr.Depth != T.Trails[Tr.Parent].Depth + 1 || Tr.Depth > S.MaxDepth)
+		{
+			return FString::Printf(TEXT("trail %d is at depth %d (parent %d at %d, deepest allowed %d)"), i, Tr.Depth, Tr.Parent, T.Trails[Tr.Parent].Depth, S.MaxDepth);
+		}
+		if (Tr.Points.Num() < 2)
+		{
+			return FString::Printf(TEXT("trail %d has under two points"), i);
+		}
+		if (DistToLine(Tr.Points[0], T.Trails[Tr.Parent].Points) > S.Cell)
+		{
+			return FString::Printf(TEXT("trail %d does not start on its parent %d"), i, Tr.Parent);
+		}
+	}
+	// the PLACEHOLDER ends: as many as asked for, spaced from each other and from every site
+	TArray<FVector2D> Placeholders;
+	int32 Quests = 0, Dungeons = 0;
+	for (int32 i = 0; i < T.Trails.Num(); ++i)
+	{
+		const FNagaraTrail& Tr = T.Trails[i];
+		if (Tr.End != ENagaraTrailEnd::SideQuest && Tr.End != ENagaraTrailEnd::Dungeon)
+		{
+			continue;
+		}
+		const FVector2D P = Tr.Points.Last();
+		for (const FVector2D& Q : Placeholders)
+		{
+			if (FVector2D::Distance(P, Q) < S.MinEndSpacing)
+			{
+				return FString::Printf(TEXT("the end of trail %d is %.0f m from another end (want %.0f m)"), i, FVector2D::Distance(P, Q) / 100.f, S.MinEndSpacing / 100.f);
+			}
+		}
+		for (int32 s = 0; s < T.Sites.Num(); ++s)
+		{
+			if (FVector2D::Distance(P, T.Sites[s].Local) < S.MinEndSpacing)
+			{
+				return FString::Printf(TEXT("the end of trail %d is %.0f m from site %d (want %.0f m)"), i, FVector2D::Distance(P, T.Sites[s].Local) / 100.f, s, S.MinEndSpacing / 100.f);
+			}
+		}
+		if (Tr.End == ENagaraTrailEnd::Dungeon && !SteepFaceNearEnd(T, P))
+		{
+			return FString::Printf(TEXT("the dungeon end of trail %d has no steep face within %.0f m"), i, S.DungeonFaceReach / 100.f);
+		}
+		Placeholders.Add(P);
+		Quests += Tr.End == ENagaraTrailEnd::SideQuest ? 1 : 0;
+		Dungeons += Tr.End == ENagaraTrailEnd::Dungeon ? 1 : 0;
+	}
+	if (Quests < S.SideQuestEnds || Dungeons < S.DungeonEnds)
+	{
+		return FString::Printf(TEXT("%d of %d side-quest ends and %d of %d dungeon ends"), Quests, S.SideQuestEnds, Dungeons, S.DungeonEnds);
+	}
+	// every point on walkable ground (fords included) and every end reachable from the start
+	int32 Steep = 0, Points = 0;
+	FString FirstSteep;
+	for (int32 t = 0; t < T.Trails.Num(); ++t)
+	{
+		const FNagaraTrail& Tr = T.Trails[t];
+		for (int32 k = 0; k < Tr.Points.Num(); ++k)
+		{
+			const FVector2D& P = Tr.Points[k];
+			++Points;
+			const float Slope = SlopeDegAt(T, P), Depth = SampleWaterDepth(T, P);
+			if (Slope >= T.Spec.MaxWalkSlopeDeg || Depth > T.Spec.WadeDepth)
+			{
+				float NearSite = BIG_NUMBER;
+				for (const FNagaraSite& Site : T.Sites)
+				{
+					NearSite = FMath::Min(NearSite, FVector2D::Distance(Site.Local, P));
+				}
+				if (Steep == 0)
+				{
+					const int32 SX = FMath::Clamp(FMath::RoundToInt(P.X / T.Spec.CellSize), 0, T.NumX - 1);
+					const int32 SY = FMath::Clamp(FMath::RoundToInt((P.Y + T.SizeY * 0.5f) / T.Spec.CellSize), 0, T.NumY - 1);
+					const int32 SI = T.Index(SX, SY);
+					const float C = T.Spec.CellSize;
+					FirstSteep = FString::Printf(TEXT("first: trail %d (depth %d, end %d) point %d of %d at %.0f, %.0f: %.0f deg, water %.0f cm, %.0f m from a site; ")
+						TEXT("map: centre %.0f half %.0f; height %.0f, +x %.0f -x %.0f +y %.0f -y %.0f; to end %.0f m"),
+						t, Tr.Depth, int32(Tr.End), k, Tr.Points.Num(), P.X, P.Y, Slope, Depth, NearSite / 100.f,
+						T.TrailCentreDistance.IsValidIndex(SI) ? T.TrailCentreDistance[SI] : -1.f, T.TrailHalfWidth.IsValidIndex(SI) ? T.TrailHalfWidth[SI] : -1.f,
+						SampleHeight(T, P), SampleHeight(T, P + FVector2D(C, 0)), SampleHeight(T, P - FVector2D(C, 0)),
+						SampleHeight(T, P + FVector2D(0, C)), SampleHeight(T, P - FVector2D(0, C)), FVector2D::Distance(P, Tr.Points.Last()) / 100.f);
+				}
+				++Steep;
+			}
+		}
+	}
+	if (Steep > 0)
+	{
+		return FString::Printf(TEXT("%d of %d trail points on ground too steep or deep to walk (%s)"), Steep, Points, *FirstSteep);
+	}
+	const FWalkGrid G = BuildWalkGrid(T);
+	const TArray<int32> Steps = Flood(G, WalkableNear(G, T.Sites[T.StartSite].Local));
+	for (int32 i = 0; i < T.Trails.Num(); ++i)
+	{
+		const FIntPoint C = WalkableNear(G, T.Trails[i].Points.Last());
+		if (Steps[G.Index(C.X, C.Y)] < 0)
+		{
+			return FString::Printf(TEXT("the end of trail %d cannot be walked to from the start"), i);
+		}
+	}
+	// every site on the network, unless there were more sites than ends wanted
+	int32 OtherSites = 0;
+	FString Stranded;
+	for (int32 s = 0; s < T.Sites.Num(); ++s)
+	{
+		if (s == T.StartSite)
+		{
+			continue;
+		}
+		++OtherSites;
+		float Best = BIG_NUMBER;
+		for (const FNagaraTrail& Tr : T.Trails)
+		{
+			Best = FMath::Min(Best, DistToLine(T.Sites[s].Local, Tr.Points));
+		}
+		if (Best > T.Spec.PadRadius + 2.f * S.Cell && Stranded.IsEmpty())
+		{
+			Stranded = FString::Printf(TEXT("site %d is %.0f m from the nearest trail"), s, Best / 100.f);
+		}
+	}
+	if (!Stranded.IsEmpty() && OtherSites - 1 + S.SideQuestEnds + S.DungeonEnds <= S.MaxEnds)
+	{
+		return Stranded;
+	}
+	return FString();
+}
+
 int32 NagaraTerrain::CountSeparateRoutes(const FNagaraTerrain& T, int32 MaxRoutes)
 {
 	if (!T.Sites.IsValidIndex(T.StartSite) || !T.Sites.IsValidIndex(T.GoalSite))

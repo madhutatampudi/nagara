@@ -9,9 +9,70 @@
 #include "NagaraBiome.h"
 #include "NagaraMapLayout.h"
 
+/** The branching trail network of the open worlds (owner's sketch, 2026-11-28; Docs/Design/2026-11-28-branching-trails-design.md):
+ *  one trunk winding from the start to the goal, branches leaving it and smaller trails leaving those, each ending at a
+ *  picked site or a PLACEHOLDER side-quest or dungeon clearing. Sizes in cm; costs are per planning cell walked. */
+struct FNagaraTrailSpec
+{
+	/** 0 = no network (story mode, raw-seed checks). Any other value picks the network: the open worlds pass a value
+	 *  made from the run's seed, so each visit to a world gets new trails on the same land (owner's choice, 2026-11-28). */
+	int32 Seed = 0;
+	/** Waypoints the trunk winds through between the start and the goal, and how far across the land they may sit
+	 *  (share of half the level's width) */
+	int32 TrunkWaypoints = 4;
+	float TrunkWander = 0.55f;
+	/** Branch ends wanted in all: the placeholder ends plus sites picked to fill up to this */
+	int32 MaxEnds = 16;
+	/** PLACEHOLDER ends (no content yet): side-quest clearings and dungeon-entrance clearings */
+	int32 SideQuestEnds = 2;
+	int32 DungeonEnds = 2;
+	/** Deepest trail: 1 a branch off the trunk, 2 a branch off a branch, 3 one more level */
+	int32 MaxDepth = 3;
+	/** Half widths of the graded ground: trunk, branch, and anything smaller */
+	float TrunkHalfWidth = 250.f;
+	float BranchHalfWidth = 175.f;
+	float TwigHalfWidth = 125.f;
+	/** Shoulder beside a trail blended back into the land */
+	float CarveBlend = 300.f;
+	/** Two ends are at least this far apart */
+	float MinEndSpacing = 6000.f;
+	/** A placeholder end stands at least this far from the trunk, so its branch is a real walk */
+	float MinBranchLength = 5000.f;
+	/** Placeholder clearings: radius of the flat ground and of its blend into the land */
+	float EndClearingRadius = 600.f;
+	float EndClearingBlend = 500.f;
+	/** A dungeon end stands within this of ground too steep to walk (the hillside a cave will be cut into later) */
+	float DungeonFaceReach = 3500.f;
+	/** Extra cost (in plain cells walked) of an end joining a branch instead of the trunk, per level: a sub-branch is
+	 *  made only where it saves about this much walking, so most ends branch off the trunk as in the owner's sketch */
+	float SubBranchCost = 80.f;
+	/** Trails keep this far inside the walking limits (degrees of slope, cm of water), so grading never leaves the
+	 *  tread at the edge of what the hero can walk */
+	float SlopeMarginDeg = 6.f;
+	float WadeMargin = 20.f;
+	/** Steepest grade along a trail's tread after grading (degrees), where its two ends allow it */
+	float MaxGradeDeg = 22.f;
+	/** Trails stay this far inside the world's outline */
+	float EdgeClear = 1500.f;
+	/** Path costs on top of 1 per cell: wander (smooth noise of this size, so trails curve), slope (at the walkable
+	 *  limit), wading, and running beside an earlier trail (so trails meet instead of running side by side) */
+	float WanderCost = 2.5f;
+	float WanderScale = 9000.f;
+	float SlopeCost = 4.f;
+	float WadeCost = 6.f;
+	float ParallelCost = 4.f;
+	/** Cell of the planning grid */
+	float Cell = 400.f;
+	/** The trail distance map is not kept beyond this from a trail's centre */
+	float DistanceCap = 4000.f;
+};
+
 /** Every size is in cm. Defaults are the approved level 1: 1.8 km from start to goal, 1.2 km across. */
 struct FNagaraTerrainSpec
 {
+	/** The open worlds' branching trails; off (Seed 0) unless a caller turns it on */
+	FNagaraTrailSpec Trails;
+
 	/** Length from start to goal, and width across */
 	float SizeX = 180000.f;
 	float SizeY = 120000.f;
@@ -229,6 +290,33 @@ struct FNagaraScenicLandmark
 	TArray<FVector2D> Trail;
 };
 
+enum class ENagaraTrailEnd : uint8
+{
+	None,
+	/** The trunk: ends at the goal */
+	Goal,
+	/** An existing site (EndSite) */
+	Site,
+	/** PLACEHOLDER clearing for a side quest */
+	SideQuest,
+	/** PLACEHOLDER clearing beside a steep face for a dungeon entrance */
+	Dungeon
+};
+
+/** One trail of the network. Points run from where it leaves its parent (the start, for the trunk) to its end. */
+struct FNagaraTrail
+{
+	TArray<FVector2D> Points;
+	/** Index of the trail it leaves; INDEX_NONE for the trunk (index 0) */
+	int32 Parent = INDEX_NONE;
+	/** 0 trunk, 1 branch, 2 sub-branch, ... */
+	int32 Depth = 0;
+	float HalfWidth = 0.f;
+	ENagaraTrailEnd End = ENagaraTrailEnd::None;
+	/** The site it ends at, when End is Site or Goal */
+	int32 EndSite = INDEX_NONE;
+};
+
 struct FNagaraTerrain
 {
 	int32 Seed = 0;
@@ -291,6 +379,13 @@ struct FNagaraTerrain
 
 	/** Waterfalls, cliff overlooks and mountain ridge vistas with carved walkable trails */
 	TArray<FNagaraScenicLandmark> ScenicLandmarks;
+
+	/** The branching trail network (Spec.Trails); empty when it is off. Trails[0] is the trunk. */
+	TArray<FNagaraTrail> Trails;
+	/** Per sample, when there are trails: distance to the nearest trail's centre line (capped at Spec.Trails.DistanceCap)
+	 *  and that trail's half width, so scatter can keep off the trails with one lookup */
+	TArray<float> TrailCentreDistance;
+	TArray<float> TrailHalfWidth;
 };
 
 namespace NagaraTerrain
@@ -389,4 +484,16 @@ namespace NagaraTerrain
 	NAGARA_API void CarveBranchTrail(FNagaraTerrain& T, const TArray<FVector2D>& Trail, float HalfWidth = 200.f, float Blend = 260.f);
 	/** Places scenic waterfalls, cliff overlooks, mountain ridge viewpoints and walkable trails leading to them */
 	void BuildScenicLandmarks(FNagaraTerrain& T, FRandomStream& Rng);
+
+	/** Plans, grades and maps the branching trail network of T.Spec.Trails (nothing when its Seed is 0). Generate calls it. */
+	NAGARA_API void PlanTrailNetwork(FNagaraTerrain& T);
+	/** Distance from the nearest trail's edge (negative on the trail); BIG_NUMBER when there are no trails */
+	NAGARA_API float SampleTrailEdgeDistance(const FNagaraTerrain& T, const FVector2D& Local);
+	/** Empty when the network is sound: a tree rooted at the start, trunk at the goal, ends spaced, ends reachable */
+	NAGARA_API FString ValidateTrails(const FNagaraTerrain& T);
+	/** True when ground too steep to walk (a face a cave can be cut into later) lies beside a clearing at P, within
+	 *  Spec.Trails.DungeonFaceReach */
+	NAGARA_API bool SteepFaceNearEnd(const FNagaraTerrain& T, const FVector2D& P);
+	/** One line for logs: trails by depth, ends by kind, total length */
+	NAGARA_API FString DescribeTrails(const FNagaraTerrain& T);
 }

@@ -1268,6 +1268,9 @@ FNagaraTerrain NagaraTerrain::Generate(int32 Seed, int32 Level, const FNagaraTer
 	MoveSitesOffDrops(T, Rng);
 	FRandomStream LandmarkRng(Seed * 97 + T.Level * 19 + 11);
 	NagaraTerrain::BuildScenicLandmarks(T, LandmarkRng);
+	// the open worlds' branching trails (nothing unless Spec.Trails.Seed is set); before the last pit filling, since
+	// grading a trail into a hillside can leave a pit beside it
+	NagaraTerrain::PlanTrailNetwork(T);
 	// cutting pads and scenic pools can make a pit again: fill until the validator's own search finds none
 	for (int32 Pass = 0; Pass < 6 && FindTrapPockets(T) > 0; ++Pass)
 	{

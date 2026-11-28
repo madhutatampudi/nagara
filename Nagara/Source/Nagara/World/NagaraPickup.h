@@ -5,6 +5,7 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
+#include "NagaraItems.h"
 #include "NagaraPickup.generated.h"
 
 class USphereComponent;
@@ -20,7 +21,12 @@ enum class ENagaraPickupType : uint8
 	AstraCharge,  // Astra ready immediately
 	Might,        // more damage dealt this run
 	Swiftness,    // faster movement this run
-	Ward          // less damage taken this run
+	Ward,         // less damage taken this run
+	// quick-slot items (owner's HUD sheet, 2026-11-28): collected into the run's carried count, used with G
+	ItemHealthPotion,
+	ItemAstraElixir,
+	ItemHerbPouch,
+	ItemRation
 };
 
 UCLASS()
@@ -55,6 +61,11 @@ public:
 	static ENagaraPickupType RollType(FRandomStream& Rng, bool bRareRoll);
 
 	static FLinearColor ColorFor(ENagaraPickupType InType);
+
+	/** Quick-slot items: whether a type is one, which item it carries, and the type that carries an item */
+	static bool IsItem(ENagaraPickupType InType) { return InType >= ENagaraPickupType::ItemHealthPotion && InType <= ENagaraPickupType::ItemRation; }
+	static ENagaraItem ItemOf(ENagaraPickupType InType) { return ENagaraItem(int32(InType) - int32(ENagaraPickupType::ItemHealthPotion)); }
+	static ENagaraPickupType PickupFor(ENagaraItem Item) { return ENagaraPickupType(int32(ENagaraPickupType::ItemHealthPotion) + int32(Item)); }
 
 protected:
 

@@ -44,6 +44,12 @@ int32 UNagaraRunSubsystem::BeginRun(int32 FixedSeed)
 		// a new loop starts with nothing; a new level within a loop keeps its power-ups
 		Buffs.Reset();
 		BuffOrder.Reset();
+		// quick-slot items too: they come from drops and are lost on death (owner, 2026-11-28)
+		for (int32& N : ItemCounts)
+		{
+			N = 0;
+		}
+		SelectedItemSlot = 0;
 	}
 	UE_LOG(LogNagaraRun, Display, TEXT("NAGARA_RUN loop %d level %d begins, seed %d (deaths %d, completions %d)"), Loop, Level, Seed, Deaths, Completions);
 	return Seed;
@@ -172,4 +178,39 @@ void UNagaraRunSubsystem::GetBuffs(TArray<TPair<FString, int32>>& Out) const
 	{
 		Out.Emplace(Name, Buffs.FindRef(Name));
 	}
+}
+
+int32 UNagaraRunSubsystem::GetItemCount(ENagaraItem Item) const
+{
+	const int32 I = int32(Item);
+	return I >= 0 && I < NagaraItems::Count ? ItemCounts[I] : 0;
+}
+
+int32 UNagaraRunSubsystem::AddItem(ENagaraItem Item, int32 N, int32 MaxCarry)
+{
+	const int32 I = int32(Item);
+	if (I < 0 || I >= NagaraItems::Count)
+	{
+		return 0;
+	}
+	const int32 Taken = NagaraItems::AddCapped(ItemCounts[I], N, MaxCarry);
+	UE_LOG(LogNagaraRun, Display, TEXT("NAGARA_ITEM picked up %d %s (now %d)"), Taken, NagaraItems::Name(Item), ItemCounts[I]);
+	return Taken;
+}
+
+bool UNagaraRunSubsystem::ConsumeItem(ENagaraItem Item)
+{
+	const int32 I = int32(Item);
+	if (I < 0 || I >= NagaraItems::Count || ItemCounts[I] <= 0)
+	{
+		return false;
+	}
+	--ItemCounts[I];
+	UE_LOG(LogNagaraRun, Display, TEXT("NAGARA_ITEM used %s (%d left)"), NagaraItems::Name(Item), ItemCounts[I]);
+	return true;
+}
+
+void UNagaraRunSubsystem::CycleItemSlot(int32 Dir)
+{
+	SelectedItemSlot = NagaraItems::CycleSlot(SelectedItemSlot, Dir);
 }

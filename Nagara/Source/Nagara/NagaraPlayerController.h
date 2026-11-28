@@ -67,7 +67,24 @@ public:
 	UFUNCTION(BlueprintCallable, Category="Input|Interact")
 	void HandleInteractKey();
 
+	/** Quick-slot items: Q / D-pad right picks the next slot, D-pad left the previous, G / D-pad up uses it */
+	void UseSelectedItem();
+
+	/** Tab: the full map (drag with the left mouse button, zoom with the wheel; Tab or Esc closes it) */
+	void ToggleFullMap();
+	bool IsFullMapOpen() const { return bFullMapOpen; }
+	/** The wheel's zoom steps since the HUD last asked (the HUD reads and clears it) */
+	float ConsumeMapZoomSteps() { const float Z = MapZoomSteps; MapZoomSteps = 0.f; return Z; }
+
 private:
+
+	void CycleItemNext();
+	void CycleItemPrev();
+	void MapZoomIn();
+	void MapZoomOut();
+	void HandleEscape();
+	bool bFullMapOpen = false;
+	float MapZoomSteps = 0.f;
 
 	void HandlePlayerDied();
 	void OpenDeathScreenAfterDelay();

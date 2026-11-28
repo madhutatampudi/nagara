@@ -16,6 +16,7 @@
 #include "NagaraRouteGoal.h"
 #include "NagaraRouteSubsystem.h"
 #include "NagaraRunSubsystem.h"
+#include "NagaraPlayerController.h"
 #include "NagaraStorySubsystem.h"
 #include "NagaraStoryCheck.h"
 #include "NagaraStoryTrigger.h"
@@ -408,6 +409,7 @@ void ANagaraMapGenerator::BeginPlay()
 	const int32 Seed = Run->BeginRun(FixedSeed);
 	const int32 Level = Run->GetLevel();
 	DropRng.Initialize(Seed ^ 0x5F3759DF);
+	ItemDropRng.Initialize(Seed ^ 0x1B873593);
 	GRamps.Reset();
 	if (bWorldV2)
 	{
@@ -421,7 +423,10 @@ void ANagaraMapGenerator::BeginPlay()
 			TerrainSeed = NagaraWorlds::Get(WorldIdx).TerrainSeed;
 			TerrainLevel = NagaraWorlds::Get(WorldIdx).TerrainLevel;
 		}
-		BuildWorldV2(TerrainSeed, TerrainLevel, WorldIdx > 0);
+		// the open worlds' trails come from the run's seed: the same land, new trails on each visit (owner, 2026-11-28)
+		// -NagaraNoTrails builds the open world without them (to measure what they cost)
+		const bool bTrails = WorldIdx > 0 && !FParse::Param(FCommandLine::Get(), TEXT("NagaraNoTrails"));
+		BuildWorldV2(TerrainSeed, TerrainLevel, WorldIdx > 0, bTrails ? (Seed != 0 ? Seed : 1) : 0);
 		Layout.Level = Level;
 	}
 	else
@@ -653,6 +658,17 @@ void ANagaraMapGenerator::Tick(float DeltaSeconds)
 				Look(Pitch, Yaw);
 			}
 		};
+		if (CheckStage == 0 && T > 5.0 && IsWorldV2() && !bStoryMode)
+		{
+			// shot run only: a few items, so the HUD's quick slots show counts (one left empty, to show the dimmed look)
+			if (UNagaraRunSubsystem* RunSys = GetGameInstance() ? GetGameInstance()->GetSubsystem<UNagaraRunSubsystem>() : nullptr;
+				RunSys && RunSys->GetItemCount(ENagaraItem::HealthPotion) == 0)
+			{
+				RunSys->AddItem(ENagaraItem::HealthPotion, 3, 9);
+				RunSys->AddItem(ENagaraItem::AstraElixir, 1, 9);
+				RunSys->AddItem(ENagaraItem::Ration, 2, 9);
+			}
+		}
 		if (CheckStage == 0 && T > 6.0) { Look(-4.f, float(P->GetActorRotation().Yaw)); Shot(TEXT("NagaraWorld_Start.png")); CheckStage = 1; }
 		if (CheckStage == 1 && T > 7.0)
 		{
@@ -740,7 +756,18 @@ void ANagaraMapGenerator::Tick(float DeltaSeconds)
 			const double Base = 17.0 + Stop * 5.0;
 			if (Stop >= int32(UE_ARRAY_COUNT(Tour)))
 			{
-				if (T > Base + 1.0) { CheckStage = 1000; FPlatformMisc::RequestExit(false, TEXT("NagaraShot")); }
+				// last, the Tab map open (open worlds), then quit
+				ANagaraPlayerController* MapPC = Cast<ANagaraPlayerController>(P->GetController());
+				if (IsWorldV2() && MapPC && !MapPC->IsFullMapOpen() && T > Base + 0.5 && T < Base + 1.0)
+				{
+					MapPC->ToggleFullMap();
+				}
+				else if (IsWorldV2() && MapPC && MapPC->IsFullMapOpen() && T > Base + 2.5 && !bMapShotTaken)
+				{
+					Shot(TEXT("NagaraWorld_Map.png")); // the map stays open until the run quits, so the shot frame has it
+					bMapShotTaken = true;
+				}
+				if (T > Base + 4.0) { CheckStage = 1000; FPlatformMisc::RequestExit(false, TEXT("NagaraShot")); }
 			}
 			else if ((CheckStage - 5) % 2 == 0 && T > Base)
 			{
@@ -1808,12 +1835,21 @@ void ANagaraMapGenerator::DeactivateChunk(int32 Index)
 	RT.bActive = false;
 }
 
+const FNagaraItemTuning& ANagaraMapGenerator::HeroItemTuning() const
+{
+	static const FNagaraItemTuning Defaults;
+	const APawn* Pawn = UGameplayStatics::GetPlayerPawn(this, 0);
+	const UNagaraCombatComponent* Combat = Pawn ? Pawn->FindComponentByClass<UNagaraCombatComponent>() : nullptr;
+	return Combat ? Combat->ItemTuning : Defaults;
+}
+
 void ANagaraMapGenerator::UpdateChunk(int32 Index, const FVector& PlayerLocation)
 {
 	FChunkRuntime& RT = Runtime[Index];
 	const FNagaraChunk& Chunk = Layout.Chunks[Index];
 	const FVector C = ChunkCenter(Layout.Cell(Index));
 	TArray<FVector> Drops;
+	TArray<FVector> ItemDrops;
 	int32 Alive = 0;
 	bool bHurt = false;
 
@@ -1844,6 +1880,11 @@ void ANagaraMapGenerator::UpdateChunk(int32 Index, const FVector& PlayerLocation
 				{
 					Drops.Add(FVector(Spec.LastLocation.X, Spec.LastLocation.Y, C.Z + 90.f));
 				}
+				// quick-slot items have their own stream, so the old drops stay as they were
+				if (ItemDropRng.FRand() < HeroItemTuning().EnemyDropChance)
+				{
+					ItemDrops.Add(FVector(Spec.LastLocation.X + 70.f, Spec.LastLocation.Y, C.Z + 90.f));
+				}
 			}
 			break;
 		}
@@ -1860,6 +1901,10 @@ void ANagaraMapGenerator::UpdateChunk(int32 Index, const FVector& PlayerLocation
 	for (const FVector& At : Drops)
 	{
 		SpawnSpec(Index, AddSpec(Index, ESpawn::Pickup, At, 0.f, int32(ANagaraPickup::RollType(DropRng, false))));
+	}
+	for (const FVector& At : ItemDrops)
+	{
+		SpawnSpec(Index, AddSpec(Index, ESpawn::Pickup, At, 0.f, int32(ANagaraPickup::PickupFor(NagaraItems::RollDrop(ItemDropRng)))));
 	}
 
 	if (RT.NumEnemySpecs == 0 || RT.CampState == 2)
@@ -1878,6 +1923,15 @@ void ANagaraMapGenerator::UpdateChunk(int32 Index, const FVector& PlayerLocation
 		// camp cleared: its reward appears where the fire was
 		RT.CampState = 2;
 		SpawnSpec(Index, AddSpec(Index, ESpawn::Pickup, C + FVector(0.f, 0.f, 90.f), 0.f, int32(ANagaraPickup::RollType(DropRng, bElite)), bElite));
+		// and its cache of quick-slot items, in a ring round the reward
+		const FNagaraItemTuning& Tune = HeroItemTuning();
+		const int32 NumItems = ItemDropRng.RandRange(Tune.CampItemsMin, FMath::Max(Tune.CampItemsMin, Tune.CampItemsMax));
+		for (int32 k = 0; k < NumItems; ++k)
+		{
+			const float Ang = 2.f * PI * (k + 0.5f) / FMath::Max(NumItems, 1);
+			const FVector At = C + FVector(FMath::Cos(Ang) * 160.f, FMath::Sin(Ang) * 160.f, 90.f);
+			SpawnSpec(Index, AddSpec(Index, ESpawn::Pickup, At, 0.f, int32(ANagaraPickup::PickupFor(NagaraItems::RollDrop(ItemDropRng)))));
+		}
 		if (Route)
 		{
 			Route->ShowBanner(bElite ? NSLOCTEXT("Nagara", "EliteDown", "WARDEN DEFEATED") : NSLOCTEXT("Nagara", "CampDown", "CAMP CLEARED"), FText::GetEmpty(), 2.f);
@@ -3228,12 +3282,19 @@ UMaterialInterface* ANagaraMapGenerator::PickBiomeMaterial(const TArray<TObjectP
 	return Mats.IsValidIndex(BiomeIndex) && Mats[BiomeIndex] ? Mats[BiomeIndex].Get() : Fallback;
 }
 
-void ANagaraMapGenerator::BuildWorldV2(int32 Seed, int32 Level, bool bClosedLayout)
+void ANagaraMapGenerator::BuildWorldV2(int32 Seed, int32 Level, bool bClosedLayout, int32 TrailSeed)
 {
 	// the five open-world layouts are closed in by ridge spurs; story mode and raw-seed checks keep the open band
 	bClosedWorld = bClosedLayout && OpenWorldSpurSpacing > 0.f;
-	const FNagaraTerrainSpec Spec = bClosedWorld ? NagaraWorlds::TerrainSpec(OpenWorldSpurSpacing) : FNagaraTerrainSpec();
+	FNagaraTerrainSpec Spec = bClosedWorld ? NagaraWorlds::TerrainSpec(OpenWorldSpurSpacing) : FNagaraTerrainSpec();
+	// the branching trail network: open worlds only (story mode and raw-seed checks pass 0)
+	Spec.Trails.Seed = bClosedLayout ? TrailSeed : 0;
 	FNagaraTerrain T = NagaraTerrain::Generate(Seed, Level, Spec);
+	if (T.Trails.Num() > 0 || Spec.Trails.Seed != 0)
+	{
+		const FString TrailProblem = NagaraTerrain::ValidateTrails(T);
+		UE_LOG(LogNagaraMap, Display, TEXT("NAGARA_TRAILS %s [%s]"), *NagaraTerrain::DescribeTrails(T), TrailProblem.IsEmpty() ? TEXT("trails valid") : *TrailProblem);
+	}
 	StoryRouteLocal.Reset();
 	if (bFixedRoute || bStoryMode)
 	{
@@ -3381,6 +3442,11 @@ void ANagaraMapGenerator::ScatterForestV2()
 					return false;
 				}
 			}
+		}
+		// the open worlds' trail network and its PLACEHOLDER clearings: trees well back, plants and stones off the tread
+		if (NagaraTerrain::SampleTrailEdgeDistance(T, L) < ((FromPads >= S.PadRadius) ? 440.f : 120.f))
+		{
+			return false;
 		}
 		if (T.ScenicLandmarks.Num() > 0)
 		{
@@ -3679,6 +3745,10 @@ void ANagaraMapGenerator::ScatterForestV2()
 		auto FarFromScenicTrails = [&](const FVector2D& Pt, float MinDist) -> bool
 		{
 			const float MinSq = MinDist * MinDist;
+			if (NagaraTerrain::SampleTrailEdgeDistance(T, Pt) < MinDist)
+			{
+				return false;
+			}
 			for (const FNagaraScenicLandmark& Lm : T.ScenicLandmarks)
 			{
 				if (FVector2D::DistSquared(Pt, Lm.Point) < MinSq)
@@ -3767,6 +3837,10 @@ void ANagaraMapGenerator::AddKarstSpiresAndLogs(const FNagaraTerrain& T, FRandom
 			{
 				return false;
 			}
+		}
+		if (NagaraTerrain::SampleTrailEdgeDistance(T, L) < RouteDist)
+		{
+			return false;
 		}
 		const float RouteSq = RouteDist * RouteDist;
 		for (int32 k = 0; k + 1 < StoryRouteLocal.Num(); ++k)
@@ -4244,7 +4318,8 @@ void ANagaraMapGenerator::ScatterSlopeCliffsAndBoulders(const FNagaraTerrain& T,
 
 	auto ClearSlopeSpot = [&](const FVector2D& L, float MinRouteDist)
 	{
-		if (NagaraTerrain::SampleEdgeDistance(T, L) <= 450.f || NagaraTerrain::SampleWaterDepth(T, L) > 0.f)
+		if (NagaraTerrain::SampleEdgeDistance(T, L) <= 450.f || NagaraTerrain::SampleWaterDepth(T, L) > 0.f
+			|| NagaraTerrain::SampleTrailEdgeDistance(T, L) < MinRouteDist)
 		{
 			return false;
 		}

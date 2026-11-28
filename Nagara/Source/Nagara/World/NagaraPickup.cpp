@@ -60,6 +60,10 @@ FLinearColor ANagaraPickup::ColorFor(ENagaraPickupType InType)
 	case ENagaraPickupType::AstraCharge: return FLinearColor(0.05f, 0.8f, 0.35f);
 	case ENagaraPickupType::Might: return FLinearColor(1.f, 0.4f, 0.05f);
 	case ENagaraPickupType::Swiftness: return FLinearColor(0.2f, 0.6f, 1.f);
+	case ENagaraPickupType::ItemHealthPotion: return FLinearColor(0.95f, 0.1f, 0.12f);
+	case ENagaraPickupType::ItemAstraElixir: return FLinearColor(0.15f, 0.55f, 1.f);
+	case ENagaraPickupType::ItemHerbPouch: return FLinearColor(0.35f, 0.9f, 0.3f);
+	case ENagaraPickupType::ItemRation: return FLinearColor(1.f, 0.62f, 0.25f);
 	default: return FLinearColor(0.85f, 0.7f, 0.2f);
 	}
 }
@@ -92,6 +96,11 @@ void ANagaraPickup::BeginPlay()
 	case ENagaraPickupType::Might: Mesh = CubeMesh; Scale = FVector(0.3f); break;
 	case ENagaraPickupType::Swiftness: Mesh = ConeMesh; Scale = FVector(0.25f, 0.25f, 0.8f); break;
 	case ENagaraPickupType::Ward: Mesh = CubeMesh; Scale = FVector(0.42f, 0.42f, 0.12f); break;
+	// items: small, each its own shape (a flask, a vial, a pouch, a loaf), tinted by their light
+	case ENagaraPickupType::ItemHealthPotion: Mesh = SphereMesh; Scale = FVector(0.22f, 0.22f, 0.28f); break;
+	case ENagaraPickupType::ItemAstraElixir: Mesh = ConeMesh; Scale = FVector(0.16f, 0.16f, 0.36f); break;
+	case ENagaraPickupType::ItemHerbPouch: Mesh = SphereMesh; Scale = FVector(0.26f, 0.26f, 0.2f); break;
+	case ENagaraPickupType::ItemRation: Mesh = CubeMesh; Scale = FVector(0.32f, 0.16f, 0.12f); break;
 	}
 	Visual->SetStaticMesh(Mesh);
 	Visual->SetRelativeScale3D(Scale * (bRare ? 1.35f : 1.f));
@@ -159,6 +168,22 @@ void ANagaraPickup::OnTriggerOverlap(UPrimitiveComponent* OverlappedComp, AActor
 		Destroy();
 		return;
 	}
+	if (IsItem(Type))
+	{
+		// a quick-slot item goes into the run's carried count; a full stack leaves it lying there
+		UNagaraRunSubsystem* Run = GetGameInstance() ? GetGameInstance()->GetSubsystem<UNagaraRunSubsystem>() : nullptr;
+		const ENagaraItem Item = ItemOf(Type);
+		if (!Run || Run->AddItem(Item, 1, Combat->ItemTuning.MaxCarry) == 0)
+		{
+			bCollected = false;
+			Combat->SetFeedback(FString::Printf(TEXT("%s: CARRYING ALL YOU CAN"), NagaraItems::Name(Item)), FLinearColor(0.75f, 0.68f, 0.55f));
+			return;
+		}
+		Combat->SetFeedback(FString::Printf(TEXT("+1 %s"), NagaraItems::Name(Item)), ColorFor(Type));
+		UE_LOG(LogNagaraPickup, Display, TEXT("NAGARA_RUN pickup item %s collected"), NagaraItems::Name(Item));
+		Destroy();
+		return;
+	}
 	const float Strength = bRare ? 2.f : 1.f;
 	FString Title;
 	FString Detail;
@@ -194,6 +219,8 @@ void ANagaraPickup::OnTriggerOverlap(UPrimitiveComponent* OverlappedComp, AActor
 		Detail = FString::Printf(TEXT("-%d%% damage taken until the loop resets"), bRare ? 22 : 12);
 		BuffName = TEXT("Ward");
 		break;
+	default:
+		break; // the items are handled above
 	}
 	if (UNagaraRouteSubsystem* Route = GetWorld()->GetSubsystem<UNagaraRouteSubsystem>())
 	{

@@ -12,7 +12,9 @@
 #include "NagaraHUD.generated.h"
 
 class ANagaraMapGenerator;
+class UTexture2D;
 class ANagaraRunGenerator;
+struct FNagaraTerrain;
 class UNagaraCombatComponent;
 class UNagaraRouteSubsystem;
 class UNagaraRunSubsystem;
@@ -60,6 +62,56 @@ private:
 	void DrawInteractPrompt();
 	/** Developer live location pin + surface/texture look-trace panel under top-right minimap ([F8] toggle, [F9] bookmark) */
 	void DrawDevInspectPanel();
+
+	// ---- the owner's HUD art (2026-11-28), cut from Docs/Concept/UI/04_Owner_HUD_Component_Sheet_2026-11-28.jpg by
+	//      Tools/UIArt/src/hud_art.py; drawn in NagaraHUDArt.cpp. Design: Docs/Design/2026-11-28-hud-and-items-design.md
+	/** A texture from /Game/UI/Textures/HUD (loaded once; null if missing) */
+	UTexture2D* HudTex(const TCHAR* Name);
+	/** Draws part of a texture (UV box U0,V0 to U1,V1) at X, Y, size TW x TH, in 1080p units */
+	void Tex(UTexture2D* Texture, float X, float Y, float TW, float TH, const FLinearColor& Tint = FLinearColor::White,
+		float U0 = 0.f, float V0 = 0.f, float U1 = 1.f, float V1 = 1.f, float RotationDeg = 0.f);
+	/** Where the objective points: the route's guide target, or in the open worlds (which set none) the goal */
+	bool ObjectiveWorld(const UNagaraRouteSubsystem* Route, FVector& Out) const;
+	/** The four quick-slot items above the vitals (Q picks, G uses) */
+	void DrawQuickSlots(const UNagaraCombatComponent* Combat, float X, float Y);
+	/** The round minimap in the owner's ring, bottom right, turning with the camera (open worlds) */
+	void DrawMinimapV2(const ANagaraMapGenerator* Map);
+	/** Tab: the whole world, dragged with the mouse and zoomed with the wheel */
+	void DrawFullMap(const ANagaraMapGenerator* Map);
+	/** Paints the world as far as it has been seen into FullMapTexture (each time the map opens) */
+	void BuildFullMapTexture(const ANagaraMapGenerator* Map);
+
+	UPROPERTY()
+	TMap<FName, TObjectPtr<UTexture2D>> HudTextures;
+	UPROPERTY()
+	TObjectPtr<UTexture2D> FullMapTexture;
+	/** The minimap: a north-up painted disc round the hero, repainted ten times a second and turned with the camera */
+	UPROPERTY()
+	TObjectPtr<UTexture2D> MinimapTexture;
+	double MinimapPaintedAt = -1.0;
+	/** The world's map colours painted once per world (C72: the minimap repaint cost 6-7 ms reading the terrain per
+	 *  pixel). One texel per terrain height sample, seen-ness not applied; alpha holds the hill shade (0..255 = 0.6..1.3). */
+	TArray<FColor> MapColourGrid;
+	int32 MapGridNX = 0, MapGridNY = 0;
+	float MapGridCell = 200.f;
+	/** Half the terrain's width: row 0 lies at local Y = -MapGridHalfY */
+	float MapGridHalfY = 0.f;
+	/** Which terrain the grid was painted for (seed, level, trail seed: trails reshuffle each visit, and height data) */
+	int32 MapGridSeed = 0, MapGridLevel = 0, MapGridTrailSeed = 0;
+	/** The minimap disc's rim darkening and edge alpha per pixel (they depend only on the pixel), built once */
+	TArray<FVector2f> MinimapRadial;
+	const void* MapGridHeights = nullptr;
+	/** Paints MapColourGrid if it is missing or for another terrain */
+	void EnsureMapColourGrid(const FNagaraTerrain& T);
+	/** The grid's colour at a terrain-local point (bilinear), its shade in Shade */
+	FLinearColor GridColour(const FVector2D& L, float& Shade) const;
+	void PaintMinimap(const ANagaraMapGenerator* Map, const FVector2D& Centre, float CmPerPixel);
+	bool bFullMapWasOpen = false;
+	/** Full map view: zoom (1 = the whole world fits), the point at its centre (terrain-local cm), the drag */
+	float MapZoom = 1.f;
+	FVector2D MapCentre = FVector2D::ZeroVector;
+	FVector2D LastMouse = FVector2D::ZeroVector;
+	bool bMapDragging = false;
 
 	UPROPERTY()
 	TObjectPtr<UFont> RuntimeFont;

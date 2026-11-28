@@ -149,8 +149,57 @@ float UNagaraCombatComponent::GetMoveSpeedScale() const
 	case ENagaraCombatState::Staggered:
 	case ENagaraCombatState::CastingAstra:
 	case ENagaraCombatState::Dead: return 0.f;
-	default: return SpeedMultiplier * EnvironmentSpeedScale;
+	default: return SpeedMultiplier * EnvironmentSpeedScale * (HerbEndTime > Now() ? 1.f + ItemTuning.HerbSpeedBonus : 1.f);
 	}
+}
+
+NagaraItems::EBlock UNagaraCombatComponent::UseItem(ENagaraItem Item, int32 Held)
+{
+	const double T = Now();
+	const bool bBusy = State == ENagaraCombatState::Staggered || State == ENagaraCombatState::CastingAstra || State == ENagaraCombatState::Dodging;
+	const float CooldownLeft = FMath::Max(0.f, float(LastItemUseTime + ItemTuning.UseCooldown - T));
+	const NagaraItems::EBlock Block = NagaraItems::CanUse(Item, Held, IsAlive(), bBusy, CooldownLeft, HP, MaxHP, AstraEnergy, MaxAstraEnergy);
+	if (Block != NagaraItems::EBlock::None)
+	{
+		if (const TCHAR* Why = NagaraItems::BlockText(Block); Why[0] != 0)
+		{
+			SetFeedback(FString::Printf(TEXT("%s: %s"), NagaraItems::Name(Item), Why), FLinearColor(0.75f, 0.68f, 0.55f));
+		}
+		return Block;
+	}
+	LastItemUseTime = T;
+	switch (Item)
+	{
+	case ENagaraItem::HealthPotion:
+		Heal(MaxHP * ItemTuning.PotionHealShare);
+		SetFeedback(TEXT("HEALTH POTION"), FLinearColor(0.9f, 0.25f, 0.2f));
+		break;
+	case ENagaraItem::AstraElixir:
+		AddAstraEnergy(MaxAstraEnergy);
+		SetFeedback(TEXT("ASTRA ELIXIR"), FLinearColor(0.3f, 0.75f, 1.f));
+		break;
+	case ENagaraItem::HerbPouch:
+		HerbEndTime = T + ItemTuning.HerbDuration;
+		SetFeedback(TEXT("HERB POUCH"), FLinearColor(0.45f, 0.85f, 0.4f));
+		break;
+	case ENagaraItem::Ration:
+		RationEndTime = T + ItemTuning.RationDuration;
+		SetFeedback(TEXT("RATION"), FLinearColor(0.9f, 0.65f, 0.3f));
+		break;
+	default:
+		break;
+	}
+	return NagaraItems::EBlock::None;
+}
+
+float UNagaraCombatComponent::GetHerbRemaining() const
+{
+	return FMath::Max(0.f, float(HerbEndTime - Now()));
+}
+
+float UNagaraCombatComponent::GetRationRemaining() const
+{
+	return FMath::Max(0.f, float(RationEndTime - Now()));
 }
 
 bool UNagaraCombatComponent::BlocksMovementInput() const
@@ -188,6 +237,9 @@ void UNagaraCombatComponent::ResetCombat()
 	LastAttackInputTime = 0.0;
 	LastHurtTime = -100.0;
 	LastDodgeCounterTime = -100.0;
+	HerbEndTime = -1.0;
+	RationEndTime = -1.0;
+	LastItemUseTime = -100.0;
 	DeathTelemetry = FNagaraDeathTelemetry();
 	// Astras: energy back to the run start, cooldowns cleared, barrier / empowered state / hit-stop ended
 	EndAstraMotion();
@@ -379,6 +431,16 @@ void UNagaraCombatComponent::TickComponent(float DeltaTime, ELevelTick TickType,
 	if (State != ENagaraCombatState::Dead)
 	{
 		AstraEnergy = NagaraAstra::AddEnergy(AstraEnergy, AstraEnergyRegen * DeltaTime, MaxAstraEnergy);
+		// a Ration heals slowly while the hero has not been hit for a few seconds
+		if (RationEndTime > T && HP < MaxHP)
+		{
+			const float Gain = NagaraItems::RationHeal(MaxHP, ItemTuning.RationHealSharePerSecond, float(T - LastHurtTime), ItemTuning.RationHitPause, DeltaTime);
+			if (Gain > 0.f)
+			{
+				HP = FMath::Min(HP + Gain, MaxHP);
+				OnHealthChanged.Broadcast(HP, MaxHP);
+			}
+		}
 	}
 	if (EmpoweredEndTime > 0.0 && T >= EmpoweredEndTime)
 	{

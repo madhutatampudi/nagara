@@ -154,6 +154,21 @@ bool FNagaraTerrainTimingTest::RunTest(const FString& Parameters)
 		TestTrue(FString::Printf(TEXT("level %d generates in under 5000 ms (took %.0f ms)"), Level, Ms), Ms < 5000.0);
 		TestEqual(FString::Printf(TEXT("level %d is %d m longer"), Level, (Level - 1) * 60), T.SizeX, T.Spec.SizeX + T.Spec.LengthPerLevel * (Level - 1));
 	}
+	// the open worlds' branching trail network (Docs/Design/2026-11-28-branching-trails-design.md) costs extra time:
+	// reported, and held to the same limit
+	for (int32 Level : { 1, 4 })
+	{
+		FNagaraTerrainSpec Spec;
+		const double Start0 = FPlatformTime::Seconds();
+		NagaraTerrain::Generate(4321, Level, Spec);
+		const double Without = (FPlatformTime::Seconds() - Start0) * 1000.0;
+		Spec.Trails.Seed = 99;
+		const double Start1 = FPlatformTime::Seconds();
+		const FNagaraTerrain T = NagaraTerrain::Generate(4321, Level, Spec);
+		const double With = (FPlatformTime::Seconds() - Start1) * 1000.0;
+		AddInfo(FString::Printf(TEXT("level %d with trails: %.0f ms (%.0f ms without, trails add %.0f ms); %s"), Level, With, Without, With - Without, *NagaraTerrain::DescribeTrails(T)));
+		TestTrue(FString::Printf(TEXT("level %d with trails generates in under 5000 ms (took %.0f ms)"), Level, With), With < 5000.0);
+	}
 	return true;
 }
 

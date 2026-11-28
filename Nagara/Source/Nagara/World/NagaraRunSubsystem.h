@@ -6,6 +6,7 @@
 
 #include "CoreMinimal.h"
 #include "Subsystems/GameInstanceSubsystem.h"
+#include "NagaraItems.h"
 #include "NagaraRunSubsystem.generated.h"
 
 UCLASS()
@@ -63,6 +64,17 @@ public:
 	/** Power-ups gained this run, in the order they were first picked up */
 	void GetBuffs(TArray<TPair<FString, int32>>& Out) const;
 
+	// ---------------- quick-slot items (drops only; kept from level to level, lost on death) ----------------
+
+	int32 GetItemCount(ENagaraItem Item) const;
+	/** Adds up to N, never over MaxCarry; returns how many were taken */
+	int32 AddItem(ENagaraItem Item, int32 N, int32 MaxCarry);
+	/** Takes one; false when there was none */
+	bool ConsumeItem(ENagaraItem Item);
+	int32 GetSelectedItemSlot() const { return SelectedItemSlot; }
+	/** Q / D-pad: the next (+1) or previous (-1) slot */
+	void CycleItemSlot(int32 Dir);
+
 	// ---------------- multi-seed check (-NagaraRunCheck) ----------------
 
 	int32 CheckRunsTotal = 0;
@@ -96,6 +108,8 @@ private:
 	bool bEnding = false;
 	TMap<FString, int32> Buffs;
 	TArray<FString> BuffOrder;
+	int32 ItemCounts[NagaraItems::Count] = { 0, 0, 0, 0 };
+	int32 SelectedItemSlot = 0;
 	FName ReloadLevel;
 	FTimerHandle ReloadTimer;
 };

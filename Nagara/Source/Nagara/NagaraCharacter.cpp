@@ -761,13 +761,27 @@ void ANagaraCharacter::Look(const FInputActionValue& Value)
 
 void ANagaraCharacter::MouseLook(const FInputActionValue& Value)
 {
+	if (IsFullMapOpen())
+	{
+		return; // the mouse drags the full map instead
+	}
 	const FVector2D LookAxisVector = Value.Get<FVector2D>();
 	ApplyLook(LookAxisVector.X, LookAxisVector.Y, MouseLookSensitivity);
 }
 
 void ANagaraCharacter::Zoom(const FInputActionValue& Value)
 {
+	if (IsFullMapOpen())
+	{
+		return; // the wheel zooms the full map instead
+	}
 	DoZoom(Value.Get<float>());
+}
+
+bool ANagaraCharacter::IsFullMapOpen() const
+{
+	const ANagaraPlayerController* PC = Cast<ANagaraPlayerController>(GetController());
+	return PC && PC->IsFullMapOpen();
 }
 
 void ANagaraCharacter::ApplyLook(float Yaw, float Pitch, float Sensitivity)
@@ -835,10 +849,11 @@ void ANagaraCharacter::DoZoom(float Amount)
 
 // ------------------------------------------------------------------ combat routing
 
-void ANagaraCharacter::DoLightAttack() { Combat->LightAttack(); }
+// the mouse buttons drag the full map while it is open, so they do not attack or block then
+void ANagaraCharacter::DoLightAttack() { if (!IsFullMapOpen()) { Combat->LightAttack(); } }
 void ANagaraCharacter::DoHeavyAttackStart() { Combat->HeavyAttackStart(); }
 void ANagaraCharacter::DoHeavyAttackEnd() { Combat->HeavyAttackEnd(); }
-void ANagaraCharacter::DoBlockStart() { Combat->BlockStart(); }
+void ANagaraCharacter::DoBlockStart() { if (!IsFullMapOpen()) { Combat->BlockStart(); } }
 void ANagaraCharacter::DoBlockEnd() { Combat->BlockEnd(); }
 void ANagaraCharacter::DoDodge() { Combat->Dodge(); }
 void ANagaraCharacter::DoAstra() { Combat->Astra(); }

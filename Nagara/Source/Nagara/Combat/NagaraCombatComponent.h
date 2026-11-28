@@ -6,6 +6,7 @@
 #include "Components/ActorComponent.h"
 #include "NagaraCombatTypes.h"
 #include "NagaraAstraTypes.h"
+#include "NagaraItems.h"
 #include "NagaraCombatComponent.generated.h"
 
 class ACharacter;
@@ -381,6 +382,18 @@ public:
 	/** Adds permanent/run Max HP bonus (and heals the delta if alive) */
 	void AddMaxHP(float Delta, bool bHealDelta = true);
 
+	// ---------------- quick-slot items (the run subsystem holds the counts; this applies the effect) ----------------
+
+	/** The items' numbers (PROPOSED; Docs/Design/2026-11-28-hud-and-items-design.md) */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Combat|Items")
+	FNagaraItemTuning ItemTuning;
+
+	/** Uses Item when allowed (Held is how many the run carries) and returns why not otherwise (None: used) */
+	NagaraItems::EBlock UseItem(ENagaraItem Item, int32 Held);
+	/** Seconds left of the Herb Pouch's speed and of the Ration's healing (0 when not active) */
+	float GetHerbRemaining() const;
+	float GetRationRemaining() const;
+
 	/** Applies a picked Specialist Boon by Id (scales stacks up to MaxRank) */
 	void ApplyBoon(FName BoonId);
 	int32 GetBoonRank(FName BoonId) const;
@@ -505,6 +518,10 @@ private:
 	double LastDodgeCounterTime = -100.0;
 	double LastPerfectBlockTime = -100.0;
 	double LastHurtTime = -100.0;
+	/** Quick-slot items: when the Herb Pouch's speed and the Ration's healing end, and the last use */
+	double HerbEndTime = -1.0;
+	double RationEndTime = -1.0;
+	double LastItemUseTime = -100.0;
 	FVector DodgeDir = FVector::ForwardVector;
 
 	double StateEndTime = 0.0;

@@ -224,6 +224,9 @@ protected:
 	/** Called for zoom input */
 	void Zoom(const FInputActionValue& Value);
 
+	/** True while the player has the full map open (Tab): the mouse and wheel then work the map, not the camera */
+	bool IsFullMapOpen() const;
+
 	/** Applies look input after sensitivity has been chosen */
 	void ApplyLook(float Yaw, float Pitch, float Sensitivity);
 

@@ -456,7 +456,8 @@ private:
 
 	// ---- v2 world
 	/** bClosedLayout: one of the five open-world layouts, closed in by ridge spurs and rim formations */
-	void BuildWorldV2(int32 Seed, int32 Level, bool bClosedLayout = false);
+	/** TrailSeed: the open worlds' branching trail network (0 = none; story mode and raw-seed checks) */
+	void BuildWorldV2(int32 Seed, int32 Level, bool bClosedLayout = false, int32 TrailSeed = 0);
 	/** Where the rock formations go: every ridge spur's tip, then along the outline (closed layouts only). Runs before
 	 *  the forest is scattered, so trees keep clear of them (NearRimFormation). */
 	void PlanRimFormationsV2();
@@ -555,6 +556,12 @@ private:
 	TArray<FChunkRuntime> Runtime;
 	TSet<int32> ActiveChunks;
 	FRandomStream DropRng;
+	/** -NagaraShot: the Tab map shot has been taken */
+	bool bMapShotTaken = false;
+	/** Quick-slot item drops: their own stream, so adding them left the older drops unchanged */
+	FRandomStream ItemDropRng;
+	/** The hero's item numbers (drop chance, camp cache size), or the defaults before there is a hero */
+	const FNagaraItemTuning& HeroItemTuning() const;
 	FIntPoint PlayerCell = FIntPoint(-1, -1);
 	double BuildMs = 0.0;
 	double NextStreamTime = 0.0;

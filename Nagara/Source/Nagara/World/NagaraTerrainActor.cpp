@@ -303,6 +303,26 @@ void ANagaraTerrain::PrepareMasks()
 
 	// keep trodden dirt narrow so emerald grass & wildflowers surround the trail & clearings naturally
 	PaintRouteDirt(T.CarvedRoute, T.CarvedHalfWidth * 0.34f, 130.f);
+	// the open worlds' branching trails (one sweep over their distance map): a trodden strip about half the graded
+	// width, its edge wobbled by noise; PLACEHOLDER clearings get a softer, patchy floor
+	if (T.TrailCentreDistance.Num() == Num)
+	{
+		for (int32 I = 0; I < Num; ++I)
+		{
+			const float HalfW = T.TrailHalfWidth[I];
+			if (HalfW <= 0.f || T.TrailCentreDistance[I] > HalfW + 200.f)
+			{
+				continue;
+			}
+			const FVector2D Pt = T.SampleLocal(I % T.NumX, I / T.NumX);
+			const bool bClearing = HalfW >= T.Spec.Trails.EndClearingRadius;
+			const float Tread = bClearing ? HalfW * 0.8f : HalfW * 0.45f;
+			const float D = T.TrailCentreDistance[I] + (bClearing ? 90.f : 35.f) * FMath::PerlinNoise2D(Pt * 0.008f);
+			const float Peak = bClearing ? 200.f : 235.f;
+			const uint8 W = uint8(Peak * (1.f - TileSmooth01((D - Tread) / 120.f)));
+			DirtMask[I] = FMath::Max(DirtMask[I], W);
+		}
+	}
 	if (T.Sites.IsValidIndex(T.StartSite) && T.CarvedRoute.Num() >= 2)
 	{
 		// Keep Start archway courtyard lush mossy grass rather than a flat brown carved trail circle

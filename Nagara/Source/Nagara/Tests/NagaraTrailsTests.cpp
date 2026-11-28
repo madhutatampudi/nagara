@@ -1,0 +1,218 @@
+// NAGARA - the branching trail network of the open worlds.
+// Design: Docs/Design/2026-11-28-branching-trails-design.md (owner's sketch beside it).
+
+#include "Misc/AutomationTest.h"
+#include "Misc/CommandLine.h"
+#include "Misc/FileHelper.h"
+#include "Misc/Parse.h"
+#include "Misc/Paths.h"
+#include "HAL/PlatformTime.h"
+#include "ImageUtils.h"
+#include "NagaraTerrain.h"
+#include "NagaraWorlds.h"
+
+#if WITH_DEV_AUTOMATION_TESTS
+
+namespace
+{
+	constexpr EAutomationTestFlags NagaraTrailsTestFlags = EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter;
+
+	/** The land of layout World as the game builds it, with the trail network of TrailSeed (0: none) */
+	FNagaraTerrain BuildWorld(int32 World, int32 TrailSeed)
+	{
+		const FNagaraWorldLayout& W = NagaraWorlds::Get(World);
+		FNagaraTerrainSpec Spec = NagaraWorlds::TerrainSpec();
+		Spec.Trails.Seed = TrailSeed;
+		return NagaraTerrain::Generate(W.TerrainSeed, W.TerrainLevel, Spec);
+	}
+
+	int32 DeepestTrail(const FNagaraTerrain& T)
+	{
+		int32 Deepest = 0;
+		for (const FNagaraTrail& Tr : T.Trails)
+		{
+			Deepest = FMath::Max(Deepest, Tr.Depth);
+		}
+		return Deepest;
+	}
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FNagaraTrailsOffByDefaultTest, "Nagara.World.Trails.OffByDefault", NagaraTrailsTestFlags)
+bool FNagaraTrailsOffByDefaultTest::RunTest(const FString& Parameters)
+{
+	// story mode, raw-seed checks and the plain layouts build with Trails.Seed 0: no network, nothing graded
+	const FNagaraTerrain Story = NagaraTerrain::Generate(1, 1);
+	TestEqual(TEXT("the default spec (story mode) plans no trails"), Story.Trails.Num(), 0);
+	TestEqual(TEXT("the default spec keeps no trail distance map"), Story.TrailCentreDistance.Num(), 0);
+	TestEqual(TEXT("with no trails every point is a long way from one"), NagaraTerrain::SampleTrailEdgeDistance(Story, FVector2D(5000.f, 0.f)), BIG_NUMBER);
+	TestTrue(TEXT("no trails is valid when the network is off"), NagaraTerrain::ValidateTrails(Story).IsEmpty());
+	const FNagaraTerrain Plain = BuildWorld(1, 0);
+	TestEqual(TEXT("layout 1 without a trail seed plans no trails"), Plain.Trails.Num(), 0);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FNagaraTrailsDeterminismTest, "Nagara.World.Trails.Determinism", NagaraTrailsTestFlags)
+bool FNagaraTrailsDeterminismTest::RunTest(const FString& Parameters)
+{
+	const FNagaraTerrain Plain = BuildWorld(1, 0);
+	const FNagaraTerrain A = BuildWorld(1, 77);
+	const FNagaraTerrain B = BuildWorld(1, 77);
+	const FNagaraTerrain C = BuildWorld(1, 78);
+	TestTrue(TEXT("layout 1 with trail seed 77 has a network"), A.Trails.Num() > 1);
+	TestEqual(TEXT("the same trail seed gives the same number of trails"), A.Trails.Num(), B.Trails.Num());
+	bool bSame = A.Trails.Num() == B.Trails.Num();
+	for (int32 i = 0; bSame && i < A.Trails.Num(); ++i)
+	{
+		bSame = A.Trails[i].Points == B.Trails[i].Points && A.Trails[i].Parent == B.Trails[i].Parent && A.Trails[i].End == B.Trails[i].End;
+	}
+	TestTrue(TEXT("the same trail seed gives the same trails, point for point"), bSame);
+	TestTrue(TEXT("the same trail seed gives the same graded heights"), A.Height == B.Height);
+	// owner's choice (2026-11-28): each visit to a world gets new trails on the same land
+	TestTrue(TEXT("another trail seed gives another trunk"), A.Trails.Num() > 0 && C.Trails.Num() > 0 && A.Trails[0].Points != C.Trails[0].Points);
+	bool bSameSites = Plain.Sites.Num() == A.Sites.Num() && A.Sites.Num() == C.Sites.Num();
+	for (int32 i = 0; bSameSites && i < A.Sites.Num(); ++i)
+	{
+		bSameSites = Plain.Sites[i].Local == A.Sites[i].Local && A.Sites[i].Local == C.Sites[i].Local;
+	}
+	TestTrue(TEXT("the sites are the same with no trails and with either trail seed (the land is drawn first)"), bSameSites);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FNagaraTrailsNetworkTest, "Nagara.World.Trails.Network", NagaraTrailsTestFlags)
+bool FNagaraTrailsNetworkTest::RunTest(const FString& Parameters)
+{
+	// every layout, several trail seeds (a new one each visit): the network is sound and the land still passes
+	for (int32 World = 1; World <= NagaraWorlds::Count; ++World)
+	{
+		for (const int32 TrailSeed : { 11, 222, 3333, 40404 })
+		{
+			const double Start = FPlatformTime::Seconds();
+			const FNagaraTerrain T = BuildWorld(World, TrailSeed);
+			const double Ms = (FPlatformTime::Seconds() - Start) * 1000.0;
+			const FString Where = FString::Printf(TEXT("layout %d (%s), trail seed %d"), World, NagaraWorlds::Get(World).Name, TrailSeed);
+			const FString TrailProblem = NagaraTerrain::ValidateTrails(T);
+			const FString LandProblem = NagaraTerrain::Validate(T);
+			AddInfo(FString::Printf(TEXT("%s: %s; built in %.0f ms"), *Where, *NagaraTerrain::DescribeTrails(T), Ms));
+			TestTrue(FString::Printf(TEXT("%s: the network is sound (%s)"), *Where, TrailProblem.IsEmpty() ? TEXT("valid") : *TrailProblem), TrailProblem.IsEmpty());
+			TestTrue(FString::Printf(TEXT("%s: the land still passes the validator (%s)"), *Where, LandProblem.IsEmpty() ? TEXT("valid") : *LandProblem), LandProblem.IsEmpty());
+			TestTrue(FString::Printf(TEXT("%s: trails branch off branches, at least 2 levels deep (deepest %d)"), *Where, DeepestTrail(T)), DeepestTrail(T) >= 2);
+			int32 Branches = 0;
+			for (const FNagaraTrail& Tr : T.Trails)
+			{
+				Branches += Tr.Depth == 1 ? 1 : 0;
+			}
+			TestTrue(FString::Printf(TEXT("%s: at least 4 branches leave the trunk (got %d)"), *Where, Branches), Branches >= 4);
+			TestTrue(FString::Printf(TEXT("%s: at most 1 trunk + %d trails (got %d)"), *Where, T.Spec.Trails.MaxEnds, T.Trails.Num()), T.Trails.Num() <= 1 + T.Spec.Trails.MaxEnds);
+			TestTrue(FString::Printf(TEXT("%s: the trail map marks the trunk's middle as on a trail"), *Where),
+				T.Trails.Num() > 0 && NagaraTerrain::SampleTrailEdgeDistance(T, T.Trails[0].Points[T.Trails[0].Points.Num() / 2]) < 0.f);
+		}
+	}
+	return true;
+}
+
+// A top-down picture of a layout's trails, to compare with the owner's sketch. It writes a file, so it only runs when
+// the command line carries -NagaraTrailShot (optionally -NagaraTrailWorld=N and -NagaraTrailSeed=N).
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FNagaraTrailsShotTest, "Nagara.World.Trails.Shot", NagaraTrailsTestFlags)
+bool FNagaraTrailsShotTest::RunTest(const FString& Parameters)
+{
+	if (!FParse::Param(FCommandLine::Get(), TEXT("NagaraTrailShot")))
+	{
+		AddInfo(TEXT("skipped: run with -NagaraTrailShot to write the picture"));
+		return true;
+	}
+	int32 World = 1, TrailSeed = 11;
+	FParse::Value(FCommandLine::Get(), TEXT("NagaraTrailWorld="), World);
+	FParse::Value(FCommandLine::Get(), TEXT("NagaraTrailSeed="), TrailSeed);
+	for (int32 W = (World > 0 ? World : 1); W <= (World > 0 ? World : NagaraWorlds::Count); ++W)
+	{
+		const FNagaraTerrain T = BuildWorld(W, TrailSeed);
+		const int32 Step = FMath::Max(1, T.NumX / 1000);
+		const int32 PW = T.NumX / Step, PH = T.NumY / Step;
+		float Lo = BIG_NUMBER, Hi = -BIG_NUMBER;
+		for (const float H : T.Height) { Lo = FMath::Min(Lo, H); Hi = FMath::Max(Hi, H); }
+		const FColor TrailColour[4] = { FColor(255, 240, 150), FColor(255, 150, 40), FColor(230, 60, 40), FColor(170, 30, 120) };
+		TArray<FColor> Pixels;
+		Pixels.SetNumUninitialized(PW * PH);
+		for (int32 PY = 0; PY < PH; ++PY)
+		{
+			for (int32 PX = 0; PX < PW; ++PX)
+			{
+				const int32 X = PX * Step, Y = PY * Step;
+				const FVector2D P = T.SampleLocal(X, Y);
+				// hill shading lit from the upper left, darker beyond the outline
+				const float H = T.Height[T.Index(X, Y)];
+				const float HX = T.Height[T.Index(FMath::Min(X + 1, T.NumX - 1), Y)] - H;
+				const float HY = T.Height[T.Index(X, FMath::Min(Y + 1, T.NumY - 1))] - H;
+				const float Shade = FMath::Clamp(0.55f + 0.35f * (H - Lo) / FMath::Max(Hi - Lo, 1.f) - 0.004f * (HX + HY), 0.f, 1.f);
+				FLinearColor C = FLinearColor(0.32f, 0.5f, 0.3f) * (0.4f + Shade);
+				if (NagaraTerrain::SlopeDegAt(T, P) >= T.Spec.MaxWalkSlopeDeg)
+				{
+					C = FLinearColor(0.45f, 0.42f, 0.4f) * (0.5f + Shade * 0.6f);
+				}
+				if (NagaraTerrain::SampleWaterDepth(T, P) > 0.f)
+				{
+					C = FLinearColor(0.15f, 0.35f, 0.65f);
+				}
+				if (!T.IsPlayable(P))
+				{
+					C *= 0.45f;
+				}
+				FColor Out = C.ToFColor(false);
+				const int32 I = T.Index(X, Y);
+				if (T.TrailCentreDistance.IsValidIndex(I) && T.TrailCentreDistance[I] <= T.TrailHalfWidth[I] + Step * T.Spec.CellSize)
+				{
+					// colour by the depth of the nearest trail: trunk pale yellow, branches orange, sub-branches red
+					float Best = BIG_NUMBER;
+					int32 Depth = 0;
+					for (const FNagaraTrail& Tr : T.Trails)
+					{
+						for (int32 k = 0; k + 1 < Tr.Points.Num(); ++k)
+						{
+							const FVector2D AB = Tr.Points[k + 1] - Tr.Points[k];
+							const float U = FMath::Clamp(FVector2D::DotProduct(P - Tr.Points[k], AB) / FMath::Max(AB.SizeSquared(), 1.f), 0.f, 1.f);
+							const float D = FVector2D::Distance(P, Tr.Points[k] + AB * U) - Tr.HalfWidth;
+							if (D < Best) { Best = D; Depth = Tr.Depth; }
+						}
+					}
+					Out = Best < 600.f ? TrailColour[FMath::Clamp(Depth, 0, 3)] : FColor(250, 250, 250);
+				}
+				Pixels[PY * PW + PX] = Out;
+			}
+		}
+		auto Disc = [&](const FVector2D& P, float RadiusCm, const FColor& Colour)
+		{
+			const int32 CX = FMath::RoundToInt(P.X / T.Spec.CellSize / Step);
+			const int32 CY = FMath::RoundToInt((P.Y + T.SizeY * 0.5f) / T.Spec.CellSize / Step);
+			const int32 R = FMath::Max(2, FMath::RoundToInt(RadiusCm / T.Spec.CellSize / Step));
+			for (int32 DY = -R; DY <= R; ++DY)
+			{
+				for (int32 DX = -R; DX <= R; ++DX)
+				{
+					if (DX * DX + DY * DY <= R * R && CX + DX >= 0 && CY + DY >= 0 && CX + DX < PW && CY + DY < PH)
+					{
+						Pixels[(CY + DY) * PW + CX + DX] = Colour;
+					}
+				}
+			}
+		};
+		for (const FNagaraSite& Site : T.Sites)
+		{
+			Disc(Site.Local, 700.f, FColor(20, 20, 20));
+		}
+		Disc(T.Sites[T.StartSite].Local, 1100.f, FColor(40, 220, 80));
+		Disc(T.Sites[T.GoalSite].Local, 1100.f, FColor(250, 200, 20));
+		for (const FNagaraTrail& Tr : T.Trails)
+		{
+			if (Tr.End == ENagaraTrailEnd::SideQuest) { Disc(Tr.Points.Last(), 1000.f, FColor(240, 60, 240)); }
+			if (Tr.End == ENagaraTrailEnd::Dungeon) { Disc(Tr.Points.Last(), 1000.f, FColor(60, 230, 240)); }
+		}
+		TArray64<uint8> Png;
+		FImageUtils::PNGCompressImageArray(PW, PH, TArrayView64<const FColor>(Pixels.GetData(), Pixels.Num()), Png);
+		const FString File = FPaths::ProjectSavedDir() / TEXT("Profiling") / FString::Printf(TEXT("TrailShot_W%d_S%d.png"), W, TrailSeed);
+		TestTrue(FString::Printf(TEXT("wrote %s"), *File), FFileHelper::SaveArrayToFile(Png, *File));
+		AddInfo(FString::Printf(TEXT("layout %d: %s -> %s"), W, *NagaraTerrain::DescribeTrails(T), *FPaths::ConvertRelativePathToFull(File)));
+	}
+	return true;
+}
+
+#endif
