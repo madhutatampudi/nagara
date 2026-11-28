@@ -519,7 +519,184 @@ bool FNagaraPlanLandformsTest::RunTest(const FString& Parameters)
 		}
 		const float Hectares = PlayableSamples * FMath::Square(T.Spec.CellSize) / 1.0e8f;
 		Report(FString::Printf(TEXT("PlanLandforms bump density: %d bumps on %.0f ha (plan rate %.0f per 100 ha), %d of %d cells counted, coefficient of variation %.2f"), Total, Hectares, Plan.BumpsPer100Ha, Density.Num(), Cols * Rows, CV));
-		TestTrue(FString::Printf(TEXT("bumps are clustered by noise, not stamped (CV %.2f, wanted 0.6)"), CV), CV >= 0.6f && Total > 20);
+		const float WantedBumps = Plan.BumpsPer100Ha * Hectares / 100.f;
+		Report(FString::Printf(TEXT("PlanLandforms bumps placed %d of %.1f wanted (at least half needed)"), Total, WantedBumps));
+		TestTrue(FString::Printf(TEXT("bumps are clustered by noise, not stamped (CV %.2f, wanted 0.6)"), CV), CV >= 0.6f);
+		TestTrue(FString::Printf(TEXT("at least half the wanted bumps were placed (%d of %.1f)"), Total, WantedBumps), Total >= 0.5f * WantedBumps);
+	}
+
+	// ---- the hills' own shapes (HillHeightAt of T.Hills, not the eroded land)
+	const FVector2D StartAt = T.Regions[T.StartRegion].Seed, GoalAt = T.Regions[T.GoalRegion].Seed;
+	// (a hill's steeper side is the whole half on the face's side of its crest, so the "opposite side" is the other half)
+	// steepest slope (degrees) of one hill's own height on a 2 m grid, over the points the filter accepts
+	const auto SteepestSlope = [](const FNagaraHill& H, const TFunctionRef<bool(const FVector2D&)>& Accept)
+	{
+		float Best = 0.f;
+		for (float X = -H.Radius; X <= H.Radius; X += 200.f)
+		{
+			for (float Y = -H.Radius; Y <= H.Radius; Y += 200.f)
+			{
+				const FVector2D Off(X, Y);
+				if (!Accept(Off))
+				{
+					continue;
+				}
+				const FVector2D P = H.Centre + Off;
+				const float DX = (NagaraTerrain::HillHeightAt(H, P + FVector2D(50.f, 0.f)) - NagaraTerrain::HillHeightAt(H, P - FVector2D(50.f, 0.f))) / 100.f;
+				const float DY = (NagaraTerrain::HillHeightAt(H, P + FVector2D(0.f, 50.f)) - NagaraTerrain::HillHeightAt(H, P - FVector2D(0.f, 50.f))) / 100.f;
+				Best = FMath::Max(Best, FMath::Sqrt(DX * DX + DY * DY));
+			}
+		}
+		return FMath::RadiansToDegrees(FMath::Atan(Best));
+	};
+	const auto FindHillAt = [&T](const FVector2D& C, uint8 Size) -> const FNagaraHill*
+	{
+		for (const FNagaraHill& H : T.Hills)
+		{
+			if (H.Size == Size && FVector2D::Distance(H.Centre, C) < 50.f)
+			{
+				return &H;
+			}
+		}
+		return nullptr;
+	};
+	int32 Knolls = 0, Ridges = 0;
+	for (const FNagaraPlannedLandform& L : Plan.Landforms)
+	{
+		if (L.Line.Num() == 0)
+		{
+			continue;
+		}
+		const FVector2D C = NagaraTerrain::PlanToLocal(T, L.Line[0]);
+		if (L.Kind == ENagaraLandformKind::Knoll)
+		{
+			const FNagaraHill* H = FindHillAt(C, 2);
+			if (!TestNotNull(TEXT("a knoll is a size-2 hill"), H))
+			{
+				continue;
+			}
+			++Knolls;
+			const FVector2D Face = L.SteepSide.GetSafeNormal();
+			const float Far = SteepestSlope(*H, [&Face](const FVector2D& Off) { return Off.IsNearlyZero() || FVector2D::DotProduct(Off.GetSafeNormal(), Face) < 0.f; });
+			const float Wall = SteepestSlope(*H, [&Face](const FVector2D& Off) { return FVector2D::DotProduct(Off, Face) > 0.f; });
+			Report(FString::Printf(TEXT("PlanLandforms knoll at (%.2f, %.2f): wall %.1f deg, side opposite the face %.1f deg, flat top %.0f cm"), L.Line[0].X, L.Line[0].Y, Wall, Far, H->FlatTopRadius));
+			TestTrue(FString::Printf(TEXT("knoll (%.2f, %.2f): its sides away from the face are under 28 degrees (%.1f)"), L.Line[0].X, L.Line[0].Y, Far), Far < 28.f);
+			TestTrue(FString::Printf(TEXT("knoll (%.2f, %.2f): its wall is 40-48 degrees (%.1f)"), L.Line[0].X, L.Line[0].Y, Wall), Wall >= 40.f && Wall <= 48.f);
+			TestEqual(TEXT("a knoll has its flat top"), H->FlatTopRadius, L.FlatTopRadius);
+		}
+		else if (L.Kind == ENagaraLandformKind::Hilltop)
+		{
+			const FNagaraHill* H = FindHillAt(C, 2);
+			if (!TestNotNull(TEXT("the hilltop is a size-2 hill"), H))
+			{
+				continue;
+			}
+			const float All = SteepestSlope(*H, [](const FVector2D&) { return true; });
+			Report(FString::Printf(TEXT("PlanLandforms hilltop: steepest side %.1f deg, flat top %.0f cm"), All, H->FlatTopRadius));
+			TestTrue(FString::Printf(TEXT("the hilltop is under 21 degrees on every side (%.1f)"), All), All < 21.f);
+			TestEqual(TEXT("the hilltop has its flat top"), H->FlatTopRadius, L.FlatTopRadius);
+		}
+		else if (L.Kind == ENagaraLandformKind::Ridge)
+		{
+			++Ridges;
+			TArray<FVector2D> Line;
+			TArray<float> Cum;
+			float Length = 0.f;
+			for (int32 i = 0; i < L.Line.Num(); ++i)
+			{
+				Line.Add(NagaraTerrain::PlanToLocal(T, L.Line[i]));
+				Cum.Add(Length);
+				Length += i + 1 < L.Line.Num() ? float(FVector2D::Distance(NagaraTerrain::PlanToLocal(T, L.Line[i]), NagaraTerrain::PlanToLocal(T, L.Line[i + 1]))) : 0.f;
+			}
+			// the ridge's hills: size-1 hills standing on its line (in the order they were made), with their place along it
+			TArray<const FNagaraHill*> Hs;
+			TArray<float> Along;
+			for (const FNagaraHill& H : T.Hills)
+			{
+				if (H.Size != 1)
+				{
+					continue;
+				}
+				for (int32 i = 0; i + 1 < Line.Num(); ++i)
+				{
+					const FVector2D Q = FMath::ClosestPointOnSegment2D(H.Centre, Line[i], Line[i + 1]);
+					if (FVector2D::Distance(Q, H.Centre) < 50.f)
+					{
+						Hs.Add(&H);
+						Along.Add(Cum[i] + float(FVector2D::Distance(Line[i], Q)));
+						break;
+					}
+				}
+			}
+			if (!TestTrue(FString::Printf(TEXT("ridge %d has 3-6 hills (%d)"), Ridges, Hs.Num()), Hs.Num() >= 3 && Hs.Num() <= 6))
+			{
+				continue;
+			}
+			// reach: one hill's own reach at the ridge's drawn height (the tallest hill's, scaled to it; reach grows with height)
+			const FNagaraHill* Tall = Hs[0];
+			const FNagaraHill* Short = Hs[0];
+			for (const FNagaraHill* H : Hs)
+			{
+				Tall = H->Height > Tall->Height ? H : Tall;
+				Short = H->Height < Short->Height ? H : Short;
+			}
+			const float Reach = Tall->Radius * L.Height / Tall->Height;
+			float MinRatio = BIG_NUMBER, MaxRatio = -BIG_NUMBER;
+			for (int32 n = 0; n + 1 < Hs.Num(); ++n)
+			{
+				const float Ratio = (Along[n + 1] - Along[n]) / Reach;
+				MinRatio = FMath::Min(MinRatio, Ratio);
+				MaxRatio = FMath::Max(MaxRatio, Ratio);
+			}
+			const float Tallness = Tall->Height / Short->Height;
+			Report(FString::Printf(TEXT("PlanLandforms ridge %d: %d hills, spacing %.2f-%.2f of reach %.0f cm, tallest/shortest %.2f"), Ridges, Hs.Num(), MinRatio, MaxRatio, Reach, Tallness));
+			// 5% slack: the reach is read back from a hill with its own noise, so it is the nominal one only to a few percent
+			TestTrue(FString::Printf(TEXT("ridge %d: neighbouring hills stand 0.6-0.9 of the reach apart (%.2f-%.2f)"), Ridges, MinRatio, MaxRatio), MinRatio >= 0.57f && MaxRatio <= 0.945f);
+			TestTrue(FString::Printf(TEXT("ridge %d: its tallest hill is at least 1.2 times its shortest (%.2f)"), Ridges, Tallness), Tallness >= 1.2f);
+		}
+	}
+	TestEqual(TEXT("the plan has two knolls"), Knolls, 2);
+	TestEqual(TEXT("the plan has four ridges"), Ridges, 4);
+
+	// bumps keep clear of every planned hill, hollow, landmark, the start and the goal (6000 = the hills' end clearance)
+	{
+		int32 Bumps = 0, Touching = 0;
+		float Tightest = BIG_NUMBER;
+		for (const FNagaraHill& B : T.Hills)
+		{
+			if (B.Size != 0)
+			{
+				continue;
+			}
+			++Bumps;
+			float Gap = FMath::Min(FVector2D::Distance(B.Centre, StartAt), FVector2D::Distance(B.Centre, GoalAt)) - 6000.f - B.Radius;
+			// a planned hill's footprint is where it rises: none of it may lie on the bump's disc (centre, then two rings of 24)
+			for (const FNagaraHill& P : T.Hills)
+			{
+				bool bRises = P.Size != 0 && NagaraTerrain::HillHeightAt(P, B.Centre) > 0.f;
+				for (int32 i = 0; P.Size != 0 && !bRises && i < 72; ++i)
+				{
+					const float A = 2.f * PI * (i % 24) / 24.f;
+					bRises = NagaraTerrain::HillHeightAt(P, B.Centre + FVector2D(FMath::Cos(A), FMath::Sin(A)) * (B.Radius * (i < 24 ? 0.5f : i < 48 ? 1.f : 0.25f))) > 0.f;
+				}
+				Gap = bRises ? FMath::Min(Gap, -1.f) : Gap;
+			}
+			for (const FNagaraPlannedLandmark& M : Plan.Landmarks)
+			{
+				Gap = FMath::Min(Gap, float(FVector2D::Distance(B.Centre, NagaraTerrain::PlanToLocal(T, M.Spot))) - M.FootprintRadius - B.Radius);
+			}
+			for (const FNagaraPlannedLandform& L : Plan.Landforms)
+			{
+				if (L.Kind == ENagaraLandformKind::Hollow && L.Line.Num() > 0)
+				{
+					Gap = FMath::Min(Gap, float(FVector2D::Distance(B.Centre, NagaraTerrain::PlanToLocal(T, L.Line[0]))) - L.Radius - B.Radius);
+				}
+			}
+			Tightest = FMath::Min(Tightest, Gap);
+			Touching += Gap < 0.f ? 1 : 0;
+		}
+		Report(FString::Printf(TEXT("PlanLandforms bump clearance: %d bumps, tightest gap to a landmark, hollow, start or goal (a planned hill's rise counts as -1) %.0f cm, %d overlapping"), Bumps, Tightest, Touching));
+		TestEqual(TEXT("no bump touches a planned hill, landmark, hollow, the start or the goal"), Touching, 0);
 	}
 	return true;
 }
