@@ -29,7 +29,7 @@ namespace
 
 	const FIntPoint GSteps[8] = { {1, 0}, {-1, 0}, {0, 1}, {0, -1}, {1, 1}, {1, -1}, {-1, 1}, {-1, -1} };
 
-	float Smooth01(float X)
+	float TrailSmooth01(float X)
 	{
 		X = FMath::Clamp(X, 0.f, 1.f);
 		return X * X * (3.f - 2.f * X);
@@ -791,7 +791,7 @@ void NagaraTerrain::PlanTrailNetwork(FNagaraTerrain& T)
 		{
 			continue;
 		}
-		const float W = EdgeBest[I] <= 0.f ? 1.f : 1.f - Smooth01(EdgeBest[I] / FMath::Max(Blend[I], 1.f));
+		const float W = EdgeBest[I] <= 0.f ? 1.f : 1.f - TrailSmooth01(EdgeBest[I] / FMath::Max(Blend[I], 1.f));
 		T.Height[I] = FMath::Lerp(T.Height[I], Target[I], W);
 		if (bHasWater)
 		{
