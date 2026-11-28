@@ -3537,9 +3537,10 @@ UMaterialInterface* ANagaraMapGenerator::PickBiomeMaterial(const TArray<TObjectP
 
 void ANagaraMapGenerator::BuildWorldV2(int32 Seed, int32 Level, bool bClosedLayout, int32 TrailSeed)
 {
-	// the five open-world layouts are closed in by ridge spurs; story mode and raw-seed checks keep the open band
-	bClosedWorld = bClosedLayout && OpenWorldSpurSpacing > 0.f;
-	FNagaraTerrainSpec Spec = bClosedWorld ? NagaraWorlds::TerrainSpec(OpenWorldSpurSpacing) : FNagaraTerrainSpec();
+	// the open-world layouts are closed in by ridge spurs, or by a hand-made outline where the layout has a land plan;
+	// story mode and raw-seed checks keep the open band
+	bClosedWorld = bClosedLayout && (OpenWorldSpurSpacing > 0.f || NagaraWorlds::LandPlan(CurrentWorld).IsSet());
+	FNagaraTerrainSpec Spec = bClosedWorld ? NagaraWorlds::WorldSpec(CurrentWorld, OpenWorldSpurSpacing) : FNagaraTerrainSpec();
 	// the branching trail network: open worlds only (story mode and raw-seed checks pass 0)
 	Spec.Trails.Seed = bClosedLayout ? TrailSeed : 0;
 	FNagaraTerrain T = NagaraTerrain::Generate(Seed, Level, Spec);

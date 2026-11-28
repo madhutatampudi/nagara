@@ -199,4 +199,105 @@ bool FNagaraPlanValidateRulesTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FNagaraPlanOutlineTest, "Nagara.World.Plan.Outline", NagaraLandPlanTestFlags)
+bool FNagaraPlanOutlineTest::RunTest(const FString& Parameters)
+{
+	FNagaraTerrainSpec Spec = NagaraWorlds::WorldSpec(1);
+	Spec.Trails.Seed = 7;
+	const FNagaraWorldLayout& W = NagaraWorlds::Get(1);
+	const FNagaraTerrain T = NagaraTerrain::Generate(W.TerrainSeed, W.TerrainLevel, Spec);
+	const FNagaraLandPlan& Plan = NagaraWorlds::LandPlan(1);
+	const FVector2D Scale(Spec.SizeX, Spec.SizeY);
+
+	TestEqual(TEXT("a planned world has no ridge spurs"), T.SpurMask.Num(), 0);
+
+	// inside at the polygon's centroid and well inside at every landmark Spot and Approach (at least 40 m)
+	FVector2D Centroid = FVector2D::ZeroVector;
+	for (const FVector2D& F : Plan.Outline)
+	{
+		Centroid += F * Scale;
+	}
+	Centroid /= Plan.Outline.Num();
+	TestTrue(TEXT("the polygon's centroid is inside the land"), NagaraTerrain::SampleEdgeDistance(T, Centroid) > 0.f);
+	float MinLandmark = BIG_NUMBER;
+	for (const FNagaraPlannedLandmark& L : Plan.Landmarks)
+	{
+		for (const FVector2D& F : { L.Spot, L.Approach })
+		{
+			const float D = NagaraTerrain::SampleEdgeDistance(T, F * Scale);
+			MinLandmark = FMath::Min(MinLandmark, D);
+			TestTrue(FString::Printf(TEXT("landmark %d point (%.2f, %.2f) is at least 4000 cm inside (%.0f)"), int32(L.Id), F.X, F.Y, D), D >= 4000.f);
+		}
+	}
+	TestTrue(TEXT("outside the drawn land at the long sides"),
+		NagaraTerrain::SampleEdgeDistance(T, FVector2D(0.5, 0.45) * Scale) < 0.f && NagaraTerrain::SampleEdgeDistance(T, FVector2D(0.5, -0.45) * Scale) < 0.f);
+
+	// the land follows the drawn polygon: beyond the bays' reach (2500 + 200 cm of wobble, so 3500 cm) of its edge, a
+	// point inside the polygon is land and a point outside is not (either winding)
+	{
+		TArray<FVector2D> Poly;
+		for (const FVector2D& F : Plan.Outline)
+		{
+			Poly.Add(F * Scale);
+		}
+		int32 Checked = 0, Wrong = 0;
+		for (float X = 0.f; X <= T.SizeX; X += 1000.f)
+		{
+			for (float Y = -0.5f * T.SizeY; Y <= 0.5f * T.SizeY; Y += 1000.f)
+			{
+				const FVector2D P(X, Y);
+				bool bIn = false;
+				float Edge = BIG_NUMBER;
+				for (int32 i = 0, j = Poly.Num() - 1; i < Poly.Num(); j = i++)
+				{
+					if ((Poly[i].Y > P.Y) != (Poly[j].Y > P.Y) && P.X < (Poly[j].X - Poly[i].X) * (P.Y - Poly[i].Y) / (Poly[j].Y - Poly[i].Y) + Poly[i].X)
+					{
+						bIn = !bIn;
+					}
+					Edge = FMath::Min(Edge, float(FVector2D::Distance(P, FMath::ClosestPointOnSegment2D(P, Poly[j], Poly[i]))));
+				}
+				if (Edge > 3500.f)
+				{
+					++Checked;
+					Wrong += (NagaraTerrain::SampleEdgeDistance(T, P) > 0.f) != bIn ? 1 : 0;
+				}
+			}
+		}
+		TestTrue(TEXT("the grid check ran"), Checked > 1000);
+		TestEqual(TEXT("points clear of the polygon's edge are on the polygon's side"), Wrong, 0);
+	}
+
+	// playable width of every column between X 0.05 and 0.95
+	float Narrowest = BIG_NUMBER;
+	const int32 X0 = FMath::CeilToInt(0.05f * T.SizeX / Spec.CellSize), X1 = FMath::FloorToInt(0.95f * T.SizeX / Spec.CellSize);
+	for (int32 X = X0; X <= X1 && X < T.NumX; ++X)
+	{
+		int32 Count = 0;
+		for (int32 Y = 0; Y < T.NumY; ++Y)
+		{
+			Count += T.EdgeDistance[T.Index(X, Y)] > 0.f ? 1 : 0;
+		}
+		Narrowest = FMath::Min(Narrowest, Count * Spec.CellSize);
+	}
+	TestTrue(FString::Printf(TEXT("every column is at least %.0f cm wide (narrowest %.0f)"), Spec.MinPlayableWidth, Narrowest), Narrowest >= Spec.MinPlayableWidth);
+
+	// the wobble moved the edge off the drawn polygon: along 70% of each edge it lies over 300 cm from the straight line
+	float LeastShare = 1.f;
+	for (int32 i = 0; i < Plan.Outline.Num(); ++i)
+	{
+		const FVector2D A = Plan.Outline[i] * Scale, B = Plan.Outline[(i + 1) % Plan.Outline.Num()] * Scale;
+		int32 Moved = 0;
+		const int32 Steps = 100;
+		for (int32 s = 0; s < Steps; ++s)
+		{
+			const FVector2D P = FMath::Lerp(A, B, (s + 0.5f) / Steps);
+			Moved += FMath::Abs(NagaraTerrain::SampleEdgeDistance(T, P)) > 300.f ? 1 : 0;
+		}
+		LeastShare = FMath::Min(LeastShare, float(Moved) / Steps);
+		TestTrue(FString::Printf(TEXT("edge %d is wobbled along 70%% of its length (%d%%)"), i, Moved), Moved >= 70);
+	}
+	AddInfo(FString::Printf(TEXT("PlanOutline min landmark edge distance %.0f cm, narrowest column %.0f cm, least wobbled share %.0f%%"), MinLandmark, Narrowest, LeastShare * 100.f));
+	return true;
+}
+
 #endif // WITH_DEV_AUTOMATION_TESTS

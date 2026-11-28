@@ -461,12 +461,18 @@ namespace NagaraTerrain
 	/** Draws the playable land (60-75% of the rectangle, an irregular band from the near end to the far end, never
 	 *  narrower than MinPlayableWidth, with room round the start and the goal) and fills EdgeDistance */
 	void BuildOutline(FNagaraTerrain& T, FRandomStream& Rng);
+	/** Fills EdgeDistance (cm, positive inside the land, negative outside) from a per-sample inside mask; the map's
+	 *  own edge counts as outline from inside. Shared by BuildOutline and BuildPlannedOutline. */
+	void BuildEdgeDistance(FNagaraTerrain& T, const TArray<uint8>& Inside);
 
 	// ---- the land plan (NagaraTerrainPlan.cpp)
 	/** A plan fraction (of SizeX, SizeY) as a local position in cm */
 	NAGARA_API FVector2D PlanToLocal(const FNagaraTerrain& T, const FVector2D& Fraction);
 	/** Empty when the plan's data is sound; names the first problem otherwise. Distances use Spec.SizeX / SizeY. */
 	NAGARA_API FString ValidatePlan(const FNagaraLandPlan& Plan, const FNagaraTerrainSpec& Spec);
+	/** BuildOutline's counterpart when Spec.Plan is set: the land is the drawn polygon with its edge moved in and out
+	 *  by gentle bays and a fine wobble. No ridge spurs (SpurMask stays empty); fills EdgeDistance. */
+	void BuildPlannedOutline(FNagaraTerrain& T, FRandomStream& Rng);
 	/** Beyond the outline the ground rises in a bank steeper than the hero can climb, then on as scenery; in the
 	 *  Wetlands it drops to deep water instead */
 	void ShapeOutside(FNagaraTerrain& T);

@@ -126,3 +126,114 @@ FString NagaraTerrain::ValidatePlan(const FNagaraLandPlan& Plan, const FNagaraTe
 	}
 	return FString();
 }
+
+void NagaraTerrain::BuildPlannedOutline(FNagaraTerrain& T, FRandomStream& Rng)
+{
+	const FNagaraTerrainSpec& S = T.Spec;
+	const int32 Num = T.NumX * T.NumY;
+	const float Half = T.SizeY * 0.5f;
+
+	// The polygon is drawn by hand, so its bays are gentler than BuildOutline's: the edge moves in or out by up to
+	// BayDepth (cm) of 2D noise with a feature size of BayScale (cm), faded to nothing within EndNeed of the start and
+	// the goal (full strength EndFade, cm, beyond that). The noise is steepened (tanh) so the edge spends little of its
+	// length near the drawn line, where plain noise crosses zero. The fine wobble (two sines along the edge, as BuildOutline's) keeps any stretch off a single row of samples.
+	const float BayDepth = 2500.f;
+	const float BayScale = 15000.f;
+	const float BayGain = 6.f; // steepening of the noise; sets how sharply a bay turns into a point
+	// the bays lean outward: 0.2..1 of BayDepth (5 m to 25 m out), never in. Noise that crosses zero leaves long stretches
+	// of edge lying on the drawn line, which would look like a ruler, so the drawn polygon is the least land and the
+	// bays open it. (A lean of 0.3 left stretches of 40% of an edge within 3 m of the line.)
+	const float BayLean = 0.6f;
+	const float EndFade = 2000.f;
+	const float WobbleA = 150.f, WobbleB = 50.f;
+	const float EndNeed = FMath::Max(S.EndsInside, S.MinPlayableWidth * 0.5f) + 3000.f;
+	const FVector2D BayOff(Rng.FRandRange(-100.f, 100.f), Rng.FRandRange(-100.f, 100.f));
+	const float PhaseA = Rng.FRandRange(0.f, 2.f * PI);
+	const float PhaseB = Rng.FRandRange(0.f, 2.f * PI);
+	const FVector2D StartAt = T.Regions[T.StartRegion].Seed;
+	const FVector2D GoalAt = T.Regions[T.GoalRegion].Seed;
+
+	TArray<FVector2D> Poly;
+	TArray<float> Reach; // arc length at the start of each edge
+	float Perimeter = 0.f;
+	for (const FVector2D& F : S.Plan.Outline)
+	{
+		Poly.Add(PlanToLocal(T, F));
+	}
+	const int32 N = Poly.Num();
+	for (int32 i = 0; i < N; ++i)
+	{
+		Reach.Add(Perimeter);
+		Perimeter += float(FVector2D::Distance(Poly[i], Poly[(i + 1) % N]));
+	}
+
+	TArray<uint8> Inside;
+	Inside.Init(0, Num);
+	for (int32 Y = 0; Y < T.NumY; ++Y)
+	{
+		for (int32 X = 0; X < T.NumX; ++X)
+		{
+			const FVector2D P(X * S.CellSize, -Half + Y * S.CellSize);
+			// nearest edge, and how far along the outline that point lies; the winding does not matter (even-odd)
+			float Edge = TNumericLimits<float>::Max();
+			float Along = 0.f;
+			for (int32 i = 0; i < N; ++i)
+			{
+				const FVector2D& A = Poly[i];
+				const FVector2D& B = Poly[(i + 1) % N];
+				const FVector2D Closest = FMath::ClosestPointOnSegment2D(P, A, B);
+				const float D = float(FVector2D::Distance(P, Closest));
+				if (D < Edge)
+				{
+					Edge = D;
+					Along = Reach[i] + float(FVector2D::Distance(A, Closest));
+				}
+			}
+			const float Signed = PointInPolygon(Poly, P) ? Edge : -Edge;
+			const float Near = FMath::Min(float(FVector2D::Distance(P, StartAt)), float(FVector2D::Distance(P, GoalAt)));
+			const float Fade = FMath::SmoothStep(0.f, 1.f, (Near - EndNeed) / EndFade);
+			const float Bays = BayDepth * (BayLean + (1.f - BayLean) * FMath::Tanh(BayGain * FMath::PerlinNoise2D(P / BayScale + BayOff))) * Fade;
+			const float Wobble = WobbleA * FMath::Sin(Along / 160.f + PhaseA) + WobbleB * FMath::Sin(Along / 230.f + PhaseB);
+			Inside[T.Index(X, Y)] = Signed + Bays + Wobble > 0.f ? 1 : 0;
+		}
+	}
+
+	// only the land joined to the start counts (any pocket cut off by a deep bay is scenery)
+	// flood the 4-connected land from the start sample
+	const int32 StartIndex = T.Index(FMath::Clamp(FMath::RoundToInt(StartAt.X / S.CellSize), 0, T.NumX - 1), FMath::Clamp(FMath::RoundToInt((StartAt.Y + Half) / S.CellSize), 0, T.NumY - 1));
+	if (Inside[StartIndex])
+	{
+		TArray<uint8> Joined;
+		Joined.Init(0, Num);
+		TArray<int32> Stack;
+		Stack.Add(StartIndex);
+		Joined[StartIndex] = 1;
+		while (Stack.Num() > 0)
+		{
+			const int32 I = Stack.Pop(EAllowShrinking::No);
+			const int32 X = I % T.NumX, Y = I / T.NumX;
+			const int32 Nx[4] = { X - 1, X + 1, X, X };
+			const int32 Ny[4] = { Y, Y, Y - 1, Y + 1 };
+			for (int32 k = 0; k < 4; ++k)
+			{
+				if (Nx[k] < 0 || Ny[k] < 0 || Nx[k] >= T.NumX || Ny[k] >= T.NumY)
+				{
+					continue;
+				}
+				const int32 J = T.Index(Nx[k], Ny[k]);
+				if (Inside[J] && !Joined[J])
+				{
+					Joined[J] = 1;
+					Stack.Add(J);
+				}
+			}
+		}
+		Inside = Joined;
+	}
+
+	// a planned world has no ridge spurs
+	T.SpurMask.Reset();
+	T.SpurTips.Reset();
+	T.SpurDirs.Reset();
+	BuildEdgeDistance(T, Inside);
+}
