@@ -10,6 +10,7 @@
 #include "Math/RandomStream.h"
 #include "NagaraMapLayout.h"
 #include "NagaraPickup.h"
+#include "NagaraMissionSites.h"
 #include "NagaraMapGenerator.generated.h"
 
 class ANagaraBreakableActor;
@@ -350,6 +351,8 @@ public:
 	/** True when this level is the continuous v2 world; then each "chunk" of the layout is one site */
 	bool IsWorldV2() const { return bWorldV2 && Terrain != nullptr; }
 	ANagaraTerrain* GetTerrain() const { return Terrain; }
+	/** World 1's side-mission sites (NagaraMissions), empty in every other world; for the mission actors and the HUD */
+	const TArray<FNagaraMissionSite>& GetMissionSites() const { return MissionSites; }
 	/** v2: has the hero been near this point (local to the terrain)? The HUD map shows only ground seen so far. */
 	bool IsSeenV2(const FVector2D& Local) const
 	{
@@ -494,6 +497,13 @@ private:
 	void AddWaterfallFeature(const FVector& LipWorld, const FVector& PoolWorld, const FVector2D& FlowDir2D, float FallWidth, float DropHeight, FRandomStream& Rng);
 	void AddPathVergeFoliage(const TArray<FVector2D>& Route, float HalfWidth, int32 SeedOffset);
 	void AddMountainPassDressing(const TArray<FVector2D>& Route, float HalfWidth, int32 SeedOffset);
+	/** Where the side missions stand, when the layout has them (NagaraWorlds bMissions) */
+	TArray<FNagaraMissionSite> MissionSites;
+	/** Rock clusters at the trails' bends and forks (NagaraTerrain::TrailRockClusterSpots): 3-7 rocks each, one large */
+	void AddTrailRockClusters(const FNagaraTerrain& T);
+	/** PLACEHOLDER markers until the mission actors exist: an upright rock at each mission site, a cairn at each cache's
+	 *  clue point and a rock pile at the cache */
+	void AddMissionSiteMarkers(const FNagaraTerrain& T);
 	void ScatterSlopeCliffsAndBoulders(const FNagaraTerrain& T, FRandomStream& Rng);
 	void AddHandcraftedWalkway(const TArray<FVector2D>& Route, float SampleSpacing, int32 SeedOffset, bool bMainTrail);
 	void AddHandcraftedCaveSegment(const FVector2D& A, const FVector2D& B, float YawDeg, bool bTempleMouth, FRandomStream& Rng);

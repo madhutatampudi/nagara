@@ -19,6 +19,9 @@ struct FNagaraWorldLayout
 	int32 TerrainSeed = 0;
 	/** Terrain level fed to NagaraTerrain::Generate: picks the biome and the land's size (1 Highland .. 4 Deepwood) */
 	int32 TerrainLevel = 1;
+	/** Side missions stand at the trail ends (NagaraMissions) and rock clusters replace the trail lining. World 1 only
+	 *  for now (owner 2026-11-28); the other worlds get theirs with the story. */
+	bool bMissions = false;
 };
 
 /** How one layout looks, on top of its biome (five world looks, owner 2026-11-28: "each map should look different").

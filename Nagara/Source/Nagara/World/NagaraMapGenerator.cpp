@@ -2931,6 +2931,111 @@ void ANagaraMapGenerator::AddCairn(const FVector& P, FRandomStream& Rng)
 	AddPlantCluster(P, Rng, 5, 90.f);
 }
 
+void ANagaraMapGenerator::AddTrailRockClusters(const FNagaraTerrain& T)
+{
+	// trails step 2 (Docs/Plans/2026-11-28-highland-step1-trails-mission-sites.md, task 3): rocks that make the bends
+	// and forks read from a distance; RockMeshes is the current world's rock list while the world is built
+	if (!Terrain || RockMeshes.Num() == 0)
+	{
+		return;
+	}
+	FRandomStream Rng(T.Spec.Trails.Seed * 613 + 71);
+	const TArray<FNagaraRockClusterSpot> Spots = NagaraTerrain::TrailRockClusterSpots(T);
+	int32 Placed = 0;
+	for (const FNagaraRockClusterSpot& S : Spots)
+	{
+		const int32 Count = Rng.RandRange(3, 7);
+		for (int32 k = 0; k < Count; ++k)
+		{
+			UStaticMesh* Mesh = PickMesh(RockMeshes, Rng);
+			if (!Mesh)
+			{
+				continue;
+			}
+			// the first is the large one, set back from the tread; the rest scatter around the centre
+			const bool bLarge = k == 0;
+			const float Angle = Rng.FRandRange(0.f, 2.f * PI);
+			const FVector2D L = bLarge ? S.Local + S.Outward * (S.Radius * 0.3f)
+				: S.Local + FVector2D(FMath::Cos(Angle), FMath::Sin(Angle)) * S.Radius * FMath::Sqrt(Rng.FRand());
+			const float Want = bLarge ? Rng.FRandRange(150.f, 260.f) : Rng.FRandRange(40.f, 120.f);
+			const float Yaw = Rng.FRandRange(0.f, 360.f);
+			if (!bLarge && NagaraTerrain::SampleTrailEdgeDistance(T, L) < 30.f)
+			{
+				continue; // a small stone never lands on a tread
+			}
+			// scaled to the wanted height, but never wider than the cluster (a flat slab must not become a wall)
+			const FVector Size = Mesh->GetBoundingBox().GetSize();
+			const float MaxWide = bLarge ? 2.f * S.Radius : 1.6f * Want;
+			const float Scale = FMath::Min(Want / FMath::Max(float(Size.Z), 1.f), MaxWide / FMath::Max(float(FMath::Max(Size.X, Size.Y)), 1.f));
+			const float Tall = float(Size.Z) * Scale;
+			AddModelScaled(Mesh, Terrain->ToWorld(L, NagaraTerrain::SampleHeight(T, L)) - FVector(0.f, 0.f, Tall * 0.15f), FRotator(0.f, Yaw, 0.f), Scale,
+				bLarge, bLarge ? 0.f : 9000.f, bLarge);
+			++Placed;
+		}
+	}
+	UE_LOG(LogNagaraMap, Display, TEXT("NAGARA_RUN trail rock clusters: %d spots, %d rocks"), Spots.Num(), Placed);
+}
+
+void ANagaraMapGenerator::AddMissionSiteMarkers(const FNagaraTerrain& T)
+{
+	// PLACEHOLDER markers: step 3 replaces them with the mission actors
+	if (!Terrain)
+	{
+		return;
+	}
+	LoadFormationKit();
+	const TArray<TObjectPtr<UStaticMesh>>& Uprights = FormBoulders.Num() > 0 ? FormBoulders : RockMeshes;
+	FRandomStream Rng(T.Spec.Trails.Seed * 389 + 29);
+	auto World = [&](const FVector2D& L) { return Terrain->ToWorld(L, NagaraTerrain::SampleHeight(T, L)); };
+	int32 Markers = 0, Clues = 0;
+	for (const FNagaraMissionSite& S : MissionSites)
+	{
+		if (!T.Trails.IsValidIndex(S.TrailIndex))
+		{
+			continue;
+		}
+		const FNagaraTrail& Tr = T.Trails[S.TrailIndex];
+		if (S.Kind == ENagaraMissionKind::CacheHunt)
+		{
+			// the clue stone stands at the trail's edge on the cache's side; the cache is a low pile of stones
+			const FVector2D ToCache = (S.Local - S.ClueLocal).GetSafeNormal();
+			AddCairn(World(S.ClueLocal + ToCache * (Tr.HalfWidth + 120.f)), Rng);
+			AddRubble(World(S.Local), Rng, 6, 160.f);
+			++Clues;
+			continue;
+		}
+		// the trail's last stretch into the site: the marker stands at the clearing's rim beside where the trail comes in
+		FVector2D Back = Tr.Points.Num() > 0 ? Tr.Points[0] : S.Local;
+		for (int32 i = Tr.Points.Num() - 1; i >= 0; --i)
+		{
+			if (FVector2D::Distance(Tr.Points[i], S.Local) >= 800.f)
+			{
+				Back = Tr.Points[i];
+				break;
+			}
+		}
+		const FVector2D In = (Back - S.Local).GetSafeNormal();
+		const FVector2D Side(-In.Y, In.X);
+		const FVector2D At = S.Local + In * T.Spec.Trails.EndClearingRadius + Side * (Tr.HalfWidth + 200.f);
+		UStaticMesh* Mesh = PickMesh(Uprights, Rng);
+		if (!Mesh)
+		{
+			continue;
+		}
+		// a long rock stood on end, 300 cm tall, turned to face the trail
+		const FVector Size = Mesh->GetBoundingBox().GetSize();
+		const float Long = float(FMath::Max(Size.X, Size.Y));
+		const bool bStands = float(Size.Z) >= Long;   // already tallest upright: leave it standing
+		const bool bLongX = Size.X >= Size.Y;
+		const float Scale = 300.f / FMath::Max(bStands ? float(Size.Z) : Long, 1.f);
+		const float Yaw = FMath::RadiansToDegrees(FMath::Atan2(In.Y, In.X));
+		const FRotator Rot = bStands ? FRotator(0.f, Yaw, 0.f) : FRotator(bLongX ? 90.f : 0.f, Yaw, bLongX ? 0.f : 90.f);
+		AddModelScaled(Mesh, World(At) - FVector(0.f, 0.f, 30.f), Rot, Scale, true, 0.f, true);
+		++Markers;
+	}
+	UE_LOG(LogNagaraMap, Display, TEXT("NAGARA_RUN mission markers (PLACEHOLDER): %d sites, %d caches with clue stones"), Markers, Clues);
+}
+
 void ANagaraMapGenerator::AddStandingStone(int32 Index, const FVector& P, float Yaw, float Height, FRandomStream& Rng)
 {
 	UStaticMesh* Mesh = PickMesh(RockMeshes, Rng);
@@ -3294,6 +3399,14 @@ void ANagaraMapGenerator::BuildWorldV2(int32 Seed, int32 Level, bool bClosedLayo
 	{
 		const FString TrailProblem = NagaraTerrain::ValidateTrails(T);
 		UE_LOG(LogNagaraMap, Display, TEXT("NAGARA_TRAILS %s [%s]"), *NagaraTerrain::DescribeTrails(T), TrailProblem.IsEmpty() ? TEXT("trails valid") : *TrailProblem);
+	}
+	// world 1's side missions at the trail ends (CurrentWorld 0 is story mode or a raw seed: Get would clamp it to 1)
+	MissionSites.Reset();
+	if (bClosedLayout && CurrentWorld > 0 && NagaraWorlds::Get(CurrentWorld).bMissions && T.Trails.Num() > 0)
+	{
+		MissionSites = NagaraMissions::AssignSites(T, TrailSeed);
+		const FString MissionProblem = NagaraMissions::Validate(T, MissionSites);
+		UE_LOG(LogNagaraMap, Display, TEXT("NAGARA_MISSIONS %s [%s]"), *NagaraMissions::Describe(MissionSites), MissionProblem.IsEmpty() ? TEXT("missions valid") : *MissionProblem);
 	}
 	StoryRouteLocal.Reset();
 	if (bFixedRoute || bStoryMode)
@@ -3733,7 +3846,16 @@ void ANagaraMapGenerator::ScatterForestV2()
 			AddCathedralColonnade(T.ScenicLandmarks[li].Trail, 501 + li * 41);
 		}
 		AddPathVergeFoliage(T.ScenicLandmarks[li].Trail, 190.f, 307 + li * 73);
-		AddMountainPassDressing(T.ScenicLandmarks[li].Trail, 190.f, 419 + li * 53);
+		// a world with missions marks its trails with rock clusters at bends and forks instead of this lining
+		if (MissionSites.Num() == 0)
+		{
+			AddMountainPassDressing(T.ScenicLandmarks[li].Trail, 190.f, 419 + li * 53);
+		}
+	}
+	if (MissionSites.Num() > 0)
+	{
+		AddTrailRockClusters(T);
+		AddMissionSiteMarkers(T);
 	}
 	// Clothe steep mountain slopes across BOTH Story mode and Open World in sculpted cliffs & scree boulders
 	ScatterSlopeCliffsAndBoulders(T, Rng);

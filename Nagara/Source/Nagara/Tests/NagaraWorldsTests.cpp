@@ -77,6 +77,19 @@ bool FNagaraWorldsTableTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+// Highland step 1 (Docs/Plans/2026-11-28-highland-step1-trails-mission-sites.md, task 3): only world 1 has side missions
+// for now (owner 2026-11-28: "only focus on Highland Valley, world one"); the other worlds keep their trail lining
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FNagaraWorldsMissionsWorld1OnlyTest, "Nagara.World.Layouts.MissionsWorld1Only", NagaraWorldsTestFlags)
+bool FNagaraWorldsMissionsWorld1OnlyTest::RunTest(const FString& Parameters)
+{
+	TestTrue(TEXT("layout 1 (Highland Valley) has side missions"), NagaraWorlds::Get(1).bMissions);
+	for (int32 i = 2; i <= NagaraWorlds::Count; ++i)
+	{
+		TestFalse(FString::Printf(TEXT("layout %d has no side missions yet"), i), NagaraWorlds::Get(i).bMissions);
+	}
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FNagaraWorldsJourneyTest, "Nagara.World.Layouts.Journey", NagaraWorldsTestFlags)
 bool FNagaraWorldsJourneyTest::RunTest(const FString& Parameters)
 {

@@ -7,7 +7,7 @@ namespace
 	// Seeds picked from the 2026-11-27 survey (40 seeds per biome; all valid with two separate routes).
 	// Highest layout score per biome; the second Highland valley is a different seed of the same biome.
 	const FNagaraWorldLayout GLayouts[NagaraWorlds::Count] = {
-		{ 1, TEXT("Highland Valley"),   1, 1 }, // score 0.872
+		{ 1, TEXT("Highland Valley"),   1, 1, true }, // score 0.872; side missions (owner 2026-11-28)
 		{ 2, TEXT("Wetland Pools"),    17, 2 }, // score 0.866
 		{ 3, TEXT("River Steps"),      17, 3 }, // score 0.892 closed; re-picked 2026-11-27: seed 25 lost its second route to the ridge spurs
 		{ 4, TEXT("Deepwood Gorge"),   30, 4 }, // score 0.862
