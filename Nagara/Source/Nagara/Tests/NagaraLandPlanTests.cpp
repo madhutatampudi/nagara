@@ -701,4 +701,185 @@ bool FNagaraPlanLandformsTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+// ---- Task 4: the planned river, its gorge and end pool, and the waterfall step
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FNagaraPlanWaterTest, "Nagara.World.Plan.Water", NagaraLandPlanTestFlags)
+bool FNagaraPlanWaterTest::RunTest(const FString& Parameters)
+{
+	FNagaraTerrainSpec Spec = NagaraWorlds::WorldSpec(1);
+	Spec.Trails.Seed = 7;
+	const FNagaraWorldLayout& W = NagaraWorlds::Get(1);
+	const FNagaraTerrain T = NagaraTerrain::Generate(W.TerrainSeed, W.TerrainLevel, Spec);
+	const FNagaraLandPlan& Plan = NagaraWorlds::LandPlan(1);
+	const auto Report = [this](const FString& Line)
+	{
+		AddInfo(Line);
+		UE_LOG(LogTemp, Display, TEXT("%s"), *Line);
+	};
+
+	// exactly one river, plus its end pool, and nothing else
+	const FNagaraWaterBody* River = nullptr;
+	const FNagaraWaterBody* Pool = nullptr;
+	int32 Rivers = 0, Lakes = 0;
+	for (const FNagaraWaterBody& B : T.Water)
+	{
+		Rivers += B.bLake ? 0 : 1;
+		Lakes += B.bLake ? 1 : 0;
+		River = B.bLake ? River : &B;
+		Pool = B.bLake ? &B : Pool;
+	}
+	TestEqual(TEXT("one river"), Rivers, 1);
+	TestEqual(TEXT("one end pool and no other lake"), Lakes, 1);
+	if (!River || !Pool || River->Course.Num() < 20)
+	{
+		return false;
+	}
+
+	// the course passes within 20 m of every control point
+	for (const FVector2D& F : Plan.River)
+	{
+		const FVector2D P = NagaraTerrain::PlanToLocal(T, F);
+		float Closest = BIG_NUMBER;
+		for (const FVector2D& C : River->Course)
+		{
+			Closest = FMath::Min(Closest, float(FVector2D::Distance(C, P)));
+		}
+		Report(FString::Printf(TEXT("PlanWater river passes %.0f cm from control point (%.3f, %.3f)"), Closest, F.X, F.Y));
+		TestTrue(FString::Printf(TEXT("the river passes within 2000 cm of control point (%.3f, %.3f): %.0f"), F.X, F.Y, Closest), Closest <= 2000.f);
+	}
+
+	// its surface never rises downstream
+	float Rise = 0.f;
+	for (int32 i = 1; i < River->Surface.Num(); ++i)
+	{
+		Rise = FMath::Max(Rise, River->Surface[i] - River->Surface[i - 1]);
+	}
+	TestTrue(FString::Printf(TEXT("the river's surface never rises downstream (largest rise %.1f cm)"), Rise), Rise <= 0.f);
+
+	// the end pool: 2500-4000 cm in radius, at the river's end, holding water
+	{
+		const float Radius = Pool->Width[0] * 0.5f;
+		const float Gap = FVector2D::Distance(Pool->Course[0], River->Course.Last());
+		const float Depth = NagaraTerrain::SampleWaterDepth(T, Pool->Course[0]);
+		Report(FString::Printf(TEXT("PlanWater end pool radius %.0f cm, %.0f cm from the river's last point, water depth at its centre %.0f cm"), Radius, Gap, Depth));
+		TestTrue(FString::Printf(TEXT("the end pool is 2500-4000 cm in radius (%.0f)"), Radius), Radius >= 2500.f && Radius <= 4000.f);
+		TestTrue(FString::Printf(TEXT("the end pool sits at the river's end (%.0f cm)"), Gap), Gap <= 800.f);
+		TestTrue(FString::Printf(TEXT("the end pool holds water at its centre (%.0f cm)"), Depth), Depth > 100.f);
+	}
+
+	// the waterfall: the only landmark, its fall 800-1500 cm both as set and as the ground stands
+	if (!TestEqual(TEXT("one scenic landmark"), T.ScenicLandmarks.Num(), 1))
+	{
+		return false;
+	}
+	const FNagaraScenicLandmark& Lm = T.ScenicLandmarks[0];
+	TestTrue(TEXT("it is a waterfall"), Lm.Kind == ENagaraLandmarkKind::Waterfall);
+	TestTrue(FString::Printf(TEXT("the waterfall's drop is 800-1500 cm (%.0f)"), Lm.DropHeight), Lm.DropHeight >= 800.f && Lm.DropHeight <= 1500.f);
+	const FVector2D Lip = NagaraTerrain::PlanToLocal(T, Plan.Waterfall.Lip);
+	const FVector2D PoolAt = NagaraTerrain::PlanToLocal(T, Plan.Waterfall.Pool);
+	const float Fall = NagaraTerrain::SampleHeight(T, Lip) - NagaraTerrain::SampleHeight(T, PoolAt);
+	Report(FString::Printf(TEXT("PlanWater ground at the lip minus ground at the pool: %.0f cm; landmark drop %.0f cm, pool radius %.0f cm, surface %.0f"), Fall, Lm.DropHeight, Lm.PoolRadius, Lm.PoolSurface));
+	TestTrue(FString::Printf(TEXT("the ground at the lip stands 800-1500 cm above the pool's (%.0f)"), Fall), Fall >= 800.f && Fall <= 1500.f);
+	TestTrue(FString::Printf(TEXT("the pool holds water (depth %.0f cm)"), NagaraTerrain::SampleWaterDepth(T, PoolAt)), NagaraTerrain::SampleWaterDepth(T, PoolAt) > 0.f);
+	TestTrue(TEXT("the river starts at the pool's own level"), FMath::Abs(River->Surface[0] - Lm.PoolSurface) <= 40.f);
+
+	// the Spot on the pool's downstream shore is dry
+	FVector2D SpotAt = FVector2D::ZeroVector;
+	for (const FNagaraPlannedLandmark& M : Plan.Landmarks)
+	{
+		SpotAt = M.Id == ENagaraLandmarkId::Waterfall ? NagaraTerrain::PlanToLocal(T, M.Spot) : SpotAt;
+	}
+	const float SpotDepth = NagaraTerrain::SampleWaterDepth(T, SpotAt);
+	Report(FString::Printf(TEXT("PlanWater water depth at the waterfall spot: %.0f cm"), SpotDepth));
+	TestTrue(FString::Printf(TEXT("the waterfall's Spot is dry (%.0f cm)"), SpotDepth), SpotDepth <= 0.f);
+
+	// the gorge: 500 cm of walkable ledge on the south side, a wall on both banks
+	{
+		float NarrowestLedge = BIG_NUMBER, LowestSouthWall = BIG_NUMBER, LowestNorthWall = BIG_NUMBER;
+		int32 Stations = 0;
+		for (int32 i = 5; i <= 12; ++i) // 2000-4800 cm below the pool
+		{
+			const FVector2D C = River->Course[i];
+			const FVector2D Dir = (River->Course[i + 1] - River->Course[i - 1]).GetSafeNormal();
+			FVector2D South(-Dir.Y, Dir.X);
+			South = South.Y > 0.f ? -South : South;
+			const float Level = River->Surface[i];
+			for (const float Sign : { 1.f, -1.f })
+			{
+				const FVector2D Out = South * Sign;
+				float At = 0.f;
+				while (At < 4000.f && NagaraTerrain::SampleWaterDepth(T, C + Out * At) > 0.f)
+				{
+					At += 50.f;
+				}
+				const float Edge = At;
+				float Wall = 0.f;
+				for (float D = Edge; D < Edge + 3500.f; D += 50.f)
+				{
+					Wall = FMath::Max(Wall, NagaraTerrain::SampleHeight(T, C + Out * D) - Level);
+				}
+				// the ledge: ground out from the water's edge while no 50 cm step along is steeper than 45 degrees
+				float Ledge = 0.f;
+				while (Ledge < 3000.f && NagaraTerrain::SampleWaterDepth(T, C + Out * (Edge + Ledge)) <= 0.f
+					&& NagaraTerrain::SampleHeight(T, C + Out * (Edge + Ledge + 50.f)) - NagaraTerrain::SampleHeight(T, C + Out * (Edge + Ledge)) <= 50.f)
+				{
+					Ledge += 50.f;
+				}
+				if (Sign > 0.f)
+				{
+					NarrowestLedge = FMath::Min(NarrowestLedge, Ledge);
+					LowestSouthWall = FMath::Min(LowestSouthWall, Wall);
+				}
+				else
+				{
+					LowestNorthWall = FMath::Min(LowestNorthWall, Wall);
+				}
+			}
+			++Stations;
+		}
+		Report(FString::Printf(TEXT("PlanWater gorge over %d stations: narrowest south ledge %.0f cm, lowest south wall %.0f cm, lowest north wall %.0f cm above the water"), Stations, NarrowestLedge, LowestSouthWall, LowestNorthWall));
+		TestTrue(FString::Printf(TEXT("the gorge keeps a south ledge at least 500 cm wide (%.0f)"), NarrowestLedge), NarrowestLedge >= 500.f);
+		TestTrue(FString::Printf(TEXT("the gorge's south wall stands at least 700 cm above the water (%.0f)"), LowestSouthWall), LowestSouthWall >= 700.f);
+		TestTrue(FString::Printf(TEXT("the gorge's north wall stands at least 700 cm above the water (%.0f)"), LowestNorthWall), LowestNorthWall >= 700.f);
+	}
+
+	// where the river crosses the trunk (its line cutting the river's course), the trail wades no deeper than WadeDepth:
+	// every trunk point within 30 m of a crossing is looked at, wet or graded dry
+	if (TestTrue(TEXT("there is a trunk"), T.Trails.Num() > 0))
+	{
+		const TArray<FVector2D>& Pts = T.Trails[0].Points;
+		TArray<FVector2D> Crossings;
+		for (int32 i = 0; i + 1 < Pts.Num(); ++i)
+		{
+			for (int32 k = 0; k + 1 < River->Course.Num(); ++k)
+			{
+				FVector At;
+				if (FMath::SegmentIntersection2D(FVector(Pts[i], 0.0), FVector(Pts[i + 1], 0.0), FVector(River->Course[k], 0.0), FVector(River->Course[k + 1], 0.0), At))
+				{
+					Crossings.Add(FVector2D(At.X, At.Y));
+				}
+			}
+		}
+		float Deepest = 0.f;
+		int32 Looked = 0;
+		for (const FVector2D& P : Pts)
+		{
+			for (const FVector2D& X : Crossings)
+			{
+				if (FVector2D::Distance(P, X) <= 3000.f)
+				{
+					Deepest = FMath::Max(Deepest, NagaraTerrain::SampleWaterDepth(T, P));
+					++Looked;
+					break;
+				}
+			}
+		}
+		Report(FString::Printf(TEXT("PlanWater trunk crosses the river %d times; %d trunk points within 30 m of a crossing, deepest water under them %.0f cm (wade %.0f)%s"), Crossings.Num(), Looked, Deepest, Spec.WadeDepth,
+			Crossings.Num() > 0 ? *FString::Printf(TEXT(", first crossing at (%.0f, %.0f)"), Crossings[0].X, Crossings[0].Y) : TEXT("")));
+		TestTrue(FString::Printf(TEXT("the trunk crosses the river (%d crossings)"), Crossings.Num()), Crossings.Num() > 0);
+		TestTrue(FString::Printf(TEXT("the trunk wades no deeper than %.0f cm where it crosses (%.0f)"), Spec.WadeDepth, Deepest), Deepest <= Spec.WadeDepth);
+	}
+	return true;
+}
+
 #endif // WITH_DEV_AUTOMATION_TESTS
