@@ -125,15 +125,15 @@ namespace NagaraWorlds {
     - `WorldSpec(1).SpurSpacing == 0` and `WorldSpec(2).SpurSpacing == NagaraWorlds::SpurSpacing`.
   - **`ValidatePlan` rules:**
     - the polygon has 12-20 points and does not cross itself;
-    - points (0.09, -0.08), (0.09, 0.08), (0.91, -0.08) and (0.91, 0.08) lie inside, at least `Spec.EndsInside + Spec.MinPlayableWidth * 0.5` from every edge;
+    - points (0.09, -0.08), (0.09, 0.08), (0.91, -0.08) and (0.91, 0.08) lie inside, at least `FMath::Max(Spec.EndsInside, Spec.MinPlayableWidth * 0.5f) + 3000` from every edge (the same `EndNeed` as `BuildOutline`);
     - every landmark Spot and Approach lies inside;
     - the river has 4-8 points, and its first point is within `Waterfall.PoolRadius` of `Waterfall.Pool`;
     - `Waterfall.Drop` is 800-1500.
 - [ ] **Step 2:** Run `-Tests Nagara.World.Plan`. Expected: compile failure (the types don't exist yet). Record that as the red state.
-- [ ] **Step 3: Implement** the header, `ValidatePlan`, `PlanToLocal`, `LandPlan` and `WorldSpec`, and world 1's plan with these **starting values**. The owner judges them at Task 7's gate; tune positions there, not the rules.
-  - **Outline:** (0.03,-0.12) (0.10,-0.28) (0.22,-0.27) (0.33,-0.34) (0.42,-0.33) (0.48,-0.22) (0.60,-0.30) (0.73,-0.30) (0.85,-0.18) (0.97,-0.10) (0.97,0.10) (0.88,0.21) (0.76,0.27) (0.68,0.33) (0.58,0.25) (0.50,0.18) (0.40,0.33) (0.26,0.34) (0.14,0.25) (0.03,0.12).
-  - **Waterfall:** Lip (0.695,0.155), Pool (0.672,0.142), Drop 1200, PoolRadius 900.
-  - **River:** (0.672,0.142) (0.60,0.06) (0.52,-0.04) (0.45,-0.09) (0.36,-0.06) (0.28,-0.12).
+- [ ] **Step 3: Implement** the header, `ValidatePlan`, `PlanToLocal`, `LandPlan` and `WorldSpec`, and world 1's plan with these **starting values**. The owner judges them at Task 7's gate; tune positions there, not the rules. If a later task's test fails only because a starting position sits in water, on a rock face or too near the outline, move that position by the smallest amount that passes and log it in the ledger. Never loosen a test to fit a position.
+  - **Outline:** (0.02,-0.12) (0.10,-0.28) (0.22,-0.27) (0.33,-0.34) (0.42,-0.33) (0.48,-0.22) (0.60,-0.30) (0.73,-0.30) (0.86,-0.22) (0.98,-0.14) (0.98,0.14) (0.88,0.24) (0.76,0.27) (0.68,0.33) (0.58,0.25) (0.50,0.18) (0.40,0.33) (0.26,0.34) (0.14,0.25) (0.02,0.12).
+  - **Waterfall:** Lip (0.695,0.155), Pool (0.687,0.149) (15.5 m from the lip, as the existing waterfall carving expects), Drop 1200, PoolRadius 900.
+  - **River:** (0.687,0.149) (0.60,0.06) (0.52,-0.04) (0.45,-0.09) (0.36,-0.06) (0.28,-0.12).
   - **Landforms:**
     - Ridge (0.12,-0.20)(0.20,-0.22)(0.28,-0.19): H 1400, R 3500.
     - Ridge (0.47,0.22)(0.52,0.12)(0.58,0.10): H 2200, R 4500.
@@ -147,7 +147,7 @@ namespace NagaraWorlds {
   - **Landmarks:**
     - Watchtower: Spot (0.435,-0.207), Approach (0.429,-0.223), Footprint 4000.
     - StoneCircle: Spot (0.27,0.185), Approach (0.27,0.1625), Footprint 3500.
-    - Waterfall: Spot (0.66,0.13), Approach (0.635,0.105), Footprint 3000.
+    - Waterfall: Spot (0.684,0.134), Approach (0.673,0.121), Footprint 3000. The Spot is on the pool's downstream shore, 12 m off the river's line on the south side; the trail comes up the gorge's south ledge.
 - [ ] **Step 4:** Switch `Nagara.World.Plan.OthersUnchanged` to build worlds 2-5 with `NagaraWorlds::WorldSpec(i)` (plus `Trails.Seed = 7`). Run `-Tests Nagara.World.Plan`. Expected: all PASS, and the checksums are unchanged.
 - [ ] **Step 5:** Commit: "Land plan data and world 1's plan (rules + tests)".
 
@@ -157,7 +157,6 @@ namespace NagaraWorlds {
 - Modify: `Source/Nagara/World/NagaraTerrainShape.cpp`: `BuildOutline` calls `BuildPlannedOutline` when `T.Spec.Plan.IsSet()`.
 - Modify: `Source/Nagara/World/NagaraTerrainPlan.cpp`: `void NagaraTerrain::BuildPlannedOutline(FNagaraTerrain& T, FRandomStream& Rng)`, declared in `NagaraTerrain.h` beside `BuildOutline`.
 - Modify: `Source/Nagara/World/NagaraMapGenerator.cpp` ~3541: `bClosedWorld = bClosedLayout && (OpenWorldSpurSpacing > 0.f || NagaraWorlds::LandPlan(CurrentWorld).IsSet())`, and the spec from `NagaraWorlds::WorldSpec(bClosedLayout ? CurrentWorld : 0, OpenWorldSpurSpacing)` when closed, else `FNagaraTerrainSpec()`.
-- Modify: `Source/Nagara/Tests/NagaraTrailsTests.cpp`, `NagaraWorldsTests.cpp`, `NagaraMissionSitesTests.cpp`: their world builders use `NagaraWorlds::WorldSpec(World)` instead of `TerrainSpec()`, so the tests see what the game builds.
 - Test: `NagaraLandPlanTests.cpp`
 
 **Interfaces:**
@@ -172,12 +171,12 @@ namespace NagaraWorlds {
   - the outline is not a straight polygon: along at least 70% of each edge, `|EdgeDistance|` at the polygon's own straight line is above 300 cm (the wobble moved it).
 - [ ] **Step 2:** Run `-Tests Nagara.World.Plan.Outline`. Expected: FAIL (the outline is still the random band).
 - [ ] **Step 3:** Implement `BuildPlannedOutline`:
-  - signed distance to the polygon per sample, with the edge moved in or out by bays `6000 * Perlin(P/22000)` (cm) faded within `EndNeed` of the start and goal, plus the fine wobble `150*sin(Along/160) + 50*sin(Along/230)` as in `BuildOutline`;
+  - signed distance to the polygon per sample, with the edge moved in or out by bays `2500 * Perlin(P/15000)` (cm; smaller than `BuildOutline`'s 6000, since the polygon is already drawn by hand) faded within `EndNeed` of the start and goal, plus the fine wobble `150*sin(Along/160) + 50*sin(Along/230)` as in `BuildOutline`;
   - the rectangle's two short ends count as outline.
 - [ ] **Step 4:** Run `-Tests Nagara.World.Plan+Nagara.World.Trails+Nagara.World.Missions`. Expected:
   - `Plan.*` passes;
   - `OthersUnchanged` still passes;
-  - Trails and Missions may fail on world 1 only, since its land changed. Note which ones in the ledger; they are fixed in Tasks 3-5. Worlds 2-5 must pass.
+  - the older Trails, Missions and Layouts tests pass too: they keep building world 1 with `TerrainSpec()` until Task 5 switches them, so every commit stays green.
 - [ ] **Step 5:** Commit: "World 1 land: drawn outline, no spurs, still a closed world".
 
 ### Task 3: Ridges, knolls, hilltop, hollows; noise-gated bumps replace stamped hills
@@ -198,10 +197,11 @@ namespace NagaraWorlds {
 - **A Knoll** is one hill with `FlatTopRadius`. Its steep side faces `SteepSide`, at the large-hill wall angle (40-48 degrees). The opposite side stays under 28 degrees.
 - **A Hilltop** is one hill with `FlatTopRadius` and both sides under 21 degrees.
 - **A Hollow** lowers the land by up to `Height`, with a smooth bowl (no trap pocket: `FillTrapPockets` still runs after).
+- Planned hills carry `Size` 1 (Ridge hills) or 2 (Knoll, Hilltop); only bumps are `Size` 0. Hollows lower `T.Height` directly and are not added to `T.Hills`, since other code reads `T.Hills` as raised ground.
 - **Small bumps** are small hills (size 0) at `BumpsPer100Ha`, placed only where `Perlin(P / BumpNoiseScale)` is above `BumpNoiseCut`. They keep clear of every landform's footprint, landmark footprint, the start and the goal.
 
 - [ ] **Step 1: Write the failing test** `Nagara.World.Plan.Landforms` (world 1, `WorldSpec(1)`). Assert:
-  - **tower knoll:** the ground at its centre is 2500-3500 cm above the mean ground on a 120 m ring around it;
+  - **tower knoll:** the ground at its centre is 2500-3500 cm above the mean ground on a 120 m ring around it (ring points inside the outline and dry only: beyond the outline the bank rises steeply);
   - **flat tops:** inside `FlatTopRadius * 0.8` of the tower knoll and the circle hilltop, the height range is ≤ 60 cm;
   - **walkable approach:** `FindWalkPath` from 80 m out on the Approach side reaches each knoll and hilltop Spot;
   - **steep face:** the tower knoll's slope 15 m beyond its flat top, toward `SteepSide`, is at least 38 degrees;
@@ -216,7 +216,7 @@ namespace NagaraWorlds {
 **Files:**
 - Modify: `Source/Nagara/World/NagaraTerrain.cpp`:
   - split `CarveRivers` into course-making and `CarveRiverCourse(FNagaraTerrain& T, FRandomStream& Rng, FNagaraWaterBody& River)` (widths, surfaces, banks, fords; unchanged maths);
-  - add `CarvePlannedRiver`: densify `Plan.River` to 400 cm steps with a meander of ±15 m; carve it; wall its first `GorgeLength` with banks raised `GorgeWallHeight`; end it in a pool of 2500-4000 cm radius. A planned world skips random rivers and lakes.
+  - add `CarvePlannedRiver`: densify `Plan.River` to 400 cm steps with a meander of ±15 m; carve it; wall its first `GorgeLength` with banks raised `GorgeWallHeight`, leaving a walkable ledge at least 500 cm wide between the water and the wall on the south side (the waterfall trail comes up it); end it in a pool of 2500-4000 cm radius. A planned world skips random rivers and lakes.
 - Modify: `Source/Nagara/World/NagaraTerrainLandforms.cpp`:
   - `BuildScenicLandmarks` builds only the planned waterfall in a planned world;
   - extract the existing waterfall carving (cliff, plunge pool, shallow wadeable rim) into `CarveWaterfall(FNagaraTerrain& T, FNagaraScenicLandmark& Lm)`, used by both paths unchanged;
@@ -246,6 +246,7 @@ namespace NagaraWorlds {
   - no placeholder clearing is levelled at a Landmark end (the landform shaped it);
   - `DescribeTrails` counts landmark ends (`..., 3 landmarks`).
 - Modify: `Source/Nagara/World/NagaraTerrainValidate.cpp`: `ValidateTrails` accepts Landmark ends, requires each plan landmark to be the end of exactly one trail, and requires the trail to pass within 1000 cm of its Approach.
+- Modify: `Source/Nagara/Tests/NagaraTrailsTests.cpp`, `NagaraWorldsTests.cpp`, `NagaraMissionSitesTests.cpp`: their world builders use `NagaraWorlds::WorldSpec(World)` instead of `TerrainSpec()`, so from here on they test what the game builds (world 1's planned land).
 - Missions are unchanged in this step: the 2 dungeon and 2 side-quest placeholder ends stay, and `NagaraMissions::AssignSites` keeps using them. Step 3 moves the Bounty, Shrine Trial and Cave onto the landmarks.
 - Test: `NagaraLandPlanTests.cpp`
 
