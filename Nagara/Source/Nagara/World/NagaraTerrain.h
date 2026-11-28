@@ -7,6 +7,7 @@
 #include "CoreMinimal.h"
 #include "Math/RandomStream.h"
 #include "NagaraBiome.h"
+#include "NagaraLandPlan.h"
 #include "NagaraMapLayout.h"
 
 /** The branching trail network of the open worlds (owner's sketch, 2026-11-28; Docs/Design/2026-11-28-branching-trails-design.md):
@@ -72,6 +73,9 @@ struct FNagaraTerrainSpec
 {
 	/** The open worlds' branching trails; off (Seed 0) unless a caller turns it on */
 	FNagaraTrailSpec Trails;
+
+	/** A hand-made land plan; when set (Plan.IsSet()) the generator builds the land from it (NagaraWorlds::WorldSpec) */
+	FNagaraLandPlan Plan;
 
 	/** Length from start to goal, and width across */
 	float SizeX = 180000.f;
@@ -457,6 +461,12 @@ namespace NagaraTerrain
 	/** Draws the playable land (60-75% of the rectangle, an irregular band from the near end to the far end, never
 	 *  narrower than MinPlayableWidth, with room round the start and the goal) and fills EdgeDistance */
 	void BuildOutline(FNagaraTerrain& T, FRandomStream& Rng);
+
+	// ---- the land plan (NagaraTerrainPlan.cpp)
+	/** A plan fraction (of SizeX, SizeY) as a local position in cm */
+	NAGARA_API FVector2D PlanToLocal(const FNagaraTerrain& T, const FVector2D& Fraction);
+	/** Empty when the plan's data is sound; names the first problem otherwise. Distances use Spec.SizeX / SizeY. */
+	NAGARA_API FString ValidatePlan(const FNagaraLandPlan& Plan, const FNagaraTerrainSpec& Spec);
 	/** Beyond the outline the ground rises in a bank steeper than the hero can climb, then on as scenery; in the
 	 *  Wetlands it drops to deep water instead */
 	void ShapeOutside(FNagaraTerrain& T);

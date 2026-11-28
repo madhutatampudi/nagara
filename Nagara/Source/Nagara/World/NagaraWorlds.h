@@ -78,4 +78,11 @@ namespace NagaraWorlds
 
 	/** The terrain spec every layout is built with: the defaults plus ridge spurs every SpurSpacing */
 	NAGARA_API FNagaraTerrainSpec TerrainSpec(float InSpurSpacing = SpurSpacing);
+
+	/** The layout's land plan; an empty plan for layouts without one and for Index <= 0 */
+	NAGARA_API const FNagaraLandPlan& LandPlan(int32 Index);
+
+	/** TerrainSpec(InSpurSpacing) plus the layout's plan; a set plan turns the spurs off (SpurSpacing 0).
+	 *  Index <= 0 (story mode, raw seeds) gets TerrainSpec(InSpurSpacing) with no plan. */
+	NAGARA_API FNagaraTerrainSpec WorldSpec(int32 Index, float InSpurSpacing = SpurSpacing);
 }
