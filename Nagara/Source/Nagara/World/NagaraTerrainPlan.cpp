@@ -133,17 +133,16 @@ void NagaraTerrain::BuildPlannedOutline(FNagaraTerrain& T, FRandomStream& Rng)
 	const int32 Num = T.NumX * T.NumY;
 	const float Half = T.SizeY * 0.5f;
 
-	// The polygon is drawn by hand, so its bays are gentler than BuildOutline's: the edge moves in or out by up to
+	// The polygon is drawn by hand, so its bays are gentler than BuildOutline's: the edge moves outward only, by up to
 	// BayDepth (cm) of 2D noise with a feature size of BayScale (cm), faded to nothing within EndNeed of the start and
-	// the goal (full strength EndFade, cm, beyond that). The noise is steepened (tanh) so the edge spends little of its
-	// length near the drawn line, where plain noise crosses zero. The fine wobble (two sines along the edge, as BuildOutline's) keeps any stretch off a single row of samples.
+	// the goal (full strength EndFade, cm, beyond that). The noise is steepened (tanh) so bays and points are distinct. The fine wobble (two sines along the edge, as BuildOutline's) keeps any stretch off a single row of samples.
 	const float BayDepth = 2500.f;
-	const float BayScale = 15000.f;
+	const float BayScale = 7000.f;
 	const float BayGain = 6.f; // steepening of the noise; sets how sharply a bay turns into a point
-	// the bays lean outward: 0.2..1 of BayDepth (5 m to 25 m out), never in. Noise that crosses zero leaves long stretches
-	// of edge lying on the drawn line, which would look like a ruler, so the drawn polygon is the least land and the
-	// bays open it. (A lean of 0.3 left stretches of 40% of an edge within 3 m of the line.)
-	const float BayLean = 0.6f;
+	// the bays lean outward: 0..1 of BayDepth (0 to 25 m out), never in. The drawn polygon is the least land (a decision:
+	// the hand-drawn shape, its landmarks and its width are never eaten); the bays open it. Tight noise (feature size
+	// BayScale) so that even a 100 m edge swings by well over 8 m instead of running parallel to the drawn line.
+	const float BayLean = 0.5f;
 	const float EndFade = 2000.f;
 	const float WobbleA = 150.f, WobbleB = 50.f;
 	const float EndNeed = FMath::Max(S.EndsInside, S.MinPlayableWidth * 0.5f) + 3000.f;

@@ -281,22 +281,79 @@ bool FNagaraPlanOutlineTest::RunTest(const FString& Parameters)
 	}
 	TestTrue(FString::Printf(TEXT("every column is at least %.0f cm wide (narrowest %.0f)"), Spec.MinPlayableWidth, Narrowest), Narrowest >= Spec.MinPlayableWidth);
 
-	// the wobble moved the edge off the drawn polygon: along 70% of each edge it lies over 300 cm from the straight line
-	float LeastShare = 1.f;
-	for (int32 i = 0; i < Plan.Outline.Num(); ++i)
+	// the edge is not parallel to the drawn line: along every drawn edge of at least 100 m, the real outline's offset from
+	// the line (outward, in cm, read every 10 m) ranges over at least 800 cm. The ends of each edge (30 m, where the
+	// neighbouring edge is near) and the stretches within 130 m of the start and goal (where the bays fade) are skipped.
+	float SmallestRange = BIG_NUMBER;
+	int32 EdgesChecked = 0;
 	{
-		const FVector2D A = Plan.Outline[i] * Scale, B = Plan.Outline[(i + 1) % Plan.Outline.Num()] * Scale;
-		int32 Moved = 0;
-		const int32 Steps = 100;
-		for (int32 s = 0; s < Steps; ++s)
+		TArray<FVector2D> Poly;
+		for (const FVector2D& F : Plan.Outline)
 		{
-			const FVector2D P = FMath::Lerp(A, B, (s + 0.5f) / Steps);
-			Moved += FMath::Abs(NagaraTerrain::SampleEdgeDistance(T, P)) > 300.f ? 1 : 0;
+			Poly.Add(F * Scale);
 		}
-		LeastShare = FMath::Min(LeastShare, float(Moved) / Steps);
-		TestTrue(FString::Printf(TEXT("edge %d is wobbled along 70%% of its length (%d%%)"), i, Moved), Moved >= 70);
+		const FVector2D StartAt = T.Regions[T.StartRegion].Seed, GoalAt = T.Regions[T.GoalRegion].Seed;
+		const auto Inside = [&Poly](const FVector2D& P)
+		{
+			bool bIn = false;
+			for (int32 i = 0, j = Poly.Num() - 1; i < Poly.Num(); j = i++)
+			{
+				if ((Poly[i].Y > P.Y) != (Poly[j].Y > P.Y) && P.X < (Poly[j].X - Poly[i].X) * (P.Y - Poly[i].Y) / (Poly[j].Y - Poly[i].Y) + Poly[i].X)
+				{
+					bIn = !bIn;
+				}
+			}
+			return bIn;
+		};
+		for (int32 i = 0; i < Poly.Num(); ++i)
+		{
+			const FVector2D A = Poly[i], B = Poly[(i + 1) % Poly.Num()];
+			const float Length = float(FVector2D::Distance(A, B));
+			if (Length < 10000.f)
+			{
+				continue;
+			}
+			const FVector2D Dir = (B - A) / Length;
+			FVector2D Out(-Dir.Y, Dir.X);
+			if (Inside(A + Dir * 0.5f * Length + Out * 50.f))
+			{
+				Out = -Out; // whichever way the polygon winds
+			}
+			float Lo = BIG_NUMBER, Hi = -BIG_NUMBER;
+			int32 Samples = 0;
+			for (float Along = 3000.f; Along <= Length - 3000.f; Along += 1000.f)
+			{
+				const FVector2D P = A + Dir * Along;
+				if (FVector2D::Distance(P, StartAt) < 13000.f || FVector2D::Distance(P, GoalAt) < 13000.f)
+				{
+					continue;
+				}
+				// walk outward from 30 m inside the line to the first place the land ends (linear between 50 cm steps)
+				float Prev = NagaraTerrain::SampleEdgeDistance(T, P - Out * 3000.f);
+				for (float Off = -2950.f; Off <= 8000.f; Off += 50.f)
+				{
+					const float Now = NagaraTerrain::SampleEdgeDistance(T, P + Out * Off);
+					if (Prev > 0.f && Now <= 0.f)
+					{
+						const float Offset = Off - 50.f + 50.f * Prev / (Prev - Now);
+						Lo = FMath::Min(Lo, Offset);
+						Hi = FMath::Max(Hi, Offset);
+						++Samples;
+						break;
+					}
+					Prev = Now;
+				}
+			}
+			if (Samples >= 5)
+			{
+				++EdgesChecked;
+				SmallestRange = FMath::Min(SmallestRange, Hi - Lo);
+				TestTrue(FString::Printf(TEXT("edge %d is not parallel to its drawn line: offset ranges %.0f cm over %d samples (wanted 800)"), i, Hi - Lo, Samples), Hi - Lo >= 800.f);
+			}
+		}
+		TestTrue(TEXT("most long edges were measured"), EdgesChecked >= 8);
 	}
-	AddInfo(FString::Printf(TEXT("PlanOutline min landmark edge distance %.0f cm, narrowest column %.0f cm, least wobbled share %.0f%%"), MinLandmark, Narrowest, LeastShare * 100.f));
+	AddInfo(FString::Printf(TEXT("PlanOutline min landmark edge distance %.0f cm, narrowest column %.0f cm, smallest edge offset range %.0f cm over %d edges"), MinLandmark, Narrowest, SmallestRange, EdgesChecked));
 	return true;
 }
 
