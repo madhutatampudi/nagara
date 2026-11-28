@@ -500,6 +500,9 @@ namespace NagaraTerrain
 	NAGARA_API int32 CountSites(const FNagaraTerrain& T, ENagaraChunkType Type);
 	/** A shortest walk over walkable ground from one local point to another, a point every WalkCell; empty if none */
 	NAGARA_API TArray<FVector2D> FindWalkPath(const FNagaraTerrain& T, const FVector2D& From, const FVector2D& To);
+	/** For each point: can the hero walk to it from the start? One flood over the walking grid; a point counts only when
+	 *  its own cell is walkable and reached (no snapping to a walkable neighbour) */
+	NAGARA_API TArray<bool> ReachableFromStart(const FNagaraTerrain& T, const TArray<FVector2D>& Points);
 	/** Grades a walkable dirt/gravel scenic branch trail into T without mutating T.CarvedRoute */
 	NAGARA_API void CarveBranchTrail(FNagaraTerrain& T, const TArray<FVector2D>& Trail, float HalfWidth = 200.f, float Blend = 260.f);
 	/** Places scenic waterfalls, cliff overlooks, mountain ridge viewpoints and walkable trails leading to them */

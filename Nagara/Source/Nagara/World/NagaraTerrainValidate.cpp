@@ -366,6 +366,25 @@ TArray<FVector2D> NagaraTerrain::FindWalkPath(const FNagaraTerrain& T, const FVe
 	return Out;
 }
 
+TArray<bool> NagaraTerrain::ReachableFromStart(const FNagaraTerrain& T, const TArray<FVector2D>& Points)
+{
+	TArray<bool> Out;
+	Out.Init(false, Points.Num());
+	if (T.NumX < 2 || !T.Sites.IsValidIndex(T.StartSite) || Points.Num() == 0)
+	{
+		return Out;
+	}
+	const FWalkGrid G = BuildWalkGrid(T);
+	const TArray<int32> Steps = Flood(G, WalkableNear(G, T.Sites[T.StartSite].Local));
+	for (int32 i = 0; i < Points.Num(); ++i)
+	{
+		// the point's own cell, not the nearest walkable one: a spot on a ledge beside a walkable cell is not reached
+		const FIntPoint C = G.Cell2(Points[i]);
+		Out[i] = OnMap(T, Points[i]) && Steps[G.Index(C.X, C.Y)] >= 0;
+	}
+	return Out;
+}
+
 FString NagaraTerrain::ValidateTrails(const FNagaraTerrain& T)
 {
 	const FNagaraTrailSpec& S = T.Spec.Trails;
