@@ -1,5 +1,12 @@
 # NAGARA â€” Change Log
 
+## 2026-11-28 (Claude Code) - First packaged build and Play Nagara.bat (BUILT, RUN)
+
+- **Packaged build:** `RunUAT BuildCookRun ... -clientconfig=Development -build -cook -stage -pak -archive -archivedirectory=D:\AI\Game\Build` succeeded: `Build\Windows\Nagara.exe`, 1.6 GB. The first try failed in the cook: Game Features (on by default in UE 5.8) logged "Asset Manager settings do not include an entry for assets of type GameFeatureData", and the cook fails on any error. With the owner's OK, `Config/DefaultGame.ini` gets the standard `PrimaryAssetTypesToScan` entry for `GameFeatureData` (no gameplay effect).
+- **`Play Nagara.bat`** (repo root): double-click to play. It starts the packaged game if it exists, otherwise the project through Unreal without the editor; both open at the title menu.
+- **Verified:** the bat started `Nagara.exe`, which loaded `Lvl_Title` in 1.6 s. Packaged `MapCheck -NagaraWorld=1`: run 1 11/15 (Perf 29/29/26 fps on a fresh build's first run), run 2 13/15 (Perf PASS). Failing in both: the known level build time (6.9-9.5 s), and **VideoMem: peak 3.6 GB, 492-520 MB over budget, packaged only** (the editor -game run peaks at 2.9 GB). Logged in C70.
+- **Not verified:** the menu's OPEN WORLD page and the loading screen looked at in the packaged game; the owner playing the packaged build.
+
 ## 2026-11-28 (Claude Code) - Unity build fixed: the committed code did not compile (FIXED, BUILT BOTH TARGETS)
 
 - **Found while checking the build was up to date after the commit:** the code compiled only while the files were uncommitted. UBT's adaptive unity compiles git-modified files on their own; once committed, they share unity files and two pairs clashed. `NagaraTerrainTrails.cpp` and `NagaraTerrain.cpp` both had an anonymous-namespace `Smooth01`, and `NagaraHUD.cpp` and `NagaraHUDArt.cpp` both had the palette colours and `A()`. A packaged build would have failed the same way.
