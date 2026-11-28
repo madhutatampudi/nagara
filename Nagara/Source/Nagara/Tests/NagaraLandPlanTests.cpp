@@ -357,4 +357,171 @@ bool FNagaraPlanOutlineTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+// ---- Task 3: ridges, knolls, hilltop, hollows; bumps by noise
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FNagaraPlanLandformsTest, "Nagara.World.Plan.Landforms", NagaraLandPlanTestFlags)
+bool FNagaraPlanLandformsTest::RunTest(const FString& Parameters)
+{
+	FNagaraTerrainSpec Spec = NagaraWorlds::WorldSpec(1);
+	Spec.Trails.Seed = 7;
+	const FNagaraWorldLayout& W = NagaraWorlds::Get(1);
+	const FNagaraTerrain T = NagaraTerrain::Generate(W.TerrainSeed, W.TerrainLevel, Spec);
+	const FNagaraLandPlan& Plan = NagaraWorlds::LandPlan(1);
+	// the numbers go to the test report and to the log
+	const auto Report = [this](const FString& Line)
+	{
+		AddInfo(Line);
+		UE_LOG(LogTemp, Display, TEXT("%s"), *Line);
+	};
+
+	const FNagaraPlannedLandform* Tower = nullptr;
+	const FNagaraPlannedLandform* Circle = nullptr;
+	for (const FNagaraPlannedLandform& L : Plan.Landforms)
+	{
+		if (L.Kind == ENagaraLandformKind::Knoll && L.Line.Num() == 1 && FMath::IsNearlyEqual(L.Line[0].X, 0.44) && FMath::IsNearlyEqual(L.Line[0].Y, -0.20))
+		{
+			Tower = &L;
+		}
+		if (L.Kind == ENagaraLandformKind::Hilltop)
+		{
+			Circle = &L;
+		}
+	}
+	if (!TestNotNull(TEXT("the plan has the tower knoll"), Tower) || !TestNotNull(TEXT("the plan has the circle hilltop"), Circle))
+	{
+		return false;
+	}
+	const FVector2D TowerAt = NagaraTerrain::PlanToLocal(T, Tower->Line[0]);
+	const FVector2D CircleAt = NagaraTerrain::PlanToLocal(T, Circle->Line[0]);
+
+	// tower knoll: its centre stands 2500-3500 cm above the mean ground on a 120 m ring (dry ring points inside the outline)
+	{
+		float Sum = 0.f;
+		int32 Count = 0;
+		for (int32 i = 0; i < 72; ++i)
+		{
+			const float A = 2.f * PI * i / 72.f;
+			const FVector2D P = TowerAt + FVector2D(FMath::Cos(A), FMath::Sin(A)) * 12000.f;
+			if (NagaraTerrain::SampleEdgeDistance(T, P) > 0.f && NagaraTerrain::SampleWaterDepth(T, P) <= 0.f)
+			{
+				Sum += NagaraTerrain::SampleHeight(T, P);
+				++Count;
+			}
+		}
+		TestTrue(TEXT("most of the ring is dry land"), Count >= 36);
+		const float Above = NagaraTerrain::SampleHeight(T, TowerAt) - Sum / FMath::Max(Count, 1);
+		Report(FString::Printf(TEXT("PlanLandforms tower knoll stands %.0f cm above the ring mean (%d ring points)"), Above, Count));
+		TestTrue(FString::Printf(TEXT("the tower knoll stands 2500-3500 cm above the ring (%.0f)"), Above), Above >= 2500.f && Above <= 3500.f);
+	}
+
+	// flat tops: within 0.8 of the flat radius the height range is at most 60 cm
+	const auto FlatRange = [&T](const FVector2D& C, float Flat)
+	{
+		float Lo = BIG_NUMBER, Hi = -BIG_NUMBER;
+		const float R = 0.8f * Flat;
+		for (float X = -R; X <= R; X += 100.f)
+		{
+			for (float Y = -R; Y <= R; Y += 100.f)
+			{
+				if (X * X + Y * Y <= R * R)
+				{
+					const float H = NagaraTerrain::SampleHeight(T, C + FVector2D(X, Y));
+					Lo = FMath::Min(Lo, H);
+					Hi = FMath::Max(Hi, H);
+				}
+			}
+		}
+		return Hi - Lo;
+	};
+	const float TowerRange = FlatRange(TowerAt, Tower->FlatTopRadius);
+	const float CircleRange = FlatRange(CircleAt, Circle->FlatTopRadius);
+	Report(FString::Printf(TEXT("PlanLandforms flat-top height range: tower %.1f cm, circle %.1f cm"), TowerRange, CircleRange));
+	TestTrue(FString::Printf(TEXT("the tower's top is level (range %.1f cm)"), TowerRange), TowerRange <= 60.f);
+	TestTrue(FString::Printf(TEXT("the circle's top is level (range %.1f cm)"), CircleRange), CircleRange <= 60.f);
+
+	// a walk from 80 m out on the approach side reaches the Watchtower and the StoneCircle spots
+	for (const FNagaraPlannedLandmark& M : Plan.Landmarks)
+	{
+		if (M.Id != ENagaraLandmarkId::Watchtower && M.Id != ENagaraLandmarkId::StoneCircle)
+		{
+			continue;
+		}
+		const FVector2D Spot = NagaraTerrain::PlanToLocal(T, M.Spot);
+		const FVector2D Approach = NagaraTerrain::PlanToLocal(T, M.Approach);
+		const FVector2D From = Approach + (Approach - Spot).GetSafeNormal() * 8000.f;
+		const TArray<FVector2D> Path = NagaraTerrain::FindWalkPath(T, From, Spot);
+		TestTrue(FString::Printf(TEXT("landmark %d: a walk from 80 m out on the approach side reaches the spot (%d points)"), int32(M.Id), Path.Num()), Path.Num() > 1);
+	}
+
+	// the tower's wall: 15 m beyond its flat top toward its steep side the slope is at least 38 degrees
+	{
+		const FVector2D Face = Tower->SteepSide.GetSafeNormal();
+		const FVector2D P = TowerAt + Face * (Tower->FlatTopRadius + 1500.f);
+		const float D = 50.f;
+		const float DX = (NagaraTerrain::SampleHeight(T, P + FVector2D(D, 0.f)) - NagaraTerrain::SampleHeight(T, P - FVector2D(D, 0.f))) / (2.f * D);
+		const float DY = (NagaraTerrain::SampleHeight(T, P + FVector2D(0.f, D)) - NagaraTerrain::SampleHeight(T, P - FVector2D(0.f, D))) / (2.f * D);
+		const float Deg = FMath::RadiansToDegrees(FMath::Atan(FMath::Sqrt(DX * DX + DY * DY)));
+		Report(FString::Printf(TEXT("PlanLandforms tower wall slope 15 m past the flat top: %.1f degrees"), Deg));
+		TestTrue(FString::Printf(TEXT("the tower's wall is at least 38 degrees (%.1f)"), Deg), Deg >= 38.f);
+	}
+
+	// no stamping: the bumps (size-0 hills) per hectare of playable land, over a 6 x 4 grid, vary a lot from cell to cell
+	{
+		constexpr int32 Cols = 6, Rows = 4;
+		TArray<int32> Bumps;
+		TArray<int32> Playable;
+		Bumps.SetNumZeroed(Cols * Rows);
+		Playable.SetNumZeroed(Cols * Rows);
+		const auto CellOf = [&T](const FVector2D& P)
+		{
+			return FMath::Clamp(int32(P.X / T.SizeX * Cols), 0, Cols - 1) + Cols * FMath::Clamp(int32((P.Y / T.SizeY + 0.5f) * Rows), 0, Rows - 1);
+		};
+		for (const FNagaraHill& H : T.Hills)
+		{
+			Bumps[CellOf(H.Centre)] += H.Size == 0 ? 1 : 0;
+		}
+		for (int32 Y = 0; Y < T.NumY; ++Y)
+		{
+			for (int32 X = 0; X < T.NumX; ++X)
+			{
+				Playable[CellOf(T.SampleLocal(X, Y))] += T.EdgeDistance[T.Index(X, Y)] > 0.f ? 1 : 0;
+			}
+		}
+		const float CellSamples = float(T.NumX) * T.NumY / (Cols * Rows);
+		TArray<float> Density;
+		for (int32 i = 0; i < Cols * Rows; ++i)
+		{
+			// cells that are mostly outside the outline say nothing about stamping
+			if (Playable[i] >= 0.25f * CellSamples)
+			{
+				Density.Add(Bumps[i] / float(Playable[i]));
+			}
+		}
+		float Mean = 0.f, Var = 0.f;
+		for (const float D : Density)
+		{
+			Mean += D / Density.Num();
+		}
+		for (const float D : Density)
+		{
+			Var += FMath::Square(D - Mean) / Density.Num();
+		}
+		const float CV = Mean > 0.f ? FMath::Sqrt(Var) / Mean : 0.f;
+		int32 Total = 0;
+		for (const int32 B : Bumps)
+		{
+			Total += B;
+		}
+		int32 PlayableSamples = 0;
+		for (const int32 P : Playable)
+		{
+			PlayableSamples += P;
+		}
+		const float Hectares = PlayableSamples * FMath::Square(T.Spec.CellSize) / 1.0e8f;
+		Report(FString::Printf(TEXT("PlanLandforms bump density: %d bumps on %.0f ha (plan rate %.0f per 100 ha), %d of %d cells counted, coefficient of variation %.2f"), Total, Hectares, Plan.BumpsPer100Ha, Density.Num(), Cols * Rows, CV));
+		TestTrue(FString::Printf(TEXT("bumps are clustered by noise, not stamped (CV %.2f, wanted 0.6)"), CV), CV >= 0.6f && Total > 20);
+	}
+	return true;
+}
+
 #endif // WITH_DEV_AUTOMATION_TESTS

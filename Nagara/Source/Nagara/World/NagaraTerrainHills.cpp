@@ -138,10 +138,16 @@ namespace
 
 float NagaraTerrain::HillHeightAt(const FNagaraHill& H, const FVector2D& Local)
 {
-	const FVector2D D = Local - H.Centre;
+	FVector2D D = Local - H.Centre;
 	if (D.SizeSquared() >= FMath::Square(H.Radius) || H.HalfLength <= 0.f)
 	{
 		return 0.f;
+	}
+	if (H.FlatTopRadius > 0.f)
+	{
+		// the level top: the sides start where it ends, so the point is measured from the top's rim
+		const float Dist = D.Size();
+		D = Dist <= H.FlatTopRadius ? FVector2D::ZeroVector : D * ((Dist - H.FlatTopRadius) / Dist);
 	}
 	const FVector2D Across(-H.Crest.Y, H.Crest.X);
 	const float U = FVector2D::DotProduct(D, H.Crest) / H.HalfLength;
@@ -159,6 +165,11 @@ void NagaraTerrain::PlaceHills(FNagaraTerrain& T, FRandomStream& Rng)
 	T.Hills.Reset();
 	if (T.Spec.bNoHills || T.EdgeDistance.Num() != T.NumX * T.NumY || !T.Regions.IsValidIndex(T.StartRegion) || !T.Regions.IsValidIndex(T.GoalRegion))
 	{
+		return;
+	}
+	if (T.Spec.Plan.IsSet())
+	{
+		PlacePlannedLandforms(T, Rng);
 		return;
 	}
 	const float Scale = NagaraBiome::Profile(T.Biome).HillScale;
@@ -278,5 +289,336 @@ void NagaraTerrain::PlaceHills(FNagaraTerrain& T, FRandomStream& Rng)
 				}
 			}
 		}
+	}
+}
+
+// ---- the plan's landforms (Task 3 of the highland land plan): ridges, knolls, hilltops, hollows, noise-gated bumps
+
+namespace
+{
+	/** A ridge has 3 to 6 hills, each spaced 0.6 to 0.9 of its reach from the last; their heights vary this much (+-30%),
+	 *  the tallest off-centre */
+	constexpr int32 PlanRidgeHillsMin = 3;
+	constexpr int32 PlanRidgeHillsMax = 6;
+	constexpr float PlanRidgeSpacingMin = 0.6f;
+	constexpr float PlanRidgeSpacingMax = 0.9f;
+	constexpr float PlanRidgeHeightVary = 0.3f;
+	/** Where along a ridge (0..1, or its mirror) the tallest hill stands */
+	constexpr float PlanRidgePeakMin = 0.25f;
+	constexpr float PlanRidgePeakMax = 0.4f;
+	/** A knoll's wall is 40-48 degrees; the side opposite it is under 28 (steepest point, degrees), aimed at 22-26 */
+	constexpr float PlanKnollWallMinDeg = 43.f;
+	constexpr float PlanKnollWallMaxDeg = 47.f;
+	constexpr float PlanKnollGentleMinDeg = 22.f;
+	constexpr float PlanKnollGentleMaxDeg = 26.f;
+	/** A hilltop is under 21 degrees on every side (steepest point), aimed at 17-19 */
+	constexpr float PlanTopMinDeg = 17.f;
+	constexpr float PlanTopMaxDeg = 19.f;
+	/** Past a level top's rim the land under the hill is eased onto the top's level over this distance (cm) */
+	constexpr float PlanFlatBlend = 2000.f;
+	/** A planned hill's slope is measured on a 2 m grid, by central differences over 1 m (cm) */
+	constexpr float PlanSlopeStep = 200.f;
+	constexpr float PlanSlopeDelta = 50.f;
+
+	float PlanSmooth(float X)
+	{
+		const float C = FMath::Clamp(X, 0.f, 1.f);
+		return C * C * (3.f - 2.f * C);
+	}
+
+	/** The hill's reach from its centre, noise and level top included */
+	void PlanUpdateRadius(FNagaraHill& H)
+	{
+		H.HalfLength = FMath::Max(H.HalfLength, FMath::Max(H.GentleWidth, 1.f));
+		H.Radius = (1.f + HillNoise) * FMath::Max(H.HalfLength, FMath::Max(H.SteepWidth, H.GentleWidth)) + H.FlatTopRadius;
+	}
+
+	/** Steepest slope (degrees) on the steeper side (left of the crest) and on the other side, over the whole hill */
+	void PlanMeasureSlopes(const FNagaraHill& H, float& OutSteep, float& OutGentle)
+	{
+		const FVector2D Across(-H.Crest.Y, H.Crest.X);
+		float BestSteep = 0.f, BestGentle = 0.f;
+		for (float X = -H.Radius; X <= H.Radius; X += PlanSlopeStep)
+		{
+			for (float Y = -H.Radius; Y <= H.Radius; Y += PlanSlopeStep)
+			{
+				const FVector2D P = H.Centre + FVector2D(X, Y);
+				const float DX = (NagaraTerrain::HillHeightAt(H, P + FVector2D(PlanSlopeDelta, 0.f)) - NagaraTerrain::HillHeightAt(H, P - FVector2D(PlanSlopeDelta, 0.f))) / (2.f * PlanSlopeDelta);
+				const float DY = (NagaraTerrain::HillHeightAt(H, P + FVector2D(0.f, PlanSlopeDelta)) - NagaraTerrain::HillHeightAt(H, P - FVector2D(0.f, PlanSlopeDelta))) / (2.f * PlanSlopeDelta);
+				const float Slope2 = DX * DX + DY * DY;
+				float& Best = FVector2D::DotProduct(P - H.Centre, Across) > 0.f ? BestSteep : BestGentle;
+				Best = FMath::Max(Best, Slope2);
+			}
+		}
+		OutSteep = FMath::RadiansToDegrees(FMath::Atan(FMath::Sqrt(BestSteep)));
+		OutGentle = FMath::RadiansToDegrees(FMath::Atan(FMath::Sqrt(BestGentle)));
+	}
+
+	/** Sets the two sides' widths from the slopes wanted and the height, then narrows or widens each until the
+	 *  steepest measured point of its side is the slope wanted (the width is nearly inverse to the slope). MinReach is
+	 *  the least each side reaches (cm): a wide, low hill is never narrower than the plan drew it. */
+	void PlanFitSides(FNagaraHill& H, float WantSteepDeg, float WantGentleDeg, float MinReach)
+	{
+		const float Rise = HillProfilePeak * HillNoiseSteepen * H.Height;
+		H.SteepWidth = Rise / FMath::Tan(FMath::DegreesToRadians(WantSteepDeg));
+		H.GentleWidth = Rise / FMath::Tan(FMath::DegreesToRadians(WantGentleDeg));
+		H.HalfLength = FMath::Max(0.5f * 1.6f * (H.SteepWidth + H.GentleWidth), H.GentleWidth);
+		for (int32 Pass = 0; Pass < 4; ++Pass)
+		{
+			PlanUpdateRadius(H);
+			float Steep = 0.f, Gentle = 0.f;
+			PlanMeasureSlopes(H, Steep, Gentle);
+			if (Steep > 1.f)
+			{
+				H.SteepWidth *= FMath::Tan(FMath::DegreesToRadians(Steep)) / FMath::Tan(FMath::DegreesToRadians(WantSteepDeg));
+			}
+			if (Gentle > 1.f)
+			{
+				H.GentleWidth *= FMath::Tan(FMath::DegreesToRadians(Gentle)) / FMath::Tan(FMath::DegreesToRadians(WantGentleDeg));
+			}
+		}
+		const float Least = MinReach / (1.f + HillNoise);
+		H.SteepWidth = FMath::Max(H.SteepWidth, Least);
+		H.GentleWidth = FMath::Max(H.GentleWidth, Least);
+		PlanUpdateRadius(H);
+	}
+
+	/** Adds one planned hill to the land. A level top is made exactly level: its level is the land's mean under it plus
+	 *  the hill's height, and the land round it is eased onto that over PlanFlatBlend. */
+	void PlanAddHill(FNagaraTerrain& T, const FNagaraHill& H)
+	{
+		FIntPoint Lo, Hi;
+		HillBox(T, H.Centre, H.Radius, Lo, Hi);
+		float Level = 0.f;
+		if (H.FlatTopRadius > 0.f)
+		{
+			float Sum = 0.f;
+			int32 Count = 0;
+			for (int32 Y = Lo.Y; Y <= Hi.Y; ++Y)
+			{
+				for (int32 X = Lo.X; X <= Hi.X; ++X)
+				{
+					if (FVector2D::DistSquared(T.SampleLocal(X, Y), H.Centre) <= FMath::Square(H.FlatTopRadius))
+					{
+						Sum += T.Height[T.Index(X, Y)];
+						++Count;
+					}
+				}
+			}
+			const int32 CX = FMath::Clamp(FMath::RoundToInt(H.Centre.X / T.Spec.CellSize), 0, T.NumX - 1);
+			const int32 CY = FMath::Clamp(FMath::RoundToInt((H.Centre.Y + T.SizeY * 0.5f) / T.Spec.CellSize), 0, T.NumY - 1);
+			Level = (Count > 0 ? Sum / Count : T.Height[T.Index(CX, CY)]) + H.Height;
+		}
+		for (int32 Y = Lo.Y; Y <= Hi.Y; ++Y)
+		{
+			for (int32 X = Lo.X; X <= Hi.X; ++X)
+			{
+				const FVector2D P = T.SampleLocal(X, Y);
+				const float Add = NagaraTerrain::HillHeightAt(H, P);
+				if (Add <= 0.f)
+				{
+					continue;
+				}
+				const int32 I = T.Index(X, Y);
+				float Result = T.Height[I] + Add;
+				if (H.FlatTopRadius > 0.f)
+				{
+					const float Dist = float(FVector2D::Distance(P, H.Centre));
+					const float W = 1.f - PlanSmooth((Dist - H.FlatTopRadius) / PlanFlatBlend);
+					Result += W * (Level - (T.Height[I] + H.Height));
+				}
+				T.Height[I] = Result;
+			}
+		}
+	}
+
+	float PlanDistanceToLine(const TArray<FVector2D>& Line, const FVector2D& P)
+	{
+		float Best = BIG_NUMBER;
+		for (int32 i = 0; i + 1 < Line.Num(); ++i)
+		{
+			Best = FMath::Min(Best, float(FVector2D::Distance(P, FMath::ClosestPointOnSegment2D(P, Line[i], Line[i + 1]))));
+		}
+		return Best;
+	}
+}
+
+void NagaraTerrain::PlacePlannedLandforms(FNagaraTerrain& T, FRandomStream& Rng)
+{
+	const FNagaraLandPlan& Plan = T.Spec.Plan;
+	const float Scale = NagaraBiome::Profile(T.Biome).HillScale;
+	const FVector2D StartAt = T.Regions[T.StartRegion].Seed;
+	const FVector2D GoalAt = T.Regions[T.GoalRegion].Seed;
+	// what bumps keep clear of: a disc (centre, radius) per knoll, hilltop, hollow and landmark, a polyline per ridge
+	TArray<TPair<FVector2D, float>> Discs;
+	TArray<TPair<TArray<FVector2D>, float>> Lines;
+
+	for (const FNagaraPlannedLandform& L : Plan.Landforms)
+	{
+		TArray<FVector2D> Line;
+		for (const FVector2D& F : L.Line)
+		{
+			Line.Add(PlanToLocal(T, F));
+		}
+		if (Line.Num() == 0)
+		{
+			continue;
+		}
+		if (L.Kind == ENagaraLandformKind::Ridge)
+		{
+			if (Line.Num() < 2)
+			{
+				continue;
+			}
+			float Length = 0.f;
+			for (int32 i = 0; i + 1 < Line.Num(); ++i)
+			{
+				Length += float(FVector2D::Distance(Line[i], Line[i + 1]));
+			}
+			// one hill's shape at the ridge's own height: its reach sets how many stand along the line
+			FNagaraHill Probe = MakeHill(Rng, 1, 1.f, Line[0]);
+			Probe.Height = L.Height;
+			PlanFitSides(Probe, Rng.FRandRange(HillSteepMinDeg[1], HillSteepMaxDeg[1]), Rng.FRandRange(HillGentleMinDeg[1], HillGentleMaxDeg[1]), L.Radius);
+			const int32 Count = FMath::Clamp(FMath::RoundToInt(Length / (0.5f * (PlanRidgeSpacingMin + PlanRidgeSpacingMax) * Probe.Radius)) + 1, PlanRidgeHillsMin, PlanRidgeHillsMax);
+			const float Spacing = Length / (Count - 1);
+			float Peak = Rng.FRandRange(PlanRidgePeakMin, PlanRidgePeakMax);
+			Peak = Rng.FRand() < 0.5f ? Peak : 1.f - Peak;
+			const float Far = FMath::Max(Peak, 1.f - Peak);
+			for (int32 n = 0; n < Count; ++n)
+			{
+				const float Along = Spacing * n;
+				// the point and the direction of the line there
+				float Left = Along;
+				FVector2D At = Line[0], Dir = (Line[1] - Line[0]).GetSafeNormal();
+				for (int32 i = 0; i + 1 < Line.Num(); ++i)
+				{
+					const float Seg = float(FVector2D::Distance(Line[i], Line[i + 1]));
+					Dir = (Line[i + 1] - Line[i]).GetSafeNormal();
+					if (Left <= Seg || i + 2 == Line.Num())
+					{
+						At = Line[i] + Dir * FMath::Min(Left, Seg);
+						break;
+					}
+					Left -= Seg;
+				}
+				const float T01 = Length > 0.f ? Along / Length : 0.f;
+				const float Vary = 1.f - PlanRidgeHeightVary + 2.f * PlanRidgeHeightVary * FMath::Max(0.f, 1.f - FMath::Abs(T01 - Peak) / Far);
+				FNagaraHill H = MakeHill(Rng, 1, 1.f, At);
+				H.Crest = Dir;
+				H.Height = L.Height * Vary;
+				PlanFitSides(H, Rng.FRandRange(HillSteepMinDeg[1], HillSteepMaxDeg[1]), Rng.FRandRange(HillGentleMinDeg[1], HillGentleMaxDeg[1]), L.Radius);
+				T.Hills.Add(H);
+				PlanAddHill(T, H);
+			}
+			Lines.Add(TPair<TArray<FVector2D>, float>(Line, L.Radius));
+		}
+		else if (L.Kind == ENagaraLandformKind::Knoll || L.Kind == ENagaraLandformKind::Hilltop)
+		{
+			const bool bKnoll = L.Kind == ENagaraLandformKind::Knoll;
+			FNagaraHill H = MakeHill(Rng, 2, 1.f, Line[0]);
+			H.Height = L.Height;
+			H.FlatTopRadius = L.FlatTopRadius;
+			if (bKnoll && !L.SteepSide.IsNearlyZero())
+			{
+				// the steeper side is left of the crest (+90 degrees): the crest is the face's direction turned back 90
+				const FVector2D Face = L.SteepSide.GetSafeNormal();
+				H.Crest = FVector2D(Face.Y, -Face.X);
+				// the outline's noise pulls the foot in most straight ahead of the wall (-15% at the angle 90 degrees),
+				// so the wall is at its steepest where the face looks
+				H.NoisePhaseA = 0.5f * PI;
+				H.NoisePhaseB = 0.f;
+			}
+			if (bKnoll)
+			{
+				PlanFitSides(H, Rng.FRandRange(PlanKnollWallMinDeg, PlanKnollWallMaxDeg), Rng.FRandRange(PlanKnollGentleMinDeg, PlanKnollGentleMaxDeg), L.Radius - L.FlatTopRadius);
+			}
+			else
+			{
+				// round: the same reach every way, so no side is the steeper one
+				const float Deg = Rng.FRandRange(PlanTopMinDeg, PlanTopMaxDeg);
+				PlanFitSides(H, Deg, Deg, L.Radius - L.FlatTopRadius);
+				H.SteepWidth = H.GentleWidth = H.HalfLength = FMath::Max(H.SteepWidth, H.GentleWidth);
+				PlanUpdateRadius(H);
+			}
+			H.Size = 2;
+			T.Hills.Add(H);
+			PlanAddHill(T, H);
+			Discs.Add(TPair<FVector2D, float>(H.Centre, H.Radius));
+		}
+	}
+
+	// hollows last, so they cut through whatever stands there: a smooth bowl, only on the playable land
+	for (const FNagaraPlannedLandform& L : Plan.Landforms)
+	{
+		if (L.Kind != ENagaraLandformKind::Hollow || L.Line.Num() == 0)
+		{
+			continue;
+		}
+		const FVector2D C = PlanToLocal(T, L.Line[0]);
+		FIntPoint Lo, Hi;
+		HillBox(T, C, L.Radius, Lo, Hi);
+		for (int32 Y = Lo.Y; Y <= Hi.Y; ++Y)
+		{
+			for (int32 X = Lo.X; X <= Hi.X; ++X)
+			{
+				const int32 I = T.Index(X, Y);
+				const float D = float(FVector2D::Distance(T.SampleLocal(X, Y), C)) / L.Radius;
+				if (D < 1.f && T.EdgeDistance[I] > 0.f)
+				{
+					T.Height[I] -= L.Height * (1.f - PlanSmooth(D));
+				}
+			}
+		}
+		Discs.Add(TPair<FVector2D, float>(C, L.Radius));
+	}
+	for (const FNagaraPlannedLandmark& M : Plan.Landmarks)
+	{
+		Discs.Add(TPair<FVector2D, float>(PlanToLocal(T, M.Spot), M.FootprintRadius));
+	}
+
+	// small bumps: where the noise allows, at the plan's rate over the whole playable land
+	int32 Inside = 0;
+	for (const float E : T.EdgeDistance)
+	{
+		Inside += E > 0.f ? 1 : 0;
+	}
+	const float Hectares = Inside * FMath::Square(T.Spec.CellSize) / 1.0e8f;
+	const int32 Wanted = FMath::RoundToInt(Plan.BumpsPer100Ha * Hectares / 100.f);
+	const FVector2D NoiseAt(Rng.FRandRange(-100.f, 100.f), Rng.FRandRange(-100.f, 100.f));
+	TArray<FNagaraHill> Bumps;
+	for (int32 Try = 0; Try < Wanted * 400 && Bumps.Num() < Wanted; ++Try)
+	{
+		const FVector2D C(Rng.FRandRange(0.f, T.SizeX), Rng.FRandRange(-0.5f, 0.5f) * T.SizeY);
+		if (FMath::PerlinNoise2D(C / Plan.BumpNoiseScale + NoiseAt) <= Plan.BumpNoiseCut)
+		{
+			continue;
+		}
+		FNagaraHill H = MakeHill(Rng, 0, Scale, C);
+		if (FMath::Min(FVector2D::Distance(C, StartAt), FVector2D::Distance(C, GoalAt)) < HillEndClear + H.Radius || SampleEdgeDistance(T, C) < H.Radius)
+		{
+			continue;
+		}
+		bool bFree = true;
+		for (const TPair<FVector2D, float>& Disc : Discs)
+		{
+			bFree = bFree && FVector2D::Distance(C, Disc.Key) >= Disc.Value + H.Radius;
+		}
+		for (const TPair<TArray<FVector2D>, float>& Line : Lines)
+		{
+			bFree = bFree && PlanDistanceToLine(Line.Key, C) >= Line.Value + H.Radius;
+		}
+		for (const FNagaraHill& Other : Bumps)
+		{
+			bFree = bFree && FVector2D::Distance(Other.Centre, C) >= HillSpacing * FMath::Max(Other.Radius, H.Radius);
+		}
+		if (bFree)
+		{
+			Bumps.Add(H);
+		}
+	}
+	for (const FNagaraHill& H : Bumps)
+	{
+		T.Hills.Add(H);
+		PlanAddHill(T, H);
 	}
 }

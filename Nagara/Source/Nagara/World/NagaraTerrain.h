@@ -254,6 +254,9 @@ struct FNagaraHill
 	float NoisePhaseB = 0.f;
 	/** The one large hill always placed on the line ahead of the start, its wall toward it, to hide the way ahead */
 	bool bScreen = false;
+	/** Level top (cm): inside this distance of the centre the hill holds its full height; the sides start outside it.
+	 *  Radius includes it. 0 = a pointed hill, as every hill of an unplanned world. */
+	float FlatTopRadius = 0.f;
 };
 
 struct FNagaraRegion
@@ -481,6 +484,9 @@ namespace NagaraTerrain
 	/** Places small, medium and large hills on the playable land (per 100 ha: 26, 9 and 3, scaled to the biome's
 	 *  HillScale; the Wetlands get small ones only, their islands) and adds their heights to the land */
 	void PlaceHills(FNagaraTerrain& T, FRandomStream& Rng);
+	/** PlaceHills when T.Spec.Plan is set: the plan's ridges, knolls and hilltops as hills, its hollows cut into the
+	 *  land, then small bumps only where a noise allows (T.Hills holds the raised ones; the hollows are in T.Height) */
+	void PlacePlannedLandforms(FNagaraTerrain& T, FRandomStream& Rng);
 	/** One hill's own height at a local point (cm, 0 beyond it) */
 	NAGARA_API float HillHeightAt(const FNagaraHill& Hill, const FVector2D& Local);
 
