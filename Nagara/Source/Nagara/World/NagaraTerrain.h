@@ -388,6 +388,26 @@ struct FNagaraTerrain
 	TArray<float> TrailHalfWidth;
 };
 
+enum class ENagaraRockSpotKind : uint8
+{
+	/** On the outside of a sharp bend */
+	Bend,
+	/** Beside a branch where it leaves its parent */
+	Fork
+};
+
+/** Where a cluster of rocks stands beside a trail (trails step 2: the rocks that make bends and forks read) */
+struct FNagaraRockClusterSpot
+{
+	/** Cluster centre, terrain local cm */
+	FVector2D Local = FVector2D::ZeroVector;
+	/** Unit vector from the tread towards the cluster */
+	FVector2D Outward = FVector2D(1.f, 0.f);
+	/** cm, 150..300 */
+	float Radius = 0.f;
+	ENagaraRockSpotKind Kind = ENagaraRockSpotKind::Bend;
+};
+
 namespace NagaraTerrain
 {
 	/** Builds a world. The same arguments always give the same world. The level's biome profile (NagaraBiome)
@@ -496,4 +516,8 @@ namespace NagaraTerrain
 	NAGARA_API bool SteepFaceNearEnd(const FNagaraTerrain& T, const FVector2D& P);
 	/** One line for logs: trails by depth, ends by kind, total length */
 	NAGARA_API FString DescribeTrails(const FNagaraTerrain& T);
+	/** Rock-cluster spots beside the trails: one beside each branch where it leaves its parent, then the outsides of
+	 *  sharp bends, sharpest first. Never on a tread, in water, on ground steeper than 35 degrees, within 15 m of the
+	 *  outline or another spot, or in an end's clearing; at most MaxSpots. Empty without trails. */
+	NAGARA_API TArray<FNagaraRockClusterSpot> TrailRockClusterSpots(const FNagaraTerrain& T, int32 MaxSpots = 40);
 }

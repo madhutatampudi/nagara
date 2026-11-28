@@ -837,3 +837,186 @@ FString NagaraTerrain::DescribeTrails(const FNagaraTerrain& T)
 	return FString::Printf(TEXT("trails seed %d: trunk %d, branches %d, sub-branches %d, deeper %d; ends: %d sites, %d side-quest and %d dungeon PLACEHOLDERS; %.0f m"),
 		T.Spec.Trails.Seed, ByDepth[0], ByDepth[1], ByDepth[2], ByDepth[3], Sites, Quests, Dungeons, Length / 100.f);
 }
+
+// ------------------------------------------------------------------ rock clusters at bends and forks (trails step 2)
+
+namespace
+{
+	/** Running length along Line at each point */
+	TArray<float> TrailRockLengths(const TArray<FVector2D>& Line)
+	{
+		TArray<float> Cum;
+		Cum.SetNumUninitialized(Line.Num());
+		float Sum = 0.f;
+		for (int32 i = 0; i < Line.Num(); ++i)
+		{
+			Sum += i > 0 ? FVector2D::Distance(Line[i - 1], Line[i]) : 0.f;
+			Cum[i] = Sum;
+		}
+		return Cum;
+	}
+
+	/** The point at length S along Line (Cum from TrailRockLengths), clamped to its ends */
+	FVector2D TrailRockPointAt(const TArray<FVector2D>& Line, const TArray<float>& Cum, float S)
+	{
+		if (Line.Num() < 2)
+		{
+			return Line.Num() == 1 ? Line[0] : FVector2D::ZeroVector;
+		}
+		S = FMath::Clamp(S, 0.f, Cum.Last());
+		int32 Lo = 0, Hi = Line.Num() - 1;
+		while (Hi - Lo > 1)
+		{
+			const int32 Mid = (Lo + Hi) / 2;
+			(Cum[Mid] <= S ? Lo : Hi) = Mid;
+		}
+		const float Seg = Cum[Hi] - Cum[Lo];
+		return Seg > KINDA_SMALL_NUMBER ? FMath::Lerp(Line[Lo], Line[Hi], (S - Cum[Lo]) / Seg) : Line[Lo];
+	}
+
+	struct FTrailRockCandidate
+	{
+		FNagaraRockClusterSpot Spot;
+		/** Bends: heading change in degrees, sharpest kept first */
+		float Sharpness = 0.f;
+		/** Forks: the branch it marks (one cluster per branch) */
+		int32 Branch = INDEX_NONE;
+	};
+}
+
+TArray<FNagaraRockClusterSpot> NagaraTerrain::TrailRockClusterSpots(const FNagaraTerrain& T, int32 MaxSpots)
+{
+	TArray<FNagaraRockClusterSpot> Out;
+	if (T.Trails.Num() == 0 || MaxSpots <= 0)
+	{
+		return Out;
+	}
+	const FNagaraTrailSpec& S = T.Spec.Trails;
+	FRandomStream Rng(S.Seed * 977 + 13);
+	const float BendReach = 1200.f;     // cm: the chords before and after a point that measure its heading change
+	const float BendMinDeg = 35.f;      // a turn sharper than this over those chords is a bend worth marking
+	const float ForkAlong[] = { 800.f, 1200.f };   // cm along a branch from where it leaves its parent; the further one
+	                                               // when the nearer lies in an end's clearing (a branch leaving by a parent's end)
+	const float ForkGap = 250.f;        // cm beyond the branch's tread
+	const float MinSpacing = 1500.f;    // cm between any two clusters
+	const float MinOutline = 1500.f;    // cm inside the world's outline
+	const float MaxSlope = 35.f;        // degrees
+	const float MinOffTread = 100.f;    // cm off every trail's tread
+	const float EndClear = S.EndClearingRadius + S.EndClearingBlend;
+
+	TArray<FTrailRockCandidate> Forks, Bends;
+	for (const FNagaraTrail& Tr : T.Trails)
+	{
+		if (Tr.Points.Num() < 2)
+		{
+			continue;
+		}
+		const TArray<float> Cum = TrailRockLengths(Tr.Points);
+		const float Total = Cum.Last();
+
+		// a fork: one cluster beside the branch where it leaves its parent, on whichever side has room (the two sides
+		// are closer together than the spacing allows, so at most one of them can stand)
+		const float First = Rng.FRand() < 0.5f ? 1.f : -1.f;
+		for (const float Along : ForkAlong)
+		{
+			if (Tr.Parent == INDEX_NONE || Total <= Along + 200.f)
+			{
+				break;
+			}
+			const FVector2D P = TrailRockPointAt(Tr.Points, Cum, Along);
+			const FVector2D Dir = (TrailRockPointAt(Tr.Points, Cum, Along + 200.f) - TrailRockPointAt(Tr.Points, Cum, Along - 200.f)).GetSafeNormal();
+			const FVector2D Side(-Dir.Y, Dir.X);
+			for (const float Sign : { First, -First })
+			{
+				FTrailRockCandidate C;
+				C.Branch = int32(&Tr - T.Trails.GetData());
+				C.Spot.Kind = ENagaraRockSpotKind::Fork;
+				C.Spot.Outward = Side * Sign;
+				C.Spot.Local = P + C.Spot.Outward * (Tr.HalfWidth + ForkGap);
+				C.Spot.Radius = Rng.FRandRange(150.f, 300.f);
+				Forks.Add(C);
+			}
+		}
+
+		// bends: the sharpest point of each run of points that turn more than BendMinDeg; the cluster on the outside
+		FTrailRockCandidate Best;
+		bool bInRun = false;
+		auto CloseRun = [&]()
+		{
+			if (bInRun)
+			{
+				Bends.Add(Best);
+			}
+			bInRun = false;
+		};
+		for (int32 i = 1; i + 1 < Tr.Points.Num(); ++i)
+		{
+			if (Cum[i] < BendReach || Cum[i] > Total - BendReach)
+			{
+				CloseRun();
+				continue;
+			}
+			const FVector2D In = (Tr.Points[i] - TrailRockPointAt(Tr.Points, Cum, Cum[i] - BendReach)).GetSafeNormal();
+			const FVector2D Away = (TrailRockPointAt(Tr.Points, Cum, Cum[i] + BendReach) - Tr.Points[i]).GetSafeNormal();
+			const float Deg = FMath::RadiansToDegrees(FMath::Acos(FMath::Clamp(FVector2D::DotProduct(In, Away), -1.f, 1.f)));
+			if (Deg <= BendMinDeg)
+			{
+				CloseRun();
+				continue;
+			}
+			if (!bInRun || Deg > Best.Sharpness)
+			{
+				Best.Sharpness = Deg;
+				Best.Spot.Kind = ENagaraRockSpotKind::Bend;
+				Best.Spot.Outward = (In - Away).GetSafeNormal();   // away from the centre of the turn
+				Best.Spot.Local = Tr.Points[i] + Best.Spot.Outward * (Tr.HalfWidth + Rng.FRandRange(150.f, 350.f));
+				Best.Spot.Radius = Rng.FRandRange(150.f, 300.f);
+				bInRun = true;
+			}
+		}
+		CloseRun();
+	}
+	Bends.StableSort([](const FTrailRockCandidate& A, const FTrailRockCandidate& B) { return A.Sharpness > B.Sharpness; });
+
+	auto Fits = [&](const FNagaraRockClusterSpot& Spot)
+	{
+		if (!OnMap(T, Spot.Local) || SampleEdgeDistance(T, Spot.Local) < MinOutline || SampleTrailEdgeDistance(T, Spot.Local) < MinOffTread
+			|| SampleWaterDepth(T, Spot.Local) > 0.f || SlopeDegAt(T, Spot.Local) > MaxSlope)
+		{
+			return false;
+		}
+		for (const FNagaraTrail& Tr : T.Trails)
+		{
+			if (Tr.Points.Num() > 0 && FVector2D::Distance(Spot.Local, Tr.Points.Last()) < EndClear)
+			{
+				return false;
+			}
+		}
+		for (const FNagaraRockClusterSpot& O : Out)
+		{
+			if (FVector2D::Distance(Spot.Local, O.Local) < MinSpacing)
+			{
+				return false;
+			}
+		}
+		return true;
+	};
+	// forks first (each branch's candidates in turn until one stands), then bends from the sharpest
+	int32 Marked = INDEX_NONE;
+	for (int32 i = 0; i < Forks.Num() && Out.Num() < MaxSpots; ++i)
+	{
+		if (Forks[i].Branch != Marked && Fits(Forks[i].Spot))
+		{
+			Out.Add(Forks[i].Spot);
+			Marked = Forks[i].Branch;
+		}
+	}
+	for (int32 i = 0; i < Bends.Num() && Out.Num() < MaxSpots; ++i)
+	{
+		if (Fits(Bends[i].Spot))
+		{
+			Out.Add(Bends[i].Spot);
+		}
+	}
+	return Out;
+}
