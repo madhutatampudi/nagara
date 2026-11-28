@@ -179,4 +179,8 @@ Rules:
 
 ## Notes (filled in while building)
 
-- Baseline (Task 0):
+- Baseline (Task 0, 2026-11-28): build clean; unit tests `Nagara` 96 of 96 (66.7 min).
+  - World 1, random trail seeds, twice: 14/15 each. Layout FAIL is the known 5000 ms limit (C71): 6125 ms / 647,031 instances, then 5557 ms / 649,007. VideoMem peaks: 2877 / 3106 MB, then 2906 / 3075 MB.
+  - World 1, pinned (`-NagaraWorld=1 -NagaraSeed=192511744`): 5673 ms, 647,031 instances (the same count as its random run), VideoMem 2879 / 3107 MB, 14/15. The same seed's build time varies about 8% from run to run.
+  - World 2, pinned (`-NagaraWorld=2 -NagaraSeed=59659967`), twice identical: L1 Layout PASS 3302 ms, 357,306 instances, `NAGARA_TRAILS trails seed 59659967: trunk 1, branches 7, sub-branches 9, deeper 0; ends: 12 sites, 2 side-quest and 2 dungeon PLACEHOLDERS; 5095 m [trails valid]`. (Its next level, L2, fails the 5000 ms limit at 5508-5792 ms, also C71.)
+  - Task 5 compares on these pinned seeds: trail seeds change on every visit.

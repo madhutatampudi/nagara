@@ -1,5 +1,40 @@
 # NAGARA â€” Change Log
 
+## 2026-11-28 (Claude Code) - Highland step 1: rock clusters at trail bends and forks, side-mission sites in world 1 (BUILT, CHECKED IN GAME; owner approved the clusters)
+
+- **What (branch `highland-step1`, plan `Docs/Plans/2026-11-28-highland-step1-trails-mission-sites.md`):** branching trails step 2 for world 1 only (the owner's Highland Valley focus), plus where the five side missions stand.
+- **Rock clusters (`NagaraTerrain::TrailRockClusterSpots`, a pure rule):**
+  - **Where:** one cluster beside each branch where it leaves its parent (8 m along, or 12 m when 8 m falls in an end's clearing), then the outsides of bends sharper than 35 degrees over 12 m chords, sharpest first.
+  - **Never:** on a tread, in water, steeper than 35 degrees, within 15 m of the outline or another spot, in an end's clearing, or on a site's pad.
+  - **Size:** at most 40 clusters, each 3-7 rocks: one large, colliding rock set back from the tread; the small stones never on a tread.
+  - **Lining:** in world 1 the clusters replace the cliff and scree lining along the scenic trails. Worlds 2-5 keep their lining.
+- **Mission sites (`NagaraMissions::AssignSites`, a pure rule; `FNagaraWorldLayout::bMissions`, layout 1 only):**
+  - **Dungeon ends:** the Cave and the Bounty.
+  - **Side-quest ends:** the Rescue (prefers a camp) and the Shrine Trial. A missing end falls back to the farthest clearing or camp.
+  - **Caches:** two hidden 40-120 m off the trails, reachable on foot, each with a clue point on the nearest trail.
+  - **Log:** a `NAGARA_MISSIONS` line.
+  - **PLACEHOLDER markers:** an upright rock at each site, a cairn at each clue, a rock pile plus one 110-140 cm stone at each cache.
+- **`-NagaraTrailTour`:** one shot each of the sharpest bend, the first fork, the four mission sites, both caches and a clue (`Nagara/Saved/Review/trails_w1b/`).
+- **Verified:**
+  - **Build:** clean.
+  - **Unit tests:** `Nagara` 101 of 101 (96 before). The new tests failed to compile before their code existed. The pad rule's test failed first on its own assertion (4-6 spots on pads per trail seed).
+  - **Blueprints:** 0 errors, 0 warnings.
+  - **`MapCheck -NagaraWorld=1`, three times:**
+    - pinned trail seed 192511744: 14/15 twice. The one fail is the known 5000 ms build limit (C71): 5267 and 5464 ms, against 5673 before. 645,745 instances both runs, against 647,031 before.
+    - a random trail seed: 15/15 (4797 ms).
+    - every run: Perf 30/30/30 fps, NavReach 6/6, Camp 3/3, VideoMem peak 2866-2900 MB (2879-2906 before).
+  - **World 2 pinned, rerun after the last change:** 15/15, the same 357,306 instances and the same `NAGARA_TRAILS` line as before.
+  - **Shots:** looked at with `visual-scout`. The first pass found the sharpest bend's cluster behind a trap site's content and the caches lost in grass. Hence the pad rule and the tall cache stone; on the rerun the clusters and both caches show.
+  - **Owner:** walked world 1 and approved the clusters ("look good, go ahead").
+- **Not verified / known:**
+  - NavReach by navmesh to the mission sites and caches (the unit test checks the walking grid);
+  - one cache is faint in a ruin's shade;
+  - the clue cairn reads as loose stones, and the site markers as natural boulders (placeholders);
+  - trail seed 1 has a 4 m branch to a site.
+
+  All are in C74.
+- **Owner feedback after playing:** the map itself still reads as AI-made, as if a quarter were copy-pasted. Found: the outline is a comb of identical, evenly spaced ridge spurs; small hills are stamped evenly; the trees are an orchard (2 broad tree meshes on a jittered grid, about 29 per hectare); all five worlds share one recipe. Next: world 1's land is rebuilt from a hand-made plan, before loot (`Docs/Design/2026-11-28-highland-valley-land-design.md`, approved).
+
 ## 2026-11-28 (Claude Code) - First packaged build and Play Nagara.bat (BUILT, RUN)
 
 - **Packaged build:** `RunUAT BuildCookRun ... -clientconfig=Development -build -cook -stage -pak -archive -archivedirectory=D:\AI\Game\Build` succeeded: `Build\Windows\Nagara.exe`, 1.6 GB. The first try failed in the cook: Game Features (on by default in UE 5.8) logged "Asset Manager settings do not include an entry for assets of type GameFeatureData", and the cook fails on any error. With the owner's OK, `Config/DefaultGame.ini` gets the standard `PrimaryAssetTypesToScan` entry for `GameFeatureData` (no gameplay effect).
