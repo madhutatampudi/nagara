@@ -306,3 +306,11 @@ namespace NagaraWorlds {
 ## Notes (filled in while building)
 
 - Baseline (Task 0):
+  - Unit-test checksums (`Nagara.World.Plan.OthersUnchanged`): World 2 = 2645726371, World 3 = 888122515, World 4 = 3882885953, World 5 = 1031272887, story = 2512598714.
+  - In-game, `-NagaraSeed=59659967` (raw output: `.superpowers/sdd/2026-11-28-highland-land-step1-plan/t0_w2.txt`, `t0_w4.txt`):
+    - `-NagaraWorld=2`, L1 (world 2): built in 2612 ms, 357,306 instances; `NAGARA_TRAILS` seed 59659967: trunk 1, branches 7, sub-branches 9, deeper 0; 12 sites, 5095 m [trails valid].
+    - `-NagaraWorld=2`, L2 (world 3): built in 4829 ms, 688,334 instances; `NAGARA_TRAILS` seed 587818392: trunk 1, branches 6, sub-branches 10, deeper 0; 12 sites, 5374 m [trails valid].
+    - `-NagaraWorld=4`, L1 (world 4): built in 4555 ms, 729,639 instances; `NAGARA_TRAILS` seed 59659967: trunk 1, branches 5, sub-branches 11, deeper 0; 12 sites, 5206 m [trails valid].
+    - `-NagaraWorld=4`, L2 (world 5): built in 4324 ms, 597,274 instances; `NAGARA_TRAILS` seed 587818392: trunk 1, branches 9, sub-branches 7, deeper 0; 12 sites, 5797 m [trails valid].
+    - Build times vary run to run; instance counts and trail lines are the exact gate.
+  - World 1 (pinned `-NagaraWorld=1 -NagaraSeed=192511744`): 5267/5464 ms, 645,745 instances, 14/15 (already recorded). Today's world 1 Tab map shot for comparison: `Nagara/Saved/Review/hud_v6/NagaraWorld_Map.png`.
