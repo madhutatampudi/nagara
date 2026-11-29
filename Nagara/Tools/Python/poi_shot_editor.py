@@ -91,5 +91,8 @@ def on_tick(dt):
 
 
 unreal.SystemLibrary.execute_console_command(None, "r.ScreenPercentage 100")
+# NOTE (2026-11-30): run this while nobody is using the PC. When the editor window falls behind other windows its viewport
+# stops redrawing and the next HighResShot never completes (the run stalls after one shot). Turning off the editor's
+# background throttling did not help (not exposed to Python; the -ini override did not change it).
 handle = unreal.register_slate_post_tick_callback(on_tick)
 unreal.log(f"NAGARA: POI_SHOT registered {len(cams)} cameras, first shot after {WAIT_START:.0f} s")

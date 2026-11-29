@@ -37,7 +37,7 @@ WAT = unreal.load_asset("/Engine/Functions/Engine_MaterialFunctions01/Texturing/
 WAN = unreal.load_asset("/Engine/Functions/Engine_MaterialFunctions01/Texturing/WorldAlignedNormal")
 
 # texture sets (Poly Haven 4K): stone blocks, carved trim, moss
-SETS = ("lichen_rock", "seaside_rock", "mossy_rock")
+SETS = ("lichen_rock", "seaside_rock", "mossy_rock", "japanese_cedar_bark")
 
 FAILS = []
 
@@ -320,7 +320,7 @@ def ivy_master(tex):
 
 # role -> material instance name; (master, params)
 ROLE_MI = {"Stone": "MI_POI_Stone", "StoneTrim": "MI_POI_StoneTrim", "Gold": "MI_POI_Gold", "Door": "MI_POI_Door",
-           "Ivy": "MI_POI_Ivy", "Iron": "MI_POI_Iron"}
+           "Ivy": "MI_POI_Ivy", "Iron": "MI_POI_Iron", "Wood": "MI_POI_Wood", "Cloth": "MI_POI_Cloth"}
 
 
 def instance(name, master, scalars=None, vectors=None, textures=None):
@@ -367,6 +367,17 @@ def build_materials():
     # round 4: leaves read pale lime in full sun (two-sided light through them): darker, less light through, less shine
     instance("MI_POI_Ivy", ivy, scalars={"MaskGamma": 2.2, "Translucency": 0.35, "Specular": 0.25},
              vectors={"LeafColor": (0.032, 0.072, 0.018)})
+    # raider props (2026-11-30): rough cedar timber (the stone master with bark, little moss: the raiders brought it), and the
+    # raiders' red cloth (the leaf master: two-sided, so a banner glows when the sun is behind it). Red = enemies (art direction).
+    bark = tex["japanese_cedar_bark"]
+    instance("MI_POI_Wood", stone, scalars={"TileSize": 120.0, "Desaturation": 0.2, "Brightness": 0.7, "PieceVar": 0.3,
+                                            "MaskGamma": 2.2, "MossAmount": 0.25, "MossThreshold": 0.6, "NormalStrength": 0.8,
+                                            "CavityDark": 0.5},
+             vectors={"Tint": (0.75, 0.62, 0.48), "MossTint": (0.22, 0.42, 0.16)},
+             textures={"BaseTex": bark["D"], "ARMTex": bark["ARM"], "NormalTex": bark["N"]})
+    # round 2: at 0.30/0.03/0.02 with 0.5 light through, the sunlit banner read pale orange: darker, less light through
+    instance("MI_POI_Cloth", ivy, scalars={"MaskGamma": 2.2, "Translucency": 0.15, "Roughness": 0.85, "Specular": 0.2},
+             vectors={"LeafColor": (0.16, 0.015, 0.01)})
 
 
 def role_materials():

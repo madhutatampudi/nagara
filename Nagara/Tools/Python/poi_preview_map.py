@@ -51,8 +51,14 @@ MODELS = {
         cams={"door": ((-9.0, -3.2, 1.7), (10.2, 0.0, 2.6), 26),
               "passage": ((-1.5, 0.8, 1.7), (9.6, 0.0, 2.6), 24),
               "bastion": ((-14.0, 16.0, 2.0), (3.6, 8.4, 9.0), 24),
-              "silhouette": ((-60.0, -22.0, 3.0), (3.6, 0.0, 7.0), 24)},
+              "silhouette": ((-60.0, -22.0, 3.0), (3.6, 0.0, 7.0), 24),
+              "raiders": ((-12.0, -6.5, 2.2), (-2.0, 1.0, 1.2), 24)},     # the raiders' marks at the gate
         lights=[]),
+    # the raiders' marks at the keep's gate (keep-local x, y + the keep's placement)
+    "SM_POI_Raider_Barricade": dict(at=(-200.0 - 2.4, 1.0, -12.1), profile=None, figures=[], cams={}, lights=[]),
+    "SM_POI_Raider_Banner": dict(at=(-200.0 - 1.0, -3.7, -12.1), profile=None, figures=[], cams={}, lights=[]),
+    "SM_POI_Raider_Brazier": dict(at=(-200.0 - 4.2, -2.4, -12.1), profile=None, figures=[], cams={}, lights=[]),
+    "SM_POI_Raider_Rack": dict(at=(-200.0 - 3.6, 5.2, -12.1), profile=None, figures=[], cams={}, lights=[]),
 }
 VIEWS = {"front": (-1.0, -0.22, 0.30), "three_quarter": (-0.75, -0.85, 0.55), "top": (-0.35, -0.25, 1.0)}
 

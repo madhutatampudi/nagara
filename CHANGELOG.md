@@ -1,5 +1,29 @@
 # NAGARA â€” Change Log
 
+## 2026-11-30 (Claude Code) - World 1 places: the raiders' marks at the Raiders' Keep (BUILT; UNREAL SHOTS PARTLY OWED)
+
+- **Why:** the keep's remaining plan task 3 pieces, for gate B. The names are PLACEHOLDERS.
+- **What (`Tools/Blender/build_poi_raider_props.py`):** four separate meshes for Part B to place at the keep's gate.
+  - `SM_POI_Raider_Barricade`: a log with crossed sharpened stakes and iron bands, 3 m wide, about half the gate.
+  - `SM_POI_Raider_Banner`: a pole on an iron foot with a torn red cloth.
+  - `SM_POI_Raider_Brazier`: an iron bowl on three legs holding charred wood.
+  - `SM_POI_Raider_Rack`: an A-frame weapon rack with spears, two swords and a round shield.
+  - Each has one collision hull.
+- **Materials:**
+  - `MI_POI_Wood`: the stone master with 4K Poly Haven cedar bark (CC0, already on disk) and little moss.
+  - `MI_POI_Cloth`: the leaf master, two-sided, in the raiders' red (red = enemies).
+- **Checker:** prop specs (size only, as the plan says).
+  - The ruins' "moss somewhere" rule failed the banner. The rule is wrong for props the raiders brought, so the four props are exempt (`moss=False`). They still pass the contact-shadow, hull and slot checks.
+- **Verified:**
+  - `POI_CHECK` failed first (object missing), then PASS for all four (256-960 triangles in Unreal).
+  - Import fails=0, one hull each.
+  - The Blender renders and one Unreal shot (banner) were looked at: the props sit well at the gate.
+  - The banner read pale orange, so the cloth was darkened (0.30 to 0.16 red, light through 0.5 to 0.15). Not yet seen after the change.
+- **Not verified:**
+  - The other Unreal prop shots. The shot run stalls after one shot whenever the editor window is behind other windows, and the PC was in use. The shot script notes this.
+  - The cloth colour after the change.
+  - The owner gate.
+
 ## 2026-11-30 (Claude Code) - World 1 ground: less of a flat green carpet (BUILT, SHOTS LOOKED AT; MODEST RESULT; OWNER LOOK PENDING)
 
 - **Why:** owner, 2026-11-30: "overall just make texture better and visually pleasing", textures first.

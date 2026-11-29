@@ -45,6 +45,12 @@ SPECS = {
     # timber lives on the separate prop meshes (barricade, rack).
     "SM_POI_RaidersKeep": dict(size=((14, 30), (24, 45), (10, 18)), slots={"Stone", "StoneTrim", "Gold", "Iron", "Door", "Ivy"},
                                min_blocks=500, max_tris=1_500_000, doors=((3.5, 4.5), (5.5, 6.5), 8.0), stairs=0, min_ivy=2000),
+    # raider props for the keep (separate meshes, placed by Part B): size only, as the plan says, plus the universal checks;
+    # moss=False: the raiders brought them (fresh timber and cloth), so the ruins' moss rule does not apply (2026-11-30)
+    "SM_POI_Raider_Barricade": dict(size=((0.8, 3.2), (1.6, 3.6), (0.8, 2.2)), slots={"Wood", "Iron"}, min_blocks=0, max_tris=60_000, moss=False),
+    "SM_POI_Raider_Banner": dict(size=((0.2, 1.6), (0.5, 2.2), (2.5, 5.0)), slots={"Wood", "Cloth", "Iron"}, min_blocks=0, max_tris=60_000, moss=False),
+    "SM_POI_Raider_Brazier": dict(size=((0.5, 1.6), (0.5, 1.6), (0.6, 1.6)), slots={"Iron", "Wood"}, min_blocks=0, max_tris=60_000, moss=False),
+    "SM_POI_Raider_Rack": dict(size=((0.4, 1.6), (1.2, 3.0), (1.2, 2.6)), slots={"Wood", "Iron"}, min_blocks=0, max_tris=60_000, moss=False),
     "SM_POI_MossCave": dict(size=((12, 30), (14, 30), (9, 18)), slots={"Rock", "Stone", "Gold", "Mist"}, min_blocks=0,
                             max_tris=1_500_000, mouth=((7, 9), (5.5, 7), (6, 8)), behind=6.0),
     "SM_POI_WaterfallCave": dict(size=((10, 28), (12, 28), (8, 16)), slots={"Rock", "Mist"}, min_blocks=0,
@@ -174,7 +180,7 @@ def _check(obj, spec, name):
     attr = me.color_attributes.get(MASK)
     if attr is None:
         fails.append(f"no {MASK} colour attribute")
-    elif not any(c.color[0] > 0.5 for c in attr.data):
+    elif spec.get("moss", True) and not any(c.color[0] > 0.5 for c in attr.data):
         fails.append(f"{MASK} has no moss (R > 0.5) anywhere")
     elif not any(c.color[3] < 0.3 for c in attr.data):
         # A = contact shadow at the foot of each short piece: what makes a stair read as steps in Unreal
