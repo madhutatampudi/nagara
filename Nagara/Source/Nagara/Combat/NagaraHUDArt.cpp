@@ -969,10 +969,10 @@ void ANagaraHUD::DrawFullMap(const ANagaraMapGenerator* Map)
 			Label(bQuest ? TEXT("?") : TEXT("D"), P.X, P.Y - 8.f, Font(10.f, true), Obsidian, EAlign::Center);
 		}
 	}
-	// planned landmarks (PLACEHOLDER names): a gold ring at each landmark trail's end; always shown, they are seen from afar
+	// planned landmarks (PLACEHOLDER names): a gold ring at each landmark trail's end once seen (the same rule as the side-quest and dungeon ends)
 	for (const FNagaraTrail& Tr : T.Trails)
 	{
-		if (Tr.End != ENagaraTrailEnd::Landmark || Tr.Points.Num() == 0)
+		if (Tr.End != ENagaraTrailEnd::Landmark || Tr.Points.Num() == 0 || !Map->IsSeenV2(Tr.Points.Last()))
 		{
 			continue;
 		}

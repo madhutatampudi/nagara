@@ -2589,7 +2589,18 @@ void ANagaraMapGenerator::TickCheck(float DeltaSeconds)
 			}
 			if (CheckIndex >= CheckSpots.Num())
 			{
-				CheckRecord(TEXT("NavReach"), CheckFrames == CheckSpots.Num(), FString::Printf(TEXT("%d of %d sites and landmarks reached by a local navmesh path from 30 m out. %s"), CheckFrames, CheckSpots.Num(), *CheckText));
+				// every planned landmark (PLACEHOLDER names) must have a Landmark trail with points: a missing one fails the stage
+				FString MissingLandmarks;
+				for (int32 L = 0; L < TV.Spec.Plan.Landmarks.Num(); ++L)
+				{
+					bool bHasTrail = false;
+					for (const FNagaraTrail& Tr : TV.Trails)
+					{
+						bHasTrail |= Tr.End == ENagaraTrailEnd::Landmark && Tr.Landmark == L && Tr.Points.Num() > 0;
+					}
+					if (!bHasTrail) { MissingLandmarks += FString::Printf(TEXT("[planned landmark %d (id %d) has NO trail end to reach] "), L, int32(TV.Spec.Plan.Landmarks[L].Id)); }
+				}
+				CheckRecord(TEXT("NavReach"), CheckFrames == CheckSpots.Num() && MissingLandmarks.IsEmpty(), FString::Printf(TEXT("%d of %d sites and landmarks reached by a local navmesh path from 30 m out. %s%s"), CheckFrames, CheckSpots.Num(), *CheckText, *MissingLandmarks));
 				// the box's sure cover ahead of the hero is half its width less its step
 				const float Cover = (Terrain->NavBoxSize * 0.5f - Terrain->NavBoxStep) / 100.f;
 				CheckRecord(TEXT("NavLag"), CheckValue < 10.f && SiteActiveDistance / 100.f <= Cover && LeashDistance / 100.f <= Terrain->NavBoxSize * 0.5f / 100.f,
