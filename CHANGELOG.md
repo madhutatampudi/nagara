@@ -1,5 +1,29 @@
 # NAGARA â€” Change Log
 
+## 2026-11-29 (Claude Code) - World 1 places, part A task 6 (temple only): into Unreal with 4K role materials, preview map and shots (BUILT, SHOTS LOOKED AT; OWNER GATE PENDING)
+
+- **Why:** the owner asked whether the temple textures were made in Blender. They were preview shaders only, so the next step was real Unreal materials. Plan task 6 was brought forward for the Grand Temple and the proof piece. The Raiders' Keep, the caves and the tower are not started (the temple's gate A is still open).
+- **Import (`Tools/Python/poi_import.py`):** `Downloads/Blender/POI/*.fbx` -> `/Game/World/POI/<Name>/`, Nanite on, Blender's `UCX_` hulls kept (temple 78, proof 11), slots mapped by role name, fails on an unknown slot. Temple 69.6 x 34.9 x 43.5 m, threshold at z 0, door on -X (as in Blender).
+- **Materials (`/Game/World/POI/Materials`):**
+  - `M_POIStone`: world-projected stone. Each piece (POI_Mask B) shifts the projection and its tone, so walls read as separate blocks. Moss from POI_Mask R, broken up by the moss texture; dirt from G.
+  - `M_POIMetal` (Gold, Door): worn metal with grime in the hollows. `M_POIIvy`: two-sided foliage leaves.
+  - Instances `MI_POI_Stone` (lichen_rock), `MI_POI_StoneTrim` (seaside_rock), `MI_POI_Gold`, `MI_POI_Door`, `MI_POI_Ivy`; moss is mossy_rock.
+- **Textures:** Poly Haven CC0 at 4K (owner-approved 2026-11-15), already on disk; no download. The Fab sets in the project are UV sheets baked for one scanned rock (black gaps), so they cannot tile on a wall. Only these POI textures are 4K; no project setting changed. They add 433 MB to `Content/World/POI` (Git LFS), mostly the 16-bit normal maps.
+- **Preview map (`poi_preview_map.py`, `/Game/Maps/Test/Lvl_POIPreview`):** each model on the ground profile its Blender render used, game-strength sun and sky, teal fog, a 1.8 m hero at the doors, cameras `POICam_<model>_<view>` copying the Blender views. **Shots (`poi_shot_editor.py`):** one camera at a time, waiting for each file -> `Saved/Screenshots/WindowsEditor/poi_ue_*.png` (copies in `Saved/Review/poi_ue/`).
+- **Verified:**
+  - Import: `POI_IMPORT DONE fails=0`, both meshes Nanite with collision.
+  - Shots: 12/12 written.
+  - Round 1: the first run was killed by low memory (1 of 11 shots), and the temple drew as shredded slabs. On rerun with memory free the temple draws whole, and a `r.Nanite 0` fallback shot matches it, so the cause was Nanite streaming starved of memory, not the mesh.
+  - Round 1 look, fixed in round 2: the moss was a lime carpet (the mask arrives sRGB-encoded from Blender's FBX, so `MaskGamma` is 2.2; the moss tint was matched to the Blender moss) and the stone read brown (cooler tint, more desaturation).
+  - Round 2 looked at: grey block stone with moss patches on tops and treads, ivy, gold capitals, door, proof piece with the hero at its door for scale.
+  - `CompileAllBlueprints`: 0 errors, 0 warnings.
+- **Not verified / open (OpenChecks C82):**
+  - Owner gate on the Unreal shots.
+  - The ivy reads pale lime in full sun.
+  - The interiors read bright beige under auto exposure (in-world lighting is Part B).
+  - 4K video memory and FPS on the laptop.
+  - Not placed in the world (Part B). No in-game walk of the stairs or doors in Unreal.
+
 ## 2026-11-29 (Claude Code) - World 1 land step 1: planned land built (CHECKED IN GAME; site-pad rings and a few patterns left for the owner gate)
 
 - **What (branch `highland-land`, plan `Docs/Plans/2026-11-28-highland-land-step1-plan.md`, design `Docs/Design/2026-11-28-highland-valley-land-design.md`):** world 1's land is built from a hand-made plan instead of generated spurs. Worlds 2-5 and story mode are unchanged.
