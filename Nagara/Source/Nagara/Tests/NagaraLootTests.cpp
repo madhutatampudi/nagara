@@ -1,0 +1,224 @@
+// NAGARA - loot rules (Combat/NagaraLoot.h): the design's checks (Docs/Design/2026-11-28-highland-missions-loot-cave-design.md,
+// "Checks") plus the 2026-11-30 picks (tier colours, affix paths). Pure: no world, no files.
+
+#include "Misc/AutomationTest.h"
+#include "NagaraLoot.h"
+
+#if WITH_DEV_AUTOMATION_TESTS
+
+namespace
+{
+	constexpr EAutomationTestFlags NagaraLootTestFlags = EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter;
+
+	uint32 LootTestMarkSet(uint32 Mask, const FNagaraGearItem& I)
+	{
+		return I.Tier == ENagaraGearTier::Set && I.SetId >= 0 ? Mask | (1u << (I.SetId * NagaraLoot::PiecesPerSet + I.SetPiece)) : Mask;
+	}
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FNagaraLootTierOddsTest, "Nagara.Loot.Rules.TierOdds", NagaraLootTestFlags)
+bool FNagaraLootTierOddsTest::RunTest(const FString&)
+{
+	// tier odds within tolerance over 10,000 rolls per source; legendaries never from normal enemies; sets only from bosses
+	// (bounties force theirs separately)
+	for (ENagaraDropSource S : { ENagaraDropSource::Normal, ENagaraDropSource::Elite, ENagaraDropSource::Cache, ENagaraDropSource::Boss })
+	{
+		const TArray<float> Odds = NagaraLoot::TierOdds(S);
+		TestEqual(TEXT("odds cover the five tiers"), Odds.Num(), int32(ENagaraGearTier::Count));
+		FRandomStream Rng(1234 + int32(S));
+		TArray<int32> Seen;
+		Seen.Init(0, int32(ENagaraGearTier::Count));
+		const int32 N = 10000;
+		for (int32 i = 0; i < N; ++i)
+		{
+			++Seen[int32(NagaraLoot::RollTier(S, Rng))];
+		}
+		for (int32 t = 0; t < Seen.Num() && Odds.Num() == Seen.Num(); ++t)
+		{
+			const float Got = float(Seen[t]) / N;
+			TestTrue(FString::Printf(TEXT("source %d tier %d: %.3f within 0.02 of %.3f"), int32(S), t, Got, Odds[t]),
+				FMath::Abs(Got - Odds[t]) <= 0.02f);
+		}
+		if (S == ENagaraDropSource::Normal)
+		{
+			TestEqual(TEXT("no legendary from a normal enemy"), Seen[int32(ENagaraGearTier::Legendary)], 0);
+		}
+		if (S != ENagaraDropSource::Boss)
+		{
+			TestEqual(FString::Printf(TEXT("no set piece from source %d by tier roll"), int32(S)), Seen[int32(ENagaraGearTier::Set)], 0);
+		}
+	}
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FNagaraLootAffixTest, "Nagara.Loot.Rules.Affixes", NagaraLootTestFlags)
+bool FNagaraLootAffixTest::RunTest(const FString&)
+{
+	const FNagaraLootTuning T;
+	for (int32 a = 0; a < NagaraLoot::AffixCountAll; ++a)
+	{
+		const FVector2D R1 = NagaraLoot::AffixRange(ENagaraAffix(a), 1, T);
+		const FVector2D R10 = NagaraLoot::AffixRange(ENagaraAffix(a), 10, T);
+		TestTrue(FString::Printf(TEXT("affix %d: a real range at level 1 (%.1f-%.1f)"), a, R1.X, R1.Y), R1.X > 0.f && R1.Y > R1.X);
+		TestTrue(FString::Printf(TEXT("affix %d: the range grows with item level"), a), R10.X > R1.X && R10.Y > R1.Y);
+	}
+	FRandomStream Rng(77);
+	int32 NextId = 1;
+	for (int32 i = 0; i < 500; ++i)
+	{
+		const FNagaraGearItem Rare = NagaraLoot::RollItem(ENagaraGearTier::Rare, 5, 0u, NextId, Rng, T);
+		TestTrue(TEXT("a Rare rolls 3-4 affixes"), Rare.Affixes.Num() >= 3 && Rare.Affixes.Num() <= 4);
+		TSet<ENagaraAffix> Uniq;
+		TArray<int32> PerPath;
+		PerPath.Init(0, int32(ENagaraAffixPath::Count));
+		for (const FNagaraAffixRoll& R : Rare.Affixes)
+		{
+			Uniq.Add(R.Affix);
+			++PerPath[int32(NagaraLoot::PathOf(R.Affix))];
+			const FVector2D Range = NagaraLoot::AffixRange(R.Affix, 5, T);
+			TestTrue(TEXT("each value lies in its range at the item level"), R.Value >= Range.X - 1e-3f && R.Value <= Range.Y + 1e-3f);
+		}
+		TestEqual(TEXT("no affix repeats on one item"), Uniq.Num(), Rare.Affixes.Num());
+		TestTrue(TEXT("a Rare takes at least two affixes from one path"), FMath::Max(PerPath) >= 2);
+		TestTrue(TEXT("every item has a main stat"), Rare.Main.Num() > 0);
+		TestTrue(TEXT("ids are unique and non-zero"), Rare.Id > 0);
+	}
+	const FNagaraGearItem Common = NagaraLoot::RollItem(ENagaraGearTier::Common, 1, 0u, NextId, Rng, T);
+	TestEqual(TEXT("a Common has no affixes"), Common.Affixes.Num(), 0);
+	const FNagaraGearItem Magic = NagaraLoot::RollItem(ENagaraGearTier::Magic, 1, 0u, NextId, Rng, T);
+	TestTrue(TEXT("a Magic has 1-2 affixes"), Magic.Affixes.Num() >= 1 && Magic.Affixes.Num() <= 2);
+	const FNagaraGearItem Leg = NagaraLoot::RollItem(ENagaraGearTier::Legendary, 3, 0u, NextId, Rng, T);
+	TestTrue(TEXT("a Legendary has a power and 3 affixes"), Leg.Legendary != ENagaraLegendary::None && Leg.Affixes.Num() == 3);
+	const FNagaraGearItem SetItem = NagaraLoot::RollItem(ENagaraGearTier::Set, 3, 0u, NextId, Rng, T);
+	TestTrue(TEXT("a set piece knows its set and piece"), SetItem.SetId >= 0 && SetItem.SetPiece >= 0);
+	TestEqual(TEXT("a set piece sits in its piece's slot"), SetItem.Slot, NagaraLoot::SetPieceSlot(SetItem.SetPiece));
+	bool bPath = SetItem.Affixes.Num() == 2;
+	for (const FNagaraAffixRoll& R : SetItem.Affixes)
+	{
+		bPath &= NagaraLoot::PathOf(R.Affix) == NagaraLoot::SetPath(SetItem.SetId);
+	}
+	TestTrue(TEXT("a set piece has 2 affixes from its set's path"), bPath);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FNagaraLootSetsTest, "Nagara.Loot.Rules.SetBadLuck", NagaraLootTestFlags)
+bool FNagaraLootSetsTest::RunTest(const FString&)
+{
+	// bad-luck protection: never a piece already owned, and four bounties finish a set
+	const FNagaraLootTuning T;
+	FRandomStream Rng(5);
+	int32 NextId = 1;
+	uint32 Mask = 0u;
+	for (int32 b = 0; b < 4; ++b)
+	{
+		const TArray<FNagaraGearItem> Drops = NagaraLoot::RollDrops(ENagaraDropSource::Bounty, 2, Mask, NextId, Rng, T);
+		int32 Sets = 0;
+		for (const FNagaraGearItem& I : Drops)
+		{
+			if (I.Tier == ENagaraGearTier::Set)
+			{
+				++Sets;
+				const uint32 Bit = 1u << (I.SetId * NagaraLoot::PiecesPerSet + I.SetPiece);
+				TestTrue(TEXT("a bounty never repeats an owned set piece"), (Mask & Bit) == 0u);
+			}
+			Mask = LootTestMarkSet(Mask, I);
+		}
+		TestEqual(TEXT("each bounty drops exactly one set piece"), Sets, 1);
+		TestEqual(TEXT("and one more piece (an elite roll)"), Drops.Num(), 2);
+	}
+	const bool bSet0 = (Mask & 0xFu) == 0xFu;
+	const bool bSet1 = (Mask & 0xF0u) == 0xF0u;
+	TestTrue(FString::Printf(TEXT("four bounties complete one set (mask 0x%02X)"), Mask), bSet0 || bSet1);
+	int32 S = 0, P = 0;
+	TestFalse(TEXT("with every piece owned there is nothing to pick"), NagaraLoot::PickSetPiece(0xFFu, Rng, S, P));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FNagaraLootDropsTest, "Nagara.Loot.Rules.Drops", NagaraLootTestFlags)
+bool FNagaraLootDropsTest::RunTest(const FString&)
+{
+	const FNagaraLootTuning T;
+	FRandomStream Rng(9);
+	int32 NextId = 1;
+	int32 NormalDrops = 0;
+	const int32 N = 10000;
+	for (int32 i = 0; i < N; ++i)
+	{
+		NormalDrops += NagaraLoot::RollDrops(ENagaraDropSource::Normal, 1, 0u, NextId, Rng, T).Num();
+	}
+	TestTrue(FString::Printf(TEXT("a normal enemy drops gear about 12%% of the time (%.3f)"), float(NormalDrops) / N),
+		FMath::Abs(float(NormalDrops) / N - T.NormalDropChance) <= 0.015f);
+	for (int32 i = 0; i < 500; ++i)
+	{
+		const int32 E = NagaraLoot::RollDrops(ENagaraDropSource::Elite, 2, 0u, NextId, Rng, T).Num();
+		TestTrue(TEXT("an elite drops 1-2 pieces"), E >= 1 && E <= 2);
+		TestEqual(TEXT("a cache gives one piece"), NagaraLoot::RollDrops(ENagaraDropSource::Cache, 2, 0u, NextId, Rng, T).Num(), 1);
+		const TArray<FNagaraGearItem> Boss = NagaraLoot::RollDrops(ENagaraDropSource::Boss, 3, 0u, NextId, Rng, T);
+		bool bRarePlus = false;
+		for (const FNagaraGearItem& I : Boss)
+		{
+			bRarePlus |= I.Tier >= ENagaraGearTier::Rare;
+		}
+		TestTrue(TEXT("a boss drops 3 pieces, at least one Rare or better"), Boss.Num() == 3 && bRarePlus);
+	}
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FNagaraLootDeathStatsTest, "Nagara.Loot.Rules.DeathAndStats", NagaraLootTestFlags)
+bool FNagaraLootDeathStatsTest::RunTest(const FString&)
+{
+	const FNagaraLootTuning T;
+	FRandomStream Rng(3);
+	int32 NextId = 1;
+	TArray<FNagaraGearItem> Worn, Bag;
+	for (int32 i = 0; i < 3; ++i) { Worn.Add(NagaraLoot::RollItem(ENagaraGearTier::Magic, 1, 0u, NextId, Rng, T)); }
+	for (int32 i = 0; i < 2; ++i) { Bag.Add(NagaraLoot::RollItem(ENagaraGearTier::Rare, 1, 0u, NextId, Rng, T)); }
+	const int32 Wanted = Bag[0].Id;
+	const FNagaraGearItem Kept = NagaraLoot::DeathKeep(Worn, Bag, 3);   // worn first: index 3 = the first bag piece
+	TestEqual(TEXT("death keeps the picked piece"), Kept.Id, Wanted);
+	TestTrue(TEXT("everything else is lost"), Worn.Num() == 0 && Bag.Num() == 0);
+	TArray<FNagaraGearItem> W2, B2;
+	W2.Add(NagaraLoot::RollItem(ENagaraGearTier::Common, 1, 0u, NextId, Rng, T));
+	TestFalse(TEXT("a bad pick keeps nothing"), NagaraLoot::DeathKeep(W2, B2, 7).IsValid());
+
+	// caps: five pieces stuffed with damage stay at +150%
+	TArray<FNagaraGearItem> Stuffed;
+	for (int32 i = 0; i < 5; ++i)
+	{
+		FNagaraGearItem I;
+		I.Id = 100 + i;
+		I.Affixes.Add({ ENagaraAffix::Damage, 80.f });
+		I.Affixes.Add({ ENagaraAffix::CritChance, 30.f });
+		Stuffed.Add(I);
+	}
+	const FNagaraGearStats S = NagaraLoot::SumStats(Stuffed, T);
+	TestEqual(TEXT("worn damage is capped at +150%"), S.Get(ENagaraAffix::Damage), T.CapDamage);
+	TestEqual(TEXT("crit chance is capped"), S.Get(ENagaraAffix::CritChance), T.CapCritChance);
+	TArray<FNagaraGearItem> Two;
+	FNagaraGearItem A; A.Id = 1; A.Affixes.Add({ ENagaraAffix::Poise, 4.f }); A.Main.Add({ ENagaraAffix::MaxHealth, 10.f });
+	FNagaraGearItem B; B.Id = 2; B.Affixes.Add({ ENagaraAffix::Poise, 6.f });
+	Two.Add(A); Two.Add(B);
+	const FNagaraGearStats S2 = NagaraLoot::SumStats(Two, T);
+	TestEqual(TEXT("affixes add up across pieces"), S2.Get(ENagaraAffix::Poise), 10.f);
+	TestEqual(TEXT("main stats count too"), S2.Get(ENagaraAffix::MaxHealth), 10.f);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FNagaraLootColoursTest, "Nagara.Loot.Rules.TierColours", NagaraLootTestFlags)
+bool FNagaraLootColoursTest::RunTest(const FString&)
+{
+	// 2026-11-30: emerald is the player's and the Astras', red is danger: no tier may read as either
+	for (int32 t = 0; t < int32(ENagaraGearTier::Count); ++t)
+	{
+		const FLinearColor C = NagaraLoot::TierColour(ENagaraGearTier(t));
+		const bool bEmerald = C.G > C.R * 1.6f && C.G > C.B * 1.3f;
+		const bool bRed = C.R > C.G * 1.8f && C.R > C.B * 1.8f;
+		TestFalse(FString::Printf(TEXT("tier %d is not emerald (%.2f %.2f %.2f)"), t, C.R, C.G, C.B), bEmerald);
+		TestFalse(FString::Printf(TEXT("tier %d is not red"), t), bRed);
+		TestTrue(FString::Printf(TEXT("tier %d has a name"), t), FCString::Strlen(NagaraLoot::TierName(ENagaraGearTier(t))) > 0);
+	}
+	TestTrue(TEXT("tiers differ from each other"), !NagaraLoot::TierColour(ENagaraGearTier::Rare).Equals(NagaraLoot::TierColour(ENagaraGearTier::Set)));
+	return true;
+}
+
+#endif

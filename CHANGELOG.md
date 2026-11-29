@@ -1,5 +1,30 @@
 # NAGARA â€” Change Log
 
+## 2026-11-30 (Claude Code) - Loot core, task 1: gear rules (BUILT, UNIT TESTED; NOT YET IN GAME)
+
+- **Why:** owner, 2026-11-30: "chose whats best ... attention grabbing and keep players playing". The loot core is the next build (`Docs/Decisions.md`, owner delegation). Design: approved 2026-11-28. Plan: `Docs/Plans/2026-11-30-loot-core-plan.md`.
+- **What (`Combat/NagaraLoot.h/.cpp`, pure rules):**
+  - **Gear:** 5 slots, 5 tiers and the design's 13 affixes, with ranges that grow 12% per item level.
+  - **Three build paths** (Guardian, Astra-weaver, Duelist): a Rare takes at least two affixes from one path.
+  - **The three legendary powers chosen 2026-11-30** (PLACEHOLDER names).
+  - **Two sets** (Guardian, Astra-weaver), 4 pieces each.
+  - **The design's drop odds:**
+    - normal 12% for one piece;
+    - elite 1-2 pieces;
+    - a bounty gives a set piece plus an elite roll;
+    - a cache gives one elite roll;
+    - a boss drops 3 pieces, at least one Rare.
+  - **Set bad-luck protection:** the most-advanced incomplete set, never a piece already owned.
+  - **The rest:** the death rule (option C, keep one piece), the worn-stat sum with caps (damage +150%, health +200%), and tier colours (grey, blue, gold, pale gold, teal-white; never emerald or red).
+  - Numbers live in `FNagaraLootTuning` (PROPOSED).
+- **Verified:** `Nagara.Loot.Rules.*` 6 tests. All 6 were seen failing against stubs, then pass:
+  - tier odds within 0.02 over 10,000 rolls per source;
+  - affix ranges by item level, no repeats, the Rare path rule;
+  - four bounties complete a set;
+  - drop counts (normal about 12% over 10,000);
+  - death keep, caps and colours.
+- **Not yet:** the save profile (task 2), drops in the world with beams (task 3), stats in combat (task 4, needs the branch join), screens.
+
 ## 2026-11-30 (Claude Code) - World 1 places: the raiders' marks at the Raiders' Keep (BUILT; UNREAL SHOTS PARTLY OWED)
 
 - **Why:** the keep's remaining plan task 3 pieces, for gate B. The names are PLACEHOLDERS.
