@@ -41,3 +41,36 @@ The owner accepted the recommended option for each open point in the studio roun
 | Build order | Shell gaps first (pause, death screen with Retry, checkpoints, save), then `Lvl_Mission1`, then NPCs, relic and boss. | Playthrough plan |
 
 Still OPEN (not covered by this decision): checkpoint banking, how Story Mode and Open World relate, objective guidance, the hooded stranger's purpose, the first loop hint, and who teaches the first fight.
+
+## Owner delegation, 2026-11-30 ("chose whats best")
+
+The owner, 2026-11-30, after the overnight report listed the open decisions: "chose whats best i want it be standing not some reguler stuff, some short of attention grabing and keep playes playing for a while".
+
+Claude decided each open point under that delegation. The test for each was: does it make the game stand out and keep players playing?
+
+- **Status:** DECIDED UNDER DELEGATION. The owner can reverse any single row.
+- **Story stays with the owner.** Rows marked ⚑ change an approved design and were decided only because of this reply.
+- **Process unchanged:** each build still runs its checks. A merge or push still needs the owner's OK.
+
+| Item | Decision | Why | Replaces / affects |
+|---|---|---|---|
+| Gate A (Grand Temple + its small items) | Passed | It is built and checked. The open look items stay in OpenChecks C82. | World 1 places plan, task 2 |
+| Gate B (Raiders' Keep + raider props) | Passed | It is built and checked. The open items stay in C84: prop shots owed, stub crumble profile. | World 1 places plan, task 3 |
+| World 1 light | Keep the "clear golden valley" pass | It reads clearer and more striking than the beige haze. `-NagaraOldLight` keeps the old look for comparison. | ⚑ Moves away from the approved 2026-11-28 "warm gold meadow" values (the sun stays warm and low). OpenChecks C83 |
+| World 1 ground | Keep the dry-grass pass | A modest gain, and reversible (`NAGARA_GROUND_W1=old`). | `MI_Ground_World1` |
+| Animation | Epic's free **Game Animation Sample** is the chosen locomotion source. **Download deferred** until the owner can sign in to Fab on their PC (several GB). Text-to-animation plugins are rejected for now: they need 8 GB+ of VRAM against the laptop's 4 GB. | Free, made for UE 5.8, fits the Mannequin retarget pipeline | `Docs/Research/2026-11-30-fab-animation-shortlist.md` |
+| Loot colours | Set = **teal-white**, Legendary = **pale gold, white core**, Rare = **gold**. Common grey and Magic blue stay. | Nothing collides with emerald (player, Astras) or red (danger) | ⚑ Tier colour table in `2026-11-28-highland-missions-loot-cave-design.md` |
+| First legendary powers | **Executioner's Oath** (an execution refills 25% Astra and heals 8%), **Breaker's Weight** (heavies +60% posture damage, lights -15% damage), **Astra Weave** (an Astra within 1 s of a perfect block is free, 6 s cooldown). PLACEHOLDER names. | Each changes *how* the player fights, using the new posture, parry and execution systems | Fills the "3 legendary powers" slot of the loot design |
+| Affix paths | Three paths: **Guardian** (block, poise, perfect-block window), **Astra-weaver** (Astra charge and damage, potion healing), **Duelist** (crit, dodge cost, move speed). Each set belongs to one path; a Rare rolls mostly from one path. | Gives builds a shape: a choice, not bigger numbers | Loot design affix pool |
+| Next big build | **The loot core**, ordered so that the first visible result is a **drop moment**: tier beam and sound, then a compare card on pickup. | Loot is what keeps players playing. The owner asked for world 1 to be "a full loot loop" (2026-11-28) | ⚑ Goes ahead of the paused world 1 land step 1 fix wave in the approved build order (`highland-land`, still owed) |
+| Temple lamps as meta-progression; gold re-temper at the sanctum | **Yes, after the loot core** (they need the save profile and milestones the loot core adds) | The temple fills with light as the player progresses: a visible reason to return | New layer on the loot design. **Why** the lamps hold blessings is story: PLACEHOLDER, owner's call |
+| Exploration | **Astra as a key** (Vajra Breaker opens cracked walls and vines to caches and short cuts) and **medallion trails** (a gold-rimmed medallion marks a hidden cache within 30 m). Lore stones later. | Rewards leaving the trail and reuses what is built | Living-world and trail work |
+| Stamina | **Breath** for dodge and sprint only; attacks stay committed through their animation, with no attack stamina | Keeps the dodge's commitment without souls-style stop-start | ⚑ New combat rule |
+| First new enemy | **Shield raider** (needs a guard break or a flank) | Uses the guard-break rule already built | Enemy roster |
+| Echo of the fallen | **Yes:** where you die, an echo holds the run's gold. Reach it on the next visit to that world to take it back; die first and it is gone. Gear rules unchanged. | The souls "one more run" pull, without softening the gear loss | ⚑ Extends the approved death rule (stash safe, keep one piece) |
+| Consumables to add | **Ghee lamp** (a carried light for the cave) and **weapon oil** (a burning blade for 20 s) | The cave gets a resource to manage; combat gets variety | Items |
+| Raiders' Keep mission | The keep is the **first bounty arena**: the target waits in the gate passage, the portcullis drops behind the player and rises when the target dies, and the set piece waits in a chest at the sealed door. | A set-piece fight built from what exists | Bounty mission, Part B placement |
+
+**Still the owner's:**
+- **Story:** the refuge's place, why lamps bless, the names.
+- **Process:** any merge of `combat-souls` and `world1-places`, and any push.
