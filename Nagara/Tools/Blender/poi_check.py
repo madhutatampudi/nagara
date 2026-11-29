@@ -36,9 +36,11 @@ MASK = "POI_Mask"
 SPECS = {
     "SM_POI_Proof": dict(size=((6, 11), (6, 10), (8, 11)), slots={"Stone", "StoneTrim", "Gold", "Door"}, min_blocks=60,
                          max_tris=300_000, doors=((3.0, 4.5), (4.0, 6.5), 0.4), stairs=1),
+    # owner 2026-11-29: one big temple the player walks through (not a dungeon door): walk lines run from the stair foot into
+    # the sanctum with no step over STEP_MAX, HEADROOM clear of geometry and of collision; the halls' roofs rise to the tower
     "SM_POI_GrandTemple": dict(size=((45, 70), (25, 48), (34, 50)), slots={"Stone", "StoneTrim", "Gold", "Door", "Ivy"},
-                               min_blocks=600, max_tris=1_500_000, doors=((3.5, 4.5), (6.5, 7.5), 1.5), stairs=1, rise=(11, 13),
-                               min_ivy=8000),
+                               min_blocks=600, max_tris=1_500_000, stairs=2, rise=(11, 13), min_ivy=8000,
+                               rising_roofs=(3, 2.0, 26.0)),
     "SM_POI_RaidersKeep": dict(size=((14, 30), (24, 45), (10, 18)), slots={"Stone", "StoneTrim", "Gold", "Iron", "Wood", "Door"},
                                min_blocks=500, max_tris=1_500_000, doors=((3.5, 4.5), (5.5, 6.5), 8.0), stairs=0),
     "SM_POI_MossCave": dict(size=((12, 30), (14, 30), (9, 18)), slots={"Rock", "Stone", "Gold", "Mist"}, min_blocks=0,
@@ -136,6 +138,31 @@ def _check(obj, spec, name):
         count = sum(1 for p in me.polygons if p.material_index == ivy) if ivy >= 0 else 0
         if count < spec["min_ivy"]:
             fails.append(f"{count} Ivy faces (vines, leaves, moss) < {spec['min_ivy']}: the owner wants moss and leafy vines")
+
+    if "rising_roofs" in spec:
+        # a Hindu temple reads as a mountain range: from the entrance inward each roof stands higher, up to the tower
+        count, step, summit = spec["rising_roofs"]
+        line = list(obj.get("poi_roof_line", []))
+        if len(line) < count:
+            fails.append(f"{len(line)} roofs on the roof line < {count} (poi_roof_line: hall centres, entrance to sanctum)")
+        else:
+            rtree, rbm = _bvh([obj])
+            hs = []
+            for x in line:
+                # the roof's height is its highest point across the hall (a single ray can slip through a joint)
+                top = -1e9
+                for dx, dy in ((0, 0), (1.0, 0), (-1.0, 0), (0, 1.0), (0, -1.0), (0, 2.0), (0, -2.0)):
+                    hit, _, _, _ = rtree.ray_cast(Vector((x + dx, dy, 200.0)), Vector((0, 0, -1)), 400.0)
+                    if hit is not None:
+                        top = max(top, hit.z)
+                hs.append(top)
+            rbm.free()
+            for i in range(len(hs) - 1):
+                if hs[i + 1] - hs[i] < step:
+                    fails.append(f"roofs do not rise toward the tower: {hs[i]:.1f} m then {hs[i + 1]:.1f} m (need +{step})")
+                    break
+            if hs[-1] < summit:
+                fails.append(f"tower top {hs[-1]:.1f} m < {summit}")
 
     me.calc_loop_triangles()
     tris = len(me.loop_triangles)
@@ -291,6 +318,10 @@ def _stair(tree, utree, i, s):
             return fails, 0.0
         if utree is None:
             fails.append(f"stair {i}: no collision to walk on")
+            return fails, 0.0
+        blocker, _, _, _ = utree.ray_cast(hit + Vector((0, 0, UCX_TOL + 0.05)), Vector((0, 0, 1)), HEADROOM - UCX_TOL)
+        if blocker is not None:
+            fails.append(f"stair {i}: collision blocks the way {(blocker.z - hit.z):.2f} m above the floor at sample {k}")
             return fails, 0.0
         uh, _, _, ud = utree.ray_cast(hit + Vector((0, 0, UCX_TOL + 0.01)), Vector((0, 0, -1)), 2 * UCX_TOL + 0.02)
         if uh is None:

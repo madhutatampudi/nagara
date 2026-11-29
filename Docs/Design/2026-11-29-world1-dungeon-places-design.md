@@ -5,6 +5,11 @@
 **Map:** `2026-11-29-world1-places-map.png`. **Owner pictures:** `Refs/2026-11-29-places/`. **Research:** `../Research/2026-11-29-poi-reference-research.md`.
 Every name below is a **PLACEHOLDER**, not lore.
 
+**Owner change, 2026-11-29 (at gate A):** "there should be one big temple where the player can walk and the rest of them should be ruins the player can enter and do dungeons."
+- The **Grand Temple** is no longer a dungeon door. It is one big Hindu temple in the Nagara style (reference: Kandariya Mahadeva, Khajuraho), mostly standing, weathered and overgrown with moss and leafy vines, and the player walks through it. The route runs: stair, terrace and gateway, moulded plinth, open porch with a carved arch, a 7 m doorway standing open, a pillared hall with balcony windows and a corbelled ceiling, a short passage, then the sanctum (empty, with a lotus pedestal and no deity). Above it the porch roof, the hall roof and the curved tower rise like a mountain range.
+- The **Keep, Moss Cave, Waterfall Cave and Watchtower** are the ruins the player enters to do dungeons. Their entrances stay walkable; the dungeon interiors come later.
+- Owner, same gate: moss and leafy vines on the buildings (role slot `Ivy`).
+
 ## 1. Intent (owner, 2026-11-29)
 
 "The caves and buildings should be exactly on the map every run. They are going to be dungeons in the future." The owner also asked:
@@ -85,7 +90,7 @@ Positions are map fractions (X 0..1 west to east, Y -0.5..0.5 north to south, as
 | 2 | Stone Circle (shrine) | (0.27, 0.185) | - | hilltop (exists) | approved, unchanged |
 | 3 | Watchtower | (0.435, -0.207) | south | knoll (exists) | approved; new model |
 | 4 | Moss Cave (rock-cut cave) | (0.49, 0.13) | north-west, the river crossing | a rock face of 10 m or more cut into ridge 2's west flank | NEW |
-| 5 | Grand Temple | (0.72, -0.16) | south, toward the waterfall | a terrace on ridge 3's crest, with the stair down its south face | NEW |
+| 5 | Grand Temple (walkable, not a dungeon) | (0.72, -0.16) | south, toward the waterfall | a terrace on ridge 3's crest, with the stair down its south face | NEW |
 | 6 | Waterfall Cave | (0.682, 0.137) | south | pool and gorge (exist) | approved; cave mouth added beside the falls |
 
 **Why these spots**
@@ -95,7 +100,7 @@ Positions are map fractions (X 0..1 west to east, Y -0.5..0.5 north to south, as
 - The temple takes the east's highest ground, so it is the landmark you walk toward late in the run.
 
 **What each place is for**
-- Five of the places are future dungeon doors (all but the Stone Circle).
+- Four of the places are future dungeon doors (Keep, Moss Cave, Waterfall Cave, Watchtower). The Grand Temple is walked through; the Stone Circle is a shrine.
 - Missions stay as approved: tower = bounty, circle = shrine trial, waterfall = cave mission.
 - The new three host seeded enemies (the Keep always has raiders) and loot, which vary per run, until their dungeons exist.
 

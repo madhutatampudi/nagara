@@ -102,6 +102,16 @@ def render_views(name, out_dir):
     sun = _add("POIR_Sun", sun_data)
     sun.rotation_euler = (math.radians(62), 0.0, math.radians(-60))   # low sun from the front-left (-X, -Y)
 
+    lights = obj.get("poi_preview_lights")
+    for label in (lights.keys() if lights else []):
+        lx, ly, lz, watts = list(lights[label])        # preview only: interiors lit as torches would light them in the game
+        ld = bpy.data.lights.get("POIR_L_" + label) or bpy.data.lights.new("POIR_L_" + label, "POINT")
+        ld.energy = watts
+        ld.color = (1.0, 0.78, 0.5)
+        ld.shadow_soft_size = 0.5
+        lo = _add("POIR_L_" + label, ld)
+        lo.location = (lx, ly, lz)
+
     pts = [obj.matrix_world @ v.co for v in obj.data.vertices]
     mn = Vector((min(p.x for p in pts), min(p.y for p in pts), min(p.z for p in pts)))
     mx = Vector((max(p.x for p in pts), max(p.y for p in pts), max(p.z for p in pts)))

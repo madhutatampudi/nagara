@@ -352,6 +352,21 @@ def paint_masks(obj, seed=7):
         bottom[r] = min(bottom.get(r, 1e9), v.co.z)
     rnd = random.Random(seed)
     damage = {}
+    # moss needs rain and light: a piece with roof over its top (indoors) keeps only a trace of it
+    from mathutils.bvhtree import BVHTree
+    sums = {}
+    for v in me.vertices:
+        r = root[v.index]
+        if top[r] - v.co.z < 0.02:
+            acc = sums.setdefault(r, [Vector((0, 0, 0)), 0])
+            acc[0] += v.co
+            acc[1] += 1
+    tree = BVHTree.FromPolygons([v.co for v in me.vertices], [p.vertices for p in me.polygons])
+    sheltered = {}
+    for r, (total, count) in sums.items():
+        c = total / count
+        hit, _, _, _ = tree.ray_cast(c + Vector((0, 0, 0.06)), Vector((0, 0, 1)), 60.0)
+        sheltered[r] = hit is not None
     attr = me.color_attributes.new(MASK, "BYTE_COLOR", "CORNER")
     cols = [0.0] * (len(me.loops) * 4)
     loops = me.loops
@@ -377,6 +392,8 @@ def paint_masks(obj, seed=7):
                 moss = max(moss, 0.2 + 0.7 * patch)
             if r not in damage:
                 damage[r] = rnd.random()
+            if sheltered.get(r, False):
+                moss *= 0.15
             k = li * 4
             cols[k] = min(1.0, moss)
             cols[k + 1] = max(0.0, 1.0 - (co.z - zmin) / 1.5)
@@ -886,7 +903,7 @@ def _fallen_shaft(m, x, y, z, w, slot, ang=None):
 
 
 def gate_arch(m, centre, yaw, half_width, spring, rise, depth, ring=0.55, voussoirs=13, cusps=7, cusp_depth=0.24, slot="Stone",
-              key_slot="StoneTrim", gold_key=True, jamb_course=(0.42, 0.6)):
+              key_slot="StoneTrim", gold_key=True, jamb_course=(0.42, 0.6), jambs=True):
     """A cusped pointed arch for a gateway in a wall that faces -X turned by yaw. centre = the threshold centre on the wall's
     front face. Built as jamb blocks up to the springing, then `voussoirs` wedge stones round a multi-lobed opening (cusps
     lobes), the middle one a protruding keystone with a gold plate. Returns inside(u, z) for wall() holes, u lateral from centre."""
@@ -920,7 +937,7 @@ def gate_arch(m, centre, yaw, half_width, spring, rise, depth, ring=0.55, vousso
             plate = [(cu + (u - cu) * 0.55, cv + (v - cv) * 0.55) for u, v in outline]
             m.slab(plate, 0.03, centre, yaw, "Gold", d0=-0.15)
     o, r = Vector(centre), _rot(yaw)
-    for sd in (-1, 1):
+    for sd in ((-1, 1) if jambs else ()):
         zc, row = 0.0, 0
         while zc < spring - 0.1:
             h = min(m.rng.uniform(*jamb_course), spring - zc)
@@ -1024,7 +1041,8 @@ def _loft(m, plan, centre, s0, z0, s1, z1, slot):
     m.merge(tmp, slot)
 
 
-def shikhara(m, base, half, height, tiers, slot="Stone", trim="StoneTrim", minis=(), finial=True, hull=True, vines=0):
+def shikhara(m, base, half, height, tiers, slot="Stone", trim="StoneTrim", minis=(), finial=True, hull=True, vines=0,
+             bhumi=0, cascade=False, sukanasa=None):
     """A curvilinear Nagara tower: `tiers` separate courses on a ratha plan, curving inward as they rise (stronger near the top),
     a projecting cornice band on every other course, a ribbed amalaka disc and a pot finial with one gold ring.
     minis: face angles (radians) that get a smaller tower leaning against the main one at its base."""
@@ -1040,6 +1058,13 @@ def shikhara(m, base, half, height, tiers, slot="Stone", trim="StoneTrim", minis
         _loft(m, plan, (x, y), scale(i), z0, scale(i + 1) * 1.005, z1 - 0.04, slot)
         if i % 2 == 1:
             _loft(m, plan, (x, y), scale(i + 1) * 1.06, z1 - 0.16, scale(i + 1) * 1.06, z1 - 0.02, trim)
+        if bhumi and i % bhumi == bhumi - 1 and i < tiers - 1:
+            sc = scale(i + 1)
+            for k in range(4):                     # a ribbed storey disc on each corner of the tower
+                a = math.pi / 4 + k * math.pi / 2
+                cx, cy = x + math.cos(a) * sc * 1.27, y + math.sin(a) * sc * 1.27
+                m.lathe((cx, cy, z1 - 0.05), [(0.10 * sc, 0.0), (0.2 * sc, 0.08 * th + 0.05), (0.22 * sc, 0.25 * th + 0.1),
+                                             (0.2 * sc, 0.42 * th + 0.15), (0.1 * sc, 0.5 * th + 0.2)], 20, trim, flute=(14, -0.02 * sc))
         elif i < tiers - 2 and th > 0.6:
             _gavakshas(m, x, y, z0, th, scale(i), trim)
     top = z + height
@@ -1063,10 +1088,36 @@ def shikhara(m, base, half, height, tiers, slot="Stone", trim="StoneTrim", minis
             zz -= 0.14
         if len(pts) >= 3:
             vine(m, pts, (ox, oy, 0.0))
+    if cascade:
+        for ang in minis:                      # a second, smaller tower climbing behind the first: the mountain-range cascade
+            d = half * 0.55
+            shikhara(m, (x + math.cos(ang) * d, y + math.sin(ang) * d, z + height * 0.2), half * 0.22, height * 0.34,
+                     max(5, tiers // 2), slot, trim, finial=True, hull=False, bhumi=2)
+        for k in range(4):                     # corner spirelets on the tower's foot
+            a = math.pi / 4 + k * math.pi / 2
+            d = half * 0.95
+            shikhara(m, (x + math.cos(a) * d, y + math.sin(a) * d, z), half * 0.17, height * 0.22, 5, slot, trim, finial=True,
+                     hull=False)
+    if sukanasa is not None:
+        from nagara_kit import arch_outline
+        ang = sukanasa
+        sc = scale(tiers * 0.12)
+        hw = half * 0.62
+        zb = z + height * 0.1
+        outline = arch_outline(hw, height * 0.12, height * 0.2, 12)
+        origin = (x + math.cos(ang) * (sc * 1.1 + 1.4), y + math.sin(ang) * (sc * 1.1 + 1.4), zb)
+        yaw = ang + math.pi
+        m.slab(outline, 2.4, origin, yaw, trim)
+        inner = [(u * 0.62, height * 0.02 + v * 0.7) for u, v in arch_outline(hw, height * 0.12, height * 0.2, 12)]
+        m.slab(inner, 0.2, origin, yaw, slot, d0=-0.12)
+        ring = [(math.cos(i * math.pi / 8) * hw * 0.32 * (1.0 if i % 2 == 0 else 0.7),
+                 height * 0.13 + math.sin(i * math.pi / 8) * hw * 0.32 * (1.0 if i % 2 == 0 else 0.7)) for i in range(16)]
+        m.slab(ring, 0.1, origin, yaw, trim, d0=-0.2)
     for ang in minis:
         d = half * 0.72            # the small tower's outer face lines up with the main tower's foot, never overhanging it
         mx_, my_ = x + math.cos(ang) * d, y + math.sin(ang) * d
-        shikhara(m, (mx_, my_, z), half * 0.28, height * 0.36, max(5, tiers // 2), slot, trim, finial=True, hull=False)
+        shikhara(m, (mx_, my_, z), half * 0.28, height * 0.36, max(5, tiers // 2), slot, trim, finial=True, hull=False,
+                 bhumi=2 if bhumi else 0)
     if hull:
         lo, hi = half * 1.1, scale(tiers)
         m.hull_points([(x + sx * lo, y + sy * lo, z) for sx in (-1, 1) for sy in (-1, 1)] +
@@ -1116,3 +1167,101 @@ def lion(m, base, yaw, scale=1.0, plinth=(2.0, 1.4, 1.2), slot="Stone"):
                      (0.26 * scale, 0.42 * scale)], 28, slot, flute=(14, -0.07 * scale), rot=face_fwd)
     put((0.72, 0.28, 0.32), (0.12, 0.12, 0.6), 0.04, tilt=(0.3, 0.0), chips=1)  # tail
     m.hull_box(o + Vector((0, 0, (ph + 2.3 * scale) / 2)), (pd, pw, ph + 2.3 * scale), yaw)
+
+
+def _loft_xy(m, plan, centre, sx0, sy0, z0, sx1, sy1, z1, slot):
+    tmp = bmesh.new()
+    lo = [tmp.verts.new((centre[0] + px * sx0, centre[1] + py * sy0, z0)) for px, py in plan]
+    hi = [tmp.verts.new((centre[0] + px * sx1, centre[1] + py * sy1, z1)) for px, py in plan]
+    n = len(plan)
+    for i in range(n):
+        j = (i + 1) % n
+        tmp.faces.new((lo[i], lo[j], hi[j], hi[i]))
+    tmp.faces.new(list(reversed(lo)))
+    tmp.faces.new(hi)
+    bmesh.ops.recalc_face_normals(tmp, faces=tmp.faces)
+    m.merge(tmp, slot)
+
+
+def phamsana(m, centre, hx, hy, z0, tiers, tier_h=0.6, step=0.5, slot="Stone", trim="StoneTrim", hull=True):
+    """A hall roof of the Nagara kind: receding stepped tiers (each a slab and a projecting cornice), then a ribbed bell (ghanta),
+    a small amalaka and a pot finial with a gold ring. Returns the height of its top."""
+    x, y = centre
+    plan = ratha_plan(1.0, proj=0.06, proj_w=0.5, notch=0.08)
+    z = z0
+    for i in range(tiers):
+        sx, sy = max(0.6, hx - i * step), max(0.6, hy - i * step)
+        _loft_xy(m, plan, (x, y), sx, sy, z, sx - step * 0.35, sy - step * 0.35, z + tier_h * 0.7, slot)
+        _loft_xy(m, plan, (x, y), sx + 0.12, sy + 0.12, z + tier_h * 0.7, sx + 0.08, sy + 0.08, z + tier_h, trim)
+        z += tier_h
+    r = max(0.8, min(hx, hy) - tiers * step) * 0.9
+    m.lathe((x, y, z), [(r * 0.98, 0.0), (r * 0.92, 0.3 * r), (r * 0.7, 0.75 * r), (r * 0.4, 1.0 * r), (r * 0.18, 1.12 * r)], 32, trim,
+            flute=(24, -0.04 * r))
+    z += 1.12 * r
+    a = r * 0.45
+    m.lathe((x, y, z), [(a * 0.5, 0.0), (a, 0.18), (a * 1.05, 0.3), (a, 0.42), (a * 0.5, 0.55)], 24, trim, flute=(18, -0.03))
+    z += 0.55
+    m.lathe((x, y, z), [(a * 0.35, 0.0), (a * 0.5, 0.25), (a * 0.4, 0.5), (a * 0.18, 0.7), (0.02, 1.05)], 16, trim)
+    m.prism((x, y, z + 0.42), 16, a * 0.36, a * 0.36, 0.06, "Gold", smooth=True)
+    if hull:
+        m.hull_points([(x + sx * hx, y + sy * hy, z0) for sx in (-1, 1) for sy in (-1, 1)] +
+                      [(x + sx * r, y + sy * r, z) for sx in (-1, 1) for sy in (-1, 1)])
+    return z + 1.05
+
+
+def band_ring(m, rect, z0, h, proj, slot="Stone", chamfer=0.04, depth=0.7, seg=(1.0, 1.7)):
+    """One horizontal moulding band round a rectangle (x0, x1, y0, y1): separate long stones standing proj metres proud of
+    the rectangle's faces, h tall, z0 at the bottom."""
+    x0, x1, y0, y1 = rect
+    w = proj + depth
+    edges = [((x0, y0 - proj), (x0, y1 + proj), (-1, 0)), ((x1, y0 - proj), (x1, y1 + proj), (1, 0)),
+             ((x0, y0), (x1, y0), (0, -1)), ((x0, y1), (x1, y1), (0, 1))]
+    for (ax, ay), (bx, by), (nx, ny) in edges:
+        a, b = Vector((ax, ay)), Vector((bx, by))
+        length = (b - a).length
+        d = (b - a) / length
+        u = 0.0
+        while u < length - 0.05:
+            ln = min(m.rng.uniform(*seg), length - u)
+            if length - (u + ln) < 0.4:
+                ln = length - u
+            c = a + d * (u + ln / 2) + Vector((nx, ny)) * (proj - w / 2)
+            m.block((c.x, c.y, z0 + h / 2), (ln - GAP, w, h - GAP), math.atan2(d.y, d.x), slot, chamfer=chamfer, chips=1,
+                    jitter=0.006)
+            u += ln
+
+
+# Nagara plinth (adhishthana) mouldings bottom to top: khura, kumbha, kalasha, antarapatta (recess), kapota, pattika.
+# (share of the plinth height, metres proud of the wall plane, chamfer, slot) - research: Docs/Research and the 2026-11-29 report
+PLINTH_BANDS = ((0.14, 0.42, 0.12, "Stone"), (0.24, 0.32, 0.16, "Stone"), (0.12, 0.40, 0.07, "StoneTrim"),
+                (0.10, 0.06, 0.02, "Stone"), (0.16, 0.48, 0.06, "StoneTrim"), (0.24, 0.16, 0.03, "Stone"))
+
+
+def moulded_plinth(m, rects, z_bottom, z_top, keep=()):
+    """The moulded plinth the temple stands on: for each rectangle a solid core, the six moulding bands, and paving on top."""
+    h = z_top - z_bottom
+    for rect in rects:
+        x0, x1, y0, y1 = rect
+        m.block(((x0 + x1) / 2, (y0 + y1) / 2, (z_bottom + z_top - 0.28) / 2), (x1 - x0 - 0.2, y1 - y0 - 0.2, h - 0.28), 0.0,
+                "Stone", chamfer=0.0, chips=0)
+        z = z_bottom
+        for share, proj, chamfer, slot in PLINTH_BANDS:
+            bh = share * h
+            band_ring(m, rect, z, bh, proj, slot, chamfer)
+            z += bh
+        paving(m, (x0, y0), (x1, y1), z_top + 0.0, slot="Stone", keep=keep)
+        m.hull_box(((x0 + x1) / 2, (y0 + y1) / 2, (z_bottom + z_top) / 2), (x1 - x0 + 0.6, y1 - y0 + 0.6, h))
+
+
+def pendant_ceiling(m, centre, z_ceiling, r0, rings=6, ring_h=0.18, step=0.42, slot="StoneTrim"):
+    """A carved hall ceiling seen from below: concentric octagonal rings hanging lower and smaller toward the middle, ending
+    in a lotus pendant."""
+    x, y = centre
+    z = z_ceiling
+    for k in range(rings):
+        r = r0 - k * step
+        if r < 0.4:
+            break
+        m.prism((x, y, z - ring_h), 8, r, r, ring_h, slot if k % 2 == 0 else "Stone", turn=math.pi / 8)
+        z -= ring_h
+    m.lathe((x, y, z - 0.6), [(0.02, 0.0), (0.25, 0.15), (0.42, 0.38), (0.35, 0.52), (0.5, 0.6)], 16, slot, flute=(8, 0.06))
