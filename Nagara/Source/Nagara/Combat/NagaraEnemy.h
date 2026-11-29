@@ -99,6 +99,9 @@ public:
 	virtual ENagaraHitResult ReceiveCombatHit(const FNagaraHit& Hit) override;
 	virtual void ForceStagger(float Duration, AActor* Source) override;
 	virtual bool IsCombatAlive() const override { return CurrentHP > 0.f; }
+	virtual bool IsOpenToFinisher() const override;
+	virtual void OpenToFinisher(float Duration) override;
+	virtual void BeginFinisher(AActor* By, float HoldTime) override;
 
 	// ---------------- template overrides ----------------
 
@@ -159,12 +162,39 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Nagara|Poise", meta=(ClampMin=1.0, ClampMax=3.0))
 	float StaggerDamageMultiplier = 1.6f;
 
+	// ---------------- Posture and finishers (souls-like: a finisher is earned, never free) ----------------
+
+	/** Posture meter: every hit adds its poise damage (blocked hits more); full breaks the enemy open to a finisher. One full L L H L string (76) is not enough. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Nagara|Finisher", meta=(ClampMin=1))
+	float MaxPosture = 100.f;
+
+	/** Posture drained per second once the enemy has gone PostureDrainDelay seconds without being hit */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Nagara|Finisher", meta=(ClampMin=0))
+	float PostureDrainRate = 12.f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Nagara|Finisher", meta=(ClampMin=0, Units="s"))
+	float PostureDrainDelay = 2.f;
+
+	/** Hits the enemy blocks build posture this much faster (pressing a guard breaks it) */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Nagara|Finisher", meta=(ClampMin=0))
+	float BlockedPostureScale = 1.5f;
+
+	/** A posture break staggers the enemy and leaves it open to a finisher this long */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Nagara|Finisher", meta=(ClampMin=0.5, Units="s"))
+	float PostureBreakTime = 2.5f;
+
+	/** A finisher deals this share of max health (1 = it always kills this enemy; bosses set less) */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Nagara|Finisher", meta=(ClampMin=0, ClampMax=1))
+	float FinisherHealthShare = 1.f;
+
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Nagara|Identity")
 	FText EnemyDisplayName = NSLOCTEXT("NagaraEnemy", "RaiderName", "Forest Raider");
 
 	UFUNCTION(BlueprintPure, Category="Nagara|Telegraph") ENagaraEnemyTell GetActiveTell() const { return ActiveTell; }
 	UFUNCTION(BlueprintPure, Category="Nagara|Telegraph") float GetTellProgress() const;
-	UFUNCTION(BlueprintPure, Category="Nagara|Poise") float GetPostureFill() const { return NagaraEnemyRules::ComputePostureFill(Poise, MaxPoise); }
+	/** The posture meter, 0..1 (full = broken open to a finisher); the HUD bar above the enemy */
+	UFUNCTION(BlueprintPure, Category="Nagara|Finisher") float GetPostureFill() const { return FMath::Clamp(Posture / FMath::Max(MaxPosture, 1.f), 0.f, 1.f); }
+	float GetPosture() const { return Posture; }
 	FText GetDisplayName() const { return EnemyDisplayName; }
 
 	/** Resets alive encounter enemy cleanly back to its starting spot (Story checkpoint retry) */
@@ -204,6 +234,10 @@ private:
 	void ApplyHP(float Amount);
 
 	float Poise = 30.f;
+	float Posture = 0.f;
+	bool bFinisherOpen = false;
+	double FinisherOpenEndTime = 0.0;
+	bool bBeingFinished = false;
 	double LastHitTime = -100.0;
 	bool bStaggered = false;
 	double StaggerEndTime = 0.0;

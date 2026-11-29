@@ -281,6 +281,12 @@ public:
 	 */
 	void AddCameraPunch(float FOVKick, float InTime, float OutTime, float ArmPush, float ShakeAmplitude, float ShakeDuration, float ShakeFrequency);
 
+	/** Black-and-white impact frame (a finisher's blow) for Duration seconds of real time; nothing with Reduce Motion on */
+	void PlayImpactFrame(float Duration);
+
+	/** True while the impact frame is on screen (runtime checks) */
+	bool IsImpactFrameOn() const { return bImpactFrameApplied; }
+
 	/** Eye / forehead glow: sets the "AstraGlow" scalar on components tagged NagaraAstraGlow, then fades */
 	void AddAstraGlow(float Intensity);
 
@@ -419,6 +425,14 @@ private:
 	float DesiredCameraDistance = 350.f;
 
 	void TickCameraPunch(float DeltaSeconds);
+
+	// impact frame: seconds left, and the camera's own colour settings to put back
+	float ImpactFrameLeft = 0.f;
+	bool bImpactFrameApplied = false;
+	bool bSavedSatOverride = false;
+	bool bSavedContrastOverride = false;
+	FVector4 SavedSaturation = FVector4(1, 1, 1, 1);
+	FVector4 SavedContrast = FVector4(1, 1, 1, 1);
 
 	// camera punch state
 	float BaseFOV = 90.f;

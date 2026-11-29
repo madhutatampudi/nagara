@@ -1,5 +1,94 @@
 # NAGARA â€” Change Log
 
+## 2026-11-29 (Claude Code) - Combat 2 of 2: finishers (Executions), earned like a souls-like (BUILT, CHECKED IN GAME)
+
+- **Why:** the owner asked for finishers first (2026-11-29). The rule (my call, after review): a finisher is **earned, never free**. Before this change, one plain L L H string broke a Raider's poise (8 + 8 + 20 = 36 against 30); if any stagger opened a kill, every fight would be L L H then kill, the "no thought" swinging the owner wants gone.
+- **What:**
+  - **When an enemy opens (`INagaraCombatTarget::IsOpenToFinisher / OpenToFinisher / BeginFinisher`).** Only three ways; a flinch stagger from poise never opens one:
+    - **Perfect block:** the attacker reels for `PerfectBlockStaggerTime`. This is a souls-like riposte, and it replaces the old Riposte step after a parry.
+    - **Guard break:** a charged heavy through a guard.
+    - **Posture break:** a new meter on `ANagaraEnemy`. Every hit adds its poise damage, blocked hits x1.5. It drains at 12/s after 2 s without a hit. When it reaches 100 the enemy is open for 2.5 s.
+      - One L L H L string adds 76, so it takes more than one string. A heavy adds 20, so five heavies break it.
+      - Normal Raiders (85-150 HP) mostly die before their posture breaks. Elites (220+) get broken and finished.
+      - The bar over an enemy now shows this posture meter, not poise.
+  - **The finisher (`UNagaraCombatComponent::TryStartFinisher`).** Light on an open enemy within 280 cm and a 140 degree cone wins over the combo, the riposte and the dodge counter, buffered presses included.
+    - The hero turns, closes to 120 cm, and plays the thrust (`DA_SwordCombo` `FinisherStep` = the Riposte swing) at 0.8 speed.
+    - The blow lands on the target at the swing's hit frame, not by blade trace, so it cannot miss or hit a bystander.
+    - Finisher damage = `FinisherHealthShare` x max HP (1 = kills; a boss can set less).
+    - The hero cannot be hurt until the swing ends.
+    - Feel: a 0.14 s hit-stop, a camera push-in and shake (scaled by `AstraCameraShakeScale`), and a 0.12 s black-and-white impact frame (the video's idea). The impact frame is off with Reduce Motion.
+    - The move is named "Execution" in the step history and the HUD, because "Finisher" was already the L L H L string's last hit.
+  - **HUD:** an open enemy shows a pulsing crimson diamond in a gold square with "LMB  FINISH" above it, so it is shape as well as colour. It names the keyboard key like the other prompts; swap in a glyph when gamepad glyphs arrive.
+    - Move panel line: "Crimson mark, L - Execution (parry / break)".
+    - The perfect-block callout reads "LMB = FINISH".
+    - The moves screen gets an EXECUTION entry.
+  - **Pure rules, unit tested (`Nagara.Combat.Finisher.Rules`):** `NagaraCombat::CanStartFinisher` and `NagaraEnemyRules::AddPosture / DrainPosture / FinisherDamage`. The test also pins the souls-like rule on the shipped numbers: one L L H L string stays under max posture, two break it.
+- **Checks (changed in the open):**
+  - **The `Riposte` stage is now `ParryFinisher`:** perfect block, then LMB, must give an Execution that kills a fresh normal-health Raider, with no damage to the hero. The old Riposte step is still the opener when the parried attacker is out of finisher reach. Not checked separately.
+  - **New stages:**
+    - `NoFreeFinisher`: after one L L H L string the enemy is not open, at posture 76 of 100.
+    - `GuardBrkOpens`.
+    - `FinisherIFrames`: a second enemy's guard-break swing mid-finisher is Dodged, damage 0.
+    - `ImpactFrame`: the camera's colour actually went black and white.
+    - `PostureFinisher`: heavy swings on an elite-health (220) Raider until it opens, then LMB kills it.
+  - **Switches to watch them fail:** `-NagaraFinisherRange=0` (no finishers) and `-NagaraMaxPosture=N`.
+- **Verified:**
+  - **Build:** clean.
+  - **Unit tests:** `Nagara.Combat`, 11/11.
+  - **Failing first:** with `-NagaraFinisherRange=0 -NagaraMaxPosture=70`, five of the new stages fail as they should, 28/33.
+    - `ParryFinisher`: LMB gave the Riposte.
+    - `FinisherIFrames`: the finisher never started.
+    - `ImpactFrame`: never shown.
+    - `PostureFinisher`: LMB gave a plain Light1.
+    - `NoFreeFinisher`: a 70 meter is filled by one string and opens.
+    - `GuardBrkOpens` has no switch, so it was not seen failing.
+  - **`-NagaraCombatCheck`:** 33/33. The posture broke after 5 heavy swings. FINISHER-BATCH RESULTS BELOW.
+  - **Pictures looked at:**
+    - `NagaraCombat_FinisherMark.png`: the mark and "LMB FINISH" over the open Raider.
+    - `NagaraCombat_ImpactFrame.png`: the world in black and white during the thrust, the HUD in colour, "FINISH" and "EXECUTION" shown.
+- **Not done:**
+  - **No paired animation:** the enemy plays its stagger and then ragdolls when it dies. A matched victim animation would need new animation work.
+  - **Bosses:** no boss has `FinisherHealthShare` below 1 yet.
+  - **Untested combination:** finishing one of several enemies at once while others attack was tested with one passive bystander only.
+
+## 2026-11-29 (Claude Code) - Combat 1 of 2: sword hits land where and when the blade touches (BUILT, CHECKED IN GAME; finishers come next)
+
+- **Why:** the owner watched a Combat Fury video and asked, 2026-11-29: "build the finishers and hit timing first ... I want combat to feel like souls-like." No paid kit was bought (owner: "don't buy anything"). The idea comes from the video: time each attack by testing where the blade really touches. Free kits that time hits the same way: the MIT Unreal Melee Combat System (a per-frame trace window). See `GAME_NOTES.md`.
+- **What:**
+  - **Before:** each attack hit once, at a hand-picked frame (the `DoAttackTrace` notify), with a sphere swept straight ahead of the body.
+  - **Now:** the sword (`ANagaraCharacter::Sword`, tagged `NagaraBlade`) is traced every frame through a window of 0.12 s either side of that frame (montage time; `FNagaraAttackStep::HitWindowLead/Trail` override per step).
+    - The trace runs after animation (`TG_PostUpdateWork`), so it reads this frame's pose.
+    - The 140 cm blade plus a 20 cm `BladeReachBonus` is swept at 5 points, from last frame's pose to this one's.
+    - The blade turns along an arc (slerp) rather than cutting the corner, in pieces of 25 cm or less, so a fast swing at 30 FPS cannot skip a target.
+    - Sparks spawn at the blade's contact point.
+    - Ground slams (`AreaRadius`) keep their circle.
+    - `bBladeHitTrace = false` brings back the old sweep.
+  - **Step-in (my call):** an attack whose soft-lock target stands beyond 165 cm (centre to centre) slides in by the gap, at most 90 cm, over 0.15 s.
+    - The slide is collision-swept, so root-motion swings get it too.
+    - Without it, the L L H **Finisher** whiffed: the Heavy's stagger knockback left the enemy 212 cm away, which the old 300 cm sweep had hidden.
+    - `AttackMaxStepIn = 0` turns it off for pure spacing.
+  - **Pure rules, unit tested:** `NagaraCombat::ComputeHitWindow`, `BladeSubsteps`, `BladePointAt` and `AttackStepInDistance`.
+- **Checks (changed in the open):**
+  - **New `HitTiming` stage in `-NagaraCombatCheck`** (also run alone with `-NagaraHitTimingCheck`), the video's calibration. For 11 swings it places a dummy 160 cm in front and one 160 cm behind. The blade must hit the front dummy and never the back one. It logs first contact against the authored frame. `-NagaraBladeTrace=0` and `-NagaraStepIn=N` switch the two features for comparisons.
+  - **String stages made stricter:** `LightCombo`, `FinisherString` and `HeavyString` now need every swing in the string to land (the sum of the steps' base damage, read from `DA_SwordCombo`). `FinisherString` used to pass with its last swing missing; `LightCombo` only asked for 20 damage, `HeavyString` for 60.
+- **Verified:**
+  - **Build:** clean.
+  - **Unit tests:** `Nagara.Combat`, 10 of 10 (2 new).
+  - **New checks failing first:**
+    - `-NagaraHitTimingCheck -NagaraBladeTrace=0`: 0/11. The old sweep is reported as not blade.
+    - The stricter `FinisherString` with `-NagaraStepIn=0`: FAIL, 38 of 64 damage.
+  - **`HitTiming` with the blade on:** 11/11. First blade contact came 0.00-0.06 s before the authored frame (Finisher 0.01 s after). Tip reach was 209-289 cm and the dummy behind was never touched.
+  - **`-NagaraCombatCheck`:** 28/28 in 3 runs (17 before plus 11). `FinisherString` dealt 80 damage, the same as the baseline before the change; the baseline run (old sweep) at this session's start was 17/17. `EnemyAI` hit the player after 10.0, 11.3 and 6.6 s.
+  - **Other checks that fight:** `-NagaraTutorialCheck` 5/5, `-NagaraStoryCheck` 6/6, `Lvl_ForestWorldV2 -NagaraMapCheck` 15/15 (with the death loop).
+  - **Builds:** `NagaraEditor` and `Nagara` with `-DisableAdaptiveUnity`: clean.
+  - **Blueprints:** `CompileAllBlueprints`, 0 errors.
+  - **Picture:** the check's Finisher screenshot was looked at. The hero stands close after the step-in, mid-swing, with nothing broken.
+- **Not done:**
+  - **Charged heavy:** `ChargedHeavy` is not in `HitTiming`, because starting it directly runs its charge loop. It still lands in the `ChargedGuardBrk` stage.
+  - **No-sword fallback:** the old-sweep fallback for a character without a `NagaraBlade` mesh (the Mannequin) was not run.
+  - **Spark placement:** the screenshot is taken before contact, so where sparks now land was not judged in a picture.
+  - **Full suite:** the full unit suite (`Nagara`, about 65 min) was not run; only `Nagara.Combat`.
+
 ## 2026-11-29 (Claude Code) - World 1 land step 1: planned land built (CHECKED IN GAME; site-pad rings and a few patterns left for the owner gate)
 
 - **What (branch `highland-land`, plan `Docs/Plans/2026-11-28-highland-land-step1-plan.md`, design `Docs/Design/2026-11-28-highland-valley-land-design.md`):** world 1's land is built from a hand-made plan instead of generated spurs. Worlds 2-5 and story mode are unchanged.
