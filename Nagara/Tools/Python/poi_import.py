@@ -208,6 +208,7 @@ class Graph:
             self.link(vc, ch, p, "Base")
             self.link(gamma, "", p, ("Exp", "Exponent"))
             out[ch] = p
+        out["vc"] = vc            # A (contact shadow) is linear: read it raw from out["vc"], output "A"
         return out
 
     def finish(self, nanite=True, two_sided=False, foliage=False):
@@ -246,6 +247,11 @@ def stone_master(tex):
     col = g.mul(g.mul(desat, g.vec3("Tint", (0.7, 0.72, 0.74))), g.scalar("Brightness", 0.8))
     tone = g.add(g.mul(g.sub(vm["B"], None, const_b=0.5), g.scalar("PieceVar", 0.5)), None, const_b=1.0)
     col = g.mul(col, tone)
+    # worn tops: faces that look up (treads, wall tops, ledges) are lighter and smoother than the faces beside them, so a
+    # stair reads as steps and a wall's courses as edges (2026-11-29: the stair read as one dark rubble slope)
+    vn = g.e(unreal.MaterialExpressionVertexNormalWS)
+    up = g.sat(g.mul(g.sub(g.mask(vn, "", "b"), None, const_b=0.75), None, const_b=4.0))
+    col = g.mul(col, g.add(g.mul(up, g.scalar("TopLighten", 0.35)), None, const_b=1.0))
     dirt = g.sat(g.mul(vm["G"], g.scalar("DirtAmount", 0.7)))
     col = g.mul(col, g.lerp(None, g.vec3("DirtTint", (0.55, 0.47, 0.38)), dirt, const_a=1.0))
     # moss
@@ -258,13 +264,23 @@ def stone_master(tex):
     breakup = g.mul(g.sub(g.mask(mbase, "XYZ Texture", "g"), None, const_b=0.3), g.scalar("MossBreakup", 0.8))
     s1 = g.add(g.mul(vm["R"], g.scalar("MossAmount", 1.0)), breakup)
     alpha = g.sat(g.mul(g.sub(s1, g.scalar("MossThreshold", 0.45)), g.scalar("MossSharpness", 4.0)))
-    mel.connect_material_property(g.lerp(col, mcol, alpha), "", unreal.MaterialProperty.MP_BASE_COLOR)
+    # contact shadow from POI_Mask A (0 at the foot of a step or wall course): the shadow line under each step
+    lift = g.sat(g.mul(vm["vc"], g.scalar("CavitySpread", 2.5), a_out="A"))     # dark over the lowest 40% of the face
+    cavity = g.lerp(g.scalar("CavityDark", 0.35), None, lift, const_b=1.0)
+    mel.connect_material_property(g.mul(g.lerp(col, mcol, alpha), cavity), "", unreal.MaterialProperty.MP_BASE_COLOR)
     rough = g.lerp(g.mask(arm, "XYZ Texture", "g"), g.mask(marm, "XYZ Texture", "g"), alpha)
     mel.connect_material_property(g.add(rough, g.scalar("RoughnessAdd", 0.05)), "", unreal.MaterialProperty.MP_ROUGHNESS)
-    ao = g.lerp(g.mask(arm, "XYZ Texture", "r"), g.mask(marm, "XYZ Texture", "r"), alpha)
+    # the texture's crevices are deep for 25 cm steps: AOStrength and NormalStrength calm them (tops calmer still)
+    stone_ao = g.lerp(None, g.mask(arm, "XYZ Texture", "r"), g.scalar("AOStrength", 0.5), const_a=1.0)
+    ao = g.lerp(stone_ao, g.mask(marm, "XYZ Texture", "r"), alpha)
     mel.connect_material_property(ao, "", unreal.MaterialProperty.MP_AMBIENT_OCCLUSION)
-    mel.connect_material_property(g.lerp(nrm, mnrm, alpha, a_out="XYZ Texture", b_out="XYZ Texture"), "",
-                                  unreal.MaterialProperty.MP_NORMAL)
+    tex_n = g.lerp(nrm, mnrm, alpha, a_out="XYZ Texture", b_out="XYZ Texture")
+    flat_tops = g.e(unreal.MaterialExpressionOneMinus)
+    g.link(g.mul(up, g.scalar("TopFlatten", 0.5)), "", flat_tops, "")
+    strength = g.mul(g.scalar("NormalStrength", 0.55), flat_tops)
+    n = g.e(unreal.MaterialExpressionNormalize)
+    g.link(g.lerp(vn, tex_n, strength), "", n, ("VectorInput", ""))
+    mel.connect_material_property(n, "", unreal.MaterialProperty.MP_NORMAL)
     return g.finish()
 
 
@@ -334,7 +350,8 @@ def build_materials():
     # The moss tint brings the texture to the Blender preview moss (about 0.05, 0.10, 0.03 linear).
     moss = {"MaskGamma": 2.2, "MossThreshold": 0.5, "MossBrightness": 0.85}
     moss_tint = {"MossTint": (0.22, 0.42, 0.16)}
-    instance("MI_POI_Stone", stone, scalars={"TileSize": 260.0, "Desaturation": 0.85, "Brightness": 0.75, "PieceVar": 0.5, **moss},
+    # round 3: finer tile (the 2.6 m tile showed rock strata across 25 cm steps), greyer
+    instance("MI_POI_Stone", stone, scalars={"TileSize": 160.0, "Desaturation": 0.92, "Brightness": 0.75, "PieceVar": 0.5, **moss},
              vectors={"Tint": (0.62, 0.66, 0.72), **moss_tint})
     trim = tex["seaside_rock"]
     instance("MI_POI_StoneTrim", stone, scalars={"TileSize": 160.0, "Desaturation": 0.3, "Brightness": 0.9, "PieceVar": 0.3, **moss},

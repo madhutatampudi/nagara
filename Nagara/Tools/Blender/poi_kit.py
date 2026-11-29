@@ -3,7 +3,7 @@
 Conventions (as nagara_kit.py): metres, +Z up, the entrance faces -X, the model origin is on the ground at the footprint centre and
 z = 0 is the main door's threshold. Everything is built as separate chipped stone blocks (never one flat box), each piece added to
 one bmesh with a material slot named by role. Collision hulls (UCX_<Model>_NN, convex) are collected alongside and exported with
-the model. paint_masks() writes the POI_Mask colour attribute (R moss, G dirt near the ground, B per-piece damage) that the Unreal
+the model. paint_masks() writes the POI_Mask colour attribute (R moss, G dirt near the ground, B per-piece damage, A contact shadow) that the Unreal
 material reads. Builders grow task by task (YAGNI); see the part A plan.
 """
 import math
@@ -327,9 +327,14 @@ def _box_uv(me, scale=0.5):
     uv.data.foreach_set("uv", data)
 
 
+CAVITY_MAX_H = 0.7      # m: pieces up to this tall get a contact-shadow gradient in POI_Mask A (steps, wall courses)
+STEP_TUCK = 0.06        # m: how far a step block reaches down into the step below
+
+
 def paint_masks(obj, seed=7):
     """POI_Mask per corner: R moss (upward faces, the tops of pieces and wall bases, in noisy patches), G dirt (fades out 1.5 m
-    above the model's lowest point), B damage (one random value per piece). A = 1."""
+    above the model's lowest point), B damage (one random value per piece), A contact shadow (0 at the foot of a short piece's
+    side faces, 1 at its top; 1 on top faces and on pieces taller than CAVITY_MAX_H)."""
     me = obj.data
     n = len(me.vertices)
     parent = list(range(n))
@@ -398,7 +403,10 @@ def paint_masks(obj, seed=7):
             cols[k] = min(1.0, moss)
             cols[k + 1] = max(0.0, 1.0 - (co.z - zmin) / 1.5)
             cols[k + 2] = damage[r]
-            cols[k + 3] = 1.0
+            # A: contact shadow. The side faces of a short piece (a step, a wall course) run dark at its foot and light at
+            # its top, so in Unreal each step and course shows the shadow line Blender's AO node drew (round 3, 2026-11-29)
+            h = top[r] - bottom[r]
+            cols[k + 3] = min(1.0, (co.z - bottom[r]) / h) if (h <= CAVITY_MAX_H and h > 1e-4 and nz < 0.55) else 1.0
     attr.data.foreach_set("color", cols)
 
 
@@ -723,7 +731,9 @@ def stairs(m, toe, yaw, width, steps, rise=0.25, tread=0.50, slot="Stone", landi
         fs, fz = s, z
         for j in range(n):
             top = z + rise
-            bottom = max(z0, top - 0.6)
+            # one riser tall plus a tuck into the step below: the POI_Mask A gradient then spans the visible riser, which
+            # gives each step its shadow line in Unreal (a 0.6 m block put the visible riser in its light top half)
+            bottom = max(z0, top - rise - STEP_TUCK)
             splits = _splits(m, width, pieces)
             for (l0, l1), mid in splits:
                 c = at(s + tread / 2 + 0.04, (l0 + l1) / 2, (top + bottom) / 2)
@@ -736,8 +746,8 @@ def stairs(m, toe, yaw, width, steps, rise=0.25, tread=0.50, slot="Stone", landi
         # core under the flight, so gaps between slabs never show through
         run = s - fs
         if n > 1:
-            pts = [(fs + tread * 1.5, z0), (s, z0), (s, z - 0.45)]
-            if z - 0.45 > z0 + 0.05:
+            pts = [(fs + tread * 1.5, z0), (s, z0), (s, z - 0.30)]     # close under the thinner steps
+            if z - 0.30 > z0 + 0.05:
                 _side_slab(m, at, pts, width - 0.1, slot)
         # ramp through the middle of each riser: z = fz + (j + 0.5) * rise at the nose of step j
         toe_s = fs - tread * 0.5

@@ -72,6 +72,10 @@ def on_tick(dt):
         lvl.pilot_level_actor(cam)
         s["phase"], s["at"] = "settle", s["time"]
     elif s["phase"] == "settle" and s["time"] - s["at"] >= SETTLE:
+        # re-lock the camera right before the shot: a stray mouse move over the viewport moves the piloted view
+        # (2026-11-29: two shots came out from the wrong place although the cameras in the map were right)
+        lvl.eject_pilot_level_actor()
+        lvl.pilot_level_actor(cam)
         unreal.SystemLibrary.execute_console_command(None, f"HighResShot 1600x900 filename={shot_name(cam)}")
         s["phase"], s["at"] = "wait_file", s["time"]
     elif s["phase"] == "wait_file":

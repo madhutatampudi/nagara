@@ -174,6 +174,9 @@ def _check(obj, spec, name):
         fails.append(f"no {MASK} colour attribute")
     elif not any(c.color[0] > 0.5 for c in attr.data):
         fails.append(f"{MASK} has no moss (R > 0.5) anywhere")
+    elif not any(c.color[3] < 0.3 for c in attr.data):
+        # A = contact shadow at the foot of each short piece: what makes a stair read as steps in Unreal
+        fails.append(f"{MASK} has no contact shadow (A < 0.3) anywhere")
 
     used = set()
     for p in me.polygons:

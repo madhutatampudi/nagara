@@ -1,5 +1,23 @@
 # NAGARA â€” Change Log
 
+## 2026-11-30 (Claude Code) - World 1 places: the temple stair reads as steps in Unreal (BUILT, SHOTS LOOKED AT)
+
+- **Why:** owner, at gate A: "fix the stair look first". In Unreal the main stair read as one dark rubble slope; Blender showed clear steps.
+- **Cause:** the stone texture's deep strata and crevices drowned the 25 cm steps, and nothing drew the shadow line where a riser meets the tread below. In Blender that line comes from the preview shader's AO node.
+- **What:**
+  - **`POI_Mask` A is now a contact shadow (`poi_kit.paint_masks`).** The side faces of a short piece (0.7 m or less: steps, wall courses) run dark at its foot and light at its top.
+  - **Steps are now one riser tall plus a 6 cm tuck (`STEP_TUCK`).** They were 0.6 m blocks, which put the visible riser in the light half of the gradient. The core under each flight now stops 0.30 m (not 0.45 m) under the treads.
+  - **New check:** `poi_check` fails a model with no contact shadow. It failed on the old proof piece before the change.
+  - **`M_POIStone` changes:** the contact shadow multiplies the colour (`CavityDark` 0.35, `CavitySpread` 2.5). Upward faces are lighter and smoother (`TopLighten` 0.35, `TopFlatten` 0.5). The texture's normal and occlusion are calmed (`NormalStrength` 0.55, `AOStrength` 0.5).
+  - **`MI_POI_Stone`:** the tile drops from 260 to 160 cm and Desaturation is 0.92 (greyer).
+  - **Shot script:** it re-locks each camera just before its shot.
+- **Verified:**
+  - `POI_CHECK` PASS for both models (temple 552,194 triangles, walk lines climbable) after the rebuild.
+  - Import: fails=0, hulls 78 and 11.
+  - Shots looked at: in the door view every step has its shadow line. Wall courses read as courses in the approach and door views. The proof's stair and walls read the same way.
+  - In one shot run two pictures came from the wrong place. The map's cameras were checked by script and were right, so the likely cause is the viewport being moved during the shot (hence the re-lock). The retake was right.
+- **Not verified:** the full 12-view set after this change (approach, door and proof were reshot); owner look.
+
 ## 2026-11-29 (Claude Code) - World 1 places, part A task 6 (temple only): into Unreal with 4K role materials, preview map and shots (BUILT, SHOTS LOOKED AT; OWNER GATE PENDING)
 
 - **Why:** the owner asked whether the temple textures were made in Blender. They were preview shaders only, so the next step was real Unreal materials. Plan task 6 was brought forward for the Grand Temple and the proof piece. The Raiders' Keep, the caves and the tower are not started (the temple's gate A is still open).
