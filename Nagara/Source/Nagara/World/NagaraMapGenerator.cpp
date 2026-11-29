@@ -2575,6 +2575,11 @@ void ANagaraMapGenerator::TickCheck(float DeltaSeconds)
 				{
 					CheckSpots.Add(FVector(float(Order[(Order.Num() - 1) * k / 5]), 0.f, 0.f)); // site index in X
 				}
+				// planned landmarks (PLACEHOLDER names) are reached the same way: a negative X marks trail index -(X + 1)
+				for (int32 i = 0; i < TV.Trails.Num(); ++i)
+				{
+					if (TV.Trails[i].End == ENagaraTrailEnd::Landmark && TV.Trails[i].Points.Num() > 0) { CheckSpots.Add(FVector(float(-1 - i), 0.f, 0.f)); }
+				}
 				CheckIndex = 0;
 				CheckFrames = 0;   // reached
 				CheckValue = 0.f;  // worst lag
@@ -2584,7 +2589,7 @@ void ANagaraMapGenerator::TickCheck(float DeltaSeconds)
 			}
 			if (CheckIndex >= CheckSpots.Num())
 			{
-				CheckRecord(TEXT("NavReach"), CheckFrames == CheckSpots.Num(), FString::Printf(TEXT("%d of %d sites reached by a local navmesh path from 30 m out. %s"), CheckFrames, CheckSpots.Num(), *CheckText));
+				CheckRecord(TEXT("NavReach"), CheckFrames == CheckSpots.Num(), FString::Printf(TEXT("%d of %d sites and landmarks reached by a local navmesh path from 30 m out. %s"), CheckFrames, CheckSpots.Num(), *CheckText));
 				// the box's sure cover ahead of the hero is half its width less its step
 				const float Cover = (Terrain->NavBoxSize * 0.5f - Terrain->NavBoxStep) / 100.f;
 				CheckRecord(TEXT("NavLag"), CheckValue < 10.f && SiteActiveDistance / 100.f <= Cover && LeashDistance / 100.f <= Terrain->NavBoxSize * 0.5f / 100.f,
@@ -2594,14 +2599,17 @@ void ANagaraMapGenerator::TickCheck(float DeltaSeconds)
 				return;
 			}
 			const int32 Site = int32(CheckSpots[CheckIndex].X);
-			const FVector Pad = ChunkCenter(FIntPoint(Site, 0));
+			const bool bLandmark = Site < 0;
+			// a site's target is its pad; a landmark's is the last point of its trail
+			const FVector2D Goal2D = bLandmark ? TV.Trails[-1 - Site].Points.Last() : TV.Sites[Site].Local;
+			const FVector Pad = bLandmark ? Terrain->ToWorld(Goal2D, NagaraTerrain::SampleHeight(TV, Goal2D)) : ChunkCenter(FIntPoint(Site, 0));
 			if (CheckStep == 1)
 			{
-				const TArray<FVector2D> Route = NagaraTerrain::FindWalkPath(TV, TV.Sites[TV.StartSite].Local, TV.Sites[Site].Local);
-				FVector2D Stand = TV.Sites[Site].Local + FVector2D(-3000.f, 0.f);
+				const TArray<FVector2D> Route = NagaraTerrain::FindWalkPath(TV, TV.Sites[TV.StartSite].Local, Goal2D);
+				FVector2D Stand = Goal2D + FVector2D(-3000.f, 0.f);
 				for (int32 i = Route.Num() - 1; i >= 0; --i)
 				{
-					if (FVector2D::Distance(Route[i], TV.Sites[Site].Local) >= 3000.f) { Stand = Route[i]; break; }
+					if (FVector2D::Distance(Route[i], Goal2D) >= 3000.f) { Stand = Route[i]; break; }
 				}
 				CheckMark = Terrain->ToWorld(Stand, NagaraTerrain::SampleHeight(TV, Stand));
 				CheckTeleport(CheckMark + FVector(0.f, 0.f, FeetUp));
@@ -2614,7 +2622,7 @@ void ANagaraMapGenerator::TickCheck(float DeltaSeconds)
 				const float Lag = float(FPlatformTime::Seconds() - CheckClock);
 				CheckValue = FMath::Max(CheckValue, Lag);
 				FNavLocation A, B;
-				const FVector Onto = Pad + (CheckMark - Pad).GetSafeNormal2D() * 900.f; // on the pad, toward the hero, clear of the middle
+				const FVector Onto = bLandmark ? Pad : Pad + (CheckMark - Pad).GetSafeNormal2D() * 900.f; // on the pad, toward the hero, clear of the middle (a landmark: its spot)
 				bool bOk = false;
 				if (Nav && Nav->ProjectPointToNavigation(P->GetActorLocation(), A, FVector(300.f, 300.f, 300.f)) && Nav->ProjectPointToNavigation(Onto, B, FVector(300.f, 300.f, 300.f)))
 				{
@@ -2622,7 +2630,8 @@ void ANagaraMapGenerator::TickCheck(float DeltaSeconds)
 					bOk = Path && Path->IsValid() && !Path->IsPartial();
 				}
 				CheckFrames += bOk ? 1 : 0;
-				CheckText += FString::Printf(TEXT("[site %d type %d: %s, settled %.1f s] "), Site, int32(Layout.Chunks[Site].Type), bOk ? TEXT("ok") : TEXT("NO PATH"), Lag);
+				if (bLandmark) { CheckText += FString::Printf(TEXT("[landmark trail %d: %s, settled %.1f s] "), -1 - Site, bOk ? TEXT("ok") : TEXT("NO PATH"), Lag); }
+				else { CheckText += FString::Printf(TEXT("[site %d type %d: %s, settled %.1f s] "), Site, int32(Layout.Chunks[Site].Type), bOk ? TEXT("ok") : TEXT("NO PATH"), Lag); }
 				++CheckIndex;
 				CheckStep = 1;
 			}

@@ -300,9 +300,42 @@ bool FNagaraTrailsShotTest::RunTest(const FString& Parameters)
 			if (Tr.End == ENagaraTrailEnd::SideQuest) { Disc(Tr.Points.Last(), 1000.f, FColor(240, 60, 240)); }
 			if (Tr.End == ENagaraTrailEnd::Dungeon) { Disc(Tr.Points.Last(), 1000.f, FColor(60, 230, 240)); }
 		}
+		// the planned outline as a black line (stepped at half a pixel)
+		const TArray<FVector2D>& Outline = T.Spec.Plan.Outline;
+		for (int32 k = 0; k < Outline.Num(); ++k)
+		{
+			const FVector2D A = NagaraTerrain::PlanToLocal(T, Outline[k]);
+			const FVector2D B = NagaraTerrain::PlanToLocal(T, Outline[(k + 1) % Outline.Num()]);
+			const int32 Steps = FMath::Max(1, FMath::CeilToInt(FVector2D::Distance(A, B) / (T.Spec.CellSize * Step * 0.5f)));
+			for (int32 s = 0; s <= Steps; ++s)
+			{
+				const FVector2D P = FMath::Lerp(A, B, float(s) / Steps);
+				const int32 PXi = FMath::RoundToInt(P.X / T.Spec.CellSize / Step);
+				const int32 PYi = FMath::RoundToInt((P.Y + T.SizeY * 0.5f) / T.Spec.CellSize / Step);
+				if (PXi >= 0 && PYi >= 0 && PXi < PW && PYi < PH)
+				{
+					Pixels[PYi * PW + PXi] = FColor(0, 0, 0);
+				}
+			}
+		}
+		// the planned landmarks (PLACEHOLDER names): tower gold, circle white, waterfall cyan; world 1 only
+		if (W == 1)
+		{
+			for (const FNagaraPlannedLandmark& Lm : T.Spec.Plan.Landmarks)
+			{
+				const FColor Colour = Lm.Id == ENagaraLandmarkId::Watchtower ? FColor(250, 200, 20)
+					: Lm.Id == ENagaraLandmarkId::StoneCircle ? FColor(255, 255, 255) : FColor(0, 255, 255);
+				Disc(NagaraTerrain::PlanToLocal(T, Lm.Spot), 6.f * T.Spec.CellSize * Step, Colour);
+			}
+		}
 		TArray64<uint8> Png;
 		FImageUtils::PNGCompressImageArray(PW, PH, TArrayView64<const FColor>(Pixels.GetData(), Pixels.Num()), Png);
-		const FString File = FPaths::ProjectSavedDir() / TEXT("Profiling") / FString::Printf(TEXT("TrailShot_W%d_S%d.png"), W, TrailSeed);
+		FString File = FPaths::ProjectSavedDir() / TEXT("Profiling") / FString::Printf(TEXT("TrailShot_W%d_S%d.png"), W, TrailSeed);
+		FString OutPath;
+		if (FParse::Value(FCommandLine::Get(), TEXT("NagaraTrailOut="), OutPath) && !OutPath.IsEmpty())
+		{
+			File = OutPath;
+		}
 		TestTrue(FString::Printf(TEXT("wrote %s"), *File), FFileHelper::SaveArrayToFile(Png, *File));
 		AddInfo(FString::Printf(TEXT("layout %d: %s -> %s"), W, *NagaraTerrain::DescribeTrails(T), *FPaths::ConvertRelativePathToFull(File)));
 	}

@@ -969,6 +969,20 @@ void ANagaraHUD::DrawFullMap(const ANagaraMapGenerator* Map)
 			Label(bQuest ? TEXT("?") : TEXT("D"), P.X, P.Y - 8.f, Font(10.f, true), Obsidian, EAlign::Center);
 		}
 	}
+	// planned landmarks (PLACEHOLDER names): a gold ring at each landmark trail's end; always shown, they are seen from afar
+	for (const FNagaraTrail& Tr : T.Trails)
+	{
+		if (Tr.End != ENagaraTrailEnd::Landmark || Tr.Points.Num() == 0)
+		{
+			continue;
+		}
+		const FVector2D P = ToScreen(Tr.Points.Last());
+		if (InPanel(P))
+		{
+			Arc(Canvas, S, HudOpacityScale, P.X, P.Y, 9.f, 0.f, 360.f, 4.f, Obsidian);
+			Arc(Canvas, S, HudOpacityScale, P.X, P.Y, 9.f, 0.f, 360.f, 2.f, Gold);
+		}
+	}
 	for (const int32 SiteIdx : { T.StartSite, T.GoalSite })
 	{
 		if (!T.Sites.IsValidIndex(SiteIdx))
@@ -1021,6 +1035,7 @@ void ANagaraHUD::DrawFullMap(const ANagaraMapGenerator* Map)
 	Legend(TEXT("Place"), [&](float X, float Y) { Box(X - 4.f, Y - 4.f, 8.f, 8.f, Parchment); });
 	Legend(TEXT("Side quest (placeholder)"), [&](float X, float Y) { Diamond(X, Y, 7.f, FLinearColor(0.85f, 0.35f, 0.85f, 1.f)); });
 	Legend(TEXT("Dungeon (placeholder)"), [&](float X, float Y) { Diamond(X, Y, 7.f, FLinearColor(0.3f, 0.85f, 0.9f, 1.f)); });
+	Legend(TEXT("Landmark (placeholder)"), [&](float X, float Y) { Arc(Canvas, S, HudOpacityScale, X, Y, 6.f, 0.f, 360.f, 2.f, Gold); });
 	Legend(TEXT("Trail"), [&](float X, float Y) { Box(X - 7.f, Y - 2.f, 14.f, 4.f, FLinearColor(0.88f, 0.82f, 0.60f, 1.f)); });
 	Label(FString::Printf(TEXT("Drag to move     Wheel to zoom (x%.1f)     Tab or Esc to close"), MapZoom), W * 0.5f, H - 48.f, Font(11.f, true), A(Parchment, 0.6f), EAlign::Center);
 }
