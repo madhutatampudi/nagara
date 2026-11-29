@@ -333,11 +333,12 @@ FLinearColor NagaraLoot::TierColour(ENagaraGearTier Tier)
 {
 	switch (Tier)
 	{
-	case ENagaraGearTier::Magic: return FLinearColor(0.36f, 0.56f, 1.0f);
-	case ENagaraGearTier::Rare: return FLinearColor(1.0f, 0.76f, 0.24f);       // gold
-	case ENagaraGearTier::Legendary: return FLinearColor(1.0f, 0.93f, 0.72f);  // pale gold, a white core in the beam
-	case ENagaraGearTier::Set: return FLinearColor(0.62f, 0.96f, 0.94f);       // teal-white (not emerald)
-	default: return FLinearColor(0.62f, 0.62f, 0.62f);                         // grey
+	// 2026-11-30 round 2: the first, pastel colours read as white in the beams; more saturated, still no emerald or red
+	case ENagaraGearTier::Magic: return FLinearColor(0.2f, 0.42f, 1.0f);       // deep blue
+	case ENagaraGearTier::Rare: return FLinearColor(1.0f, 0.66f, 0.12f);       // amber gold
+	case ENagaraGearTier::Legendary: return FLinearColor(1.0f, 0.84f, 0.4f);   // warm gold, the brightest beam
+	case ENagaraGearTier::Set: return FLinearColor(0.4f, 0.95f, 0.95f);        // cyan-white (not emerald)
+	default: return FLinearColor(0.55f, 0.55f, 0.55f);                         // grey
 	}
 }
 

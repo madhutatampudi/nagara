@@ -38,11 +38,19 @@ namespace
 		}
 	}
 
-	/** Beam brightness by tier: rarer drops shine further */
+	/** Beam brightness by tier: a common drop is a faint glint, a legendary one a pillar you see across the valley
+	 *  (Common, Magic, Rare, Legendary, Set; 2026-11-30 round 2: commons were as bright as rares) */
 	float LootBeamIntensity(ENagaraGearTier T)
 	{
-		static const float I[] = { 1.5f, 3.f, 6.f, 12.f, 9.f };
+		static const float I[] = { 0.3f, 0.75f, 1.0f, 1.3f, 1.2f };   // round 4: bright emissive tone-maps to white; height and pulse carry the rank
 		return I[FMath::Clamp(int32(T), 0, 4)];
+	}
+
+	/** Beam height (cm) by tier, same order */
+	float LootBeamHeight(ENagaraGearTier T)
+	{
+		static const float H[] = { 220.f, 450.f, 900.f, 1600.f, 1300.f };
+		return H[FMath::Clamp(int32(T), 0, 4)];
 	}
 }
 
@@ -132,9 +140,15 @@ void ANagaraLootDrop::InitItem(const FNagaraGearItem& InItem)
 		CoreMat->SetScalarParameterValue(TEXT("Intensity"), Intensity * 2.f);
 	}
 	Glow->SetLightColor(BeamColour);
-	Glow->SetIntensity(400.f * Intensity);
+	Glow->SetIntensity(1500.f * Intensity);
 	Label->SetText(FText::FromString(DisplayName(Item)));
 	Label->SetTextRenderColor(BeamColour.ToFColor(true));
+	// rarer drops stand taller, and the best ones pulse and carry a bigger core
+	BeamHeight = LootBeamHeight(Item.Tier);
+	bPulse = Item.Tier == ENagaraGearTier::Legendary || Item.Tier == ENagaraGearTier::Set;
+	BaseGlow = 1500.f * Intensity;
+	Core->SetRelativeScale3D(FVector(bPulse ? 0.42f : (Item.Tier == ENagaraGearTier::Common ? 0.18f : 0.28f)));
+	Label->SetWorldSize(Item.Tier >= ENagaraGearTier::Rare ? 32.f : 22.f);
 }
 
 void ANagaraLootDrop::BeginPlay()
@@ -156,6 +170,10 @@ void ANagaraLootDrop::Tick(float DeltaSeconds)
 	Beam->SetRelativeScale3D(FVector(0.12f * Breath, 0.12f * Breath, H / 100.f));
 	Beam->SetRelativeLocation(FVector(0.f, 0.f, H * 0.5f));
 	Core->SetRelativeLocation(FVector(0.f, 0.f, 40.f + 8.f * FMath::Sin(Age * 2.6f)));
+	if (bPulse)
+	{
+		Glow->SetIntensity(BaseGlow * (1.f + 0.45f * FMath::Sin(Age * 3.2f)));
+	}
 	// the name turns to face the camera
 	if (const APlayerController* PC = GetWorld() ? GetWorld()->GetFirstPlayerController() : nullptr)
 	{

@@ -1,5 +1,24 @@
 # NAGARA â€” Change Log
 
+## 2026-11-30 (Claude Code) - Loot drops: the beam tells you the rank from across the field (BUILT, CHECKED IN GAME)
+
+- **Why:** "attention grabbing" (owner, 2026-11-30). In the first version a Common drop had the same tall, bright beam as a Rare one.
+- **What:**
+  - **Beams graded by tier:** Common 2.2 m and faint, Magic 4.5 m, Rare 9 m, Set 13 m, Legendary 16 m. Legendary and Set drops pulse their light and carry a bigger core. Rare and above have a bigger name.
+  - **`M_LootBeam` is translucent, not additive.** An additive beam over bright grass and sky summed to white.
+  - **Brightness held low** (0.3-1.3), so the tone mapper keeps the colour.
+  - **Tier colours more saturated, still never emerald or red:** grey, deep blue, amber gold, warm gold, cyan-white. They are the same family as the 2026-11-30 decision.
+  - **The loot check lays one drop of each tier in a row** for its beam screenshot (not counted in the check). It now counts every drop spawned, because the hero can walk over one while collecting the camp reward. One run failed that way: "1 gear drop", bag 1 -> 2.
+- **Verified:**
+  - MapCheck world 1: 16/16 at the pinned seed, including `LootDrop`: 2 drops, colours right, walked over one, bag 0 -> 1.
+  - Shots looked at over four rounds, `Saved/Review/loot/NagaraMap_Loot_Beam.png`:
+    - additive: all white;
+    - translucent: faint tints;
+    - saturated: the blue and gold read;
+    - lower glow: the hierarchy reads.
+  - `Nagara.Loot.*` 8/8 (the colour rule holds).
+- **Not yet:** sound on drop, the compare card, a legendary drop flourish (slow motion, ground ring).
+
 ## 2026-11-30 (Claude Code) - Loot core, task 3: the drop moment (BUILT, CHECKED IN GAME)
 
 - **What:**

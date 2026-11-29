@@ -590,6 +590,8 @@ private:
 	bool bForceLootDrops = false;
 	int32 LootBagBefore = 0;
 	TWeakObjectPtr<class ANagaraLootDrop> LootTarget;
+	/** The loot check lays one drop of each tier in a row for its beam screenshot (they do not count in the check) */
+	TArray<TWeakObjectPtr<class ANagaraLootDrop>> ShowcaseDrops;
 	/** Rolls and lays the gear an enemy drops where it fell (world 1 only for now) */
 	void SpawnGearDrops(const FVector& At, ENagaraDropSource Source);
 	/** The hero's item numbers (drop chance, camp cache size), or the defaults before there is a hero */

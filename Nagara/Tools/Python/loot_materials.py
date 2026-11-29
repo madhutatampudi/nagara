@@ -1,6 +1,6 @@
 """NAGARA - the loot drop's light beam (loot core task 3, 2026-11-30): /Game/World/Loot/M_LootBeam.
 
-Unlit, additive, two-sided: Color (the tier colour) x Intensity, fading out toward the top of the beam (object space
+Unlit, translucent (an additive beam washed to white over bright ground), two-sided: Color (the tier colour) x Intensity, fading out toward the top of the beam (object space
 height), so a drop reads from far away as a column of light in its tier colour (grey, blue, gold, pale gold, teal-white).
 Run headless: Tools/run_game.ps1 -Script loot_materials.py
 """
@@ -21,7 +21,8 @@ if assets.does_asset_exist(PATH):
     assets.delete_asset(PATH)
 m = tools.create_asset("M_LootBeam", DIR, unreal.Material, unreal.MaterialFactoryNew())
 m.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_UNLIT)
-m.set_editor_property("blend_mode", unreal.BlendMode.BLEND_ADDITIVE)
+# translucent, not additive: an additive beam over bright grass or sky sums to white and loses its tier colour
+m.set_editor_property("blend_mode", unreal.BlendMode.BLEND_TRANSLUCENT)
 m.set_editor_property("two_sided", True)
 
 
@@ -65,6 +66,13 @@ mul2 = e(unreal.MaterialExpressionMultiply, -250, 200)
 mel.connect_material_expressions(mul1, "", mul2, "A")
 mel.connect_material_expressions(pw, "", mul2, "B")
 mel.connect_material_property(mul2, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR)
+opa = e(unreal.MaterialExpressionScalarParameter, -400, 600)
+opa.set_editor_property("parameter_name", "Opacity")
+opa.set_editor_property("default_value", 0.7)
+mulo = e(unreal.MaterialExpressionMultiply, -250, 500)
+mel.connect_material_expressions(pw, "", mulo, "A")
+mel.connect_material_expressions(opa, "", mulo, "B")
+mel.connect_material_property(mulo, "", unreal.MaterialProperty.MP_OPACITY)
 mel.layout_material_expressions(m)
 mel.recompile_material(m)
 assets.save_loaded_asset(m, False)

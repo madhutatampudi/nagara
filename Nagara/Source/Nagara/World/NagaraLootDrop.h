@@ -59,4 +59,7 @@ private:
 	FLinearColor BeamColour = FLinearColor::White;
 	float Age = 0.f;
 	bool bTaken = false;
+	/** Legendary and set drops pulse their light round BaseGlow */
+	bool bPulse = false;
+	float BaseGlow = 0.f;
 };

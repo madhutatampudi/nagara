@@ -2616,7 +2616,10 @@ void ANagaraMapGenerator::TickCheck(float DeltaSeconds)
 					bColours &= D->GetBeamColour().Equals(NagaraLoot::TierColour(D->GetItem().Tier));
 				}
 			}
-			CheckText = FString::Printf(TEXT("%d gear drops from the camp, tier colours %s"), Live, bColours ? TEXT("right") : TEXT("WRONG"));
+			// count every drop spawned: the hero may already have walked over one while collecting the camp reward
+			const int32 Spawned = LootDrops.Num();
+			CheckText = FString::Printf(TEXT("%d gear drops from the camp (%d still lying there), tier colours %s"), Spawned, Live,
+				bColours ? TEXT("right") : TEXT("WRONG"));
 			const UNagaraProfileSubsystem* Profiles = GetGameInstance()->GetSubsystem<UNagaraProfileSubsystem>();
 			if (!First || !Profiles || !Profiles->GetProfile())
 			{
@@ -2626,8 +2629,26 @@ void ANagaraMapGenerator::TickCheck(float DeltaSeconds)
 			}
 			LootTarget = First;
 			LootBagBefore = Profiles->GetProfile()->Bag.Num();
-			CheckValue = float(Live) + (bColours ? 0.f : 1000.f);
-			CheckTeleport(First->GetActorLocation() + FVector(-520.f, 0.f, FeetUp));   // step back to see the beam
+			CheckValue = float(Spawned) + (bColours ? 0.f : 1000.f);
+			// one drop of each tier in a row beyond the real ones, so the beam shot shows the hierarchy (not counted)
+			{
+				FRandomStream ShowRng(4242);
+				int32 ShowId = 900000;
+				for (int32 t = 0; t < int32(ENagaraGearTier::Count); ++t)
+				{
+					const FVector SP = First->GetActorLocation() + FVector(320.f, -700.f + 350.f * t, 0.f);
+					const float Z = Terrain ? Terrain->GroundZAt(SP) : SP.Z;
+					FActorSpawnParameters Params;
+					Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+					if (ANagaraLootDrop* D = GetWorld()->SpawnActor<ANagaraLootDrop>(ANagaraLootDrop::StaticClass(), FVector(SP.X, SP.Y, Z + 10.f),
+						FRotator::ZeroRotator, Params))
+					{
+						D->InitItem(NagaraLoot::RollItem(ENagaraGearTier(t), 1, 0u, ShowId, ShowRng, LootTuning));
+						ShowcaseDrops.Add(D);
+					}
+				}
+			}
+			CheckTeleport(First->GetActorLocation() + FVector(-520.f, 0.f, FeetUp));   // step back to see the beams
 			P->SetActorRotation(FRotator(0.f, 0.f, 0.f));
 			if (AController* Ctrl = P->GetController()) { Ctrl->SetControlRotation(FRotator(-8.f, 0.f, 0.f)); }
 			CheckStep = 21; CheckStageTime = Now;
@@ -2646,10 +2667,15 @@ void ANagaraMapGenerator::TickCheck(float DeltaSeconds)
 			const UNagaraProfileSubsystem* Profiles = GetGameInstance()->GetSubsystem<UNagaraProfileSubsystem>();
 			const int32 Bag = Profiles && Profiles->GetProfile() ? Profiles->GetProfile()->Bag.Num() : -1;
 			const bool bPicked = !LootTarget.IsValid();
-			const int32 Live = int32(CheckValue) % 1000;
+			const int32 Spawned = int32(CheckValue) % 1000;
 			const bool bColours = CheckValue < 1000.f;
 			Shot(TEXT("Loot_Pickup"));
-			CheckRecord(TEXT("LootDrop"), Live >= 2 && bColours && bPicked && Bag == LootBagBefore + 1,
+			for (const TWeakObjectPtr<ANagaraLootDrop>& W : ShowcaseDrops)
+			{
+				if (ANagaraLootDrop* D = W.Get()) { D->Destroy(); }
+			}
+			ShowcaseDrops.Reset();
+			CheckRecord(TEXT("LootDrop"), Spawned >= 2 && bColours && bPicked && Bag == LootBagBefore + 1,
 				CheckText + FString::Printf(TEXT("; walked over one: %s, bag %d -> %d"), bPicked ? TEXT("picked up") : TEXT("STILL THERE"), LootBagBefore, Bag));
 			CheckCampGoFar(FeetUp);
 		}
