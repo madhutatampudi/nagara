@@ -76,7 +76,7 @@ namespace
 		{ TEXT("hold H"),           TEXT("Charged heavy (breaks guard)"), TEXT("ChargedHeavy") },
 		{ TEXT("Sprint + L"),       TEXT("Dash Strike"),                 TEXT("DashStrike") },
 		{ TEXT("Dodge, then L"),    TEXT("Evasive Slash"),               TEXT("EvasiveSlash") },
-		{ TEXT("Perfect block, L"), TEXT("Riposte"),                     TEXT("Riposte") },
+		{ TEXT("Crimson mark, L"),  TEXT("Execution (parry / break)"),   TEXT("Execution") },
 	};
 
 	struct FControlLine { const TCHAR* Key; const TCHAR* Action; };
@@ -606,7 +606,8 @@ void ANagaraHUD::DrawMoves(const UNagaraCombatComponent* Combat, float Dt, int32
 	}
 	const float Al = MovesAlpha;
 	const float PanelW = 470.f;
-	const float PanelH = 547.f;
+	// header 18 + title 32, rows of 27, gap 14 + title 32, bottom pad 19: grows with the lists (was a fixed 547 that left a new row outside)
+	const float PanelH = 18.f + 32.f + 27.f * UE_ARRAY_COUNT(ControlLines) + 14.f + 32.f + 27.f * UE_ARRAY_COUNT(MoveLines) + 19.f;
 	const float X = W - 56.f - PanelW;
 	const float Y = bDevPinDrawn ? 448.f : 300.f;
 	Box(X, Y, PanelW, PanelH, A(Obsidian, 0.78f * Al));
@@ -1232,6 +1233,17 @@ void ANagaraHUD::DrawEnemyTellsAndPosture()
 						const FLinearColor BarCol = E->IsStaggered() ? Emerald : Gold;
 						Box(SX - BarW * 0.5f, SY, BarW, 4.f, A(Obsidian, 0.72f));
 						Box(SX - BarW * 0.5f, SY, BarW * Fill, 4.f, BarCol);
+					}
+					if (E->IsOpenToFinisher())
+					{
+						// finisher mark: a pulsing crimson diamond inside a gold square (shape as well as colour), and the key
+						// (keyboard name like the other prompts; swap for a glyph when gamepad glyphs arrive)
+						const float MarkY = SY - 24.f;
+						const float Pulse = 0.5f + 0.5f * FMath::Sin(float(GetWorld()->GetRealTimeSeconds()) * 9.f);
+						Diamond(SX, MarkY, 13.f, A(Obsidian, 0.9f));
+						Diamond(SX, MarkY, 9.f + 2.f * Pulse, Blood);
+						Frame(SX - 16.f, MarkY - 16.f, 32.f, 32.f, Gold, 2.f);
+						Label(TEXT("LMB  FINISH"), SX, MarkY - 36.f, Font(12.f, true), Parchment, EAlign::Center);
 					}
 					if (Tell != ENagaraEnemyTell::None)
 					{

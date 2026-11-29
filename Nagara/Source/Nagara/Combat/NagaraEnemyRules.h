@@ -152,6 +152,28 @@ namespace NagaraEnemyRules
 		return 1.f - FMath::Clamp(Poise / FMath::Max(MaxPoise, 1.f), 0.f, 1.f);
 	}
 
+	/**
+	 *  Posture (the finisher meter, Sekiro-style): every hit adds to it, a full meter breaks it. Separate from poise, which only
+	 *  decides flinch staggers. Returns true when the meter is full.
+	 */
+	inline bool AddPosture(float& InOutPosture, float Amount, float MaxPosture)
+	{
+		InOutPosture = FMath::Clamp(InOutPosture + FMath::Max(Amount, 0.f), 0.f, FMath::Max(MaxPosture, 1.f));
+		return InOutPosture >= FMath::Max(MaxPosture, 1.f);
+	}
+
+	/** Posture drains at Rate per second once Delay seconds have passed since the last hit */
+	inline float DrainPosture(float Posture, float Rate, float TimeSinceHit, float Delay, float DeltaSeconds)
+	{
+		return TimeSinceHit < Delay ? Posture : FMath::Max(0.f, Posture - FMath::Max(Rate, 0.f) * DeltaSeconds);
+	}
+
+	/** A finisher's damage: Share of max health (1 = it always kills), never less than the swing itself would deal */
+	inline float FinisherDamage(float MaxHP, float Share, float SwingDamage)
+	{
+		return FMath::Max(MaxHP * FMath::Max(Share, 0.f), SwingDamage);
+	}
+
 	inline float ComputeEffectivePoiseRegen(float BaseRate, float HPRatio, float MinScale = 0.35f)
 	{
 		const float H = FMath::Clamp(HPRatio, 0.f, 1.f);

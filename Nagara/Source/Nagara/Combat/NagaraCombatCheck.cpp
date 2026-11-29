@@ -70,6 +70,10 @@ ANagaraEnemy* ANagaraCombatCheck::SpawnEnemy(const FVector& Location, bool bPass
 	{
 		E->bPassive = bPassive;
 		E->GuardChance = 0.f; // guards are triggered explicitly by the checks
+		if (MaxPostureOverride > 0.f)
+		{
+			E->MaxPosture = MaxPostureOverride;
+		}
 		E->FinishSpawning(T);
 		if (bPassive)
 		{
@@ -148,6 +152,27 @@ int32 ANagaraCombatCheck::CountMovedProps() const
 		if (AstraProps[i] && FVector::Dist(PropStart[i], AstraProps[i]->GetActorLocation()) > 50.f) { ++Moved; }
 	}
 	return Moved;
+}
+
+ANagaraEnemy* ANagaraCombatCheck::SpawnVictim(float Distance)
+{
+	ANagaraCharacter* P = Player.Get();
+	if (!P)
+	{
+		return nullptr;
+	}
+	if (ANagaraEnemy* Old = Victim.Get())
+	{
+		Old->Destroy();
+	}
+	ANagaraEnemy* V = SpawnEnemy(P->GetActorLocation() + P->GetActorForwardVector().GetSafeNormal2D() * Distance, true);
+	if (V)
+	{
+		V->ResetForTest(); // normal health: the finisher has to kill it for real
+		PlaceEnemyInFront(V, Distance);
+	}
+	Victim = V;
+	return V;
 }
 
 float ANagaraCombatCheck::FullStringDamage(const TArray<FName>& StepNames) const
@@ -257,6 +282,17 @@ void ANagaraCombatCheck::Tick(float DeltaSeconds)
 			{
 				Player->GetCombat()->AttackMaxStepIn = StepIn;
 			}
+			// switches to watch the finisher checks fail: no finisher reach at all, and a posture meter one string can fill
+			float FinisherRange = -1.f;
+			if (FParse::Value(FCommandLine::Get(), TEXT("NagaraFinisherRange="), FinisherRange) && FinisherRange >= 0.f)
+			{
+				Player->GetCombat()->FinisherRange = FinisherRange;
+			}
+			FParse::Value(FCommandLine::Get(), TEXT("NagaraMaxPosture="), MaxPostureOverride);
+			if (MaxPostureOverride > 0.f)
+			{
+				Enemy->MaxPosture = MaxPostureOverride;
+			}
 			UE_LOG(LogNagaraCombatCheck, Display, TEXT("NAGARA_CHECK blade hit trace %s, attack step-in up to %.0f cm"),
 				Player->GetCombat()->bBladeHitTrace ? TEXT("ON") : TEXT("OFF (old sweep)"), Player->GetCombat()->AttackMaxStepIn);
 			EnterStage(bAstraOnly ? EStage::Astra : (bHitTimingOnly ? EStage::HitTiming : EStage::LightCombo));
@@ -345,6 +381,10 @@ void ANagaraCombatCheck::Tick(float DeltaSeconds)
 			const float Dmg = EnemyHPBefore - E->CurrentHP;
 			Record(TEXT("FinisherString"), Seq.Contains(TEXT("Light1 Light2 Heavy Finisher")) && Staggers > 0 && Dmg + 0.5f >= Full,
 				FString::Printf(TEXT("steps [%s] enemy damage %.0f (all landed = %.0f+), staggers %d"), *Seq.TrimEnd(), Dmg, Full, Staggers));
+			// souls-like: one string's flinch stagger is not a finisher opening (no free kills)
+			Record(TEXT("NoFreeFinisher"), !E->IsOpenToFinisher() && E->GetPosture() < E->MaxPosture && !Seq.Contains(TEXT("Execution")),
+				FString::Printf(TEXT("after one full L L H L string: posture %.0f of %.0f, open to a finisher %s"),
+					E->GetPosture(), E->MaxPosture, E->IsOpenToFinisher() ? TEXT("YES") : TEXT("no")));
 			Mark = FVector::ZeroVector;
 			EnterStage(EStage::HeavyString);
 		}
@@ -396,6 +436,7 @@ void ANagaraCombatCheck::Tick(float DeltaSeconds)
 			FacePlayerToward(E->GetActorLocation());
 			E->StartGuard(); // guard is up when the charged swing lands
 			P->DoHeavyAttackEnd();
+			bSawFinisherOpen = false;
 			Step = 2;
 		}
 		else if (Step == 2 && ((T > 4.0 && PlayerIdle()) || T > 8.0))
@@ -406,7 +447,13 @@ void ANagaraCombatCheck::Tick(float DeltaSeconds)
 			Record(TEXT("ChargedGuardBrk"), bCharged && Staggers > 0 && !E->IsGuarding(),
 				FString::Printf(TEXT("last step %s, enemy damage %.1f (guarding, x0.6), staggers %d"),
 					H.Num() ? *H.Last().ToString() : TEXT("-"), EnemyHPBefore - E->CurrentHP, Staggers));
+			Record(TEXT("GuardBrkOpens"), bSawFinisherOpen, FString::Printf(TEXT("breaking the guard left the enemy open to a finisher: %s"),
+				bSawFinisherOpen ? TEXT("yes") : TEXT("NO")));
 			EnterStage(EStage::Block);
+		}
+		else if (Step == 2)
+		{
+			bSawFinisherOpen |= E->IsOpenToFinisher();
 		}
 		break;
 
@@ -528,31 +575,141 @@ void ANagaraCombatCheck::Tick(float DeltaSeconds)
 		break;
 
 	case EStage::Riposte:
+		// 2026-11-29: a perfect block now opens the enemy to a finisher, so LMB after it is the finisher (a souls-like riposte
+		// that kills a normal enemy), not the old Riposte step; the Riposte step is left for an attacker out of finisher reach
 		if (Step == 0 && T > 0.3 && PlayerIdle())
 		{
 			C->ResetCombat();
 			E->ResetForTest(); E->CurrentHP = 1000.f;
-			PlaceEnemyInFront(E, 160.f);
-			FacePlayerToward(E->GetActorLocation());
+			ANagaraEnemy* V = SpawnVictim(160.f);
+			if (!V)
+			{
+				Record(TEXT("ParryFinisher"), false, TEXT("could not spawn the victim"));
+				EnterStage(EStage::PostureFinisher);
+				break;
+			}
+			FacePlayerToward(V->GetActorLocation());
+			// the test dummy stands to the side: a second attacker that must not be able to hurt the hero mid-finisher
+			const FVector Right = P->GetActorRightVector().GetSafeNormal2D();
+			E->SetActorLocation(P->GetActorLocation() + Right * 220.f + FVector(0, 0, 5.f), false, nullptr, ETeleportType::TeleportPhysics);
 			HistoryBefore = C->GetStepHistory().Num();
+			PlayerHPBefore = C->GetHP();
 			P->DoBlockStart();
-			const ENagaraHitResult R = E->DeliverSwingTo(P, false); // perfect block opens the riposte window
-			EnemyHPBefore = E->CurrentHP;
+			const ENagaraHitResult R = V->DeliverSwingTo(P, false); // perfect block: the victim staggers, open to a finisher
+			const bool bOpen = V->IsOpenToFinisher();
 			P->DoLightAttack();
 			P->DoBlockEnd();
-			Rows.Add({ TEXT("_riposte_block"), R == ENagaraHitResult::PerfectBlocked, UEnum::GetValueAsString(R) });
+			bParryOk = R == ENagaraHitResult::PerfectBlocked && bOpen;
+			ParryDetail = FString::Printf(TEXT("%s, victim open %s"), *UEnum::GetValueAsString(R), bOpen ? TEXT("yes") : TEXT("NO"));
+			bSawImpactFrame = false;
+			bIFrameTested = false;
+			Step = 2;
+			StageStart = GetWorld()->GetTimeSeconds();
+		}
+		else if (Step == 2)
+		{
+			if (P->IsImpactFrameOn() && !bSawImpactFrame)
+			{
+				Screenshot(TEXT("ImpactFrame"));
+			}
+			bSawImpactFrame |= P->IsImpactFrameOn();
+			if (!bIFrameTested && T > 0.15 && C->IsFinishing())
+			{
+				bIFrameTested = true;
+				const float Before = C->GetHP();
+				const ENagaraHitResult R2 = E->DeliverSwingTo(P, true); // even a guard-break swing from the side
+				Record(TEXT("FinisherIFrames"), R2 == ENagaraHitResult::Dodged && C->GetHP() == Before,
+					FString::Printf(TEXT("a second enemy's swing mid-finisher: %s, damage %.0f"), *UEnum::GetValueAsString(R2), Before - C->GetHP()));
+			}
+			if ((T > 1.0 && PlayerIdle()) || T > 5.0)
+			{
+				const ANagaraEnemy* V = Victim.Get();
+				const TArray<FName>& H = C->GetStepHistory();
+				const FName First = H.Num() > HistoryBefore ? H[HistoryBefore] : NAME_None;
+				const bool bDead = !V || !V->IsCombatAlive();
+				Record(TEXT("ParryFinisher"), bParryOk && First == TEXT("Execution") && bDead && C->GetHP() == PlayerHPBefore,
+					FString::Printf(TEXT("%s, then LMB -> %s, victim %s, hero damage %.0f"), *ParryDetail, *First.ToString(),
+						bDead ? TEXT("killed") : TEXT("ALIVE"), PlayerHPBefore - C->GetHP()));
+				if (!bIFrameTested)
+				{
+					Record(TEXT("FinisherIFrames"), false, TEXT("the finisher never started, nothing to test"));
+				}
+				// the effect itself: the camera's colour went to black and white while the blow landed
+				Record(TEXT("ImpactFrame"), bSawImpactFrame, FString::Printf(TEXT("black-and-white impact frame on screen: %s"), bSawImpactFrame ? TEXT("yes") : TEXT("NO")));
+				EnterStage(EStage::PostureFinisher);
+			}
+		}
+		break;
+
+	case EStage::PostureFinisher: // heavy swings fill the posture meter; a full meter opens a finisher (more than one string's worth)
+		if (Step == 0 && T > 2.0 && PlayerIdle())
+		{
+			C->ResetCombat();
+			E->ResetForTest(); E->CurrentHP = 1000.f;
+			E->SetActorLocation(StartLocation - StartForward * 600.f + FVector(0, 0, 5.f), false, nullptr, ETeleportType::TeleportPhysics); // out of the way
+			P->SetActorLocation(StartLocation, false, nullptr, ETeleportType::TeleportPhysics);
+			FacePlayerToward(StartLocation + StartForward * 100.f);
+			ANagaraEnemy* V = SpawnVictim(160.f);
+			if (!V)
+			{
+				Record(TEXT("PostureFinisher"), false, TEXT("could not spawn the victim"));
+				EnterStage(EStage::Astra);
+				break;
+			}
+			// an elite's health (NagaraMapGenerator: 220 at difficulty 1): normal raiders (85-150) usually die before their posture breaks
+			V->ConfigureStats(220.f, V->SwingDamage, V->ChargedSwingDamage);
+			SwingCount = 0;
+			Step = 1;
+			StageStart = GetWorld()->GetTimeSeconds();
+		}
+		else if (Step == 1 && (T > 0.2) && PlayerIdle())
+		{
+			ANagaraEnemy* V = Victim.Get();
+			if (V && V->IsOpenToFinisher())
+			{
+				Screenshot(TEXT("FinisherMark")); // the HUD's finisher mark over the open enemy
+				Step = 3;
+				StageStart = GetWorld()->GetTimeSeconds();
+			}
+			else if (!V || SwingCount >= 10)
+			{
+				Record(TEXT("PostureFinisher"), false, FString::Printf(TEXT("posture never broke after %d heavy swings (posture %.0f, victim %s, HP %.0f)"),
+					SwingCount, V ? V->GetPosture() : -1.f, V && V->IsCombatAlive() ? TEXT("alive") : TEXT("DEAD"), V ? V->CurrentHP : 0.f));
+				EnterStage(EStage::Astra);
+			}
+			else
+			{
+				PlaceEnemyInFront(V, 160.f); // knockback pushed it away
+				FacePlayerToward(V->GetActorLocation());
+				C->DebugStartStep(TEXT("Heavy"));
+				++SwingCount;
+				StageStart = GetWorld()->GetTimeSeconds();
+			}
+		}
+		else if (Step == 3 && T > 0.25)
+		{
+			ANagaraEnemy* V = Victim.Get();
+			HistoryBefore = C->GetStepHistory().Num();
+			PlayerHPBefore = C->GetHP();
+			if (V)
+			{
+				FacePlayerToward(V->GetActorLocation());
+			}
+			P->DoLightAttack();
 			Step = 2;
 			StageStart = GetWorld()->GetTimeSeconds();
 		}
 		else if (Step == 2 && ((T > 1.0 && PlayerIdle()) || T > 5.0))
 		{
-			const FRow Blk = Rows.Pop();
+			const ANagaraEnemy* V = Victim.Get();
 			const TArray<FName>& H = C->GetStepHistory();
-			const bool bRiposte = H.Num() > HistoryBefore && H[HistoryBefore] == TEXT("Riposte");
-			const float Dmg = EnemyHPBefore - E->CurrentHP;
-			Record(TEXT("Riposte"), Blk.bPass && bRiposte && Dmg >= 35.f,
-				FString::Printf(TEXT("%s, then LMB -> %s, enemy damage %.0f"), *Blk.Detail,
-					H.Num() > HistoryBefore ? *H[HistoryBefore].ToString() : TEXT("-"), Dmg));
+			const FName First = H.Num() > HistoryBefore ? H[HistoryBefore] : NAME_None;
+			const bool bDead = !V || !V->IsCombatAlive();
+			// a heavy is 20 posture: the meter needs 5, more than one L L H L string's 76
+			Record(TEXT("PostureFinisher"), First == TEXT("Execution") && bDead && SwingCount >= 4,
+				FString::Printf(TEXT("posture broke after %d heavy swings, then LMB -> %s, victim %s"), SwingCount, *First.ToString(),
+					bDead ? TEXT("killed") : TEXT("ALIVE")));
+			if (ANagaraEnemy* Gone = Victim.Get()) { Gone->Destroy(); }
 			EnterStage(EStage::Astra);
 		}
 		break;

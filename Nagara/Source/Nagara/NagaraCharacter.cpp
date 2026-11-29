@@ -32,6 +32,7 @@
 #include "NagaraEnemy.h"
 #include "NagaraHeroAnimInstance.h"
 #include "NagaraInteractable.h"
+#include "NagaraGameUserSettings.h"
 
 ANagaraCharacter::ANagaraCharacter()
 {
@@ -605,6 +606,20 @@ void ANagaraCharacter::AddCameraPunch(float FOVKick, float InTime, float OutTime
 	}
 }
 
+void ANagaraCharacter::PlayImpactFrame(float Duration)
+{
+	if (Duration <= 0.f || !FollowCamera)
+	{
+		return;
+	}
+	// a full-screen flash: off with Reduce Motion (accessibility)
+	if (const UNagaraGameUserSettings* Settings = UNagaraGameUserSettings::Get(); Settings && Settings->bReduceMotion)
+	{
+		return;
+	}
+	ImpactFrameLeft = FMath::Max(ImpactFrameLeft, Duration);
+}
+
 void ANagaraCharacter::AddAstraGlow(float Intensity)
 {
 	AstraGlow = FMath::Max(AstraGlow, Intensity);
@@ -638,6 +653,36 @@ void ANagaraCharacter::TickCameraPunch(float Dt)
 	{
 		FollowCamera->SetRelativeLocationAndRotation(BaseCameraLocation + Offset, BaseCameraRotation + FRotator(0.f, 0.f, Roll));
 		bShakeApplied = bShaking;
+	}
+
+	// impact frame: the camera goes black and white with hard contrast for a beat, then its own colour settings come back
+	if (ImpactFrameLeft > 0.f || bImpactFrameApplied)
+	{
+		ImpactFrameLeft = FMath::Max(0.f, ImpactFrameLeft - Dt);
+		const bool bOn = ImpactFrameLeft > 0.f;
+		if (bOn != bImpactFrameApplied)
+		{
+			FPostProcessSettings& PP = FollowCamera->PostProcessSettings;
+			if (bOn)
+			{
+				bSavedSatOverride = PP.bOverride_ColorSaturation;
+				bSavedContrastOverride = PP.bOverride_ColorContrast;
+				SavedSaturation = PP.ColorSaturation;
+				SavedContrast = PP.ColorContrast;
+				PP.bOverride_ColorSaturation = true;
+				PP.ColorSaturation = FVector4(0.0, 0.0, 0.0, 1.0);
+				PP.bOverride_ColorContrast = true;
+				PP.ColorContrast = FVector4(1.5, 1.5, 1.5, 1.0);
+			}
+			else
+			{
+				PP.bOverride_ColorSaturation = bSavedSatOverride;
+				PP.bOverride_ColorContrast = bSavedContrastOverride;
+				PP.ColorSaturation = SavedSaturation;
+				PP.ColorContrast = SavedContrast;
+			}
+			bImpactFrameApplied = bOn;
+		}
 	}
 
 	// eye / forehead glow hook

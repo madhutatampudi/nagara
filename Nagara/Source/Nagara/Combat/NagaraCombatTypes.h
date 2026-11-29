@@ -185,6 +185,8 @@ struct FNagaraHit
 	UPROPERTY(BlueprintReadWrite, Category="Hit") float Knockback = 0.f;
 	UPROPERTY(BlueprintReadWrite, Category="Hit") float Launch = 0.f;
 	UPROPERTY(BlueprintReadWrite, Category="Hit") bool bGuardBreak = false;
+	/** A finisher's killing blow on a target that was open to it: the target applies its own finisher damage */
+	UPROPERTY(BlueprintReadWrite, Category="Hit") bool bFinisher = false;
 	/** Who delivered it (for facing checks, perfect-block stagger and kill credit) */
 	UPROPERTY(BlueprintReadWrite, Category="Hit") TObjectPtr<AActor> Instigator = nullptr;
 	/** World location the hit came from (usually the attacker's position) */
@@ -367,6 +369,19 @@ namespace NagaraCombat
 		OutStart = FMath::Clamp(HitTime - FMath::Max(Lead, 0.f), SectionStart, SectionEnd);
 		OutEnd = FMath::Clamp(HitTime + FMath::Max(Trail, 0.f), SectionStart, SectionEnd);
 		return OutEnd > OutStart;
+	}
+
+	/**
+	 *  Whether a finisher can start on a target: it must be open to one (an earned stagger) and alive, within Range cm, and
+	 *  inside the cone (full angle, degrees) around the attacker's aim. DirDot = dot of the aim and the direction to the target.
+	 */
+	inline bool CanStartFinisher(bool bOpen, bool bAlive, float Distance, float DirDot, float Range, float ConeDegrees)
+	{
+		if (!bOpen || !bAlive || Distance > Range)
+		{
+			return false;
+		}
+		return ConeDegrees >= 360.f || DirDot >= FMath::Cos(FMath::DegreesToRadians(ConeDegrees * 0.5f));
 	}
 
 	/**

@@ -259,6 +259,48 @@ bool FNagaraBladeSweepTest::RunTest(const FString&)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FNagaraFinisherRulesTest, "Nagara.Combat.Finisher.Rules", NagaraCombatTestFlags)
+bool FNagaraFinisherRulesTest::RunTest(const FString&)
+{
+	// who can be finished
+	TestTrue(TEXT("open, alive, close and in front: yes"), NagaraCombat::CanStartFinisher(true, true, 200.f, 1.f, 280.f, 140.f));
+	TestFalse(TEXT("not open (no earned stagger): no"), NagaraCombat::CanStartFinisher(false, true, 200.f, 1.f, 280.f, 140.f));
+	TestFalse(TEXT("dead: no"), NagaraCombat::CanStartFinisher(true, false, 200.f, 1.f, 280.f, 140.f));
+	TestFalse(TEXT("out of range: no"), NagaraCombat::CanStartFinisher(true, true, 300.f, 1.f, 280.f, 140.f));
+	TestFalse(TEXT("behind the hero: no"), NagaraCombat::CanStartFinisher(true, true, 200.f, -1.f, 280.f, 140.f));
+	TestTrue(TEXT("60 degrees off inside a 140 degree cone: yes"), NagaraCombat::CanStartFinisher(true, true, 200.f, FMath::Cos(FMath::DegreesToRadians(60.f)), 280.f, 140.f));
+	TestFalse(TEXT("80 degrees off outside a 140 degree cone: no"), NagaraCombat::CanStartFinisher(true, true, 200.f, FMath::Cos(FMath::DegreesToRadians(80.f)), 280.f, 140.f));
+
+	// posture meter
+	float Posture = 0.f;
+	TestFalse(TEXT("posture 40 of 100 does not break"), NagaraEnemyRules::AddPosture(Posture, 40.f, 100.f));
+	TestTrue(TEXT("posture reaching 100 breaks"), NagaraEnemyRules::AddPosture(Posture, 60.f, 100.f));
+	TestEqual(TEXT("posture never passes its max"), Posture, 100.f);
+	TestEqual(TEXT("no drain during the delay"), NagaraEnemyRules::DrainPosture(50.f, 12.f, 1.f, 2.f, 1.f), 50.f);
+	TestEqual(TEXT("drains after the delay"), NagaraEnemyRules::DrainPosture(50.f, 12.f, 3.f, 2.f, 1.f), 38.f);
+	TestEqual(TEXT("drain stops at zero"), NagaraEnemyRules::DrainPosture(5.f, 12.f, 3.f, 2.f, 1.f), 0.f);
+
+	// finisher damage
+	TestEqual(TEXT("share 1 deals full max health (kills)"), NagaraEnemyRules::FinisherDamage(100.f, 1.f, 35.f), 100.f);
+	TestEqual(TEXT("a boss share of 0.3 deals 30% of max health"), NagaraEnemyRules::FinisherDamage(500.f, 0.3f, 35.f), 150.f);
+	TestEqual(TEXT("never less than the swing itself"), NagaraEnemyRules::FinisherDamage(50.f, 0.1f, 35.f), 35.f);
+
+	// souls-like: one full L L H L string must not open a free finisher with the shipped numbers; two strings may
+	TArray<FNagaraAttackStep> S;
+	int32 Light = 0, Heavy = 0, Charged = 0;
+	NagaraCombat::MakeDefaultSwordCombo(S, Light, Heavy, Charged);
+	float StringPosture = 0.f;
+	for (const TCHAR* Name : { TEXT("Light1"), TEXT("Light2"), TEXT("Heavy"), TEXT("Finisher") })
+	{
+		const int32 I = Find(S, Name);
+		StringPosture += S.IsValidIndex(I) ? S[I].PoiseDamage : 0.f;
+	}
+	const float MaxPosture = GetDefault<ANagaraEnemy>()->MaxPosture;
+	TestTrue(FString::Printf(TEXT("one L L H L string (%.0f posture) stays under an enemy's max posture (%.0f)"), StringPosture, MaxPosture), StringPosture < MaxPosture);
+	TestTrue(TEXT("two strings break it"), StringPosture * 2.f >= MaxPosture);
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FNagaraCombatAssetsTest, "Nagara.Combat.Assets.Wiring", NagaraCombatTestFlags)
 bool FNagaraCombatAssetsTest::RunTest(const FString&)
 {

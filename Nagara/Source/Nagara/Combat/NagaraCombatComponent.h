@@ -231,6 +231,39 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Combat|Hit Timing", meta=(ClampMin=0, Units="cm"))
 	float AttackMaxStepIn = 90.f;
 
+	// ---------------- Finishers: Light on an enemy open to one (perfect-block stagger, guard break, posture break) ----------------
+
+	/** A finisher starts on an open enemy within this distance (centre to centre)... */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Combat|Finisher", meta=(ClampMin=0, Units="cm"))
+	float FinisherRange = 280.f;
+
+	/** ...and inside this cone (full angle) around the stick / facing direction */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Combat|Finisher", meta=(ClampMin=0, ClampMax=360))
+	float FinisherConeDegrees = 140.f;
+
+	/** The hero closes to this distance from the enemy (centre to centre) at the start of the finisher */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Combat|Finisher", meta=(ClampMin=50, Units="cm"))
+	float FinisherStandDistance = 120.f;
+
+	/** Finisher swing speed relative to the step's own (below 1 = weightier) */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Combat|Finisher", meta=(ClampMin=0.3, ClampMax=2))
+	float FinisherPlayRate = 0.8f;
+
+	/** Hit-stop when the finisher's blow lands (longer than a normal hit's) */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Combat|Finisher", meta=(ClampMin=0, Units="s"))
+	float FinisherHitStop = 0.14f;
+
+	/** Black-and-white impact frame when the blow lands (off with Reduce Motion in the settings, or here) */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Combat|Finisher")
+	bool bFinisherImpactFrame = true;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Combat|Finisher", meta=(ClampMin=0, Units="s"))
+	float FinisherImpactFrameTime = 0.12f;
+
+	/** Seconds the enemy holds still for the finisher (until the blow lands) */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Combat|Finisher", meta=(ClampMin=0.2, Units="s"))
+	float FinisherHoldTime = 1.5f;
+
 	/** Seconds the step-in takes, eased, from the start of the swing */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Combat|Hit Timing", meta=(ClampMin=0.02, Units="s"))
 	float AttackStepInTime = 0.15f;
@@ -381,6 +414,12 @@ public:
 
 	/** Runtime checks: starts the named attack step from neutral (no input rules). False if unknown or it could not play. */
 	bool DebugStartStep(FName StepName);
+
+	/** True from the start of a finisher until its swing ends (the hero cannot be hurt meanwhile) */
+	bool IsFinishing() const { return bFinisherActive && State == ENagaraCombatState::Attacking; }
+
+	/** The enemy a Light press would finish right now, or null (HUD prompt) */
+	AActor* FindFinisherTarget() const;
 
 	// ---------------- Being hit ----------------
 
@@ -579,7 +618,12 @@ private:
 	void TickAstraHitStop();
 	void EndAstraHitStop();
 	float GetEmpowerScale() const;
-	void HitStop(AActor* Other);
+	/** Freezes the owner and Other briefly (Duration < 0 = HitStopDuration) */
+	void HitStop(AActor* Other, float Duration = -1.f);
+	/** Starts a finisher on the best open enemy, if any. True if one started. */
+	bool TryStartFinisher();
+	/** The finisher's blow lands on its target (at the swing's hit frame) */
+	void LandFinisherBlow();
 	void PlayReact(UAnimSequenceBase* Anim, float Rate = 1.f);
 	void SpawnFX(TSubclassOf<ANagaraAstraBurst> FXClass, const FVector& Location, float Radius);
 	void PlayMeleeHitFX(const FVector& Location, bool bBlocked);
@@ -676,6 +720,10 @@ private:
 	FVector PrevBladeTip = FVector::ZeroVector;
 	FNagaraBladeStats BladeStats;
 	FNagaraBladeTraceTickFunction BladeTick;
+
+	/** The finisher in progress: its target, and whether the current swing is one */
+	TWeakObjectPtr<AActor> FinisherTarget;
+	bool bFinisherActive = false;
 
 	/** Step-in toward the soft-lock target at the start of the current swing (cm still to cover at the start, direction, time done) */
 	float StepInDistance = 0.f;

@@ -148,6 +148,11 @@ void UNagaraCombatComponent::SetState(ENagaraCombatState NewState)
 	{
 		LastDodgeEndTime = Now();
 	}
+	if (NewState != ENagaraCombatState::Attacking)
+	{
+		bFinisherActive = false; // a finisher lasts exactly as long as its swing
+		FinisherTarget = nullptr;
+	}
 
 	State = NewState;
 
@@ -245,7 +250,8 @@ FName UNagaraCombatComponent::GetCurrentStepName() const
 {
 	if (ComboData && ComboData->Steps.IsValidIndex(CurrentStep) && State == ENagaraCombatState::Attacking)
 	{
-		return ComboData->Steps[CurrentStep].Name;
+		// a finisher reuses a step's swing but is its own move (the HUD names it; "Finisher" is the L L H L string's last hit)
+		return bFinisherActive ? FName(TEXT("Execution")) : ComboData->Steps[CurrentStep].Name;
 	}
 	return NAME_None;
 }
@@ -513,7 +519,7 @@ void UNagaraCombatComponent::TickComponent(float DeltaTime, ELevelTick TickType,
 	if (State == ENagaraCombatState::Attacking && !bChargeActive && ComboData && ComboData->Steps.IsValidIndex(CurrentStep))
 	{
 		const FNagaraAttackStep& Step = ComboData->Steps[CurrentStep];
-		if (Step.Lunge > 0.f && T - StepStartTime < Step.LungeTime)
+		if (Step.Lunge > 0.f && !bFinisherActive && T - StepStartTime < Step.LungeTime)
 		{
 			if (ACharacter* Char = GetCharacter())
 			{
@@ -630,6 +636,10 @@ void UNagaraCombatComponent::ReturnToNeutral()
 		{
 			StartCharge();
 		}
+		else if (Input == ENagaraAttackInput::Light && TryStartFinisher())
+		{
+			// an enemy open to a finisher takes the press
+		}
 		else if (ComboData)
 		{
 			StartStep(ResolveOpenerStep(Input), true);
@@ -697,7 +707,7 @@ void UNagaraCombatComponent::PressAttack(ENagaraAttackInput Input)
 		{
 			StartCharge();
 		}
-		else
+		else if (!TryStartFinisher()) // the finisher wins whenever an open enemy is in reach
 		{
 			StartStep(ResolveOpenerStep(Input), true);
 		}
@@ -739,6 +749,8 @@ bool UNagaraCombatComponent::StartStep(int32 StepIndex, bool bForceRestart)
 		return false;
 	}
 
+	bFinisherActive = false; // TryStartFinisher marks its own swing after this
+	FinisherTarget = nullptr;
 	SetState(ENagaraCombatState::Attacking);
 	CurrentStep = StepIndex;
 	StepStartTime = Now();
@@ -882,6 +894,11 @@ bool UNagaraCombatComponent::TryChain(bool bForceRestart)
 	}
 	const ENagaraAttackInput Input = BufferedInput;
 	LastAttackInputTime = 0.0; // consume
+	// souls-like rule: a light press with an enemy open to a finisher is the finisher, even in the middle of a string
+	if (Input == ENagaraAttackInput::Light && !bFinisherActive && TryStartFinisher())
+	{
+		return true;
+	}
 	const int32 Next = NagaraCombat::ResolveNextStep(ComboData->Steps, CurrentStep, Input, ComboData->LightStart, ComboData->HeavyStart);
 	return Next != INDEX_NONE && StartStep(Next, bForceRestart);
 }
@@ -1056,6 +1073,11 @@ void UNagaraCombatComponent::HandleAttackTrace()
 	}
 	ACharacter* Char = GetCharacter();
 	const FNagaraAttackStep& Step = ComboData->Steps[CurrentStep];
+	if (bFinisherActive)
+	{
+		LandFinisherBlow();
+		return;
+	}
 	if (bBladeWindowActive && Step.AreaRadius <= 0.f)
 	{
 		return; // the blade lands this swing (TickBladeTrace)
@@ -1125,6 +1147,120 @@ bool UNagaraCombatComponent::DebugStartStep(FName StepName)
 	}
 	const int32 Index = ComboData->Steps.IndexOfByPredicate([StepName](const FNagaraAttackStep& S) { return S.Name == StepName; });
 	return Index != INDEX_NONE && StartStep(Index, true);
+}
+
+// ------------------------------------------------------------------ finishers
+
+AActor* UNagaraCombatComponent::FindFinisherTarget() const
+{
+	const ACharacter* Char = GetCharacter();
+	if (!Char || !ComboData || !ComboData->Steps.IsValidIndex(ComboData->FinisherStep) || State == ENagaraCombatState::Dead || !GetWorld())
+	{
+		return nullptr;
+	}
+	const FVector Origin = Char->GetActorLocation();
+	const FVector Accel = Char->GetCharacterMovement()->GetCurrentAcceleration();
+	const FVector Aim = Accel.SizeSquared2D() > 1.f ? Accel.GetSafeNormal2D() : Char->GetActorForwardVector().GetSafeNormal2D();
+
+	TArray<FOverlapResult> Overlaps;
+	const FCollisionQueryParams Params(SCENE_QUERY_STAT(NagaraFinisher), false, Char);
+	GetWorld()->OverlapMultiByObjectType(Overlaps, Origin, FQuat::Identity, FCollisionObjectQueryParams(ECC_Pawn),
+		FCollisionShape::MakeSphere(FinisherRange), Params);
+
+	AActor* Best = nullptr;
+	float BestDist = TNumericLimits<float>::Max();
+	for (const FOverlapResult& O : Overlaps)
+	{
+		AActor* A = O.GetActor();
+		const INagaraCombatTarget* T = Cast<INagaraCombatTarget>(A);
+		if (!A || A == Char || !T)
+		{
+			continue;
+		}
+		const FVector To = A->GetActorLocation() - Origin;
+		const float Dist = float(To.Size2D());
+		if (Dist < BestDist && NagaraCombat::CanStartFinisher(T->IsOpenToFinisher(), T->IsCombatAlive(), Dist,
+			float(FVector::DotProduct(To.GetSafeNormal2D(), Aim)), FinisherRange, FinisherConeDegrees))
+		{
+			Best = A;
+			BestDist = Dist;
+		}
+	}
+	return Best;
+}
+
+bool UNagaraCombatComponent::TryStartFinisher()
+{
+	AActor* Target = FindFinisherTarget();
+	INagaraCombatTarget* CT = Cast<INagaraCombatTarget>(Target);
+	if (!CT || !StartStep(ComboData->FinisherStep, true))
+	{
+		return false;
+	}
+	bFinisherActive = true;
+	FinisherTarget = Target;
+	bBladeWindowActive = false; // the blow lands on its target at the swing's hit frame, never on someone else
+	CT->BeginFinisher(GetOwner(), FinisherHoldTime);
+
+	// face the target and close to the finishing distance (StartStep aimed at the soft-lock target, which may be another enemy)
+	const FVector To = Target->GetActorLocation() - GetOwner()->GetActorLocation();
+	SetDesiredYawToward(Target, true);
+	StepInDistance = FMath::Max(0.f, float(To.Size2D()) - FinisherStandDistance);
+	StepInDir = To.GetSafeNormal2D();
+	StepInElapsed = 0.f;
+
+	const FNagaraAttackStep& Step = ComboData->Steps[ComboData->FinisherStep];
+	if (UAnimInstance* Anim = GetAnim())
+	{
+		Anim->Montage_SetPlayRate(Step.Montage, Step.PlayRate * AttackSpeedScale * FinisherPlayRate);
+	}
+	if (StepHistory.Num() > 0)
+	{
+		StepHistory.Last() = TEXT("Execution");
+	}
+	SetFeedback(TEXT("FINISH"), FLinearColor(0.85f, 0.12f, 0.1f));
+	OnStepStarted.Broadcast(TEXT("Execution"));
+	return true;
+}
+
+void UNagaraCombatComponent::LandFinisherBlow()
+{
+	AActor* Target = FinisherTarget.Get();
+	INagaraCombatTarget* CT = Cast<INagaraCombatTarget>(Target);
+	if (!CT || !CT->IsCombatAlive() || HitThisStep.Contains(Target) || !ComboData || !ComboData->Steps.IsValidIndex(CurrentStep))
+	{
+		return;
+	}
+	HitThisStep.Add(Target);
+	const FNagaraAttackStep& Step = ComboData->Steps[CurrentStep];
+	AActor* Owner = GetOwner();
+
+	FNagaraHit Hit;
+	Hit.Damage = Step.Damage * DamageMultiplier * GetEmpowerScale();
+	Hit.PoiseDamage = Step.PoiseDamage;
+	Hit.Knockback = Step.Knockback;
+	Hit.bFinisher = true;
+	Hit.Instigator = Owner;
+	Hit.Origin = Owner->GetActorLocation();
+	Hit.ImpactPoint = Target->GetActorLocation() + (Owner->GetActorLocation() - Target->GetActorLocation()).GetSafeNormal2D() * 30.f + FVector(0.f, 0.f, 25.f);
+	CT->ReceiveCombatHit(Hit);
+
+	HitStop(Target, FinisherHitStop);
+	AddAstraEnergy(AstraEnergyPerPerfectBlock);
+	PlayMeleeHitFX(Hit.ImpactPoint, false);
+	if (ANagaraCharacter* Hero = Cast<ANagaraCharacter>(Owner))
+	{
+		const float Cam = FMath::Max(AstraCameraShakeScale, 0.f);
+		Hero->AddCameraPunch(-9.f * Cam, 0.05f, 0.5f, -80.f * Cam, 3.5f * Cam, 0.3f, 24.f);
+		if (bFinisherImpactFrame)
+		{
+			Hero->PlayImpactFrame(FinisherImpactFrameTime);
+		}
+	}
+	if (CVarCombatDebug.GetValueOnGameThread() > 0)
+	{
+		UE_LOG(LogNagaraCombat, Log, TEXT("Finisher -> %s (alive after: %d)"), *Target->GetName(), CT->IsCombatAlive() ? 1 : 0);
+	}
 }
 
 void UNagaraCombatComponent::SetupBladeWindow(const FNagaraAttackStep& Step)
@@ -1512,6 +1648,14 @@ ENagaraHitResult UNagaraCombatComponent::ReceiveHit(const FNagaraHit& Hit)
 	const FVector ToAttacker = (Hit.Origin - Owner->GetActorLocation()).GetSafeNormal2D();
 	D.FacingDot = ToAttacker.IsNearlyZero() ? 1.f : FVector::DotProduct(Owner->GetActorForwardVector().GetSafeNormal2D(), ToAttacker);
 
+	// a finisher cannot be interrupted: the hero is untouchable until its swing ends (souls-like riposte i-frames)
+	if (IsFinishing())
+	{
+		LastHitResult = ENagaraHitResult::Dodged;
+		OnHitReceived.Broadcast(LastHitResult);
+		return LastHitResult;
+	}
+
 	// Grace i-frames after an unblocked hit so packs cannot frame-trap in 1 frame
 	if (!D.bDead && !D.bBlocking && !D.bDodging && !IsBarrierActive()
 		&& Defense.PostHitIFrameDuration > 0.f && (Now() - LastHurtTime) < Defense.PostHitIFrameDuration)
@@ -1582,7 +1726,7 @@ ENagaraHitResult UNagaraCombatComponent::ReceiveHit(const FNagaraHit& Hit)
 		break;
 
 	case ENagaraHitResult::PerfectBlocked:
-		SetFeedback(TEXT("PERFECT BLOCK!  LMB = RIPOSTE"), FLinearColor(1.f, 0.85f, 0.3f));
+		SetFeedback(TEXT("PERFECT BLOCK!  LMB = FINISH"), FLinearColor(1.f, 0.85f, 0.3f));
 		LastPerfectBlockTime = Now();
 		AddAstraEnergy(AstraEnergyPerPerfectBlock);
 		if (BlockDeflectAnim)
@@ -1605,6 +1749,7 @@ ENagaraHitResult UNagaraCombatComponent::ReceiveHit(const FNagaraHit& Hit)
 		if (INagaraCombatTarget* Attacker = Cast<INagaraCombatTarget>(Hit.Instigator))
 		{
 			Attacker->ForceStagger(PerfectBlockStaggerTime, Owner);
+			Attacker->OpenToFinisher(PerfectBlockStaggerTime); // a perfect block earns the finisher (a riposte, souls-like)
 		}
 		if (const int32 RiposteRank = GetBoonRank(TEXT("LightningRiposte")); RiposteRank > 0)
 		{
@@ -1900,9 +2045,10 @@ void UNagaraCombatComponent::DoAstraBurst()
 
 // ------------------------------------------------------------------ feel / helpers
 
-void UNagaraCombatComponent::HitStop(AActor* Other)
+void UNagaraCombatComponent::HitStop(AActor* Other, float Duration)
 {
-	if (HitStopDuration <= 0.f)
+	const float Hold = Duration >= 0.f ? Duration : HitStopDuration;
+	if (Hold <= 0.f)
 	{
 		return;
 	}
@@ -1919,7 +2065,7 @@ void UNagaraCombatComponent::HitStop(AActor* Other)
 	{
 		if (WeakOwner.IsValid()) { WeakOwner->CustomTimeDilation = 1.f; }
 		if (WeakOther.IsValid()) { WeakOther->CustomTimeDilation = 1.f; }
-	}), HitStopDuration, false);
+	}), Hold, false);
 }
 
 void UNagaraCombatComponent::PlayReact(UAnimSequenceBase* AnimAsset, float Rate)

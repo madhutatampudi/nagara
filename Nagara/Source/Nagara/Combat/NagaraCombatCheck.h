@@ -1,7 +1,8 @@
 // NAGARA - scripted runtime check of Phase 3 combat. Drives the player through its Do* entry points and
 // a test enemy, then records PASS/FAIL rows. Runs when the game starts with -NagaraCombatCheck (or bRunInPlay).
 // -NagaraAstraCheck (or bAstraOnly) runs only the four Astra checks. -NagaraHitTimingCheck runs only the blade hit-timing stage;
-// -NagaraBladeTrace=0 turns the blade trace off (the old sweep) to compare; -NagaraStepIn=N caps the attack step-in (0 = off).
+// -NagaraBladeTrace=0 turns the blade trace off (the old sweep) to compare; -NagaraStepIn=N caps the attack step-in (0 = off);
+// -NagaraFinisherRange=0 stops finishers; -NagaraMaxPosture=N sets the enemies' posture meter (to watch the finisher stages fail).
 
 #pragma once
 
@@ -51,7 +52,7 @@ private:
 
 	enum class EStage : uint8
 	{
-		Warmup, LightCombo, MeleeSparks, Finisher, HeavyString, Charged, Block, PerfectBlock, GuardBreak, Dodge, PlainHit, Riposte, Astra, AstraSerpent, AstraBastion, AstraStorm, HitTiming, Death, AIFight, Done
+		Warmup, LightCombo, MeleeSparks, Finisher, HeavyString, Charged, Block, PerfectBlock, GuardBreak, Dodge, PlainHit, Riposte, PostureFinisher, Astra, AstraSerpent, AstraBastion, AstraStorm, HitTiming, Death, AIFight, Done
 	};
 
 	struct FRow
@@ -84,6 +85,19 @@ private:
 	/** Second dummy behind the player during HitTiming: a swing must never reach it */
 	TWeakObjectPtr<ANagaraEnemy> Behind;
 	float BehindHPBefore = 0.f;
+
+	/** Finisher stages: a fresh enemy at normal health that the finisher must kill, and what was seen on the way */
+	TWeakObjectPtr<ANagaraEnemy> Victim;
+	bool bSawFinisherOpen = false;
+	bool bSawImpactFrame = false;
+	bool bIFrameTested = false;
+	bool bParryOk = false;
+	/** -NagaraMaxPosture=N for every enemy the check makes (watching NoFreeFinisher fail); <= 0 = the enemy's own */
+	float MaxPostureOverride = -1.f;
+	FString ParryDetail;
+	int32 SwingCount = 0;
+	/** Fresh victim Distance cm in front of the hero, at its normal health, passive */
+	ANagaraEnemy* SpawnVictim(float Distance);
 	EStage Stage = EStage::Warmup;
 	double StageStart = 0.0;
 	int32 Step = 0;
