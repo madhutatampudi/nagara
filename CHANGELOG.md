@@ -21,7 +21,7 @@
   - No left and right reactions (no clips).
   - The hero's own reactions are unchanged.
   - A sleeping or locked enemy still does not flinch on a light hit (existing behaviour).
-  - Not looked at in a screenshot.
+  - Looked at: the stage now takes `NagaraCombat_HitReactBack.png` and `NagaraCombat_HitReactHeavy.png`. The back flinch and the heavy stagger read; the hero's camera hides part of the enemy. World 1 MapCheck on the combined tree: 14/15 twice, the only failure `Layout` build time 5103 / 5274 ms against 5000. It was 4599 ms on the same seed earlier tonight, with identical instances; suspected laptop throttling after hours of load (OpenChecks C85).
 
 ## 2026-11-29 (Claude Code) - Combat 2 of 2: finishers (Executions), earned like a souls-like (BUILT, CHECKED IN GAME)
 

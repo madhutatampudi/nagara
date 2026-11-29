@@ -603,17 +603,34 @@ void ANagaraCombatCheck::Tick(float DeltaSeconds)
 			E->SetPassive(true);
 			Record(TEXT("BackHitReact"), bBack, FString::Printf(TEXT("a light hit from behind plays the back reaction: %s (clip %s)"),
 				bBack ? TEXT("yes") : TEXT("no"), E->BackHitReact ? *E->BackHitReact->GetName() : TEXT("not set")));
+			Step = 1;
+		}
+		else if (Step == 1 && T > 0.55)
+		{
+			Screenshot(TEXT("HitReactBack"));                                          // mid-reaction, for a look
+			Step = 2;
+		}
+		else if (Step == 2 && T > 1.4)
+		{
 			E->ResetForTest(); E->CurrentHP = 1000.f;
 			PlaceEnemyInFront(E, 200.f);                                               // facing the hero again
 			EnemyStartLocation = E->GetActorLocation();
-			FNagaraHit Heavy = Back;
+			FNagaraHit Heavy;
+			Heavy.Origin = P->GetActorLocation();
+			Heavy.ImpactPoint = E->GetActorLocation();
+			Heavy.Damage = 5.f;
 			Heavy.PoiseDamage = 999.f;                                                 // breaks poise: a heavy stagger
 			Heavy.Knockback = 0.f;                                                     // so any push is the stumble alone
 			E->ReceiveCombatHit(Heavy);
 			bHeavyReactSeen = E->IsPlayingReact(E->HeavyHitReact);
-			Step = 1;
+			Step = 3;
 		}
-		else if (Step == 1 && T > 1.2)
+		else if (Step == 3 && T > 1.65)
+		{
+			Screenshot(TEXT("HitReactHeavy"));
+			Step = 4;
+		}
+		else if (Step == 4 && T > 2.6)
 		{
 			const float Moved = FVector::Dist2D(E->GetActorLocation(), EnemyStartLocation);
 			Record(TEXT("HeavyStumble"), bHeavyReactSeen && Moved > 40.f, FString::Printf(TEXT("heavy reaction playing %s, pushed back %.0f cm (need 40; stumble %.0f cm/s)"),
@@ -621,7 +638,7 @@ void ANagaraCombatCheck::Tick(float DeltaSeconds)
 			E->ResetForTest();
 			EnterStage(EStage::Riposte);
 		}
-		else if (T > 5.0)
+		else if (Step == 0 && T > 5.0)
 		{
 			Record(TEXT("HeavyStumble"), false, TEXT("the stage never ran: the player did not go idle"));
 			EnterStage(EStage::Riposte);
