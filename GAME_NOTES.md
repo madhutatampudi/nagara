@@ -45,3 +45,4 @@
 - `HighResShot` serves one request at a time: wait for each file before asking for the next. Long editor runs started as background shells can be killed when memory runs low: run shots in the foreground with other apps closed.
 - A Nanite mesh that draws as shredded jagged slabs while the PC is short of memory is streaming starvation, not a broken mesh: the same shot with memory free was whole. Compare with an `r.Nanite 0` (fallback) shot before touching the mesh.
 - `POI_Mask` arrives sRGB-encoded, so the POI materials use `MaskGamma` 2.2 (at 1.0 the moss covered every tread).
+- Editor shot runs (`poi_shot_editor.py`) stall after one shot when the editor window sits behind other windows (its viewport stops redrawing, the next HighResShot never completes). Run them with the PC idle. In-game checks (trail tour, MapCheck) kept working while the PC was in use, but they take keyboard focus: don't run them while the owner is typing.
