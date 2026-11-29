@@ -1,5 +1,22 @@
 # NAGARA â€” Change Log
 
+## 2026-11-30 (Claude Code) - World 1 ground: less of a flat green carpet (BUILT, SHOTS LOOKED AT; MODEST RESULT; OWNER LOOK PENDING)
+
+- **Why:** owner, 2026-11-30: "overall just make texture better and visually pleasing", textures first.
+- **The worst texture problem in tonight's world 1 shots:** the ground read as one flat, uniform green carpet. Its two layers are near-identical grasses with near-identical tints, blended very softly (`B_Softness` 0.34), and with weak large-scale variation.
+- **What (`Tools/Python/ground_w1_tune.py`, `MI_Ground_World1` only):** no master change, no other world, no new textures.
+  - Second layer tinted to sun-dried golden grass with crisper patch edges.
+  - Stronger large-scale light and dark, with deeper greens in the hollows and warmer highs.
+  - The two layers tiled at different sizes; a little more normal relief.
+  - Reversible: `NAGARA_GROUND_W1=old` restores the logged values. `=dump` prints the current ones.
+- **Verified:** trail-tour shots at the pinned seed, against the same light (`light_w1_after3` vs `ground_w1_after2`).
+  - Attempt 1 barely changed anything: a higher blend threshold made the dry patches rarer.
+  - Attempt 2: the open meadow now shows grass detail, relief and golden-olive variation in place of a flat sheet. The trail scenes change little.
+  - **The result is modest, not the patchwork hoped for.** Stopped after two attempts.
+- **Not verified:**
+  - The owner's look.
+  - MapCheck after this change. It is a parameter change with no new textures, so frame time and video memory should not move, but this was not measured.
+
 ## 2026-11-30 (Claude Code) - World 1 places: the Raiders' Keep, modelled and in Unreal (BUILT, SHOTS LOOKED AT; GATE B PENDING)
 
 - **Why:** owner, 2026-11-30: "add one more POI". This is plan task 3, the next place. The name is a PLACEHOLDER.
