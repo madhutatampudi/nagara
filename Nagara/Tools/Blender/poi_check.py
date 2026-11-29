@@ -41,8 +41,10 @@ SPECS = {
     "SM_POI_GrandTemple": dict(size=((45, 70), (25, 48), (34, 50)), slots={"Stone", "StoneTrim", "Gold", "Door", "Ivy"},
                                min_blocks=600, max_tris=1_500_000, stairs=2, rise=(11, 13), min_ivy=8000,
                                rising_roofs=(3, 2.0, 26.0)),
-    "SM_POI_RaidersKeep": dict(size=((14, 30), (24, 45), (10, 18)), slots={"Stone", "StoneTrim", "Gold", "Iron", "Wood", "Door"},
-                               min_blocks=500, max_tris=1_500_000, doors=((3.5, 4.5), (5.5, 6.5), 8.0), stairs=0),
+    # 2026-11-30: Ivy replaces Wood (owner at gate A: moss and leafy vines on the buildings; at most 6 slots). The raiders'
+    # timber lives on the separate prop meshes (barricade, rack).
+    "SM_POI_RaidersKeep": dict(size=((14, 30), (24, 45), (10, 18)), slots={"Stone", "StoneTrim", "Gold", "Iron", "Door", "Ivy"},
+                               min_blocks=500, max_tris=1_500_000, doors=((3.5, 4.5), (5.5, 6.5), 8.0), stairs=0, min_ivy=2000),
     "SM_POI_MossCave": dict(size=((12, 30), (14, 30), (9, 18)), slots={"Rock", "Stone", "Gold", "Mist"}, min_blocks=0,
                             max_tris=1_500_000, mouth=((7, 9), (5.5, 7), (6, 8)), behind=6.0),
     "SM_POI_WaterfallCave": dict(size=((10, 28), (12, 28), (8, 16)), slots={"Rock", "Mist"}, min_blocks=0,

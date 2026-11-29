@@ -42,6 +42,17 @@ MODELS = {
         figures=[(-1.4, 1.2, 0.0)],
         cams={},
         lights=[]),
+    # Raiders' Keep (2026-11-30): 200 m in front of the temple on its own level ground; cameras from build_poi_keep.py meta
+    "SM_POI_RaidersKeep": dict(
+        at=(-200.0, 0.0, -12.1),   # on the temple valley floor (-12.1 m) so the two grounds meet
+        profile=[(-70.0, -0.03), (110.5, -0.03)],   # runs on to meet the temple ground at x = -90 m
+        width=(-60.0, 60.0),
+        figures=[(-1.5, 0.9, 0.0), (5.5, -0.6, 0.0)],      # at the gate and inside the passage
+        cams={"door": ((-9.0, -3.2, 1.7), (10.2, 0.0, 2.6), 26),
+              "passage": ((-1.5, 0.8, 1.7), (9.6, 0.0, 2.6), 24),
+              "bastion": ((-14.0, 16.0, 2.0), (3.6, 8.4, 9.0), 24),
+              "silhouette": ((-60.0, -22.0, 3.0), (3.6, 0.0, 7.0), 24)},
+        lights=[]),
 }
 VIEWS = {"front": (-1.0, -0.22, 0.30), "three_quarter": (-0.75, -0.85, 0.55), "top": (-0.35, -0.25, 1.0)}
 

@@ -320,7 +320,7 @@ def ivy_master(tex):
 
 # role -> material instance name; (master, params)
 ROLE_MI = {"Stone": "MI_POI_Stone", "StoneTrim": "MI_POI_StoneTrim", "Gold": "MI_POI_Gold", "Door": "MI_POI_Door",
-           "Ivy": "MI_POI_Ivy"}
+           "Ivy": "MI_POI_Ivy", "Iron": "MI_POI_Iron"}
 
 
 def instance(name, master, scalars=None, vectors=None, textures=None):
@@ -359,6 +359,9 @@ def build_materials():
              textures={"BaseTex": trim["D"], "ARMTex": trim["ARM"], "NormalTex": trim["N"]})
     # round 4: WearGain 3 left nearly all of it in grime (the wear texture is dark), so brass read olive-black
     instance("MI_POI_Gold", metal, scalars={"Metallic": 1.0, "RoughMin": 0.3, "RoughMax": 0.55, "WearGain": 9.0})
+    # Raiders' Keep (2026-11-30): blackened iron for hinge straps, the portcullis and torch brackets
+    instance("MI_POI_Iron", metal, scalars={"Metallic": 0.8, "RoughMin": 0.45, "RoughMax": 0.8, "WearGain": 6.0},
+             vectors={"BaseColor": (0.09, 0.085, 0.08), "GrimeColor": (0.03, 0.025, 0.02)})
     instance("MI_POI_Door", metal, scalars={"Metallic": 0.85, "RoughMin": 0.38, "RoughMax": 0.7, "WearGain": 6.0},
              vectors={"BaseColor": (0.24, 0.16, 0.08), "GrimeColor": (0.04, 0.035, 0.03)})
     # round 4: leaves read pale lime in full sun (two-sided light through them): darker, less light through, less shine

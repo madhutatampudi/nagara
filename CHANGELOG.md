@@ -1,5 +1,29 @@
 # NAGARA â€” Change Log
 
+## 2026-11-30 (Claude Code) - World 1 places: the Raiders' Keep, modelled and in Unreal (BUILT, SHOTS LOOKED AT; GATE B PENDING)
+
+- **Why:** owner, 2026-11-30: "add one more POI". This is plan task 3, the next place. The name is a PLACEHOLDER.
+- **New kit module `Tools/Blender/poi_fort.py`:**
+  - `bastion`: a battered octagonal tower of block courses with quoins, a moulded base, a broken crown, merlons, vines and a convex hull.
+  - `merlons`, `medallion` (a gold-rimmed disc), `chhatri` (a domed pavilion, can be cracked) and `jharokha` (a balcony window, can be half collapsed).
+- **`build_poi_keep.py`:**
+  - Two 12 m bastions flank a gate block.
+  - A cusped arch, gold keystone and two gold-rimmed medallions open into a walkable vaulted passage: 4 m wide, 5.6 m to the springing, 10 m deep.
+  - The passage ends at a sealed bronze door with iron hinge straps; a half-raised iron portcullis hangs in the vault.
+  - A half-collapsed balcony window above the gate, broken merlons, a cracked pavilion on one bastion, wall stubs that crumble, fallen blocks, moss and vines.
+  - Slots: Stone, StoneTrim, Gold, Iron, Door, Ivy. Ivy replaces Wood in the spec (the owner asked for vines on the buildings; at most 6 slots), and the raiders' timber goes on the prop meshes.
+- **Unreal:** `MI_POI_Iron` (blackened iron). The keep stands in `Lvl_POIPreview` 200 m in front of the temple on the same valley floor, with door, passage, bastion and silhouette cameras.
+- **Verified:**
+  - `POI_CHECK SM_POI_RaidersKeep`: failed first (object missing), then width 45.31 m, which shorter stubs fixed. Then PASS: 135,578 triangles, slots, blocks, ivy, contact shadow, hulls, and door rays clear down the 9.6 m passage to a Door face.
+  - Import fails=0, 12 hulls.
+  - The Blender renders and 7 Unreal shots were looked at: the fort reads, and the hero at the gate and in the passage shows the scale.
+- **Not done / open (OpenChecks C84):**
+  - Gate B.
+  - The raider props (barricade, banner, brazier, rack) are not built yet, and neither are the Wood and Cloth materials.
+  - The stub ends crumble in a stepped profile.
+  - No in-game walk.
+- **Also:** `Docs/Research/2026-11-30-fab-animation-shortlist.md` (research only, no downloads). The owner asked for Fab animation tools.
+
 ## 2026-11-30 (Claude Code) - World 1 light pass: a clear golden valley instead of a beige haze (BUILT, CHECKED IN GAME; OWNER LOOK PENDING)
 
 - **Why:** owner, 2026-11-30: "improve the lighting for the game, it should look visually eye pleasing". World 1 read as a flat beige haze: shots at the pinned seed in `Nagara/Saved/Review/light_w1_before/`.
