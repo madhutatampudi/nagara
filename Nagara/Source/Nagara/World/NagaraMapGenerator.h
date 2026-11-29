@@ -11,6 +11,7 @@
 #include "NagaraMapLayout.h"
 #include "NagaraPickup.h"
 #include "NagaraMissionSites.h"
+#include "NagaraLoot.h"
 #include "NagaraMapGenerator.generated.h"
 
 class ANagaraBreakableActor;
@@ -220,6 +221,10 @@ public:
 	/** Chance (0-1) that a defeated enemy drops a pickup */
 	UPROPERTY(EditAnywhere, Category="Content", meta=(ClampMin=0, ClampMax=1))
 	float EnemyDropChance = 0.35f;
+
+	/** Gear drop numbers (loot core, world 1): drop chances and stat caps, PROPOSED */
+	UPROPERTY(EditAnywhere, Category="Content")
+	FNagaraLootTuning LootTuning;
 
 	UPROPERTY(EditAnywhere, Category="Content") TSubclassOf<ANagaraEnemy> RaiderClass;
 	UPROPERTY(EditAnywhere, Category="Content") TSubclassOf<ANagaraGate> GateClass;
@@ -549,6 +554,8 @@ private:
 	void TickCheck(float DeltaSeconds);
 	void CheckRecord(const FString& Name, bool bPass, const FString& Detail);
 	void CheckTeleport(const FVector& Location);
+	/** Camp check: walk far away so the camp unloads (the Remember stage) */
+	void CheckCampGoFar(float FeetUp);
 	int32 CountLiveActors() const;
 
 	UPROPERTY() TObjectPtr<UStaticMesh> CubeMesh;
@@ -575,6 +582,16 @@ private:
 	bool bMapShotTaken = false;
 	/** Quick-slot item drops: their own stream, so adding them left the older drops unchanged */
 	FRandomStream ItemDropRng;
+	/** Gear drops (loot core task 3, world 1): their own stream, so the older drops stay as they were */
+	FRandomStream GearDropRng;
+	/** Gear on the ground this level (the loot check finds them here) */
+	TArray<TWeakObjectPtr<class ANagaraLootDrop>> LootDrops;
+	/** The map check forces gear drops from the camp it clears */
+	bool bForceLootDrops = false;
+	int32 LootBagBefore = 0;
+	TWeakObjectPtr<class ANagaraLootDrop> LootTarget;
+	/** Rolls and lays the gear an enemy drops where it fell (world 1 only for now) */
+	void SpawnGearDrops(const FVector& At, ENagaraDropSource Source);
 	/** The hero's item numbers (drop chance, camp cache size), or the defaults before there is a hero */
 	const FNagaraItemTuning& HeroItemTuning() const;
 	FIntPoint PlayerCell = FIntPoint(-1, -1);

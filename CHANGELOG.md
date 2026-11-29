@@ -1,5 +1,29 @@
 # NAGARA â€” Change Log
 
+## 2026-11-30 (Claude Code) - Loot core, task 3: the drop moment (BUILT, CHECKED IN GAME)
+
+- **What:**
+  - **`World/NagaraLootDrop`:** dropped gear. A light beam in the tier colour rises out of the ground, with a glowing core, a point light, and the item's name above it, turned to the camera. Walking over it puts it in the bag (the profile save) with a banner showing the name and main stat. A full bag leaves it lying there.
+  - **`/Game/World/Loot/M_LootBeam`** (`Tools/Python/loot_materials.py`): unlit, additive, fading toward the top.
+  - **`NagaraMapGenerator`:** in world 1, a defeated enemy rolls gear (`NagaraLoot::RollDrops`; warden-ground enemies roll as elites) from its own random stream, so the older drops stay as they were. The item level is the run level; item ids come from the profile.
+  - **Profile:** scripted checks start from an empty profile and never write the player's real save.
+- **Check (MapCheck camp stage, world 1, new `LootDrop` row):**
+  - Every raider of the camp drops gear (forced for the check).
+  - Each drop's beam colour must match its tier.
+  - Walking over one must put it in the bag and remove it.
+  - Screenshots `Saved/Review/loot/NagaraMap_Loot_Beam.png` and `NagaraMap_Loot_Pickup.png`.
+- **Verified:**
+  - `MapCheck -NagaraWorld=1` at the pinned seed: 15/16, with `LootDrop` PASS: 2 gear drops (Common amulet, Common armour), colours right, picked up, bag 0 -> 1.
+  - The screenshots were looked at: the beam, the name and the pickup banner read.
+  - The one failure is `Layout` build time, 6987 ms (C85: the machine is slowing over the night).
+  - All 8 `Nagara.Loot.*` unit tests pass.
+- **Not yet:**
+  - Tier-graded beams (a Common beam is as tall and bright as a Rare one).
+  - No sound.
+  - No compare card; the inventory screen comes in task 5.
+  - Gear stats do not yet affect combat (task 4, needs the branch join).
+  - Drops are not kept across chunk streaming.
+
 ## 2026-11-30 (Claude Code) - Loot core, task 2: the profile save (BUILT, UNIT TESTED; NOT YET WIRED IN GAME)
 
 - **What (`Combat/NagaraProfileSave.h/.cpp`):**

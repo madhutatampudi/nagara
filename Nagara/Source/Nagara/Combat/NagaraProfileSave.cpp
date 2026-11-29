@@ -2,6 +2,7 @@
 
 #include "NagaraProfileSave.h"
 #include "Kismet/GameplayStatics.h"
+#include "NagaraCLI.h"
 
 namespace
 {
@@ -76,7 +77,8 @@ TArray<FNagaraGearItem> NagaraProfile::WornList(const UNagaraProfileSave& Save)
 void UNagaraProfileSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 {
 	Super::Initialize(Collection);
-	if (UGameplayStatics::DoesSaveGameExist(GProfileSlot, 0))
+	// scripted checks start from an empty profile: the player's real save neither feeds nor fails them
+	if (!NagaraCLI::IsAutomatedCheck() && UGameplayStatics::DoesSaveGameExist(GProfileSlot, 0))
 	{
 		Profile = Cast<UNagaraProfileSave>(UGameplayStatics::LoadGameFromSlot(GProfileSlot, 0));
 	}
@@ -89,7 +91,8 @@ void UNagaraProfileSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 
 bool UNagaraProfileSubsystem::Save()
 {
-	if (!Profile || bReadOnly)
+	// scripted checks pick gear up too: they must never write the player's real profile
+	if (!Profile || bReadOnly || NagaraCLI::IsAutomatedCheck())
 	{
 		return false;
 	}

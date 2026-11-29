@@ -11,6 +11,8 @@
 #include "NagaraGate.h"
 #include "NagaraInteractable.h"
 #include "NagaraPickup.h"
+#include "NagaraLootDrop.h"
+#include "NagaraProfileSave.h"
 #include "NagaraPressurePlate.h"
 #include "NagaraPushableBlock.h"
 #include "NagaraRouteGoal.h"
@@ -411,6 +413,7 @@ void ANagaraMapGenerator::BeginPlay()
 	const int32 Level = Run->GetLevel();
 	DropRng.Initialize(Seed ^ 0x5F3759DF);
 	ItemDropRng.Initialize(Seed ^ 0x1B873593);
+	GearDropRng.Initialize(Seed ^ 0x2545F491);
 	GRamps.Reset();
 	if (bWorldV2)
 	{
@@ -1886,6 +1889,41 @@ const FNagaraItemTuning& ANagaraMapGenerator::HeroItemTuning() const
 	return Combat ? Combat->ItemTuning : Defaults;
 }
 
+void ANagaraMapGenerator::SpawnGearDrops(const FVector& At, ENagaraDropSource Source)
+{
+	UNagaraProfileSubsystem* Profiles = GetGameInstance() ? GetGameInstance()->GetSubsystem<UNagaraProfileSubsystem>() : nullptr;
+	UNagaraProfileSave* Profile = Profiles ? Profiles->GetProfile() : nullptr;
+	if (!Profile || !GetWorld())
+	{
+		return;
+	}
+	FNagaraLootTuning Tune = LootTuning;
+	if (bForceLootDrops)
+	{
+		Tune.NormalDropChance = 1.f;
+	}
+	const UNagaraRunSubsystem* RunSys = GetGameInstance()->GetSubsystem<UNagaraRunSubsystem>();
+	const int32 ItemLevel = RunSys ? FMath::Max(RunSys->GetLevel(), 1) : 1;
+	const TArray<FNagaraGearItem> Items = NagaraLoot::RollDrops(Source, ItemLevel, uint32(Profile->OwnedSetMask), Profile->NextItemId,
+		GearDropRng, Tune);
+	for (int32 i = 0; i < Items.Num(); ++i)
+	{
+		// spread a little round where the enemy fell, on the ground
+		const FVector P = At + FVector(FMath::Cos(i * 2.1f) * 90.f, FMath::Sin(i * 2.1f) * 90.f, 0.f);
+		const float Z = Terrain ? Terrain->GroundZAt(P) : At.Z - 90.f;
+		FActorSpawnParameters SP;
+		SP.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+		if (ANagaraLootDrop* D = GetWorld()->SpawnActor<ANagaraLootDrop>(ANagaraLootDrop::StaticClass(), FVector(P.X, P.Y, Z + 10.f),
+			FRotator::ZeroRotator, SP))
+		{
+			D->InitItem(Items[i]);
+			LootDrops.Add(D);
+			UE_LOG(LogNagaraMap, Display, TEXT("NAGARA_LOOT drop %s (id %d, item level %d) at %s"), *ANagaraLootDrop::DisplayName(Items[i]),
+				Items[i].Id, Items[i].ItemLevel, *D->GetActorLocation().ToCompactString());
+		}
+	}
+}
+
 void ANagaraMapGenerator::UpdateChunk(int32 Index, const FVector& PlayerLocation)
 {
 	FChunkRuntime& RT = Runtime[Index];
@@ -1893,6 +1931,7 @@ void ANagaraMapGenerator::UpdateChunk(int32 Index, const FVector& PlayerLocation
 	const FVector C = ChunkCenter(Layout.Cell(Index));
 	TArray<FVector> Drops;
 	TArray<FVector> ItemDrops;
+	TArray<TPair<FVector, ENagaraDropSource>> GearDrops;
 	int32 Alive = 0;
 	bool bHurt = false;
 
@@ -1928,6 +1967,12 @@ void ANagaraMapGenerator::UpdateChunk(int32 Index, const FVector& PlayerLocation
 				{
 					ItemDrops.Add(FVector(Spec.LastLocation.X + 70.f, Spec.LastLocation.Y, C.Z + 90.f));
 				}
+				// gear (loot core, world 1 only for now): warden-ground enemies roll as elites
+				if (CurrentWorld == 1)
+				{
+					GearDrops.Add({ FVector(Spec.LastLocation.X - 60.f, Spec.LastLocation.Y, Spec.LastLocation.Z),
+						Chunk.Type == ENagaraChunkType::Elite ? ENagaraDropSource::Elite : ENagaraDropSource::Normal });
+				}
 			}
 			break;
 		}
@@ -1948,6 +1993,10 @@ void ANagaraMapGenerator::UpdateChunk(int32 Index, const FVector& PlayerLocation
 	for (const FVector& At : ItemDrops)
 	{
 		SpawnSpec(Index, AddSpec(Index, ESpawn::Pickup, At, 0.f, int32(ANagaraPickup::PickupFor(NagaraItems::RollDrop(ItemDropRng)))));
+	}
+	for (const TPair<FVector, ENagaraDropSource>& G : GearDrops)
+	{
+		SpawnGearDrops(G.Key, G.Value);
 	}
 
 	if (RT.NumEnemySpecs == 0 || RT.CampState == 2)
@@ -2122,6 +2171,17 @@ void ANagaraMapGenerator::CheckRecord(const FString& Name, bool bPass, const FSt
 		Run->GetLoop(), Run->GetLevel(), *Name, Mem.UsedLocal / MB, Mem.BudgetLocal / MB, Mem.DemotedLocal / MB,
 		Tex.StreamingMemorySize / MB, Tex.NonStreamingMemorySize / MB, Streaming.IsTextureStreamingEnabled() ? Streaming.GetTextureStreamingManager().GetPoolSize() / MB : 0.0,
 		AllInstances, AllComponents, NumInstances);
+}
+
+void ANagaraMapGenerator::CheckCampGoFar(float FeetUp)
+{
+	// walk far away: to the start, or to the goal if the camp is too near the start to go out of range
+	const FIntPoint CampCell = Layout.Cell(CheckCamp);
+	const bool bStartIsFar = IsWorldV2() ? FVector::Dist2D(CheckMark, ChunkCenter(Layout.Start)) > SiteActiveDistance + 4000.f
+		: FMath::Max(FMath::Abs(CampCell.X - Layout.Start.X), FMath::Abs(CampCell.Y - Layout.Start.Y)) > ActiveRadius + 2;
+	CheckTeleport(bStartIsFar ? ChunkCenter(Layout.Start) + FVector(-300.f, 0.f, FeetUp) : ChunkCenter(Layout.Goal) + FVector(-1000.f, 0.f, FeetUp));
+	CheckStep = 5;
+	CheckStageTime = GetWorld()->GetTimeSeconds();
 }
 
 void ANagaraMapGenerator::CheckTeleport(const FVector& Location)
@@ -2493,6 +2553,8 @@ void ANagaraMapGenerator::TickCheck(float DeltaSeconds)
 			CheckText += FString::Printf(TEXT("; at 7.5 m awake %d/%d"), Awake, Alive);
 			if (Awake != Alive || RT.CampState != 1) { CheckRecord(TEXT("Camp"), false, CheckText); Next(5); return; }
 			Shot(FString::Printf(TEXT("Loop%d_Camp"), Run->GetLoop()));
+			bForceLootDrops = CurrentWorld == 1;      // the loot check: every raider of this camp drops gear
+			LootDrops.Reset();
 			for (FSpawnSpec& Spec : RT.Specs)
 			{
 				if (ANagaraEnemy* E = Spec.Kind == ESpawn::Enemy ? Cast<ANagaraEnemy>(Spec.Actor.Get()) : nullptr)
@@ -2511,6 +2573,7 @@ void ANagaraMapGenerator::TickCheck(float DeltaSeconds)
 		}
 		else if (CheckStep == 3 && (RT.CampState == 2 ? T > 1.5 : T > 6.0))
 		{
+			bForceLootDrops = false;
 			AActor* Reward = nullptr;
 			for (const FSpawnSpec& Spec : RT.Specs)
 			{
@@ -2529,12 +2592,66 @@ void ANagaraMapGenerator::TickCheck(float DeltaSeconds)
 				bLeft |= Spec.Kind == ESpawn::Pickup && Spec.Actor.IsValid() && FVector::Dist2D(Spec.Location, CheckMark) < 50.f;
 			}
 			CheckRecord(TEXT("Camp"), !bLeft, CheckText + (bLeft ? TEXT("; reward NOT collected") : TEXT("; reward collected")));
-			// walk far away: to the start, or to the goal if the camp is too near the start to go out of range
-			const FIntPoint CampCell = Layout.Cell(CheckCamp);
-			const bool bStartIsFar = IsWorldV2() ? FVector::Dist2D(CheckMark, ChunkCenter(Layout.Start)) > SiteActiveDistance + 4000.f
-				: FMath::Max(FMath::Abs(CampCell.X - Layout.Start.X), FMath::Abs(CampCell.Y - Layout.Start.Y)) > ActiveRadius + 2;
-			CheckTeleport(bStartIsFar ? ChunkCenter(Layout.Start) + FVector(-300.f, 0.f, FeetUp) : ChunkCenter(Layout.Goal) + FVector(-1000.f, 0.f, FeetUp));
-			CheckStep = 5; CheckStageTime = Now;
+			if (CurrentWorld == 1)
+			{
+				CheckStep = 20; CheckStageTime = Now;  // world 1: the gear the raiders dropped, before walking away
+			}
+			else
+			{
+				CheckCampGoFar(FeetUp);
+			}
+		}
+		else if (CheckStep == 20 && T > 0.5)
+		{
+			// loot core task 3: every raider dropped gear (forced); each drop shines in its tier colour
+			int32 Live = 0;
+			bool bColours = true;
+			ANagaraLootDrop* First = nullptr;
+			for (const TWeakObjectPtr<ANagaraLootDrop>& W : LootDrops)
+			{
+				if (ANagaraLootDrop* D = W.Get())
+				{
+					++Live;
+					First = First ? First : D;
+					bColours &= D->GetBeamColour().Equals(NagaraLoot::TierColour(D->GetItem().Tier));
+				}
+			}
+			CheckText = FString::Printf(TEXT("%d gear drops from the camp, tier colours %s"), Live, bColours ? TEXT("right") : TEXT("WRONG"));
+			const UNagaraProfileSubsystem* Profiles = GetGameInstance()->GetSubsystem<UNagaraProfileSubsystem>();
+			if (!First || !Profiles || !Profiles->GetProfile())
+			{
+				CheckRecord(TEXT("LootDrop"), false, CheckText + TEXT("; nothing to pick up"));
+				CheckCampGoFar(FeetUp);
+				return;
+			}
+			LootTarget = First;
+			LootBagBefore = Profiles->GetProfile()->Bag.Num();
+			CheckValue = float(Live) + (bColours ? 0.f : 1000.f);
+			CheckTeleport(First->GetActorLocation() + FVector(-520.f, 0.f, FeetUp));   // step back to see the beam
+			P->SetActorRotation(FRotator(0.f, 0.f, 0.f));
+			if (AController* Ctrl = P->GetController()) { Ctrl->SetControlRotation(FRotator(-8.f, 0.f, 0.f)); }
+			CheckStep = 21; CheckStageTime = Now;
+		}
+		else if (CheckStep == 21 && T > 1.2)
+		{
+			Shot(TEXT("Loot_Beam"));
+			if (const ANagaraLootDrop* D = LootTarget.Get())
+			{
+				CheckTeleport(D->GetActorLocation() + FVector(0.f, 0.f, FeetUp));   // walk over it
+			}
+			CheckStep = 22; CheckStageTime = Now;
+		}
+		else if (CheckStep == 22 && T > 1.2)
+		{
+			const UNagaraProfileSubsystem* Profiles = GetGameInstance()->GetSubsystem<UNagaraProfileSubsystem>();
+			const int32 Bag = Profiles && Profiles->GetProfile() ? Profiles->GetProfile()->Bag.Num() : -1;
+			const bool bPicked = !LootTarget.IsValid();
+			const int32 Live = int32(CheckValue) % 1000;
+			const bool bColours = CheckValue < 1000.f;
+			Shot(TEXT("Loot_Pickup"));
+			CheckRecord(TEXT("LootDrop"), Live >= 2 && bColours && bPicked && Bag == LootBagBefore + 1,
+				CheckText + FString::Printf(TEXT("; walked over one: %s, bag %d -> %d"), bPicked ? TEXT("picked up") : TEXT("STILL THERE"), LootBagBefore, Bag));
+			CheckCampGoFar(FeetUp);
 		}
 		else if (CheckStep == 5 && T > 2.0)
 		{
