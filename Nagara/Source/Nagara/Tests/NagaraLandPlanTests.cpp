@@ -4,6 +4,7 @@
 #include "Misc/AutomationTest.h"
 #include "Misc/Crc.h"
 #include "HAL/PlatformMisc.h"
+#include "HAL/PlatformTime.h"
 #include "NagaraMissionSites.h"
 #include "NagaraTerrain.h"
 #include "NagaraWorlds.h"
@@ -903,6 +904,46 @@ bool FNagaraPlanWaterTest::RunTest(const FString& Parameters)
 		}
 		Report(FString::Printf(TEXT("PlanWater gorge over %d stations: narrowest south ledge %.0f cm, lowest south wall %.0f cm, lowest north wall %.0f cm above the water"), Stations, NarrowestLedge, LowestSouthWall, LowestNorthWall));
 		TestEqual(TEXT("no south ledge station is sealed from the start at the hero's climbing limit"), SealedStations, 0);
+		// every cell of the pool and gorge area the hero could stand on (dry or wading, under the climbing slope) is reached
+		{
+			TArray<FVector2D> Line;
+			for (const FVector2D& F : Plan.River)
+			{
+				Line.Add(NagaraTerrain::PlanToLocal(T, F));
+			}
+			const FVector2D PoolMid = NagaraTerrain::PlanToLocal(T, Plan.Waterfall.Pool);
+			int32 Sealed = 0, Looked = 0;
+			FString First;
+			for (int32 CY = 0; CY < Climb.NY; ++CY)
+			{
+				for (int32 CX = 0; CX < Climb.NX; ++CX)
+				{
+					const FVector2D P(CX * Climb.Cell, -Climb.HalfY + CY * Climb.Cell);
+					if (FVector2D::Distance(P, PoolMid) > 9000.f)
+					{
+						continue;
+					}
+					float Best = BIG_NUMBER;
+					for (int32 k = 0; k + 1 < Line.Num(); ++k)
+					{
+						Best = FMath::Min(Best, FMath::Sqrt(FMath::PointDistToSegmentSquared(FVector(P, 0.f), FVector(Line[k], 0.f), FVector(Line[k + 1], 0.f))));
+					}
+					if (Best > 9000.f || NagaraTerrain::SampleWaterDepth(T, P) > Spec.WadeDepth || NagaraTerrain::SlopeDegAt(T, P) >= Spec.ClimbSlopeDeg)
+					{
+						continue;
+					}
+					++Looked;
+					if (!Climb.Seen[CY * Climb.NX + CX])
+					{
+						First = Sealed == 0 ? FString::Printf(TEXT(" (first at %.0f, %.0f)"), P.X, P.Y) : First;
+						++Sealed;
+					}
+				}
+			}
+			Report(FString::Printf(TEXT("PlanWater gorge and pool area: %d walkable cells at the climbing limit, %d sealed from the start%s"), Looked, Sealed, *First));
+			TestTrue(TEXT("the area has walkable cells at all"), Looked > 200);
+			TestEqual(FString::Printf(TEXT("no walkable cell of the pool and gorge area is sealed from the start%s"), *First), Sealed, 0);
+		}
 		TestEqual(TEXT("the land has no trap pockets"), NagaraTerrain::FindTrapPockets(T), 0);
 		TestTrue(FString::Printf(TEXT("the gorge keeps a south ledge at least 500 cm wide (%.0f)"), NarrowestLedge), NarrowestLedge >= 500.f);
 		TestTrue(FString::Printf(TEXT("the gorge's south wall stands at least 700 cm above the water (%.0f)"), LowestSouthWall), LowestSouthWall >= 700.f);
@@ -1017,9 +1058,9 @@ bool FNagaraPlanLandmarkTrailsTest::RunTest(const FString& Parameters)
 			for (int32 s = 0; s < T.Sites.Num(); ++s)
 			{
 				const float D = FVector2D::Distance(T.Sites[s].Local, Spot);
-				if (D < M.FootprintRadius + 6000.f)
+				if (D < M.FootprintRadius + LandmarkKeepClearExtra)
 				{
-					Problems.Add(FString::Printf(TEXT("site %d is %.0f cm from landmark %d's Spot (keep %.0f)"), s, D, L, M.FootprintRadius + 6000.f));
+					Problems.Add(FString::Printf(TEXT("site %d is %.0f cm from landmark %d's Spot (keep %.0f)"), s, D, L, M.FootprintRadius + LandmarkKeepClearExtra));
 				}
 			}
 		}
@@ -1079,6 +1120,33 @@ bool FNagaraPlanLandmarkSurveyTest::RunTest(const FString& Parameters)
 	}
 	UE_LOG(LogTemp, Display, TEXT("LANDMARK_SURVEY %d of %d trail seeds fail"), Failed, Count);
 	AddInfo(FString::Printf(TEXT("survey: %d of %d trail seeds fail"), Failed, Count));
+	return true;
+}
+
+// Build time of world 1: the land and its trails (seed 7) with the planned-world bank easing off and on, median of five.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FNagaraPlanBuildTimeTest, "Nagara.World.Plan.BuildTime", NagaraLandPlanTestFlags)
+bool FNagaraPlanBuildTimeTest::RunTest(const FString& Parameters)
+{
+	const FNagaraWorldLayout& W = NagaraWorlds::Get(1);
+	const auto MedianMs = [&](bool bEase)
+	{
+		TArray<double> Ms;
+		for (int32 Run = 0; Run < 5; ++Run)
+		{
+			FNagaraTerrainSpec Spec = NagaraWorlds::WorldSpec(1);
+			Spec.Trails.Seed = 7;
+			Spec.Trails.bBankEase = bEase;
+			const double T0 = FPlatformTime::Seconds();
+			const FNagaraTerrain T = NagaraTerrain::Generate(W.TerrainSeed, W.TerrainLevel, Spec);
+			Ms.Add((FPlatformTime::Seconds() - T0) * 1000.0);
+		}
+		Ms.Sort();
+		return Ms[2];
+	};
+	const double Off = MedianMs(false), On = MedianMs(true);
+	const FString Line = FString::Printf(TEXT("PlanBuildTime world 1 Generate with trails, median of 5: %.0f ms with the bank easing off, %.0f ms on (easing costs %.0f ms)"), Off, On, On - Off);
+	AddInfo(Line);
+	UE_LOG(LogTemp, Display, TEXT("%s"), *Line);
 	return true;
 }
 

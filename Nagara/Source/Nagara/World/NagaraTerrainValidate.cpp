@@ -6,6 +6,10 @@
 
 namespace
 {
+	/** cm: the planned river's gorge islets are looked for this near the river and the pool */
+	constexpr float GorgeIsletReach = 9000.f;
+	/** Most walking cells (400 cm) of an islet that is filled */
+	constexpr int32 GorgeIsletMaxCells = 64;
 	/** The walking grid: a coarse copy of the land marking where the hero can stand and walk */
 	struct FWalkGrid
 	{
@@ -284,6 +288,103 @@ int32 NagaraTerrain::FindTrapPockets(const FNagaraTerrain& T)
 	}
 	const FWalkGrid Climb = BuildWalkGrid(T, T.Spec.ClimbSlopeDeg);
 	return CountTraps(T, Climb, Flood(Climb, WalkableNear(Climb, T.Sites[T.StartSite].Local)));
+}
+
+void NagaraTerrain::FillGorgeIslets(FNagaraTerrain& T)
+{
+	if (!T.Spec.Plan.IsSet() || !T.Regions.IsValidIndex(T.StartRegion))
+	{
+		return;
+	}
+	// the planned river from the waterfall pool: the polyline of its control points, and where the pool is
+	TArray<FVector2D> River;
+	for (const FVector2D& F : T.Spec.Plan.River)
+	{
+		River.Add(PlanToLocal(T, F));
+	}
+	const FVector2D Pool = PlanToLocal(T, T.Spec.Plan.Waterfall.Pool);
+	const auto InArea = [&](const FVector2D& P)
+	{
+		if (FVector2D::Distance(P, Pool) > GorgeIsletReach)
+		{
+			return false;
+		}
+		float Best = BIG_NUMBER;
+		for (int32 i = 0; i + 1 < River.Num(); ++i)
+		{
+			Best = FMath::Min(Best, FMath::Sqrt(FMath::PointDistToSegmentSquared(FVector(P, 0.f), FVector(River[i], 0.f), FVector(River[i + 1], 0.f))));
+		}
+		return Best <= GorgeIsletReach;
+	};
+	for (int32 Pass = 0; Pass < 3; ++Pass)
+	{
+		const FWalkGrid Climb = BuildWalkGrid(T, T.Spec.ClimbSlopeDeg);
+		const TArray<int32> Steps = Flood(Climb, WalkableNear(Climb, T.Regions[T.StartRegion].Seed));
+		TArray<uint8> Done;
+		Done.SetNumZeroed(Climb.NX * Climb.NY);
+		bool bFilled = false;
+		for (int32 Start = 0; Start < Climb.Walk.Num(); ++Start)
+		{
+			if (!Climb.Walk[Start] || Steps[Start] >= 0 || Done[Start] || !InArea(Climb.Local(Start % Climb.NX, Start / Climb.NX)))
+			{
+				continue;
+			}
+			TArray<int32> Cells = { Start };
+			Done[Start] = 1;
+			for (int32 q = 0; q < Cells.Num(); ++q)
+			{
+				const int32 X = Cells[q] % Climb.NX, Y = Cells[q] / Climb.NX;
+				for (const FIntPoint& D : { FIntPoint(1, 0), FIntPoint(-1, 0), FIntPoint(0, 1), FIntPoint(0, -1) })
+				{
+					if (Climb.Inside(X + D.X, Y + D.Y))
+					{
+						const int32 N = Climb.Index(X + D.X, Y + D.Y);
+						if (Climb.Walk[N] && Steps[N] < 0 && !Done[N]) { Done[N] = 1; Cells.Add(N); }
+					}
+				}
+			}
+			if (Cells.Num() > GorgeIsletMaxCells)
+			{
+				continue; // a big area is a matter for the unwalkable-land share, not an islet
+			}
+			// the islet is built into the wall round it: raised to the highest ground within two cells
+			float Top = -BIG_NUMBER;
+			for (const int32 I : Cells)
+			{
+				const int32 X = I % Climb.NX, Y = I / Climb.NX;
+				for (int32 DY = -2; DY <= 2; ++DY)
+				{
+					for (int32 DX = -2; DX <= 2; ++DX)
+					{
+						if (Climb.Inside(X + DX, Y + DY))
+						{
+							Top = FMath::Max(Top, SampleHeight(T, Climb.Local(X + DX, Y + DY)));
+						}
+					}
+				}
+			}
+			for (const int32 I : Cells)
+			{
+				const FVector2D C = Climb.Local(I % Climb.NX, I / Climb.NX);
+				const int32 X0 = FMath::Max(0, FMath::FloorToInt((C.X - Climb.Cell * 0.5f) / T.Spec.CellSize));
+				const int32 X1 = FMath::Min(T.NumX - 1, FMath::CeilToInt((C.X + Climb.Cell * 0.5f) / T.Spec.CellSize));
+				const int32 Y0 = FMath::Max(0, FMath::FloorToInt((C.Y + T.SizeY * 0.5f - Climb.Cell * 0.5f) / T.Spec.CellSize));
+				const int32 Y1 = FMath::Min(T.NumY - 1, FMath::CeilToInt((C.Y + T.SizeY * 0.5f + Climb.Cell * 0.5f) / T.Spec.CellSize));
+				for (int32 Y = Y0; Y <= Y1; ++Y)
+				{
+					for (int32 X = X0; X <= X1; ++X)
+					{
+						T.Height[T.Index(X, Y)] = FMath::Max(T.Height[T.Index(X, Y)], Top);
+					}
+				}
+			}
+			bFilled = true;
+		}
+		if (!bFilled)
+		{
+			break;
+		}
+	}
 }
 
 void NagaraTerrain::FillTrapPockets(FNagaraTerrain& T)

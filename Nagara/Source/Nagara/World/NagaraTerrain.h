@@ -51,6 +51,8 @@ struct FNagaraTrailSpec
 	 *  tread at the edge of what the hero can walk */
 	float SlopeMarginDeg = 6.f;
 	float WadeMargin = 20.f;
+	/** Planned worlds: ease the graded banks down to the water beside them (off only to time the cost of doing it) */
+	bool bBankEase = true;
 	/** Steepest grade along a trail's tread after grading (degrees), where its two ends allow it */
 	float MaxGradeDeg = 22.f;
 	/** Trails stay this far inside the world's outline */
@@ -511,6 +513,9 @@ namespace NagaraTerrain
 	/** Raises every trap pocket to the lowest point of its rim, so it can be walked out of. Uses the start region
 	 *  (sites need not exist yet). */
 	void FillTrapPockets(FNagaraTerrain& T);
+	/** Planned worlds: small walkable pockets at the hero's climbing limit that the start cannot reach, near the waterfall
+	 *  pool and the planned river's gorge, are built into the wall round them. Nothing in a world with no plan. */
+	void FillGorgeIslets(FNagaraTerrain& T);
 
 	/**
 	 * Empty when the world is sound; otherwise the first hard failure, one of:

@@ -49,7 +49,6 @@ namespace
 	 *  LandmarkKeepClearExtra), or, when bHills, inside the real footprint (Radius) of a planned knoll or hilltop
 	 *  (T.Hills, size 2: the hills are placed before the sites, not before the regions). Nothing else in a world with
 	 *  no plan. A site pad on a knoll's flank would flatten it; a region seed is kept off the landmarks' ground too. */
-	constexpr float LandmarkKeepClearExtra = 6000.f; // cm beyond a landmark's FootprintRadius
 	bool NearPlannedLandmark(const FNagaraTerrain& T, const FVector2D& P, bool bHills)
 	{
 		if (!T.Spec.Plan.IsSet())
@@ -1504,6 +1503,8 @@ FNagaraTerrain NagaraTerrain::Generate(int32 Seed, int32 Level, const FNagaraTer
 	{
 		FillTrapPockets(T);
 	}
+	// planned world: the gorge's small cut-off ledges are built into the wall round them
+	NagaraTerrain::FillGorgeIslets(T);
 	PlaceSites(T, Rng);
 	ApplyPads(T);
 	MoveSitesOffDrops(T, Rng);

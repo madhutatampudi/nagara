@@ -8,6 +8,8 @@
 
 namespace
 {
+	/** Cells of reach (of the trail grid) for a landmark's fallback search for walkable ground beside its Approach */
+	constexpr int32 LandmarkApproachReachCells = 8;
 	/** Planned worlds: the steepest a graded bank may stand above the water beside it (degrees; the walk limit is 35) */
 	constexpr float BankEaseDeg = 25.f;
 	/** Most passes of the bank easing (each carries the easing one sample further from the water) */
@@ -456,7 +458,7 @@ void NagaraTerrain::PlanTrailNetwork(FNagaraTerrain& T)
 		// a planned landmark keeps the other ends as far off as it keeps the sites
 		for (const FNagaraPlannedLandmark& M : T.Spec.Plan.Landmarks)
 		{
-			if (FVector2D::Distance(NagaraTerrain::PlanToLocal(T, M.Spot), P) < M.FootprintRadius + 6000.f)
+			if (FVector2D::Distance(NagaraTerrain::PlanToLocal(T, M.Spot), P) < M.FootprintRadius + LandmarkKeepClearExtra)
 			{
 				return false;
 			}
@@ -491,7 +493,14 @@ void NagaraTerrain::PlanTrailNetwork(FNagaraTerrain& T)
 	for (int32 L = 0; L < T.Spec.Plan.Landmarks.Num(); ++L)
 	{
 		const FNagaraPlannedLandmark& M = T.Spec.Plan.Landmarks[L];
-		const int32 C = ReachableNear(NagaraTerrain::PlanToLocal(T, M.Approach), 1);
+		// the cell nearest the Approach; failing that, the nearest reachable one within a wider reach, so a landmark is never
+		// left without its trail while any ground near it can be walked to
+		int32 C = ReachableNear(NagaraTerrain::PlanToLocal(T, M.Approach), 1);
+		if (C == INDEX_NONE)
+		{
+			C = ReachableNear(NagaraTerrain::PlanToLocal(T, M.Approach), LandmarkApproachReachCells);
+			UE_LOG(LogTemp, Warning, TEXT("NAGARA_TRAILS seed %d: landmark %d has no reachable ground beside its Approach; %s"), S.Seed, L, C == INDEX_NONE ? TEXT("it gets no trail") : TEXT("its trail goes to the nearest reachable cell"));
+		}
 		if (C == INDEX_NONE)
 		{
 			continue;
@@ -577,8 +586,19 @@ void NagaraTerrain::PlanTrailNetwork(FNagaraTerrain& T)
 			}
 			return S.SubBranchCost * T.Trails[Owner[C]].Depth;
 		});
-		if (Path.Num() < 2)
+		// A planned world's placeholder or landmark end can lie on a branch already planned (one cell, no walk): it still gets
+		// its own short trail from that branch, so the end is never lost. Other worlds drop such an end, as they always did.
+		bool bOnNetwork = false;
+		if (Path.Num() == 1 && T.Spec.Plan.IsSet() && E.Kind != ENagaraTrailEnd::Site && Owner[E.Cell] != INDEX_NONE && T.Trails[Owner[E.Cell]].Depth < S.MaxDepth)
 		{
+			bOnNetwork = true;
+		}
+		if (Path.Num() < 2 && !bOnNetwork)
+		{
+			if (E.Kind == ENagaraTrailEnd::Landmark)
+			{
+				UE_LOG(LogTemp, Warning, TEXT("NAGARA_TRAILS seed %d: landmark %d could not be joined to the network; it gets no trail"), S.Seed, E.Landmark);
+			}
 			continue; // unreachable, or the end already lies on the network
 		}
 		Algo::Reverse(Path); // from the junction to the end
@@ -591,7 +611,14 @@ void NagaraTerrain::PlanTrailNetwork(FNagaraTerrain& T)
 		Tr.End = E.Kind;
 		Tr.EndSite = E.Site;
 		Tr.Landmark = E.Landmark;
-		Tr.Points = SmoothCells(G, Path);
+		if (bOnNetwork)
+		{
+			Tr.Points = { G.Local(Path[0]), G.Local(Path[0]) };
+		}
+		else
+		{
+			Tr.Points = SmoothCells(G, Path);
+		}
 		// the junction sits on the parent's own smoothed line; a placeholder end is exactly where it was picked
 		int32 Seg = 0;
 		float U = 0.f;
@@ -853,7 +880,7 @@ void NagaraTerrain::PlanTrailNetwork(FNagaraTerrain& T)
 	// stay as they are), a step over 35 degrees at the water's edge. Each graded dry cell is eased down to no more than
 	// BankEaseDeg above any neighbour, like a ford's ramp; only lowered, never below the water, and only cells the grading
 	// changed. The unplanned worlds never reach this.
-	if (Graded.Num() > 0)
+	if (Graded.Num() > 0 && S.bBankEase)
 	{
 		const float Ease = FMath::Tan(FMath::DegreesToRadians(BankEaseDeg)) * T.Spec.CellSize;
 		const float EaseDiag = Ease * 1.4142f;

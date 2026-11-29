@@ -26,6 +26,9 @@ struct FNagaraPlannedLandform
 	FVector2D SteepSide = FVector2D::ZeroVector;
 };
 
+/** cm beyond a landmark's FootprintRadius that sites, region seeds and other trail ends keep from its Spot */
+constexpr float LandmarkKeepClearExtra = 6000.f;
+
 struct FNagaraPlannedLandmark
 {
 	ENagaraLandmarkId Id = ENagaraLandmarkId::Waterfall;
