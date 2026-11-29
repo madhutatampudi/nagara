@@ -996,12 +996,20 @@ bool FNagaraPlanLandmarkTrailsTest::RunTest(const FString& Parameters)
 	const FNagaraWorldLayout& W = NagaraWorlds::Get(1);
 	const FNagaraLandPlan& Plan = NagaraWorlds::LandPlan(1);
 	TArray<int32> Failed;
+	float DeepestWaterfallApproach = 0.f;   // cm of water at the waterfall's Approach, the worst over the seeds
 	for (int32 Seed = 1; Seed <= 50; ++Seed)
 	{
 		FNagaraTerrainSpec Spec = NagaraWorlds::WorldSpec(1);
 		Spec.Trails.Seed = Seed;
 		const FNagaraTerrain T = NagaraTerrain::Generate(W.TerrainSeed, W.TerrainLevel, Spec);
 		TArray<FString> Problems;
+		for (const FNagaraPlannedLandmark& M : Plan.Landmarks)
+		{
+			if (M.Id == ENagaraLandmarkId::Waterfall)
+			{
+				DeepestWaterfallApproach = FMath::Max(DeepestWaterfallApproach, NagaraTerrain::SampleWaterDepth(T, NagaraTerrain::PlanToLocal(T, M.Approach)));
+			}
+		}
 		const FString Trails = NagaraTerrain::ValidateTrails(T);
 		if (!Trails.IsEmpty())
 		{
@@ -1086,6 +1094,8 @@ bool FNagaraPlanLandmarkTrailsTest::RunTest(const FString& Parameters)
 		}
 	}
 	TestEqual(TEXT("trail seeds failing"), Failed.Num(), 0);
+	AddInfo(FString::Printf(TEXT("waterfall Approach: deepest water over 50 trail seeds %.1f cm"), DeepestWaterfallApproach));
+	TestEqual(TEXT("the waterfall's Approach is dry (cm of water, worst over 50 trail seeds)"), DeepestWaterfallApproach, 0.f);
 	return true;
 }
 
@@ -1097,7 +1107,7 @@ bool FNagaraPlanLandmarkSurveyTest::RunTest(const FString& Parameters)
 	const int32 Count = FCString::Atoi(*FPlatformMisc::GetEnvironmentVariable(TEXT("NAGARA_LANDMARK_SURVEY")));
 	if (Count <= 0)
 	{
-		AddInfo(TEXT("skipped: set NAGARA_LANDMARK_SURVEY=<number of trail seeds> to run"));
+		AddWarning(TEXT("skipped: set NAGARA_LANDMARK_SURVEY=<number of trail seeds> to run"));
 		return true;
 	}
 	const FNagaraWorldLayout& W = NagaraWorlds::Get(1);
@@ -1147,6 +1157,9 @@ bool FNagaraPlanBuildTimeTest::RunTest(const FString& Parameters)
 	const FString Line = FString::Printf(TEXT("PlanBuildTime world 1 Generate with trails, median of 5: %.0f ms with the bank easing off, %.0f ms on (easing costs %.0f ms)"), Off, On, On - Off);
 	AddInfo(Line);
 	UE_LOG(LogTemp, Display, TEXT("%s"), *Line);
+	// a loose ceiling, not the 5.5 s budget: today's median is about 2340 ms with the easing on
+	constexpr double GenerateCeilingMs = 3500.0;   // ms
+	TestTrue(FString::Printf(TEXT("world 1 Generate median with the bank easing on is at most %.0f ms (%.0f)"), GenerateCeilingMs, On), On <= GenerateCeilingMs);
 	return true;
 }
 

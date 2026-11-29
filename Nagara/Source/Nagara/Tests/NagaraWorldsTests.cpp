@@ -137,7 +137,7 @@ bool FNagaraWorldsAllValidTest::RunTest(const FString& Parameters)
 	for (int32 i = 1; i <= NagaraWorlds::Count; ++i)
 	{
 		const FNagaraWorldLayout& W = NagaraWorlds::Get(i);
-		// the land as the game builds it: closed in by ridge spurs
+		// the land as the game builds it: closed in by ridge spurs (true for worlds 2-5 only; world 1 is planned and has none)
 		const FNagaraTerrain T = NagaraTerrain::Generate(W.TerrainSeed, W.TerrainLevel, NagaraWorlds::WorldSpec(i));
 		const FString Problem = NagaraTerrain::Validate(T);
 		TestTrue(FString::Printf(TEXT("layout %d (%s) passes the validator: %s"), i, W.Name, Problem.IsEmpty() ? TEXT("valid") : *Problem), Problem.IsEmpty());

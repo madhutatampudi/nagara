@@ -211,7 +211,7 @@ bool FNagaraTrailsShotTest::RunTest(const FString& Parameters)
 {
 	if (!FParse::Param(FCommandLine::Get(), TEXT("NagaraTrailShot")))
 	{
-		AddInfo(TEXT("skipped: run with -NagaraTrailShot to write the picture"));
+		AddWarning(TEXT("skipped: run with -NagaraTrailShot to write the picture"));
 		return true;
 	}
 	int32 World = 1, TrailSeed = 11;

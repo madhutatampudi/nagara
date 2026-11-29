@@ -878,8 +878,9 @@ void NagaraTerrain::PlanTrailNetwork(FNagaraTerrain& T)
 	}
 	// Planned worlds: a tread graded beside the planned river stands above the water cells the grading leaves alone (fords
 	// stay as they are), a step over 35 degrees at the water's edge. Each graded dry cell is eased down to no more than
-	// BankEaseDeg above any neighbour, like a ford's ramp; only lowered, never below the water, and only cells the grading
-	// changed. The unplanned worlds never reach this.
+	// BankEaseDeg above any neighbour, like a ford's ramp; only lowered, and only cells the grading changed. A cell that
+	// carries a WaterSurface is never eased below it (the Floor clamp). A dry cell beside deeper water is limited only by
+	// that neighbour's bed plus Ease, so it can end below the neighbour's surface where the water is deeper than Ease. The unplanned worlds never reach this.
 	if (Graded.Num() > 0 && S.bBankEase)
 	{
 		const float Ease = FMath::Tan(FMath::DegreesToRadians(BankEaseDeg)) * T.Spec.CellSize;

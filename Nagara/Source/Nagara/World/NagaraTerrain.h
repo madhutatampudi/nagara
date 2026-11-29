@@ -479,8 +479,8 @@ namespace NagaraTerrain
 	NAGARA_API FVector2D PlanToLocal(const FNagaraTerrain& T, const FVector2D& Fraction);
 	/** Empty when the plan's data is sound; names the first problem otherwise. Distances use Spec.SizeX / SizeY. */
 	NAGARA_API FString ValidatePlan(const FNagaraLandPlan& Plan, const FNagaraTerrainSpec& Spec);
-	/** BuildOutline's counterpart when Spec.Plan is set: the land is the drawn polygon with its edge moved in and out
-	 *  by gentle bays and a fine wobble. No ridge spurs (SpurMask stays empty); fills EdgeDistance. */
+	/** BuildOutline's counterpart when Spec.Plan is set: the land is the drawn polygon with its edge pushed out
+	 *  by gentle bays (outward only) and a fine wobble. No ridge spurs (SpurMask stays empty); fills EdgeDistance. */
 	void BuildPlannedOutline(FNagaraTerrain& T, FRandomStream& Rng);
 	/** Beyond the outline the ground rises in a bank steeper than the hero can climb, then on as scenery; in the
 	 *  Wetlands it drops to deep water instead */

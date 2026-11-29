@@ -2590,8 +2590,9 @@ void ANagaraMapGenerator::TickCheck(float DeltaSeconds)
 			if (CheckIndex >= CheckSpots.Num())
 			{
 				// every planned landmark (PLACEHOLDER names) must have a Landmark trail with points: a missing one fails the stage
+				// (only when the trail network is on: under -NagaraNoTrails there are no trails to find them in)
 				FString MissingLandmarks;
-				for (int32 L = 0; L < TV.Spec.Plan.Landmarks.Num(); ++L)
+				for (int32 L = 0; TV.Spec.Trails.Seed != 0 && L < TV.Spec.Plan.Landmarks.Num(); ++L)
 				{
 					bool bHasTrail = false;
 					for (const FNagaraTrail& Tr : TV.Trails)

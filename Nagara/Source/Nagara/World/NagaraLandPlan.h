@@ -36,7 +36,7 @@ struct FNagaraPlannedLandmark
 	FVector2D Spot = FVector2D::ZeroVector;
 	/** Fractions; the trail must pass within 10 m of here (walkable side) */
 	FVector2D Approach = FVector2D::ZeroVector;
-	/** cm; sites, region seeds and other trail ends keep this + 6000 away */
+	/** cm; sites, region seeds and other trail ends keep this + LandmarkKeepClearExtra away */
 	float FootprintRadius = 0.f;
 };
 

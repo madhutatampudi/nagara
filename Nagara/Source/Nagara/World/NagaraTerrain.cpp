@@ -635,7 +635,7 @@ namespace
 	constexpr float GorgeFade = 800.f;
 	/** cm over which the gorge walls grow from nothing below the pool, so the pool itself stays open */
 	constexpr float GorgeLeadIn = 1500.f;
-	/** cm from the water's edge to the wall: the south bank's ledge (the waterfall trail comes up it) and the north bank's */
+	/** cm from the water's edge to the wall: the south bank's ledge (a walkable strip; the waterfall Spot and Approach lie on the open ground just beside it, downstream of the pool) and the north bank's */
 	constexpr float GorgeSouthLedge = 700.f;
 	constexpr float GorgeNorthLedge = 100.f;
 	/** cm the wall rises over, from the ledge's edge to its full height */

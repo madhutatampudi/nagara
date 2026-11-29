@@ -316,7 +316,7 @@ namespace NagaraWorlds {
   - World 1 (pinned `-NagaraWorld=1 -NagaraSeed=192511744`): 5267/5464 ms, 645,745 instances, 14/15 (already recorded). Today's world 1 Tab map shot for comparison: `Nagara/Saved/Review/hud_v6/NagaraWorld_Map.png`.
 - Phase A and verification (Task 7, 2026-11-29):
   - Full suite `Nagara`: 111 of 111. `MapCheck -NagaraWorld=1` seed 192511744 twice and once random: 14/15 (cold Layout 6838 ms), 15/15, 15/15. World 1 L1 instances 668,126 / 668,126 / 669,477 (645,745 before the plan land; Task 0 pinned run). NavReach 9 of 9 (6 sites and 3 landmarks), Perf 30 fps, Ford, Camp, NextLevel, DeathLoop, VideoMem pass.
-  - Worlds 2-5 at `-NagaraSeed=59659967` against Task 0: world 2 357,306 (same), world 3 688,334 (same), world 4 729,639 (same), world 5 597,274 (same); all four `NAGARA_TRAILS` lines identical (5095 / 5374 / 5206 / 5797 m). All IDENTICAL.
+  - Worlds 2-5 at `-NagaraSeed=59659967` against Task 0: world 2 357,306 (same), world 3 688,334 (same), world 4 729,639 (same), world 5 597,274 (same); all four `NAGARA_TRAILS` lines have identical counts and lengths (5095 / 5374 / 5206 / 5797 m); each line gains ", 0 landmarks". Instances IDENTICAL.
   - Landmark survey: 0 of 200 trail seeds fail.
   - Hidden far-land share (Layouts.Closed AddInfo): default spec 82%, planned without ridges 70%, planned 79%, old spur land 90% (owner information, not a gate).
   - Task 5 moved the waterfall: Spot (0.684, 0.134) -> (0.6822, 0.1367), Approach (0.673, 0.121) -> (0.6778, 0.1333).

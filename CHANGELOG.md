@@ -8,16 +8,20 @@
   - **Bumps:** small noise-gated bumps.
   - **Water:** a river from a waterfall step through a gorge to an end pool; bank easing along the river; the gorge's cut-off ledges filled in.
   - **Landmarks:** 3 PLACEHOLDER landmarks, each the forced end of its own trail.
-  - **Checks and map:** NavReach covers the landmarks; the Tab map shows landmark rings, fog-gated (only seen ones).
+  - **Checks and map:** NavReach covers the landmarks; the Tab map shows landmark rings, fog-gated (only seen ones): PROPOSED (owner decides at the gate). The legend entry "Landmark (placeholder)" shows only in a world whose plan has landmarks.
 - **Verified:**
   - **Unit tests:** the full suite `Nagara`, 111 of 111.
   - **`MapCheck -NagaraWorld=1`, three runs:** 15/15, 15/15 and 14/15.
     - The 14/15 was the first, cold run (seed 192511744): Layout built in 6838 ms against the 5.5 s limit. The identical rerun built in 4426 ms and passed 15/15; a random-seed run (4568 ms) passed 15/15. Instances 668,126 / 668,126 / 669,477.
     - Every run: Perf 30/30/30 fps, NavReach 9 of 9 sites and landmarks, NavLag 2.0 s, Ford, Camp, NextLevel, DeathLoop, VideoMem peak about 2900 MB.
-  - **Worlds 2-5:** instance counts (357,306 / 688,334 / 729,639 / 597,274) and `NAGARA_TRAILS` lines identical to the Task 0 baselines; `Plan.OthersUnchanged` green with its checksums unchanged.
+  - **Worlds 2-5:** instance counts (357,306 / 688,334 / 729,639 / 597,274) and `NAGARA_TRAILS` counts and lengths identical to the Task 0 baselines (the line gains ", 0 landmarks"; the "cannot be walked to" message in `ValidateTrails` also changed wording, no parser reads either); `Plan.OthersUnchanged` green with its checksums unchanged.
   - **Landmark survey:** 0 of 200 trail seeds fail.
   - **Visual check:** the top-down plan picture, the new and the old Tab map and three ground shots were looked at. The new outline passes: no copied quarter, no repeated ridge or bay (the old map had four evenly spaced wedges).
 - **Not done (shown to the owner at the gate, left for step 2):**
+  - **Network size:** world 1's three landmark ends count toward `MaxEnds`, so its network has 9 site branches instead of 12. Owner gate.
+  - **No overlooks, no screening hill:** world 1 has no scenic overlooks or ridge vistas (`BuildScenicLandmarks` returns after the planned waterfall) and no screening hill.
+  - **Instances:** world 1 instances went from 645,745 to 668,126 (+3.5%).
+  - **Plan budget:** the plan's build budget (three runs under 5.5 s) was met in 2 of 3 (the cold-start Layout flake); C75 tracks it.
   - **Site-pad rings:** round, evenly sized rings round every site remain on the plan picture and the Tab map. They are the site pads, not hills: switching the bumps off leaves them, switching the pads off removes them.
     - Numbers: the pad imprint (height with pads minus without), p95 over land seeds 1-20, is 90 cm (median; range 85-96) and 9 degrees of slope.
     - Cause: about 130-145 content sites on 115 ha, 55 m apart, each with a 30 cm flat core that costs about 1 m of cut beside sites on 2-3 degree ground.
@@ -25,8 +29,8 @@
     - Ruled: no ground change in step 1. Fixing it means flatter site ground or a relaxed core rule, both step 2 (sites).
   - **Bumps:** mildly even, Clark-Evans R median 1.23 (min 1.03, max 1.52, 1 = random), about 12-29 bumps on about 10% of the land. Left as is.
   - **Site lattice, trail zig-zags, ridge erosion lines:** seen in the pictures, left for later.
-- **Plan picture:** `Docs/Design/2026-11-28-highland-land-W1-plan.png` is rendered with Trails.Shot on the game's own land and trail seed (192511744). Its trails line equals the game's `NAGARA_TRAILS` line except for the length (4995 m against 4964 m); the counts and ends are the same.
-- **Hidden far-land share (Layouts.Closed info):** default spec 82%, planned without ridges 70%, planned 79%, old spur land 90%.
+- **Plan picture:** `Docs/Design/2026-11-28-highland-land-W1-plan.png` is rendered with Trails.Shot on the game's own land and trail seed (192511744). Rebuilt at HEAD in the final-review fix wave (the first picture came from a stale DLL holding a reverted pad experiment). Its trails line now equals the game's `NAGARA_TRAILS` line exactly: trunk 1, branches 11, sub-branches 5, deeper 0, 4964 m.
+- **Hidden far-land share:** World 1 now hides 79% of the far land from its sites, against 82% for the default land and 90% before; it would fail the closed rule worlds 2-5 pass; the rule was replaced for planned worlds by a ridges-on/off comparison. (OpenChecks C79.)
 
 ## 2026-11-28 (Claude Code) - Highland step 1: rock clusters at trail bends and forks, side-mission sites in world 1 (BUILT, CHECKED IN GAME; owner approved the clusters)
 
