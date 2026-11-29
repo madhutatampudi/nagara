@@ -17,7 +17,7 @@ namespace
 	FNagaraTerrain MissionBuildWorld1(int32 TrailSeed)
 	{
 		const FNagaraWorldLayout& W = NagaraWorlds::Get(1);
-		FNagaraTerrainSpec Spec = NagaraWorlds::TerrainSpec();
+		FNagaraTerrainSpec Spec = NagaraWorlds::WorldSpec(1);
 		Spec.Trails.Seed = TrailSeed;
 		return NagaraTerrain::Generate(W.TerrainSeed, W.TerrainLevel, Spec);
 	}

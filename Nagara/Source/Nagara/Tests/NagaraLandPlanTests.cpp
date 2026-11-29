@@ -3,6 +3,7 @@
 
 #include "Misc/AutomationTest.h"
 #include "Misc/Crc.h"
+#include "NagaraMissionSites.h"
 #include "NagaraTerrain.h"
 #include "NagaraWorlds.h"
 
@@ -879,6 +880,106 @@ bool FNagaraPlanWaterTest::RunTest(const FString& Parameters)
 		TestTrue(FString::Printf(TEXT("the trunk crosses the river (%d crossings)"), Crossings.Num()), Crossings.Num() > 0);
 		TestTrue(FString::Printf(TEXT("the trunk wades no deeper than %.0f cm where it crosses (%.0f)"), Spec.WadeDepth, Deepest), Deepest <= Spec.WadeDepth);
 	}
+	return true;
+}
+
+// Task 5: each planned landmark is the end of exactly one trail, and sites keep clear of the landmarks.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FNagaraPlanLandmarkTrailsTest, "Nagara.World.Plan.LandmarkTrails", NagaraLandPlanTestFlags)
+bool FNagaraPlanLandmarkTrailsTest::RunTest(const FString& Parameters)
+{
+	const FNagaraWorldLayout& W = NagaraWorlds::Get(1);
+	const FNagaraLandPlan& Plan = NagaraWorlds::LandPlan(1);
+	TArray<int32> Failed;
+	for (int32 Seed = 1; Seed <= 50; ++Seed)
+	{
+		FNagaraTerrainSpec Spec = NagaraWorlds::WorldSpec(1);
+		Spec.Trails.Seed = Seed;
+		const FNagaraTerrain T = NagaraTerrain::Generate(W.TerrainSeed, W.TerrainLevel, Spec);
+		TArray<FString> Problems;
+		const FString Trails = NagaraTerrain::ValidateTrails(T);
+		if (!Trails.IsEmpty())
+		{
+			Problems.Add(FString::Printf(TEXT("ValidateTrails: %s"), *Trails));
+		}
+		const FString Land = NagaraTerrain::Validate(T);
+		if (!Land.IsEmpty())
+		{
+			Problems.Add(FString::Printf(TEXT("Validate: %s"), *Land));
+		}
+		int32 Ends = 0;
+		for (const FNagaraTrail& Tr : T.Trails)
+		{
+			Ends += Tr.End == ENagaraTrailEnd::Landmark ? 1 : 0;
+		}
+		if (Ends != Plan.Landmarks.Num())
+		{
+			Problems.Add(FString::Printf(TEXT("%d landmark ends, wanted %d"), Ends, Plan.Landmarks.Num()));
+		}
+		for (int32 L = 0; L < Plan.Landmarks.Num(); ++L)
+		{
+			const FNagaraPlannedLandmark& M = Plan.Landmarks[L];
+			const FVector2D Spot = NagaraTerrain::PlanToLocal(T, M.Spot), Approach = NagaraTerrain::PlanToLocal(T, M.Approach);
+			int32 Count = 0;
+			for (const FNagaraTrail& Tr : T.Trails)
+			{
+				if (Tr.End != ENagaraTrailEnd::Landmark || Tr.Landmark != L || Tr.Points.Num() < 2)
+				{
+					continue;
+				}
+				++Count;
+				float Closest = BIG_NUMBER;
+				for (int32 i = 0; i + 1 < Tr.Points.Num(); ++i)
+				{
+					Closest = FMath::Min(Closest, FMath::Sqrt(FMath::PointDistToSegmentSquared(FVector(Approach, 0.f), FVector(Tr.Points[i], 0.f), FVector(Tr.Points[i + 1], 0.f))));
+				}
+				if (Closest > 1000.f)
+				{
+					Problems.Add(FString::Printf(TEXT("landmark %d trail passes %.0f cm from its Approach"), L, Closest));
+				}
+				if (FVector2D::Distance(Tr.Points.Last(), Spot) > 100.f)
+				{
+					Problems.Add(FString::Printf(TEXT("landmark %d trail ends %.0f cm from its Spot"), L, FVector2D::Distance(Tr.Points.Last(), Spot)));
+				}
+				if (NagaraTerrain::SampleWaterDepth(T, Tr.Points.Last()) > 0.f)
+				{
+					Problems.Add(FString::Printf(TEXT("landmark %d trail ends in water (%.0f cm)"), L, NagaraTerrain::SampleWaterDepth(T, Tr.Points.Last())));
+				}
+			}
+			if (Count != 1)
+			{
+				Problems.Add(FString::Printf(TEXT("landmark %d is the end of %d trails"), L, Count));
+			}
+			for (int32 s = 0; s < T.Sites.Num(); ++s)
+			{
+				const float D = FVector2D::Distance(T.Sites[s].Local, Spot);
+				if (D < M.FootprintRadius + 6000.f)
+				{
+					Problems.Add(FString::Printf(TEXT("site %d is %.0f cm from landmark %d's Spot (keep %.0f)"), s, D, L, M.FootprintRadius + 6000.f));
+				}
+			}
+		}
+		for (int32 s = 0; s < T.Sites.Num(); ++s)
+		{
+			for (const FNagaraHill& H : T.Hills)
+			{
+				if (H.Size == 2 && FVector2D::Distance(T.Sites[s].Local, H.Centre) < H.Radius)
+				{
+					Problems.Add(FString::Printf(TEXT("site %d is inside the footprint of the knoll or hilltop at (%.0f, %.0f)"), s, H.Centre.X, H.Centre.Y));
+				}
+			}
+		}
+		const FString Missions = NagaraMissions::Validate(T, NagaraMissions::AssignSites(T, Seed));
+		if (!Missions.IsEmpty())
+		{
+			Problems.Add(FString::Printf(TEXT("missions: %s"), *Missions));
+		}
+		if (Problems.Num() > 0)
+		{
+			Failed.Add(Seed);
+			AddError(FString::Printf(TEXT("trail seed %d: %s"), Seed, *FString::Join(Problems, TEXT("; "))));
+		}
+	}
+	TestEqual(TEXT("trail seeds failing"), Failed.Num(), 0);
 	return true;
 }
 

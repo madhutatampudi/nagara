@@ -45,6 +45,37 @@ namespace
 		return P + D;
 	}
 
+	/** Planned worlds only: P lies within a planned landmark's keep-clear distance of its Spot (its FootprintRadius plus
+	 *  LandmarkKeepClearExtra), or, when bHills, inside the real footprint (Radius) of a planned knoll or hilltop
+	 *  (T.Hills, size 2: the hills are placed before the sites, not before the regions). Nothing else in a world with
+	 *  no plan. A site pad on a knoll's flank would flatten it; a region seed is kept off the landmarks' ground too. */
+	constexpr float LandmarkKeepClearExtra = 6000.f; // cm beyond a landmark's FootprintRadius
+	bool NearPlannedLandmark(const FNagaraTerrain& T, const FVector2D& P, bool bHills)
+	{
+		if (!T.Spec.Plan.IsSet())
+		{
+			return false;
+		}
+		for (const FNagaraPlannedLandmark& M : T.Spec.Plan.Landmarks)
+		{
+			if (FVector2D::Distance(P, NagaraTerrain::PlanToLocal(T, M.Spot)) < M.FootprintRadius + LandmarkKeepClearExtra)
+			{
+				return true;
+			}
+		}
+		if (bHills)
+		{
+			for (const FNagaraHill& H : T.Hills)
+			{
+				if (H.Size == 2 && FVector2D::Distance(P, H.Centre) < H.Radius)
+				{
+					return true;
+				}
+			}
+		}
+		return false;
+	}
+
 	void PlaceRegions(FNagaraTerrain& T, FRandomStream& Rng)
 	{
 		const FNagaraTerrainSpec& S = T.Spec;
@@ -64,7 +95,7 @@ namespace
 		for (int32 Try = 0; Try < 4000 && T.Regions.Num() < Wanted; ++Try)
 		{
 			const FVector2D P(Rng.FRandRange(0.f, T.SizeX), Rng.FRandRange(-0.5f, 0.5f) * T.SizeY);
-			bool bFree = true;
+			bool bFree = !NearPlannedLandmark(T, P, false);
 			for (const FNagaraRegion& R : T.Regions)
 			{
 				if (FVector2D::DistSquared(R.Seed, P) < FMath::Square(S.MinRegionSpacing))
@@ -1034,7 +1065,7 @@ namespace
 				{
 					bFree = j == i || FVector2D::DistSquared(T.Sites[j].Local, P) >= FMath::Square(S.MinSiteSpacing);
 				}
-				if (!bFree || NagaraTerrain::SampleEdgeDistance(T, P) < Edge || RiseNear(T, P, Outer) > S.PadMaxRise || WaterNear(T, P, S.SiteWaterClear) || DropBeside(T, P, NagaraTerrain::SampleHeight(T, P) + S.PadMaxRise))
+				if (!bFree || NearPlannedLandmark(T, P, true) || NagaraTerrain::SampleEdgeDistance(T, P) < Edge || RiseNear(T, P, Outer) > S.PadMaxRise || WaterNear(T, P, S.SiteWaterClear) || DropBeside(T, P, NagaraTerrain::SampleHeight(T, P) + S.PadMaxRise))
 				{
 					continue;
 				}
@@ -1129,7 +1160,7 @@ namespace
 		{
 			// inside the world's outline, clear of the edge forest and the border wall
 			const float Edge = FMath::Max(Outer, S.SiteEdgeClear);
-			if (NagaraTerrain::SampleEdgeDistance(T, P) < Edge)
+			if (NagaraTerrain::SampleEdgeDistance(T, P) < Edge || NearPlannedLandmark(T, P, true))
 			{
 				return false;
 			}

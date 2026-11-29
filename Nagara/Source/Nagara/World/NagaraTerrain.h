@@ -307,7 +307,9 @@ enum class ENagaraTrailEnd : uint8
 	/** PLACEHOLDER clearing for a side quest */
 	SideQuest,
 	/** PLACEHOLDER clearing beside a steep face for a dungeon entrance */
-	Dungeon
+	Dungeon,
+	/** a planned landmark's spot; PLACEHOLDER scene until step 3 */
+	Landmark
 };
 
 /** One trail of the network. Points run from where it leaves its parent (the start, for the trunk) to its end. */
@@ -322,6 +324,8 @@ struct FNagaraTrail
 	ENagaraTrailEnd End = ENagaraTrailEnd::None;
 	/** The site it ends at, when End is Site or Goal */
 	int32 EndSite = INDEX_NONE;
+	/** The plan landmark it ends at (index into Plan.Landmarks), when End is Landmark */
+	int32 Landmark = INDEX_NONE;
 };
 
 struct FNagaraTerrain

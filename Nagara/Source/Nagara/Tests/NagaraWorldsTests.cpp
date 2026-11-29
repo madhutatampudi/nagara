@@ -138,7 +138,7 @@ bool FNagaraWorldsAllValidTest::RunTest(const FString& Parameters)
 	{
 		const FNagaraWorldLayout& W = NagaraWorlds::Get(i);
 		// the land as the game builds it: closed in by ridge spurs
-		const FNagaraTerrain T = NagaraTerrain::Generate(W.TerrainSeed, W.TerrainLevel, NagaraWorlds::TerrainSpec());
+		const FNagaraTerrain T = NagaraTerrain::Generate(W.TerrainSeed, W.TerrainLevel, NagaraWorlds::WorldSpec(i));
 		const FString Problem = NagaraTerrain::Validate(T);
 		TestTrue(FString::Printf(TEXT("layout %d (%s) passes the validator: %s"), i, W.Name, Problem.IsEmpty() ? TEXT("valid") : *Problem), Problem.IsEmpty());
 		TestTrue(FString::Printf(TEXT("layout %d (%s) has two separate routes from start to goal"), i, W.Name), NagaraTerrain::CountSeparateRoutes(T) >= 2);
@@ -158,7 +158,7 @@ bool FNagaraWorldsClosedTest::RunTest(const FString& Parameters)
 	{
 		const FNagaraWorldLayout& W = NagaraWorlds::Get(i);
 		const FNagaraTerrain Open = NagaraTerrain::Generate(W.TerrainSeed, W.TerrainLevel);
-		const FNagaraTerrain Closed = NagaraTerrain::Generate(W.TerrainSeed, W.TerrainLevel, NagaraWorlds::TerrainSpec());
+		const FNagaraTerrain Closed = NagaraTerrain::Generate(W.TerrainSeed, W.TerrainLevel, NagaraWorlds::WorldSpec(i));
 		// a spur every 300 m: at least three in the shortest (1.8 km) level
 		TestTrue(FString::Printf(TEXT("layout %d (%s) has at least 3 ridge spurs (got %d)"), i, W.Name, Closed.SpurTips.Num()), Closed.SpurTips.Num() >= 3);
 		int32 SpurCells = 0, Raised = 0;

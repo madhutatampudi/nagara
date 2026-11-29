@@ -57,12 +57,13 @@ namespace
 			Landform(K::Hollow, { { 0.33, 0.02 } }, 300.f, 5000.f),
 			Landform(K::Hollow, { { 0.58, -0.12 } }, 250.f, 4000.f) };
 
-		// The waterfall Spot is on the pool's downstream shore, 12 m off the river's line on the south side;
-		// the trail comes up the gorge's south ledge.
+		// The waterfall Spot is on the pool's downstream (south) shore, on the walkable ground above it: the gorge's south
+		// ledge is a pocket the walk grid cannot enter, so the Spot and the Approach sit on the open ground beside it
+		// (moved in Task 5 from 0.684, 0.134 and 0.673, 0.121).
 		P.Landmarks = {
 			Landmark(ENagaraLandmarkId::Watchtower, FVector2D(0.435, -0.207), FVector2D(0.429, -0.223), 4000.f),
 			Landmark(ENagaraLandmarkId::StoneCircle, FVector2D(0.27, 0.185), FVector2D(0.27, 0.1625), 3500.f),
-			Landmark(ENagaraLandmarkId::Waterfall, FVector2D(0.684, 0.134), FVector2D(0.673, 0.121), 3000.f) };
+			Landmark(ENagaraLandmarkId::Waterfall, FVector2D(0.6822, 0.1367), FVector2D(0.6778, 0.1333), 3000.f) };
 		return P;
 	}
 }

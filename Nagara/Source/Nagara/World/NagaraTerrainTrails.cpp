@@ -246,6 +246,8 @@ namespace
 		int32 Cell = INDEX_NONE;
 		ENagaraTrailEnd Kind = ENagaraTrailEnd::None;
 		int32 Site = INDEX_NONE;
+		/** Index into Plan.Landmarks, for a Landmark end (P is its Spot; Cell is the Approach's) */
+		int32 Landmark = INDEX_NONE;
 		float FromTrunk = 0.f;
 	};
 }
@@ -443,6 +445,14 @@ void NagaraTerrain::PlanTrailNetwork(FNagaraTerrain& T)
 				return false;
 			}
 		}
+		// a planned landmark keeps the other ends as far off as it keeps the sites
+		for (const FNagaraPlannedLandmark& M : T.Spec.Plan.Landmarks)
+		{
+			if (FVector2D::Distance(NagaraTerrain::PlanToLocal(T, M.Spot), P) < M.FootprintRadius + 6000.f)
+			{
+				return false;
+			}
+		}
 		for (const FNagaraScenicLandmark& Lm : T.ScenicLandmarks)
 		{
 			if (FVector2D::Distance(Lm.Point, P) < S.MinEndSpacing * 0.5f)
@@ -468,6 +478,22 @@ void NagaraTerrain::PlanTrailNetwork(FNagaraTerrain& T)
 		}
 		return true;
 	};
+	// a planned world's landmarks come first: each is a forced end, its path planned to the Approach and then straight on
+	// to the Spot. They are not tried and dropped: if the Approach cannot be reached the validator says so.
+	for (int32 L = 0; L < T.Spec.Plan.Landmarks.Num(); ++L)
+	{
+		const FNagaraPlannedLandmark& M = T.Spec.Plan.Landmarks[L];
+		const int32 C = ReachableNear(NagaraTerrain::PlanToLocal(T, M.Approach), 1);
+		if (C == INDEX_NONE)
+		{
+			continue;
+		}
+		FEnd& E = Ends.AddDefaulted_GetRef();
+		E.P = NagaraTerrain::PlanToLocal(T, M.Spot);
+		E.Cell = C;
+		E.Kind = ENagaraTrailEnd::Landmark;
+		E.Landmark = L;
+	}
 	for (const ENagaraTrailEnd Kind : { ENagaraTrailEnd::Dungeon, ENagaraTrailEnd::SideQuest })
 	{
 		const int32 Want = Kind == ENagaraTrailEnd::Dungeon ? S.DungeonEnds : S.SideQuestEnds;
@@ -556,6 +582,7 @@ void NagaraTerrain::PlanTrailNetwork(FNagaraTerrain& T)
 		Tr.HalfWidth = Tr.Depth == 1 ? S.BranchHalfWidth : S.TwigHalfWidth;
 		Tr.End = E.Kind;
 		Tr.EndSite = E.Site;
+		Tr.Landmark = E.Landmark;
 		Tr.Points = SmoothCells(G, Path);
 		// the junction sits on the parent's own smoothed line; a placeholder end is exactly where it was picked
 		int32 Seg = 0;
@@ -563,7 +590,13 @@ void NagaraTerrain::PlanTrailNetwork(FNagaraTerrain& T)
 		DistToLine(Tr.Points[0], T.Trails[Parent].Points, &Seg, &U);
 		const TArray<FVector2D>& PP = T.Trails[Parent].Points;
 		Tr.Points[0] = PP.Num() >= 2 ? FMath::Lerp(PP[Seg], PP[Seg + 1], U) : PP[0];
-		if (E.Kind != ENagaraTrailEnd::Site)
+		if (E.Kind == ENagaraTrailEnd::Landmark)
+		{
+			// to the Approach, then straight on to the Spot
+			Tr.Points.Last() = NagaraTerrain::PlanToLocal(T, T.Spec.Plan.Landmarks[E.Landmark].Approach);
+			Tr.Points.Add(E.P);
+		}
+		else if (E.Kind != ENagaraTrailEnd::Site)
 		{
 			Tr.Points.Last() = E.P;
 		}
@@ -821,7 +854,7 @@ FString NagaraTerrain::DescribeTrails(const FNagaraTerrain& T)
 		return TEXT("no trails");
 	}
 	int32 ByDepth[4] = { 0, 0, 0, 0 };
-	int32 Sites = 0, Quests = 0, Dungeons = 0;
+	int32 Sites = 0, Quests = 0, Dungeons = 0, Landmarks = 0;
 	float Length = 0.f;
 	for (const FNagaraTrail& Tr : T.Trails)
 	{
@@ -829,13 +862,14 @@ FString NagaraTerrain::DescribeTrails(const FNagaraTerrain& T)
 		Sites += Tr.End == ENagaraTrailEnd::Site ? 1 : 0;
 		Quests += Tr.End == ENagaraTrailEnd::SideQuest ? 1 : 0;
 		Dungeons += Tr.End == ENagaraTrailEnd::Dungeon ? 1 : 0;
+		Landmarks += Tr.End == ENagaraTrailEnd::Landmark ? 1 : 0;
 		for (int32 i = 0; i + 1 < Tr.Points.Num(); ++i)
 		{
 			Length += FVector2D::Distance(Tr.Points[i], Tr.Points[i + 1]);
 		}
 	}
-	return FString::Printf(TEXT("trails seed %d: trunk %d, branches %d, sub-branches %d, deeper %d; ends: %d sites, %d side-quest and %d dungeon PLACEHOLDERS; %.0f m"),
-		T.Spec.Trails.Seed, ByDepth[0], ByDepth[1], ByDepth[2], ByDepth[3], Sites, Quests, Dungeons, Length / 100.f);
+	return FString::Printf(TEXT("trails seed %d: trunk %d, branches %d, sub-branches %d, deeper %d; ends: %d sites, %d side-quest and %d dungeon PLACEHOLDERS, %d landmarks; %.0f m"),
+		T.Spec.Trails.Seed, ByDepth[0], ByDepth[1], ByDepth[2], ByDepth[3], Sites, Quests, Dungeons, Landmarks, Length / 100.f);
 }
 
 // ------------------------------------------------------------------ rock clusters at bends and forks (trails step 2)

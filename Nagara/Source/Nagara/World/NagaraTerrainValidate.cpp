@@ -385,6 +385,12 @@ TArray<bool> NagaraTerrain::ReachableFromStart(const FNagaraTerrain& T, const TA
 	return Out;
 }
 
+namespace
+{
+	/** cm: a landmark's trail passes this close to its Approach */
+	constexpr float LandmarkApproachReach = 1000.f;
+}
+
 FString NagaraTerrain::ValidateTrails(const FNagaraTerrain& T)
 {
 	const FNagaraTrailSpec& S = T.Spec.Trails;
@@ -483,6 +489,43 @@ FString NagaraTerrain::ValidateTrails(const FNagaraTerrain& T)
 	{
 		return FString::Printf(TEXT("%d of %d side-quest ends and %d of %d dungeon ends"), Quests, S.SideQuestEnds, Dungeons, S.DungeonEnds);
 	}
+	// a planned world: each landmark is the end of exactly one trail, which ends at its Spot and passes its Approach; and
+	// no other world has a Landmark end
+	{
+		const TArray<FNagaraPlannedLandmark>& Landmarks = T.Spec.Plan.Landmarks;
+		TArray<int32> EndsAt;
+		EndsAt.Init(0, Landmarks.Num());
+		for (int32 i = 0; i < T.Trails.Num(); ++i)
+		{
+			const FNagaraTrail& Tr = T.Trails[i];
+			if (Tr.End != ENagaraTrailEnd::Landmark)
+			{
+				continue;
+			}
+			if (!Landmarks.IsValidIndex(Tr.Landmark))
+			{
+				return FString::Printf(TEXT("trail %d ends at a landmark the plan does not have"), i);
+			}
+			++EndsAt[Tr.Landmark];
+			const FNagaraPlannedLandmark& M = Landmarks[Tr.Landmark];
+			if (FVector2D::Distance(Tr.Points.Last(), PlanToLocal(T, M.Spot)) > 100.f)
+			{
+				return FString::Printf(TEXT("trail %d does not end at landmark %d's spot"), i, Tr.Landmark);
+			}
+			const float Near = DistToLine(PlanToLocal(T, M.Approach), Tr.Points);
+			if (Near > LandmarkApproachReach)
+			{
+				return FString::Printf(TEXT("trail %d passes %.0f m from landmark %d's approach (want within %.0f m)"), i, Near / 100.f, Tr.Landmark, LandmarkApproachReach / 100.f);
+			}
+		}
+		for (int32 L = 0; L < Landmarks.Num(); ++L)
+		{
+			if (EndsAt[L] != 1)
+			{
+				return FString::Printf(TEXT("landmark %d is the end of %d trails (want 1)"), L, EndsAt[L]);
+			}
+		}
+	}
 	// every point on walkable ground (fords included) and every end reachable from the start
 	int32 Steep = 0, Points = 0;
 	FString FirstSteep;
@@ -529,7 +572,7 @@ FString NagaraTerrain::ValidateTrails(const FNagaraTerrain& T)
 		const FIntPoint C = WalkableNear(G, T.Trails[i].Points.Last());
 		if (Steps[G.Index(C.X, C.Y)] < 0)
 		{
-			return FString::Printf(TEXT("the end of trail %d cannot be walked to from the start"), i);
+			return FString::Printf(TEXT("the end of trail %d (end kind %d, landmark %d) at %.0f, %.0f cannot be walked to from the start"), i, int32(T.Trails[i].End), T.Trails[i].Landmark, T.Trails[i].Points.Last().X, T.Trails[i].Points.Last().Y);
 		}
 	}
 	// every site on the network, unless there were more sites than ends wanted
