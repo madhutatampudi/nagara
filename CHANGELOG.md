@@ -1,5 +1,19 @@
 # NAGARA â€” Change Log
 
+## 2026-11-30 (Claude Code) - Combat check: an execution while other raiders attack (CHECKED IN GAME)
+
+- **Why:** the finisher entry listed one untested case: finishing one enemy while others attack. Only a scripted swing by a passive bystander had been tested.
+- **What:** new CombatCheck stage `CrowdFinisher` / `CrowdResumes`.
+  - A victim is opened to a finisher while two awake raiders stand beside the hero on their own AI.
+  - LMB must start the Execution and kill the victim, with no damage to the hero while it runs.
+  - Afterwards the raiders must land a hit within 10 s (the project rule: enemies must also act).
+  - The check's "test enemy disappeared" guard now spares this stage, because it runs after the Death stage and spawns its own enemies.
+- **Verified:**
+  - Seen failing with `-NagaraFinisherRange=0`: LMB gives Light1, the victim lives, and the hero drops from 100 to 64 in that window. So the raiders really attack during it.
+  - Then 37/37 in 3 of 3 runs: Execution, victim killed, hero HP unchanged during it (100, 100, 88), raiders hit again after 0.6-1.8 s.
+  - `Nagara.Combat` unit tests 12/12.
+- **Also on 2026-11-30:** `combat-souls` was built from scratch on its own (a source-only worktree): both targets succeed. Its checks need the project's content, so they ran on the combined tree.
+
 ## 2026-11-30 (Claude Code) - Combat 3: hit reactions that follow the blow (BUILT, CHECKED IN GAME)
 
 - **Why:** the owner's combat priorities include "stronger impact reactions". The 2026-11-30 goal was "finish the combat system".

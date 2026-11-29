@@ -230,14 +230,16 @@ void ANagaraCombatCheck::Tick(float DeltaSeconds)
 		}
 	}
 
-	const bool bNeedsActors = Stage != EStage::Warmup && Stage != EStage::AIFight && Stage != EStage::Done;
+	// AIFight and CrowdFinisher come after the Death stage killed the test enemy: they spawn their own and need only the player
+	const bool bOwnEnemies = Stage == EStage::AIFight || Stage == EStage::CrowdFinisher;
+	const bool bNeedsActors = Stage != EStage::Warmup && !bOwnEnemies && Stage != EStage::Done;
 	if (bNeedsActors && (!P || !E))
 	{
 		Record(TEXT("Setup"), false, TEXT("player or test enemy disappeared"));
 		EnterStage(EStage::Done);
 		return;
 	}
-	if (Stage == EStage::AIFight && !P)
+	if (bOwnEnemies && !P)
 	{
 		EnterStage(EStage::Done);
 		return;
@@ -1022,6 +1024,82 @@ void ANagaraCombatCheck::Tick(float DeltaSeconds)
 					FString::Printf(TEXT("enemy walked %.0f cm, came within %.0f cm and %s the player after %.1fs (player HP %.0f)"),
 						Approach, ClosestFighter, bHurt ? TEXT("hit") : TEXT("did NOT hit"), T, C->GetHP()));
 				Screenshot(TEXT("EnemyAI"));
+				EnterStage(EStage::CrowdFinisher);
+			}
+		}
+		break;
+
+	case EStage::CrowdFinisher:
+		// 2026-11-30: the finisher entry left one case untested: an execution while other raiders are awake and attacking on
+		// their own AI (FinisherIFrames tests one scripted swing). The hero must take no damage while the execution runs, the
+		// victim must die, and the AI must still land a hit afterwards ("enemies must also act").
+		if (Step == 0 && T > 1.0)
+		{
+			C->ResetCombat();
+			P->SetActorLocation(StartLocation, false, nullptr, ETeleportType::TeleportPhysics);
+			FacePlayerToward(StartLocation + StartForward * 100.f);
+			ANagaraEnemy* V = SpawnVictim(160.f);
+			const FVector Right = FVector::CrossProduct(FVector::UpVector, StartForward).GetSafeNormal();
+			if (Fighter.IsValid() && Fighter->IsCombatAlive())
+			{
+				Fighter->SetActorLocation(StartLocation + Right * 150.f + FVector(0, 0, 5.f), false, nullptr, ETeleportType::TeleportPhysics);
+			}
+			else
+			{
+				Fighter = SpawnEnemy(StartLocation + Right * 150.f, false);
+			}
+			Crowd2 = SpawnEnemy(StartLocation - Right * 150.f - StartForward * 60.f, false);
+			if (!V || !Fighter.IsValid() || !Crowd2.IsValid())
+			{
+				Record(TEXT("CrowdFinisher"), false, TEXT("could not spawn the victim and two awake attackers"));
+				EnterStage(EStage::Done);
+				break;
+			}
+			bCrowdFinisherSeen = false;
+			Step = 1;
+		}
+		else if (Step == 1 && T > 1.9)   // the attackers have had about a second to engage and wind up
+		{
+			if (ANagaraEnemy* V = Victim.Get())
+			{
+				V->OpenToFinisher(3.f);
+				FacePlayerToward(V->GetActorLocation());
+			}
+			HistoryBefore = C->GetStepHistory().Num();
+			PlayerHPBefore = C->GetHP();
+			P->DoLightAttack();
+			Step = 2;
+		}
+		else if (Step == 2)
+		{
+			if (C->IsFinishing())
+			{
+				bCrowdFinisherSeen = true;
+			}
+			else if (bCrowdFinisherSeen || T > 6.0)
+			{
+				// the execution is over (or never ran): judge it, then give the AI ten seconds to hit
+				CrowdHPAtFinisherEnd = C->GetHP();
+				const TArray<FName>& H = C->GetStepHistory();
+				const FName First = H.Num() > HistoryBefore ? H[HistoryBefore] : NAME_None;
+				const ANagaraEnemy* V = Victim.Get();
+				const bool bDead = !V || !V->IsCombatAlive();
+				Record(TEXT("CrowdFinisher"), bCrowdFinisherSeen && First == TEXT("Execution") && bDead && CrowdHPAtFinisherEnd >= PlayerHPBefore,
+					FString::Printf(TEXT("with two awake raiders beside the hero: LMB -> %s, victim %s, hero HP %.0f -> %.0f during the execution"),
+						*First.ToString(), bDead ? TEXT("killed") : TEXT("ALIVE"), PlayerHPBefore, CrowdHPAtFinisherEnd));
+				Screenshot(TEXT("CrowdFinisher"));
+				Step = 3;
+				StageStart = GetWorld()->GetTimeSeconds();
+			}
+		}
+		else if (Step == 3)
+		{
+			const bool bHit = C->GetHP() < CrowdHPAtFinisherEnd || C->GetState() == ENagaraCombatState::Dead;
+			if (bHit || T > 10.0)
+			{
+				Record(TEXT("CrowdResumes"), bHit, FString::Printf(TEXT("after the execution the raiders %s the hero within %.1f s (limit 10)"),
+					bHit ? TEXT("hit") : TEXT("did NOT hit"), T));
+				if (ANagaraEnemy* A = Crowd2.Get()) { A->Destroy(); }
 				EnterStage(EStage::Done);
 			}
 		}
