@@ -1,5 +1,22 @@
 # NAGARA â€” Change Log
 
+## 2026-11-30 (Claude Code) - Loot core, task 2: the profile save (BUILT, UNIT TESTED; NOT YET WIRED IN GAME)
+
+- **What (`Combat/NagaraProfileSave.h/.cpp`):**
+  - **`UNagaraProfileSave`** (slot `NagaraProfile`): version, stash (40), worn (one per slot), bag (20), owned set pieces, next item id, gold.
+  - **`NagaraProfile` rules:**
+    - `Upgrade`: an older save is brought up to date; a save from a newer game is read-only, never overwritten.
+    - `AddToBag`: refuses a full bag and marks set pieces as owned.
+    - `Equip`: the worn piece swaps back into the bag.
+    - `WornList`: the worn pieces, for the stat sum.
+  - **`UNagaraProfileSubsystem`:** loads the profile at game start (a new one when none is saved) and saves on demand.
+- **Verified:**
+  - `Nagara.Loot.Profile.RoundTrip` and `.Rules` were seen failing against stubs; one crashed on an index the stub never sized. Both now pass.
+  - All 8 `Nagara.Loot.*` tests pass.
+- **Not yet:**
+  - Nothing calls `Save()`: the triggers (stash, death, world change, quit) come with tasks 3 and 5.
+  - The subsystem is not yet exercised in a running game.
+
 ## 2026-11-30 (Claude Code) - Loot core, task 1: gear rules (BUILT, UNIT TESTED; NOT YET IN GAME)
 
 - **Why:** owner, 2026-11-30: "chose whats best ... attention grabbing and keep players playing". The loot core is the next build (`Docs/Decisions.md`, owner delegation). Design: approved 2026-11-28. Plan: `Docs/Plans/2026-11-30-loot-core-plan.md`.
