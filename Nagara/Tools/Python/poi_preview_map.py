@@ -31,7 +31,9 @@ MODELS = {
               "approach": ((-40.2, -7.0, -10.4), (6.0, 0.0, 8.0), 24),
               "hall": ((8.2, -1.0, 1.7), (19.5, 0.0, 3.2), 24),
               "sanctum": ((28.9, 3.3, 2.0), (22.0, -0.6, 1.4), 24),
-              "silhouette": ((-25.0, -70.0, 4.0), (14.0, 0.0, 12.0), 24)},
+              "silhouette": ((-25.0, -70.0, 4.0), (14.0, 0.0, 12.0), 24),
+              "capital": ((11.8, -0.4, 5.6), (9.5, -2.9, 7.4), 35),          # gold close-up on a hall capital
+              "brass": ((13.6, -3.6, 1.6), (16.3, -4.6, 1.1), 35)},          # a brass lamp (clear of the pillar)
         # preview torches (the Blender render lit the interior the same way): x, y, z, candela
         lights=[(12.5, 0.0, 5.5, 60.0), (25.5, 0.0, 4.5, 25.0), (3.0, 0.0, 6.0, 20.0)]),   # round 1 at 220/90/60 cd washed the hall out
     "SM_POI_Proof": dict(

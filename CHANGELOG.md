@@ -1,5 +1,29 @@
 # NAGARA â€” Change Log
 
+## 2026-11-30 (Claude Code) - World 1 places: small items inside the Grand Temple; brass and ivy materials (BUILT, SHOTS LOOKED AT; OWNER LOOK PENDING)
+
+- **Why:** owner, 2026-11-30: "inside the big temple I want you to create small items to make it aesthetically pleasing". The textures and look come first.
+- **What (`build_poi_temple.py` `furnish`, all original, no deity):**
+  - **Terrace:** two stone lamp pillars (deepa stambha) with six shelves of clay lamps. These are the only props with collision (2 hulls).
+  - **Porch:** a big brass bell under the hanging ceiling. **Hall:** two bells on chains inside the great door, their mouths 3.4 m up.
+  - **Hall, also:** four tall standing brass lamps, a lotus inlaid flush in the floor (12 mm), leaves blown in along the wall feet, and small rubble in two corners.
+  - **Sanctum:** clay lamps round the empty pedestal, with a gap where the walk arrives. Brass offering plates and pots, one pot fallen on its side, an incense stand, three standing lamps, and leaves.
+  - The look is lived-in and abandoned: dull brass, cold lamps. No red, no emerald; brass is the only warm accent.
+- **Materials:**
+  - `MI_POI_Gold` `WearGain` 3 to 9: the brass read olive-black. `MI_POI_Door` 2.5 to 6.
+  - `MI_POI_Ivy` darker (`LeafColor` 0.032/0.072/0.018), `Translucency` 0.35, `Specular` 0.25: the leaves read pale lime in sun.
+- **Preview:** two close-up cameras, `capital` (a gold hall capital) and `brass` (a hall lamp).
+- **Verified:**
+  - `POI_CHECK SM_POI_GrandTemple PASS` (583,052 triangles; walk lines, 2.2 m headroom and doors clear).
+  - Faces per slot: Door 52, Gold 8,564, Ivy 125,070, Stone 177,694, StoneTrim 46,307.
+  - Import fails=0, 80 hulls.
+  - Shots 14/14, looked at: the bells read in the door view; lamps and pots in the hall and sanctum; brass is a dull aged gold with bright rims; the ivy is now deep green.
+  - Blender renders of the hall, sanctum and door, looked at.
+- **Not verified / open:**
+  - The capital close-up shows no gold at that capital: gold on the pillars is small by spec. It was not traced which faces are gold.
+  - The interiors still read warm beige under auto exposure.
+  - The owner look.
+
 ## 2026-11-30 (Claude Code) - World 1 places: the temple stair reads as steps in Unreal (BUILT, SHOTS LOOKED AT)
 
 - **Why:** owner, at gate A: "fix the stair look first". In Unreal the main stair read as one dark rubble slope; Blender showed clear steps.

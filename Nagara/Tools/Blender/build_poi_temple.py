@@ -211,6 +211,139 @@ def sanctum(m):
              cascade=True, sukanasa=math.pi)
 
 
+# ---------------------------------------------------------------- furnishing (owner, 2026-11-30: small items inside the temple)
+# Lived-in, not dressed for a ceremony: brass lamps gone dull, cold clay lamps, a fallen pot, leaves blown in. No deity, no
+# red (enemies), no emerald (Astras), gold-toned brass stays the only bright accent. Props are walk-through-free except the two
+# terrace lamp pillars, which get hulls; nothing sits on the walk lines or below 2.2 m above them.
+def diya(m, p, yaw=0.0, slot="StoneTrim"):
+    """A small clay oil lamp (about 17 cm) with its pinched wick spout."""
+    m.lathe(p, [(0.03, 0.0), (0.075, 0.02), (0.085, 0.045), (0.066, 0.05), (0.0, 0.034)], 8, slot, smooth=False)
+    m.block((p[0] + math.cos(yaw) * 0.085, p[1] + math.sin(yaw) * 0.085, p[2] + 0.04), (0.06, 0.035, 0.018), yaw, slot,
+            chamfer=0.004, chips=0, jitter=0.0)
+
+
+def brass_lamp(m, base, h=1.6):
+    """A tall standing brass lamp: round foot, knopped stem, an oil bowl with five wick spouts, a bud on top."""
+    x, y, z = base
+    s = h / 1.6
+    prof = [(0.26, 0.0), (0.27, 0.03), (0.2, 0.08), (0.12, 0.16), (0.06, 0.2), (0.05, 0.5), (0.09, 0.53), (0.05, 0.56),
+            (0.045, 0.85), (0.085, 0.88), (0.045, 0.91), (0.04, 1.1), (0.1, 1.14), (0.28, 1.22), (0.3, 1.26), (0.24, 1.25),
+            (0.05, 1.23), (0.04, 1.36), (0.075, 1.39), (0.04, 1.42), (0.06, 1.5), (0.0, 1.6)]
+    m.lathe((x, y, z), [(r * s, zz * s) for r, zz in prof], 20, "Gold")
+    for k in range(5):
+        a = k * 2 * math.pi / 5
+        m.block((x + math.cos(a) * 0.31 * s, y + math.sin(a) * 0.31 * s, z + 1.25 * s), (0.1 * s, 0.04 * s, 0.03 * s), a, "Gold",
+                chamfer=0.005, chips=0, jitter=0.0)
+
+
+def bell(m, top, drop, r=0.3):
+    """A brass temple bell on a chain hung from `top`; its mouth is `drop` below the hanging point."""
+    x, y, zt = top
+    zb = zt - drop
+    k = r / 0.3
+    m.lathe((x, y, zb), [(r, 0.0), (r * 1.06, 0.03 * k), (r * 0.9, 0.12 * k), (r * 0.74, 0.34 * k), (r * 0.62, 0.5 * k),
+                         (r * 0.32, 0.58 * k), (0.06 * k, 0.62 * k), (0.0, 0.64 * k)], 20, "Gold")
+    m.lathe((x, y, zb - 0.08 * k), [(0.0, 0.0), (0.05 * k, 0.02), (0.06 * k, 0.07 * k), (0.015, 0.11 * k), (0.012, 0.45 * k),
+                                    (0.0, 0.46 * k)], 8, "Gold")
+    z = zb + 0.64 * k
+    i = 0
+    while z < zt - 0.05:
+        m.block((x, y, z + 0.055), (0.06, 0.014, 0.11), (i % 2) * math.pi / 2, "Gold", chamfer=0.004, chips=0, jitter=0.0)
+        z += 0.09
+        i += 1
+
+
+def pot(m, p, lying=0.0):
+    """A brass water pot (kalasha), standing or, with lying = an angle, on its side."""
+    from mathutils import Matrix
+    prof = [(0.08, 0.0), (0.13, 0.04), (0.17, 0.14), (0.15, 0.24), (0.07, 0.3), (0.06, 0.34), (0.1, 0.37), (0.09, 0.39), (0.0, 0.38)]
+    rot = (Matrix.Rotation(lying, 3, "Z") @ Matrix.Rotation(math.pi / 2, 3, "Y")) if lying else None
+    base = (p[0], p[1], p[2] + (0.16 if lying else 0.0))
+    m.lathe(base, prof, 16, "Gold", rot=rot)
+
+
+def plate(m, p):
+    """A brass offering plate with a raised rim."""
+    m.lathe(p, [(0.12, 0.0), (0.2, 0.012), (0.215, 0.032), (0.195, 0.028), (0.0, 0.012)], 20, "Gold", smooth=False)
+
+
+def incense_stand(m, p):
+    m.lathe(p, [(0.12, 0.0), (0.12, 0.03), (0.03, 0.06), (0.025, 0.7), (0.1, 0.72), (0.12, 0.78), (0.0, 0.76)], 12, "Gold")
+
+
+def lamp_pillar(m, base, h=4.6):
+    """A stone lamp pillar (deepa stambha): square base, eight-sided shaft, six shelves of clay lamps, a bud finial."""
+    x, y, z = base
+    m.block((x, y, z + 0.35), (1.3, 1.3, 0.7), 0.0, "Stone", chips=1)
+    m.block((x, y, z + 0.8), (1.0, 1.0, 0.2), 0.0, "StoneTrim", chips=1)
+    m.prism((x, y, z + 0.9), 8, 0.32, 0.24, h - 1.4, "Stone", turn=math.pi / 8)
+    for i in range(6):
+        zr = z + 1.5 + i * (h - 2.4) / 5
+        rr = 0.72 - i * 0.07
+        m.lathe((x, y, zr), [(0.25, 0.0), (rr, 0.06), (rr, 0.12), (0.25, 0.1)], 16, "StoneTrim", smooth=False)
+        n = 10 - i
+        for k in range(n):
+            a = 2 * math.pi * k / n + i * 0.3
+            diya(m, (x + math.cos(a) * (rr - 0.09), y + math.sin(a) * (rr - 0.09), zr + 0.12), a)
+    m.lathe((x, y, z + h - 0.5), [(0.3, 0.0), (0.34, 0.08), (0.2, 0.2), (0.12, 0.35), (0.0, 0.5)], 12, "StoneTrim")
+    m.hull_box((x, y, z + h / 2), (1.3, 1.3, h))
+
+
+def floor_lotus(m, c, z, r=2.2):
+    """A lotus inlaid flush in the floor (12 mm proud, so walkers never step on it): rings and two rows of petals."""
+    for r0, r1 in ((r - 0.12, r), (0.55, 0.68), (0.0, 0.3)):
+        m.lathe((c[0], c[1], z), [(r0, 0.0), (r1, 0.0), (r1, 0.012), (r0, 0.012), (r0, 0.0)] if r0 > 0 else
+                [(r1, 0.0), (r1, 0.012), (0.0, 0.012)], 48, "StoneTrim", smooth=False)
+    for n, rad, size in ((16, 1.45, (0.62, 0.2, 0.012)), (8, 1.0, (0.5, 0.3, 0.012))):
+        for k in range(n):
+            a = 2 * math.pi * k / n + (math.pi / n if n == 8 else 0.0)
+            m.block((c[0] + math.cos(a) * rad, c[1] + math.sin(a) * rad, z + 0.006), size, a, "StoneTrim", chamfer=0.003,
+                    chips=0, jitter=0.0)
+
+
+def floor_leaves(m, pts):
+    """Leaves blown in along a wall foot, lying flat."""
+    poi_kit.vine(m, [(x, y, 0.025) for x, y in pts], (0.0, 0.0, 1.0), leaves_per_m=34, leaf=(0.12, 0.24), radius=0.006, cluster=18)
+
+
+def furnish(m):
+    cx = SANCTUM_C[0]
+    # terrace: two lamp pillars beside the plinth steps
+    for sd in (-1, 1):
+        lamp_pillar(m, (-4.5, sd * 6.0, TERRACE_Z))
+    # porch: one big bell under the hanging ceiling; hall: two bells inside the great door (mouths 3.4 m up)
+    bell(m, (2.9, 0.0, 7.05), 2.6, r=0.42)
+    for sd in (-1, 1):
+        bell(m, (8.4, sd * 1.5, 8.0), 4.6, r=0.26)
+    # hall: four standing lamps, the floor lotus under the hanging ceiling, leaves and small rubble at the wall feet
+    for x in (8.8, 16.3):
+        for sd in (-1, 1):
+            brass_lamp(m, (x, sd * 4.6, 0.0), 1.6)
+    floor_lotus(m, (12.5, 0.0), 0.0)
+    floor_leaves(m, [(7.8, -6.2), (8.9, -6.15), (10.0, -6.25), (10.6, -6.0)])
+    floor_leaves(m, [(17.2, 6.2), (16.1, 6.25), (15.3, 6.1)])
+    floor_leaves(m, [(17.2, -6.1), (17.1, -5.0), (17.25, -4.2)])
+    floor_leaves(m, [(9.2, 2.4), (9.9, 2.2), (10.3, 2.5)])
+    rubble(m, (17.0, -5.6), 0.7, 6, 0.0, size=(0.1, 0.3))
+    rubble(m, (8.2, 5.8), 0.6, 5, 0.0, size=(0.1, 0.28))
+    # sanctum: cold clay lamps round the empty pedestal (a gap where the walk arrives), offerings, two lamps, a fallen pot
+    n = 24
+    for k in range(n):
+        a = 2 * math.pi * k / n
+        if abs(math.atan2(math.sin(a - math.pi), math.cos(a - math.pi))) < math.radians(38):
+            continue
+        diya(m, (cx + math.cos(a) * 1.62, math.sin(a) * 1.62, 0.0), a)
+    for sd in (-1, 1):
+        plate(m, (cx + 1.4, sd * 1.8, 0.0))
+        diya(m, (cx + 1.4, sd * 1.8, 0.013), sd * 0.6)
+        pot(m, (cx - 1.2, sd * 2.5, 0.0))
+        brass_lamp(m, (22.8, sd * 3.1, 0.0), 1.4)
+    brass_lamp(m, (28.4, -3.1, 0.0), 1.4)
+    incense_stand(m, (cx + 2.1, 0.6, 0.0))
+    pot(m, (cx + 2.6, -2.4, 0.0), lying=0.7)
+    floor_leaves(m, [(22.0, 3.7), (22.9, 3.8), (23.6, 3.6)])
+
+
 def build():
     poi_kit.reset_scene()
     m = Model(NAME, seed=31)
@@ -228,6 +361,7 @@ def build():
     porch(m)
     hall(m)
     sanctum(m)
+    furnish(m)
     rubble(m, (toe - 1.5, 6.5), 1.5, 7, GROUND)
     rubble(m, (-2.0, -13.0), 2.0, 9, TERRACE_Z)
     rubble(m, (30.0, 13.0), 1.8, 7, TERRACE_Z)
@@ -248,6 +382,11 @@ def build():
     obj = m.to_object()
     obj.data.calc_loop_triangles()
     print(f"POI_BUILD {NAME} tris={len(obj.data.loop_triangles)} slots={[s.material.name for s in obj.material_slots]}")
+    per = {}
+    for p in obj.data.polygons:
+        name = obj.material_slots[p.material_index].material.name
+        per[name] = per.get(name, 0) + 1
+    print("POI_BUILD faces per slot " + " ".join(f"{k}={v}" for k, v in sorted(per.items())))
     poi_kit.export_poi(obj)
     return obj
 

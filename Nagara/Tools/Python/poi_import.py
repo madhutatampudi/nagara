@@ -357,10 +357,13 @@ def build_materials():
     instance("MI_POI_StoneTrim", stone, scalars={"TileSize": 160.0, "Desaturation": 0.3, "Brightness": 0.9, "PieceVar": 0.3, **moss},
              vectors={"Tint": (0.8, 0.8, 0.8), **moss_tint},
              textures={"BaseTex": trim["D"], "ARMTex": trim["ARM"], "NormalTex": trim["N"]})
-    instance("MI_POI_Gold", metal, scalars={"Metallic": 1.0, "RoughMin": 0.28, "RoughMax": 0.6, "WearGain": 3.0})
-    instance("MI_POI_Door", metal, scalars={"Metallic": 0.85, "RoughMin": 0.38, "RoughMax": 0.7, "WearGain": 2.5},
+    # round 4: WearGain 3 left nearly all of it in grime (the wear texture is dark), so brass read olive-black
+    instance("MI_POI_Gold", metal, scalars={"Metallic": 1.0, "RoughMin": 0.3, "RoughMax": 0.55, "WearGain": 9.0})
+    instance("MI_POI_Door", metal, scalars={"Metallic": 0.85, "RoughMin": 0.38, "RoughMax": 0.7, "WearGain": 6.0},
              vectors={"BaseColor": (0.24, 0.16, 0.08), "GrimeColor": (0.04, 0.035, 0.03)})
-    instance("MI_POI_Ivy", ivy, scalars={"MaskGamma": 2.2})
+    # round 4: leaves read pale lime in full sun (two-sided light through them): darker, less light through, less shine
+    instance("MI_POI_Ivy", ivy, scalars={"MaskGamma": 2.2, "Translucency": 0.35, "Specular": 0.25},
+             vectors={"LeafColor": (0.032, 0.072, 0.018)})
 
 
 def role_materials():
