@@ -25,7 +25,7 @@ MODELS = {
         # (x, z) ground profile across Y: the temple's poi_preview_ground (stair toe -31.2 m, terrace -10..34.5 m)
         profile=[(-90.0, -12.1), (-32.2, -12.1), (-10.0, -5.0), (35.0, -5.0), (50.0, -8.0), (90.0, -11.0)],   # 5 cm into the model
         width=(-150.0, 200.0),     # the cameras stand on the -Y side; the proof piece stands on it at +150 m
-        figures=[(4.3, 1.6, 0.0), (-32.8, 2.6, -12.0)],
+        figures=[(2.0, -1.0, 0.0), (-33.0, -2.0, -12.0)],   # in the door and approach views (porch front; stair foot)
         # (eye xyz, target xyz, lens mm) from the model's poi_door_cam and poi_extra_cams
         cams={"door": ((-7.5, -2.2, -1.3), (6.5, 0.0, 3.2), 26),
               "approach": ((-40.2, -7.0, -10.4), (6.0, 0.0, 8.0), 24),

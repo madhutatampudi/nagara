@@ -19,9 +19,9 @@ OUT = "D:/AI/Game/Nagara/Saved/Screenshots/WindowsEditor"   # absolute: Paths.pr
 DIAG_CAM = "POICam_SM_POI_GrandTemple_silhouette"           # shot again with r.Nanite 0 (= the fallback mesh), to compare
 lvl = unreal.get_editor_subsystem(unreal.LevelEditorSubsystem)
 eas = unreal.get_editor_subsystem(unreal.EditorActorSubsystem)
-flt = os.environ.get("POI_SHOT_FILTER", "")
+flt = [f for f in os.environ.get("POI_SHOT_FILTER", "").split(",") if f]   # comma list of label parts
 cams = sorted((a for a in eas.get_all_level_actors() if isinstance(a, unreal.CameraActor)
-               and a.get_actor_label().startswith("POICam_") and flt in a.get_actor_label()),
+               and a.get_actor_label().startswith("POICam_") and (not flt or any(f in a.get_actor_label() for f in flt))),
               key=lambda a: a.get_actor_label())
 diag = [c for c in cams if c.get_actor_label() == DIAG_CAM]
 if diag:

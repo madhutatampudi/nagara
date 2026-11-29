@@ -15,7 +15,7 @@
   - Shots: 12/12 written.
   - Round 1: the first run was killed by low memory (1 of 11 shots), and the temple drew as shredded slabs. On rerun with memory free the temple draws whole, and a `r.Nanite 0` fallback shot matches it, so the cause was Nanite streaming starved of memory, not the mesh.
   - Round 1 look, fixed in round 2: the moss was a lime carpet (the mask arrives sRGB-encoded from Blender's FBX, so `MaskGamma` is 2.2; the moss tint was matched to the Blender moss) and the stone read brown (cooler tint, more desaturation).
-  - Round 2 looked at: grey block stone with moss patches on tops and treads, ivy, gold capitals, door, proof piece with the hero at its door for scale.
+  - Round 2 looked at: grey block stone with moss patches on tops and treads, ivy, the door; the 1.8 m hero at the temple's great door (moved into view and reshot) and at the proof's door, for scale. Gold was not picked out at shot size. Blender-versus-Unreal pairs per view: `Saved/Review/poi_ue/compare_<view>.jpg`.
   - `CompileAllBlueprints`: 0 errors, 0 warnings.
 - **Not verified / open (OpenChecks C82):**
   - Owner gate on the Unreal shots.
@@ -23,6 +23,8 @@
   - The interiors read bright beige under auto exposure (in-world lighting is Part B).
   - 4K video memory and FPS on the laptop.
   - Not placed in the world (Part B). No in-game walk of the stairs or doors in Unreal.
+  - The approach view: the main stair reads as a dark rubble slope, not steps (Blender shows clear steps), and the stair-foot hero is not in frame.
+  - The commit adds 433 MB to Git LFS; not pushed (check the GitHub LFS quota first).
 
 ## 2026-11-29 (Claude Code) - World 1 land step 1: planned land built (CHECKED IN GAME; site-pad rings and a few patterns left for the owner gate)
 
