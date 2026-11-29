@@ -29,6 +29,7 @@ PREVIEW = {
     "Wood": dict(color=(0.20, 0.12, 0.06), rough=0.8),
     "Cloth": dict(color=(0.42, 0.05, 0.04), rough=0.9),
     "Mist": dict(color=(0.30, 0.78, 0.74), rough=1.0, emit=2.5, alpha=0.3),
+    "Ivy": dict(color=(0.045, 0.095, 0.022), rough=0.6),
 }
 MOSSY = {"Stone", "StoneTrim", "Rock"}
 
@@ -84,7 +85,7 @@ def preview_material(slot):
             moss.data_type = "RGBA"
             nt.links.new(rng.outputs["Result"], moss.inputs[0])
             nt.links.new(ao.outputs["Color"], moss.inputs[6])
-            moss.inputs[7].default_value = (0.045, 0.07, 0.022, 1.0)
+            moss.inputs[7].default_value = (0.055, 0.1, 0.026, 1.0)
             dirt = nt.nodes.new("ShaderNodeMix")
             dirt.data_type = "RGBA"
             dirt.blend_type = "MULTIPLY"
@@ -98,6 +99,25 @@ def preview_material(slot):
             nt.links.new(bump.outputs["Normal"], bsdf.inputs["Normal"])
         except (KeyError, IndexError, RuntimeError) as err:
             print(f"POI_KIT preview material {slot}: plain colour ({err})")
+    if slot == "Ivy":
+        try:
+            attr = nt.nodes.new("ShaderNodeVertexColor")
+            attr.layer_name = MASK
+            sep = nt.nodes.new("ShaderNodeSeparateColor")
+            nt.links.new(attr.outputs["Color"], sep.inputs["Color"])
+            tone = nt.nodes.new("ShaderNodeMapRange")
+            tone.inputs["To Min"].default_value = 0.6
+            tone.inputs["To Max"].default_value = 1.6
+            nt.links.new(sep.outputs["Blue"], tone.inputs["Value"])
+            mul = nt.nodes.new("ShaderNodeMix")
+            mul.data_type = "RGBA"
+            mul.blend_type = "MULTIPLY"
+            mul.inputs[0].default_value = 1.0
+            mul.inputs[6].default_value = (base[0], base[1], base[2], 1.0)
+            nt.links.new(tone.outputs["Result"], mul.inputs[7])
+            nt.links.new(mul.outputs[2], bsdf.inputs["Base Color"])
+        except (KeyError, IndexError, RuntimeError) as err:
+            print(f"POI_KIT preview material Ivy: plain colour ({err})")
     if "emit" in p:
         for key in ("Emission Color", "Emission"):
             if key in bsdf.inputs:
@@ -324,11 +344,12 @@ def paint_masks(obj, seed=7):
         if a != b:
             parent[a] = b
     root = [find(i) for i in range(n)]
-    top = {}
+    top, bottom = {}, {}
     zmin = min(v.co.z for v in me.vertices) if n else 0.0
     for v in me.vertices:
         r = root[v.index]
         top[r] = max(top.get(r, -1e9), v.co.z)
+        bottom[r] = min(bottom.get(r, 1e9), v.co.z)
     rnd = random.Random(seed)
     damage = {}
     attr = me.color_attributes.new(MASK, "BYTE_COLOR", "CORNER")
@@ -337,6 +358,8 @@ def paint_masks(obj, seed=7):
     verts = me.vertices
     for p in me.polygons:
         nz = p.normal.z
+        pz = [verts[vi].co.z for vi in p.vertices]
+        tall = max(pz) - min(pz) > 0.7          # a tall face only has corner colours: edge moss would tint all of it
         for li in p.loop_indices:
             vi = loops[li].vertex_index
             co = verts[vi].co
@@ -346,10 +369,12 @@ def paint_masks(obj, seed=7):
             moss = 0.0
             if nz > 0.55:
                 moss = 0.42 + 0.58 * patch
-            elif top[r] - co.z < 0.25 and nz > -0.2:
-                moss = 0.15 + 0.6 * patch
-            if co.z - zmin < 0.6 and nz > -0.3:
+            elif not tall and top[r] - co.z < min(0.35, 0.3 * (top[r] - bottom[r])) and nz > -0.2:
+                moss = 0.3 + 0.7 * patch
+            if not tall and co.z - zmin < 0.6 and nz > -0.3:
                 moss = max(moss, 0.4 + 0.55 * patch)
+            if not tall and co.z - bottom[r] < min(0.08, 0.2 * (top[r] - bottom[r])) and nz > -0.3:   # moss out of the joints
+                moss = max(moss, 0.2 + 0.7 * patch)
             if r not in damage:
                 damage[r] = rnd.random()
             k = li * 4
@@ -378,11 +403,14 @@ def export_poi(obj, out_dir=EXPORT_DIR):
 
 # ====================================================================== builders
 def wall(m, a, b, base_z, height, thick, slot="Stone", course=(0.42, 0.62), length=(0.7, 1.5), broken=None, holes=(),
-         missing=0.02, fall_z=None, hull=True, core=True, fall_side=0, fall_reach=(0.4, 2.4), fall_ok=None):
+         missing=0.02, fall_z=None, hull=True, core=True, fall_side=0, fall_reach=(0.4, 2.4), fall_ok=None,
+         vines=0.0, vine_len=(1.0, 3.5), vine_side=0, vine_ok=None, moss=0.0):
     """A wall of separate blocks from 2D point a to b, its bottom at base_z. broken(t) -> 0..1 scales the top height along the
     wall (t = 0 at a, 1 at b). holes: functions inside(u, z) -> bool (u = metres from a); blocks touching a hole are split once and
     the touching parts skipped. Blocks above a broken top may fall to the foot at fall_z (default base_z): on side fall_side
-    (+1 = the wall's left of a->b, -1 = right, 0 = either), fall_reach metres out, only where fall_ok(x, y) allows."""
+    (+1 = the wall's left of a->b, -1 = right, 0 = either), fall_reach metres out, only where fall_ok(x, y) allows.
+    vines: leafy strands per metre of wall that creep over the real top and hang down a face (vine_side as fall_side), never
+    into a hole or where vine_ok(x, y, z) is False; moss: chance of a moss cushion on each top block (owner, 2026-11-29)."""
     a, b = Vector((a[0], a[1])), Vector((b[0], b[1]))
     length_ab = (b - a).length
     d = (b - a) / length_ab
@@ -421,9 +449,12 @@ def wall(m, a, b, base_z, height, thick, slot="Stone", course=(0.42, 0.62), leng
                             f2, s2 = inside_hole(su0, su1, sz0, sz1)
                             if not s2:
                                 _wall_block(m, a, d, perp, yaw, su0, su1, sz0, sz1, thick, slot)
+                                placed.append((su0, su1, sz1))
                 return
         _wall_block(m, a, d, perp, yaw, u0, u1, z0, z1, thick, slot)
+        placed.append((u0, u1, z1))
 
+    placed = []
     z, row = base_z, 0
     while z < base_z + height - 0.1:
         h = min(m.rng.uniform(*course), base_z + height - z)
@@ -440,6 +471,8 @@ def wall(m, a, b, base_z, height, thick, slot="Stone", course=(0.42, 0.62), leng
             u += seg if u1 < length_ab else length_ab
         z += h
         row += 1
+    if vines > 0 or moss > 0:
+        _overgrow(m, a, d, perp, yaw, length_ab, base_z, thick, placed, holes, vines, vine_len, vine_side, vine_ok, moss)
     if core and not holes:
         steps = max(2, int(length_ab / 0.5))
         top = [(length_ab * i / steps, top_at(length_ab * i / steps) - 0.2 - base_z) for i in range(steps + 1)]
@@ -451,6 +484,153 @@ def wall(m, a, b, base_z, height, thick, slot="Stone", course=(0.42, 0.62), leng
         mid = (a + b) * 0.5
         mean_top = sum(top_at(length_ab * i / 8) for i in range(9)) / 9.0
         m.hull_box((mid.x, mid.y, (base_z + mean_top) * 0.5), (length_ab, thick, mean_top - base_z), yaw)
+
+
+def _overgrow(m, a, d, perp, yaw, length_ab, base_z, thick, placed, holes, vines, vine_len, vine_side, vine_ok, moss):
+    """Vines over the real top of a wall and down one face; moss cushions on its top blocks."""
+    def real_top(u):
+        tops = [z1 for u0, u1, z1 in placed if u0 <= u <= u1]
+        return max(tops) if tops else None
+
+    def world(u, z, off):
+        p = a + d * u + perp * off
+        return Vector((p.x, p.y, z))
+    for u0, u1, z1 in placed:
+        um = (u0 + u1) / 2
+        rt = real_top(um)
+        if moss > 0 and rt is not None and z1 >= rt - 0.01 and m.rng.random() < moss:
+            c = world(um + m.rng.uniform(-0.1, 0.1), z1 + 0.004, m.rng.uniform(-0.1, 0.1))
+            moss_pad(m, c, min(u1 - u0, 1.3) * m.rng.uniform(0.55, 0.95), thick * m.rng.uniform(0.6, 0.95), yaw)
+    count = int(round(vines * length_ab + m.rng.random() * 0.5))
+    for _ in range(count):
+        u = m.rng.uniform(0.3, max(0.31, length_ab - 0.3))
+        top = real_top(u)
+        if top is None or top - base_z < 0.6:
+            continue
+        side = vine_side or m.rng.choice((-1, 1))
+        face = side * (thick / 2 + 0.035)
+        out = Vector((perp.x * side, perp.y * side, 0.0))
+        pts = [world(u, top + 0.03, m.rng.uniform(-0.25, 0.25) * thick)]
+        if m.rng.random() < 0.4:                       # creep along the top first
+            run = m.rng.uniform(0.5, 1.6) * m.rng.choice((-1, 1))
+            for k in range(1, 7):
+                uu = min(max(u + run * k / 6, 0.1), length_ab - 0.1)
+                t2 = real_top(uu)
+                if t2 is None or abs(t2 - top) > 0.3:
+                    break
+                u, top = uu, t2
+                pts.append(world(u, top + 0.03, m.rng.uniform(-0.2, 0.2) * thick))
+        pts.append(world(u, top + 0.02, face))
+        z = top
+        drop = m.rng.uniform(*vine_len)
+        drift = m.rng.uniform(-0.25, 0.25)
+        while z > top - drop and z > base_z + 0.15:
+            z -= 0.14
+            u = min(max(u + drift * 0.14 + m.rng.uniform(-0.05, 0.05), 0.05), length_ab - 0.05)
+            rt = real_top(u)
+            p = world(u, z, face)
+            if rt is None or rt < z or any(h(u, z) for h in holes) or (vine_ok and not vine_ok(p.x, p.y, p.z)):
+                break
+            pts.append(p)
+        if len(pts) >= 3:
+            vine(m, pts, out)
+
+
+def vine(m, pts, out, slot="Ivy", leaves_per_m=40, leaf=(0.15, 0.30), radius=0.02, cluster=30):
+    """A leafy ivy strand along the points: a thin stem and leaves (folded opaque shapes, about 13-26 cm) facing `out`, a vector
+    or a function point -> vector; `cluster` extra leaves bunch at its start, where ivy is thickest."""
+    pts = [Vector(p) for p in pts]
+    if callable(out):
+        out_at = out
+    else:
+        fixed = Vector(out).normalized()
+        out_at = lambda p: fixed
+    tmp = bmesh.new()
+    rings = []
+    for i, p in enumerate(pts):
+        t = (pts[min(i + 1, len(pts) - 1)] - pts[max(i - 1, 0)])
+        t = t.normalized() if t.length > 1e-6 else Vector((0, 0, -1))
+        b1 = t.cross(out_at(p))
+        if b1.length < 1e-4:
+            b1 = t.orthogonal()
+        b1.normalize()
+        b2 = t.cross(b1).normalized()
+        r = radius * (1.0 - 0.5 * i / len(pts))
+        rings.append([tmp.verts.new(p + (b1 * math.cos(k * math.pi / 2) + b2 * math.sin(k * math.pi / 2)) * r) for k in range(4)])
+    for r0, r1 in zip(rings, rings[1:]):
+        for k in range(4):
+            tmp.faces.new((r0[k], r0[(k + 1) % 4], r1[(k + 1) % 4], r1[k]))
+    seg = [(pts[i], pts[i + 1], (pts[i + 1] - pts[i]).length) for i in range(len(pts) - 1)]
+    total = sum(sg[2] for sg in seg)
+    for _ in range(int(total * leaves_per_m)):
+        s_at = m.rng.random() * total
+        p = pts[-1]
+        for p0, p1, ln in seg:
+            if s_at <= ln:
+                p = p0.lerp(p1, s_at / max(ln, 1e-6))
+                break
+            s_at -= ln
+        _leaf(tmp, p, out_at(p), m.rng, leaf)
+    for _ in range(cluster):
+        p = pts[min(len(pts) - 1, m.rng.randint(0, 2))] + Vector((m.rng.uniform(-0.3, 0.3), m.rng.uniform(-0.3, 0.3), m.rng.uniform(-0.1, 0.1)))
+        _leaf(tmp, p, out_at(p), m.rng, (leaf[0] * 1.1, leaf[1] * 1.2))
+    m.merge(tmp, slot)
+
+
+def _leaf(tmp, p, out, rng, size):
+    length = rng.uniform(*size)
+    width = length * rng.uniform(0.7, 0.95)
+    o = Vector(out).normalized()
+    r = Vector((rng.uniform(-1, 1), rng.uniform(-1, 1), rng.uniform(-1, 1)))
+    r -= o * r.dot(o)
+    if r.length < 1e-3:
+        r = Vector((0, 0, -1))
+    axis = (r.normalized() + Vector((0, 0, -0.6))).normalized()
+    n = (o + Vector((rng.uniform(-0.4, 0.4), rng.uniform(-0.4, 0.4), rng.uniform(-0.2, 0.5)))).normalized()
+    side = axis.cross(n)
+    if side.length < 1e-3:
+        side = axis.orthogonal()
+    side.normalize()
+    n = side.cross(axis).normalized()
+    if n.dot(o) < 0:
+        n = -n
+    base = p + o * rng.uniform(0.01, 0.06) + side * rng.uniform(-0.05, 0.05)
+    tip = base + axis * length
+    mid = base + axis * (length * 0.45)
+    left = mid - side * (width * 0.5) + n * (width * 0.12)
+    right = mid + side * (width * 0.5) + n * (width * 0.12)
+    v = [tmp.verts.new(q) for q in (base, right, tip, left)]
+    tmp.faces.new((v[0], v[1], v[2]))
+    tmp.faces.new((v[0], v[2], v[3]))
+
+
+def moss_pad(m, centre, sx, sy, yaw, slot="Ivy"):
+    """A soft, lumpy moss cushion lying on a top surface (about 8 cm thick)."""
+    tmp = bmesh.new()
+    bmesh.ops.create_uvsphere(tmp, u_segments=10, v_segments=5, radius=0.5)
+    for v in tmp.verts:
+        v.co.x *= sx
+        v.co.y *= sy
+        v.co.z *= 0.16 if v.co.z > 0 else 0.04
+        v.co += Vector((m.rng.uniform(-0.02, 0.02), m.rng.uniform(-0.02, 0.02), m.rng.uniform(0.0, 0.02)))
+    bmesh.ops.rotate(tmp, verts=tmp.verts, cent=(0, 0, 0), matrix=Matrix.Rotation(yaw, 3, "Z"))
+    bmesh.ops.translate(tmp, vec=Vector(centre), verts=tmp.verts)
+    m.merge(tmp, slot, smooth=True)
+
+
+def pillar_vine(m, base, height, width, turns_per_m=0.45):
+    """Ivy spiralling up a pillar shaft from just above its pedestal."""
+    x, y, z = base
+    radius = width * 0.72 + 0.06
+    pts = []
+    a0 = m.rng.uniform(0, 2 * math.pi)
+    zz = z + 0.85
+    while zz < z + height:
+        a = a0 + (zz - z) * turns_per_m * 2 * math.pi
+        pts.append(Vector((x + math.cos(a) * radius, y + math.sin(a) * radius, zz)))
+        zz += 0.12
+    if len(pts) >= 3:
+        vine(m, pts, lambda p, cx=x, cy=y: Vector((p.x - cx, p.y - cy, 0.0)), leaves_per_m=30)
 
 
 def _wall_block(m, a, d, perp, yaw, u0, u1, z0, z1, thick, slot):
@@ -486,7 +666,7 @@ def paving(m, mn, mx, z_top, thick=0.28, size=(0.8, 1.35), slot="Stone", missing
         x += lx
 
 
-def platform(m, mn, mx, z_bottom, z_top, slot="Stone", keep=(), face=True):
+def platform(m, mn, mx, z_bottom, z_top, slot="Stone", keep=(), face=True, vines=0.0, vine_ok=None):
     """A raised terrace: a solid core, block facing on all four sides and paving on top; one collision box."""
     core_mn = (mn[0] + 0.45, mn[1] + 0.45)
     core_mx = (mx[0] - 0.45, mx[1] - 0.45)
@@ -497,13 +677,14 @@ def platform(m, mn, mx, z_bottom, z_top, slot="Stone", keep=(), face=True):
         inset = 0.25
         corners = [(mn[0] + inset, mn[1] + inset), (mx[0] - inset, mn[1] + inset), (mx[0] - inset, mx[1] - inset), (mn[0] + inset, mx[1] - inset)]
         for i in range(4):
-            wall(m, corners[i], corners[(i + 1) % 4], z_bottom, h, 0.5, slot, hull=False, core=False, missing=0.0)
+            wall(m, corners[i], corners[(i + 1) % 4], z_bottom, h, 0.5, slot, hull=False, core=False, missing=0.0,
+                 vines=vines, vine_len=(0.6, 1.6), vine_side=-1, vine_ok=vine_ok)
     paving(m, mn, mx, z_top, slot=slot, keep=keep)
     m.hull_box(((mn[0] + mx[0]) / 2, (mn[1] + mx[1]) / 2, (z_bottom + z_top) / 2), (mx[0] - mn[0], mx[1] - mn[1], z_top - z_bottom))
 
 
 def stairs(m, toe, yaw, width, steps, rise=0.25, tread=0.50, slot="Stone", landing_every=10, landing_len=2.0, cheek=0.7,
-           cheek_thick=0.6, pieces=3):
+           cheek_thick=0.6, pieces=3, vines=0.0, moss=0.0):
     """A stair climbing along +X turned by yaw from its toe (front centre at ground, toe = (x, y, z)). Each step is a row of
     separate slabs (the middle one covers the centre line), stepped cheek walls run up both sides, a landing comes after
     every `landing_every` steps. Collision: one ramp wedge per flight through the middle of each riser, plus a flat box per
@@ -573,7 +754,7 @@ def stairs(m, toe, yaw, width, steps, rise=0.25, tread=0.50, slot="Stone", landi
     for sd in (-1, 1):
         lat = sd * (width / 2 + cheek_thick / 2 + 0.01)
         wall(m, at(0.0, lat, z0)[:2], at(s, lat, z0)[:2], z0, height, cheek_thick, slot, broken=cheek_top, hull=False,
-             core=False, missing=0.0, fall_ok=lambda x, y: False)
+             core=False, missing=0.0, fall_ok=lambda x, y: False, vines=vines, vine_len=(0.8, 2.6), vine_side=sd, moss=moss)
     first = at(tread * 0.3, 0.0, z0 + rise)
     last = at(s + 0.6, 0.0, z)
     return [first.x, first.y, first.z, last.x, last.y, last.z], s, z
@@ -843,7 +1024,7 @@ def _loft(m, plan, centre, s0, z0, s1, z1, slot):
     m.merge(tmp, slot)
 
 
-def shikhara(m, base, half, height, tiers, slot="Stone", trim="StoneTrim", minis=(), finial=True, hull=True):
+def shikhara(m, base, half, height, tiers, slot="Stone", trim="StoneTrim", minis=(), finial=True, hull=True, vines=0):
     """A curvilinear Nagara tower: `tiers` separate courses on a ratha plan, curving inward as they rise (stronger near the top),
     a projecting cornice band on every other course, a ribbed amalaka disc and a pot finial with one gold ring.
     minis: face angles (radians) that get a smaller tower leaning against the main one at its base."""
@@ -869,6 +1050,19 @@ def shikhara(m, base, half, height, tiers, slot="Stone", trim="StoneTrim", minis
         m.lathe((x, y, top + 1.0), [(r * 0.3, 0.0), (r * 0.42, 0.25), (r * 0.48, 0.55), (r * 0.3, 0.85), (r * 0.16, 1.0),
                                     (r * 0.22, 1.2), (0.02, 1.7)], 24, trim)
         m.prism((x, y, top + 1.82), 24, r * 0.27, r * 0.27, 0.07, "Gold", smooth=True)
+    for _ in range(vines):
+        theta = m.rng.choice((0.0, math.pi / 2, math.pi, -math.pi / 2)) + m.rng.uniform(-0.25, 0.25)
+        ox, oy = math.cos(theta), math.sin(theta)
+        zs = z + height * m.rng.uniform(0.3, 0.7)
+        drop = m.rng.uniform(3.0, 8.0)
+        pts = []
+        zz = zs
+        while zz > max(z + 0.2, zs - drop):
+            sc = scale(min(tiers, max(0.0, (zz - z) / th)))
+            pts.append(Vector((x + ox * (sc * 1.1 + 0.08), y + oy * (sc * 1.1 + 0.08), zz)))
+            zz -= 0.14
+        if len(pts) >= 3:
+            vine(m, pts, (ox, oy, 0.0))
     for ang in minis:
         d = half * 0.72            # the small tower's outer face lines up with the main tower's foot, never overhanging it
         mx_, my_ = x + math.cos(ang) * d, y + math.sin(ang) * d

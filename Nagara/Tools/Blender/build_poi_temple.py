@@ -20,7 +20,8 @@ import poi_kit  # noqa: E402
 
 importlib.reload(nagara_kit)
 importlib.reload(poi_kit)
-from poi_kit import Model, wall, platform, stairs, pillar, door_panel, rubble, shikhara, lion  # noqa: E402
+from poi_kit import Model, wall, platform, stairs, pillar, door_panel, rubble, shikhara, lion, vine, pillar_vine  # noqa: E402
+from mathutils import Vector  # noqa: E402
 
 NAME = "SM_POI_GrandTemple"
 GROUND = -12.0                       # m: the stair's foot
@@ -47,7 +48,7 @@ def enclosure(m):
     inside = lambda x, y: ENCL_X + 1.2 < x < TERRACE[1][0] - 1.5 and GATE_HALF + 0.8 < abs(y) < ENCL_Y - 0.8 and not (
         PORCH_X[0] - 1.5 < x < SANCTUM[1] + 1.0 and abs(y) < 8.0)
     pier_out = GATE_HALF + 2.2
-    common = dict(fall_z=0.0, fall_ok=inside, fall_reach=(0.3, 2.2))
+    common = dict(fall_z=0.0, fall_ok=inside, fall_reach=(0.3, 2.2), vines=0.9, moss=0.35)
     wall(m, (ENCL_X, -ENCL_Y), (ENCL_X, -pier_out), 0.0, ENCL_H, ENCL_T, broken=lambda t: 1.0 - 0.55 * bump(t, 0.25, 0.12),
          fall_side=-1, **common)
     wall(m, (ENCL_X, pier_out), (ENCL_X, ENCL_Y), 0.0, ENCL_H, ENCL_T, broken=lambda t: 1.0 - 0.7 * bump(t, 0.7, 0.1),
@@ -64,7 +65,8 @@ def gateway(m):
     """The central gateway: two block piers, a lintel and a stepped crest, 6 m clear."""
     for sd in (-1, 1):
         yc = sd * (GATE_HALF + 1.1)
-        wall(m, (ENCL_X - 1.2, yc), (ENCL_X + 1.2, yc), 0.0, 6.2, 2.2, hull=True, missing=0.0, fall_ok=lambda x, y: False)
+        wall(m, (ENCL_X - 1.2, yc), (ENCL_X + 1.2, yc), 0.0, 6.2, 2.2, hull=True, missing=0.0, fall_ok=lambda x, y: False,
+             vines=1.6, vine_len=(1.5, 4.5), moss=0.45)
     m.block((ENCL_X, 0.0, 6.65), (2.4, 2 * GATE_HALF + 4.6, 0.9), 0.0, "StoneTrim", chamfer=0.05, chips=2)
     m.block((ENCL_X, 0.0, 7.5), (2.0, 2 * GATE_HALF + 2.6, 0.8), 0.0, "Stone", chamfer=0.05, chips=2)
     m.block((ENCL_X, 0.0, 8.25), (1.6, 2 * GATE_HALF - 0.2, 0.7), 0.0, "StoneTrim", chamfer=0.05, chips=2)
@@ -105,6 +107,30 @@ def porch(m):
         m.block(((PORCH_X[0] - 1.6 + DOOR_X) / 2, sd * 7.55, roof_z + 0.62), (DOOR_X - PORCH_X[0] + 1.6, 1.2, 0.14), 0.0, "StoneTrim",
                 chamfer=0.02, chips=1, tilt=(sd * 0.35, 0.0))
     m.hull_box(((PORCH_X[0] - 1.6 + DOOR_X) / 2, 0.0, roof_z + 0.6), (DOOR_X - PORCH_X[0] + 1.6, 14.4, 1.2))
+    # curtains of ivy hanging from the standing half of the roof: its front edge and its side eave
+    front = PORCH_X[0] - 1.6
+    for _ in range(16):
+        y = m.rng.uniform(-7.0, -0.4)
+        drop = m.rng.uniform(1.2, 4.0)
+        pts = [Vector((front + 0.4, y, roof_z + 0.98)), Vector((front - 0.04, y, roof_z + 0.94))]
+        z = roof_z + 0.94
+        while z > roof_z + 0.94 - drop:
+            z -= 0.14
+            y += m.rng.uniform(-0.04, 0.04)
+            pts.append(Vector((front - 0.05, y, z)))
+        vine(m, pts, (-1.0, 0.0, 0.0))
+    for _ in range(12):
+        x = m.rng.uniform(front + 0.4, DOOR_X - 0.4)
+        drop = m.rng.uniform(1.0, 3.2)
+        pts = [Vector((x, -6.9, roof_z + 0.98)), Vector((x, -8.12, roof_z + 0.52))]
+        z = roof_z + 0.52
+        while z > roof_z + 0.52 - drop:
+            z -= 0.14
+            x += m.rng.uniform(-0.04, 0.04)
+            pts.append(Vector((x, -8.16, z)))
+        vine(m, pts, (0.0, -1.0, 0.0))
+    for x, y in ((PORCH_X[0], PORCH_Y[0]), (PORCH_X[1], PORCH_Y[3]), (PORCH_X[1], PORCH_Y[0])):
+        pillar_vine(m, (x, y, 0.0), m.rng.uniform(3.5, 6.5), PILLAR_W)
 
 
 def sanctum(m):
@@ -112,7 +138,9 @@ def sanctum(m):
     cx = x0 + WALL_T / 2
     door_hole = lambda u, z: abs(u - hw) < DOOR_HW + 0.02 and z < DOOR_H + 0.02
     postern_hole = lambda u, z: abs(u - hw - POSTERN_Y) < POSTERN_HW + 0.03 and z < POSTERN_SPRING + POSTERN_RISE + 0.03
-    wall(m, (cx, -hw), (cx, hw), 0.0, SANCTUM_H, WALL_T, holes=[door_hole, postern_hole], hull=False, core=False, missing=0.0)
+    clear_of_carving = lambda x, y, z: not (abs(y) < DOOR_HW + 1.3 and z < DOOR_H + 1.2) and not (abs(y - POSTERN_Y) < 1.0 and z < 3.3)
+    wall(m, (cx, -hw), (cx, hw), 0.0, SANCTUM_H, WALL_T, holes=[door_hole, postern_hole], hull=False, core=False, missing=0.0,
+         vines=0.6, vine_len=(1.5, 5.0), vine_ok=clear_of_carving, moss=0.3)
     # core of the front wall, with the two openings notched out
     out = [(-hw + 0.1, 0.0), (-DOOR_HW - 0.2, 0.0), (-DOOR_HW - 0.2, DOOR_H + 0.2), (DOOR_HW + 0.2, DOOR_H + 0.2),
            (DOOR_HW + 0.2, 0.0), (POSTERN_Y - POSTERN_HW - 0.15, 0.0), (POSTERN_Y - POSTERN_HW - 0.15, POSTERN_SPRING + POSTERN_RISE + 0.15),
@@ -120,8 +148,10 @@ def sanctum(m):
            (hw - 0.1, 0.0), (hw - 0.1, SANCTUM_H - 0.2), (-hw + 0.1, SANCTUM_H - 0.2)]
     m.slab(out, WALL_T - 0.3, (x0 + 0.15, 0.0, 0.0), 0.0, "Stone")
     for sd in (-1, 1):                     # side walls start behind the front wall, so the side door opens onto its own leaf
-        wall(m, (x0 + WALL_T, sd * (hw - WALL_T / 2)), (x1, sd * (hw - WALL_T / 2)), 0.0, SANCTUM_H, WALL_T, missing=0.0)
-    wall(m, (x1 - WALL_T / 2, -hw), (x1 - WALL_T / 2, hw), 0.0, SANCTUM_H, WALL_T, missing=0.0)
+        wall(m, (x0 + WALL_T, sd * (hw - WALL_T / 2)), (x1, sd * (hw - WALL_T / 2)), 0.0, SANCTUM_H, WALL_T, missing=0.0,
+             vines=0.8, vine_len=(2.0, 6.5), moss=0.35)
+    wall(m, (x1 - WALL_T / 2, -hw), (x1 - WALL_T / 2, hw), 0.0, SANCTUM_H, WALL_T, missing=0.0, vines=0.8, vine_len=(2.0, 6.5),
+         moss=0.35)
     m.block(((x0 + x1) / 2, 0.0, SANCTUM_H - 0.2), (x1 - x0 - 0.6, 2 * hw - 0.6, 0.4), 0.0, "Stone", chamfer=0.0, chips=0)
     m.block(((x0 + x1) / 2, 0.0, SANCTUM_H + 0.2), (x1 - x0 + 0.5, 2 * hw + 0.5, 0.4), 0.0, "StoneTrim", chamfer=0.04, chips=2)
     for sd in (-1, 1):                     # corner pilasters break the long flat faces
@@ -135,7 +165,7 @@ def sanctum(m):
     door_panel(m, (x0, 0.0, 0.0), 0.0, DOOR_HW, DOOR_H, 0.0, RECESS, thickness=0.24, arched=False)
     door_panel(m, (x0, POSTERN_Y, 0.0), 0.0, POSTERN_HW, POSTERN_SPRING, POSTERN_RISE, POSTERN_RECESS, thickness=0.15)
     # the tower over the sanctum, with smaller towers leaning on its sides and back
-    shikhara(m, ((x0 + x1) / 2, 0.0, SANCTUM_H + 0.4), hw + 0.1, 17.6, 16, minis=(0.0, math.pi / 2, -math.pi / 2))
+    shikhara(m, ((x0 + x1) / 2, 0.0, SANCTUM_H + 0.4), hw + 0.1, 17.6, 16, minis=(0.0, math.pi / 2, -math.pi / 2), vines=12)
 
 
 def door_frame(m):
@@ -159,8 +189,10 @@ def build():
     poi_kit.reset_scene()
     m = Model(NAME, seed=29)
     keep = [(TERRACE[0][0], DOOR_X + 0.6, -2.6, 2.6), (TERRACE[0][0], DOOR_X + 0.6, POSTERN_Y - 0.9, POSTERN_Y + 0.9)]
-    platform(m, TERRACE[0], TERRACE[1], TERRACE_BOTTOM, 0.0, keep=keep)
-    line, _, _ = stairs(m, (-30.0, 0.0, GROUND), 0.0, STAIR_W, STEPS, landing_every=FLIGHT, landing_len=2.0, cheek=0.8)
+    platform(m, TERRACE[0], TERRACE[1], TERRACE_BOTTOM, 0.0, keep=keep, vines=0.15,
+             vine_ok=lambda x, y, z: not (x < 1.0 and abs(y) < STAIR_W / 2 + 1.2))
+    line, _, _ = stairs(m, (-30.0, 0.0, GROUND), 0.0, STAIR_W, STEPS, landing_every=FLIGHT, landing_len=2.0, cheek=0.8,
+                        vines=0.3, moss=0.3)
     for sd in (-1, 1):
         lion(m, (-29.3, sd * (STAIR_W / 2 + 1.75), GROUND), 0.0, scale=1.05)
     enclosure(m)

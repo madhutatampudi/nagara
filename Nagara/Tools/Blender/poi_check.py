@@ -19,13 +19,14 @@ import bpy
 from mathutils import Vector
 from mathutils.bvhtree import BVHTree
 
-ROLE_SLOTS = {"Stone", "StoneTrim", "Gold", "Rock", "Wood", "Iron", "Cloth", "Door", "Mist"}
+ROLE_SLOTS = {"Stone", "StoneTrim", "Gold", "Rock", "Wood", "Iron", "Cloth", "Door", "Mist", "Ivy"}   # Ivy: owner 2026-11-29
 MAX_SLOTS = 6
 THRESHOLD_TOL = 0.05     # m: the main door's threshold sits at z = 0
 STEP_MAX = 0.26          # m: largest height change between stair samples 0.1 m apart (steps are 0.25 m)
 STAIR_SAMPLE = 0.10      # m between stair samples
 UCX_TOL = 0.30           # m: the collision ramp lies within this of the visible stair surface
 HEADROOM = 2.2           # m clear above every stair sample (hero is about 1.8 m)
+FOOT = 0.12              # m: the width a foot spans when the walking surface is sampled
 DOOR_INSET = 0.30        # m: door rays stay this far inside the opening's edges
 APPROACH_CLEAR = 2.0     # m clear in front of every door (it faces -X)
 MASK = "POI_Mask"
@@ -35,8 +36,9 @@ MASK = "POI_Mask"
 SPECS = {
     "SM_POI_Proof": dict(size=((6, 11), (6, 10), (8, 11)), slots={"Stone", "StoneTrim", "Gold", "Door"}, min_blocks=60,
                          max_tris=300_000, doors=((3.0, 4.5), (4.0, 6.5), 0.4), stairs=1),
-    "SM_POI_GrandTemple": dict(size=((45, 70), (25, 48), (34, 50)), slots={"Stone", "StoneTrim", "Gold", "Door"},
-                               min_blocks=600, max_tris=1_500_000, doors=((3.5, 4.5), (6.5, 7.5), 1.5), stairs=1, rise=(11, 13)),
+    "SM_POI_GrandTemple": dict(size=((45, 70), (25, 48), (34, 50)), slots={"Stone", "StoneTrim", "Gold", "Door", "Ivy"},
+                               min_blocks=600, max_tris=1_500_000, doors=((3.5, 4.5), (6.5, 7.5), 1.5), stairs=1, rise=(11, 13),
+                               min_ivy=8000),
     "SM_POI_RaidersKeep": dict(size=((14, 30), (24, 45), (10, 18)), slots={"Stone", "StoneTrim", "Gold", "Iron", "Wood", "Door"},
                                min_blocks=500, max_tris=1_500_000, doors=((3.5, 4.5), (5.5, 6.5), 8.0), stairs=0),
     "SM_POI_MossCave": dict(size=((12, 30), (14, 30), (9, 18)), slots={"Rock", "Stone", "Gold", "Mist"}, min_blocks=0,
@@ -128,6 +130,12 @@ def _check(obj, spec, name):
     bad = [s for s in slots if s not in spec["slots"] or s not in ROLE_SLOTS]
     if bad:
         fails.append(f"slots not allowed: {bad}")
+
+    if "min_ivy" in spec:
+        ivy = slots.index("Ivy") if "Ivy" in slots else -1
+        count = sum(1 for p in me.polygons if p.material_index == ivy) if ivy >= 0 else 0
+        if count < spec["min_ivy"]:
+            fails.append(f"{count} Ivy faces (vines, leaves, moss) < {spec['min_ivy']}: the owner wants moss and leafy vines")
 
     me.calc_loop_triangles()
     tris = len(me.loop_triangles)
@@ -249,6 +257,17 @@ def _mouth_rays(tree, x, y, z, w, h, depth):
     return []
 
 
+def _foot(tree, start):
+    """The walking surface under a foot: the highest of five downward rays across FOOT metres (a stone joint a few
+    millimetres wide cannot swallow a foot, a missing step can)."""
+    best = None
+    for dx, dy in ((0, 0), (FOOT / 2, 0), (-FOOT / 2, 0), (0, FOOT / 2), (0, -FOOT / 2)):
+        hit, _, _, _ = tree.ray_cast(start + Vector((dx, dy, 0)), Vector((0, 0, -1)), 6.0)
+        if hit is not None and (best is None or hit.z > best.z):
+            best = Vector((start.x, start.y, hit.z))
+    return best
+
+
 def _stair(tree, utree, i, s):
     fails = []
     x0, y0, z0, x1, y1, z1 = s
@@ -259,7 +278,7 @@ def _stair(tree, utree, i, s):
     for k in range(n):
         p = a.lerp(b, k / (n - 1))
         start = Vector((p.x, p.y, (last if last is not None else p.z) + 1.5))
-        hit, _, _, _ = tree.ray_cast(start, Vector((0, 0, -1)), 6.0)
+        hit = _foot(tree, start)
         if hit is None:
             fails.append(f"stair {i}: no surface at sample {k}")
             return fails, 0.0
