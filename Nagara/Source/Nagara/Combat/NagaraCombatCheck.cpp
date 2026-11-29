@@ -570,6 +570,60 @@ void ANagaraCombatCheck::Tick(float DeltaSeconds)
 		}
 		else if ((Step == 1 && T > 1.0 && PlayerIdle()) || T > 4.0)
 		{
+			EnterStage(EStage::HitReacts);
+		}
+		break;
+
+	case EStage::HitReacts:
+		// 2026-11-30 (owner: stronger impact reactions): a blow from behind plays the back reaction, and a heavy stagger knocks
+		// the enemy back a step. Checked on the reaction montage really playing and on the distance moved, not on a flag.
+		// Watch it fail: -NagaraHeavyStumble=0, or a Raider without BackHitReact.
+		if (Step == 0 && T > 0.3 && PlayerIdle())
+		{
+			C->ResetCombat();
+			E->ResetForTest(); E->CurrentHP = 1000.f;
+			float StumbleOverride = -1.f;
+			if (FParse::Value(FCommandLine::Get(), TEXT("NagaraHeavyStumble="), StumbleOverride) && StumbleOverride >= 0.f)
+			{
+				E->HeavyStumble = StumbleOverride;
+			}
+			PlaceEnemyInFront(E, 200.f);
+			const FVector ToHero = (P->GetActorLocation() - E->GetActorLocation()).GetSafeNormal2D();
+			E->SetActorRotation(FRotator(0.f, (-ToHero).Rotation().Yaw, 0.f));     // turned away: the blow lands from behind
+			FNagaraHit Back;
+			Back.Origin = P->GetActorLocation();
+			Back.ImpactPoint = E->GetActorLocation();
+			Back.Damage = 5.f;
+			Back.PoiseDamage = 4.f;                                                    // a light hit: no stagger
+			// the dummy is passive (its AI locked), and a locked enemy never flinches on a light hit: wake it for the blow,
+			// which lands in the same frame, before its AI can act
+			E->SetPassive(false);
+			E->ReceiveCombatHit(Back);
+			const bool bBack = E->IsPlayingReact(E->BackHitReact);
+			E->SetPassive(true);
+			Record(TEXT("BackHitReact"), bBack, FString::Printf(TEXT("a light hit from behind plays the back reaction: %s (clip %s)"),
+				bBack ? TEXT("yes") : TEXT("no"), E->BackHitReact ? *E->BackHitReact->GetName() : TEXT("not set")));
+			E->ResetForTest(); E->CurrentHP = 1000.f;
+			PlaceEnemyInFront(E, 200.f);                                               // facing the hero again
+			EnemyStartLocation = E->GetActorLocation();
+			FNagaraHit Heavy = Back;
+			Heavy.PoiseDamage = 999.f;                                                 // breaks poise: a heavy stagger
+			Heavy.Knockback = 0.f;                                                     // so any push is the stumble alone
+			E->ReceiveCombatHit(Heavy);
+			bHeavyReactSeen = E->IsPlayingReact(E->HeavyHitReact);
+			Step = 1;
+		}
+		else if (Step == 1 && T > 1.2)
+		{
+			const float Moved = FVector::Dist2D(E->GetActorLocation(), EnemyStartLocation);
+			Record(TEXT("HeavyStumble"), bHeavyReactSeen && Moved > 40.f, FString::Printf(TEXT("heavy reaction playing %s, pushed back %.0f cm (need 40; stumble %.0f cm/s)"),
+				bHeavyReactSeen ? TEXT("yes") : TEXT("no"), Moved, E->HeavyStumble));
+			E->ResetForTest();
+			EnterStage(EStage::Riposte);
+		}
+		else if (T > 5.0)
+		{
+			Record(TEXT("HeavyStumble"), false, TEXT("the stage never ran: the player did not go idle"));
 			EnterStage(EStage::Riposte);
 		}
 		break;

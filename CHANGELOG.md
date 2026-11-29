@@ -1,5 +1,28 @@
 # NAGARA â€” Change Log
 
+## 2026-11-30 (Claude Code) - Combat 3: hit reactions that follow the blow (BUILT, CHECKED IN GAME)
+
+- **Why:** the owner's combat priorities include "stronger impact reactions". The 2026-11-30 goal was "finish the combat system".
+- **What:**
+  - **The rule `NagaraEnemyRules::PickHitReact`:** a blow from behind plays the back reaction, whatever its weight. A heavy blow or a stagger plays the heavy one. A hit with at least `MediumReactPoise` (12) poise damage plays the medium one. Anything else plays the light one.
+  - **New `ANagaraEnemy` properties:** `MediumHitReacts`, `BackHitReact`, `MediumReactPoise`, `HeavyStumble` (360 cm/s).
+  - **Stumble:** a heavy stagger pushes the enemy back a step. The push is added to a launch already pending that frame, because a second `LaunchCharacter` replaced it: that cut the Astras' knockback to the stumble alone in the first run.
+  - **The Raider's clips (`Tools/Python/combat_hitreacts.py`):** Mannequin `MM_HitReact_Front_Med_01/02` and `MM_HitReact_Back_Med_01`. These are the only directional clips in the project: front and back, no left or right.
+- **Verified:**
+  - Unit tests `Nagara.Combat` 12/12, including the new `Nagara.Combat.HitReact.Rules`.
+  - **New CombatCheck stages `BackHitReact` and `HeavyStumble`.** They check the reaction montage really playing and the distance moved.
+    - Seen failing first with `-NagaraHeavyStumble=0` and the back clip unwired: "no (clip not set)", "pushed back 0 cm".
+    - Next run 31/35: the regression above (Astra pushes 17-18 cm), plus a stumble of 37 cm at 280 cm/s, and the passive dummy never flinching. A locked AI does not flinch on light hits, so the stage wakes it for that blow.
+    - Then 35/35 in 3 of 3 runs: back reaction yes, stumble 48 cm.
+  - **Astra Breaker push across the three runs:** 1247, 290 and 1468 cm. Its spread before this change was not recorded.
+  - StoryCheck 6/6, TutorialCheck 5/5.
+  - `-DisableAdaptiveUnity` builds of both targets OK; CompileAllBlueprints 0 errors.
+- **Not done:**
+  - No left and right reactions (no clips).
+  - The hero's own reactions are unchanged.
+  - A sleeping or locked enemy still does not flinch on a light hit (existing behaviour).
+  - Not looked at in a screenshot.
+
 ## 2026-11-29 (Claude Code) - Combat 2 of 2: finishers (Executions), earned like a souls-like (BUILT, CHECKED IN GAME)
 
 - **Why:** the owner asked for finishers first (2026-11-29). The rule (my call, after review): a finisher is **earned, never free**. Before this change, one plain L L H string broke a Raider's poise (8 + 8 + 20 = 36 against 30); if any stagger opened a kill, every fight would be L L H then kill, the "no thought" swinging the owner wants gone.

@@ -52,7 +52,7 @@ private:
 
 	enum class EStage : uint8
 	{
-		Warmup, LightCombo, MeleeSparks, Finisher, HeavyString, Charged, Block, PerfectBlock, GuardBreak, Dodge, PlainHit, Riposte, PostureFinisher, Astra, AstraSerpent, AstraBastion, AstraStorm, HitTiming, Death, AIFight, Done
+		Warmup, LightCombo, MeleeSparks, Finisher, HeavyString, Charged, Block, PerfectBlock, GuardBreak, Dodge, PlainHit, HitReacts, Riposte, PostureFinisher, Astra, AstraSerpent, AstraBastion, AstraStorm, HitTiming, Death, AIFight, Done
 	};
 
 	struct FRow
@@ -107,6 +107,9 @@ private:
 	TWeakObjectPtr<ANagaraEnemy> Enemy;
 	TWeakObjectPtr<ANagaraEnemy> Fighter;
 	FVector StartLocation = FVector::ZeroVector;
+	/** HitReacts stage: where the enemy stood before the heavy blow, and whether the heavy reaction was playing */
+	FVector EnemyStartLocation = FVector::ZeroVector;
+	bool bHeavyReactSeen = false;
 	FVector StartForward = FVector::ForwardVector;
 
 	float EnemyHPBefore = 0.f;

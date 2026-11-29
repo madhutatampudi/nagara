@@ -465,6 +465,7 @@ ENagaraHitResult ANagaraEnemy::ReceiveCombatHit(const FNagaraHit& Hit)
 	LastHitTime = GetWorld()->GetTimeSeconds();
 	const FVector Away = (GetActorLocation() - Hit.Origin).GetSafeNormal2D();
 	const FVector ToAttacker = -Away;
+	LastHitToAttacker = ToAttacker;
 	const bool bFacing = FVector::DotProduct(GetActorForwardVector().GetSafeNormal2D(), ToAttacker) > 0.3f;
 
 	// the finisher's blow: only on an enemy that was open to it (an earned opening); it ignores guard and poise
@@ -543,11 +544,10 @@ ENagaraHitResult ANagaraEnemy::ReceiveCombatHit(const FNagaraHit& Hit)
 		}
 		else if (Result == ENagaraHitResult::Hit && !bIsAttacking)
 		{
-			// light hits flinch an idle enemy but don't cancel its swings (poise does that)
-			if (LightHitReacts.Num() > 0)
-			{
-				PlayReact(LightHitReacts[FMath::RandRange(0, LightHitReacts.Num() - 1)]);
-			}
+			// light hits flinch an idle enemy but don't cancel its swings (poise does that); the flinch matches where the blow
+			// came from and how hard it was (2026-11-30)
+			PlayReact(ReactClip(int32(NagaraEnemyRules::PickHitReact(GetActorForwardVector(), ToAttacker, Hit.PoiseDamage, false,
+				MediumReactPoise))));
 		}
 		ReceivedDamage(Damage, Hit.ImpactPoint, Away);
 	}
@@ -562,6 +562,10 @@ void ANagaraEnemy::ForceStagger(float Duration, AActor* Source)
 {
 	if (IsCombatAlive())
 	{
+		if (Source)
+		{
+			LastHitToAttacker = (Source->GetActorLocation() - GetActorLocation()).GetSafeNormal2D();
+		}
 		Stagger(Duration, true);
 	}
 }
@@ -630,7 +634,43 @@ void ANagaraEnemy::Stagger(float Duration, bool bHeavy)
 		if (ComboAttackMontage) { Anim->Montage_Stop(0.1f, ComboAttackMontage); }
 		if (ChargedAttackMontage) { Anim->Montage_Stop(0.1f, ChargedAttackMontage); }
 	}
-	PlayReact(bHeavy && HeavyHitReact ? HeavyHitReact.Get() : (LightHitReacts.Num() > 0 ? LightHitReacts[0].Get() : nullptr));
+	const NagaraEnemyRules::EHitReact Kind = NagaraEnemyRules::PickHitReact(GetActorForwardVector(), LastHitToAttacker, 0.f, bHeavy,
+		MediumReactPoise);
+	PlayReact(ReactClip(int32(Kind)));
+	// a heavy stagger knocks the enemy back a step, on top of the blow's own knockback (2026-11-30). Added to a launch already
+	// pending this frame: a second LaunchCharacter would replace it (that cut the Astras' knockback to the stumble alone)
+	if (bHeavy && HeavyStumble > 0.f && !LastHitToAttacker.IsNearlyZero())
+	{
+		const FVector Push = -LastHitToAttacker * HeavyStumble;
+		UCharacterMovementComponent* Move = GetCharacterMovement();
+		if (Move && !Move->PendingLaunchVelocity.IsNearlyZero())
+		{
+			Move->PendingLaunchVelocity += Push;
+		}
+		else
+		{
+			LaunchCharacter(Push, false, false);
+		}
+	}
+}
+
+UAnimSequenceBase* ANagaraEnemy::ReactClip(int32 Kind) const
+{
+	auto Light = [this]() -> UAnimSequenceBase*
+	{
+		return LightHitReacts.Num() > 0 ? LightHitReacts[FMath::RandRange(0, LightHitReacts.Num() - 1)].Get() : nullptr;
+	};
+	switch (NagaraEnemyRules::EHitReact(Kind))
+	{
+	case NagaraEnemyRules::EHitReact::Back:
+		return BackHitReact ? BackHitReact.Get() : (HeavyHitReact ? HeavyHitReact.Get() : Light());
+	case NagaraEnemyRules::EHitReact::Heavy:
+		return HeavyHitReact ? HeavyHitReact.Get() : Light();
+	case NagaraEnemyRules::EHitReact::Medium:
+		return MediumHitReacts.Num() > 0 ? MediumHitReacts[FMath::RandRange(0, MediumHitReacts.Num() - 1)].Get() : Light();
+	default:
+		return Light();
+	}
 }
 
 void ANagaraEnemy::PlayReact(UAnimSequenceBase* AnimAsset)
@@ -638,8 +678,16 @@ void ANagaraEnemy::PlayReact(UAnimSequenceBase* AnimAsset)
 	UAnimInstance* Anim = GetMesh()->GetAnimInstance();
 	if (Anim && AnimAsset)
 	{
-		Anim->PlaySlotAnimationAsDynamicMontage(AnimAsset, TEXT("DefaultSlot"), 0.08f, 0.2f);
+		LastReactMontage = Anim->PlaySlotAnimationAsDynamicMontage(AnimAsset, TEXT("DefaultSlot"), 0.08f, 0.2f);
+		LastReactAnim = AnimAsset;
 	}
+}
+
+bool ANagaraEnemy::IsPlayingReact(const UAnimSequenceBase* AnimAsset) const
+{
+	const UAnimInstance* Anim = GetMesh() ? GetMesh()->GetAnimInstance() : nullptr;
+	const UAnimMontage* Montage = LastReactMontage.Get();
+	return AnimAsset && Anim && Montage && LastReactAnim.Get() == AnimAsset && Anim->Montage_IsPlaying(Montage);
 }
 
 void ANagaraEnemy::ApplyHP(float Amount)

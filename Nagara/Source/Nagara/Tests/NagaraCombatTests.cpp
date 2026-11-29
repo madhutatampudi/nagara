@@ -301,6 +301,24 @@ bool FNagaraFinisherRulesTest::RunTest(const FString&)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FNagaraHitReactRulesTest, "Nagara.Combat.HitReact.Rules", NagaraCombatTestFlags)
+bool FNagaraHitReactRulesTest::RunTest(const FString&)
+{
+	// 2026-11-30 (owner: stronger impact reactions): the reaction follows where the blow came from and how hard it was
+	using NagaraEnemyRules::EHitReact;
+	const FVector Facing(1.f, 0.f, 0.f);
+	const FVector Front(1.f, 0.f, 0.f), Behind(-1.f, 0.2f, 0.f), Side(0.f, 1.f, 0.f);
+	TestTrue(TEXT("a light hit from the front plays the light reaction"), NagaraEnemyRules::PickHitReact(Facing, Front, 4.f, false, 12.f) == EHitReact::Light);
+	TestTrue(TEXT("a hit with medium poise damage plays the medium reaction"), NagaraEnemyRules::PickHitReact(Facing, Front, 15.f, false, 12.f) == EHitReact::Medium);
+	TestTrue(TEXT("a heavy blow from the front plays the heavy reaction"), NagaraEnemyRules::PickHitReact(Facing, Front, 0.f, true, 12.f) == EHitReact::Heavy);
+	TestTrue(TEXT("a light hit from behind plays the back reaction"), NagaraEnemyRules::PickHitReact(Facing, Behind, 4.f, false, 12.f) == EHitReact::Back);
+	TestTrue(TEXT("a heavy blow from behind plays the back reaction too"), NagaraEnemyRules::PickHitReact(Facing, Behind, 0.f, true, 12.f) == EHitReact::Back);
+	TestTrue(TEXT("a hit from the side is not from behind"), NagaraEnemyRules::PickHitReact(Facing, Side, 4.f, false, 12.f) == EHitReact::Light);
+	TestTrue(TEXT("height does not matter: an attacker above and behind is still behind"),
+		NagaraEnemyRules::PickHitReact(Facing, FVector(-1.f, 0.f, 3.f), 4.f, false, 12.f) == EHitReact::Back);
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FNagaraCombatAssetsTest, "Nagara.Combat.Assets.Wiring", NagaraCombatTestFlags)
 bool FNagaraCombatAssetsTest::RunTest(const FString&)
 {

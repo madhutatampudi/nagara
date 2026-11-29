@@ -180,6 +180,28 @@ namespace NagaraEnemyRules
 		const float M = FMath::Clamp(MinScale, 0.1f, 1.f);
 		return FMath::Max(0.f, BaseRate) * (M + (1.f - M) * H);
 	}
+
+	/** The hit reaction an enemy plays (2026-11-30, owner: "stronger impact reactions") */
+	enum class EHitReact : uint8 { Light, Medium, Heavy, Back };
+
+	/** A blow from behind plays the back reaction (whatever its weight); a heavy blow or a stagger the heavy one; a hit carrying
+	 *  at least MediumPoise poise damage the medium one; anything else the light one. Facing and ToAttacker are compared on the
+	 *  ground plane; behind = their dot product below BehindDot. */
+	inline EHitReact PickHitReact(const FVector& Facing, const FVector& ToAttacker, float PoiseDamage, bool bHeavy,
+		float MediumPoise = 12.f, float BehindDot = -0.35f)
+	{
+		const FVector F = Facing.GetSafeNormal2D();
+		const FVector A = ToAttacker.GetSafeNormal2D();
+		if (!F.IsNearlyZero() && !A.IsNearlyZero() && FVector::DotProduct(F, A) < BehindDot)
+		{
+			return EHitReact::Back;
+		}
+		if (bHeavy)
+		{
+			return EHitReact::Heavy;
+		}
+		return PoiseDamage >= MediumPoise ? EHitReact::Medium : EHitReact::Light;
+	}
 }
 
 namespace NagaraHUDMath

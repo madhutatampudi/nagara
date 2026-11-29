@@ -67,6 +67,25 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Nagara|Reactions")
 	TObjectPtr<UAnimSequenceBase> HeavyHitReact;
 
+	/** Played (a random entry) on a light hit carrying at least MediumReactPoise poise damage; light reactions when empty */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Nagara|Reactions")
+	TArray<TObjectPtr<UAnimSequenceBase>> MediumHitReacts;
+
+	/** Played on a hit or a stagger from behind; the light or heavy reaction when unset */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Nagara|Reactions")
+	TObjectPtr<UAnimSequenceBase> BackHitReact;
+
+	/** Poise damage at which a hit plays a medium reaction instead of a light one */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Nagara|Reactions", meta=(ClampMin=0))
+	float MediumReactPoise = 12.f;
+
+	/** Extra push away from the attacker on a heavy stagger (cm/s), so the enemy stumbles back a step */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Nagara|Reactions", meta=(ClampMin=0, Units="CentimetersPerSecond"))
+	float HeavyStumble = 360.f;   // 280 slid 37 cm on the arena floor; a step is 40-60 cm
+
+	/** True while the reaction montage last started from this clip is still playing (for the combat check) */
+	bool IsPlayingReact(const UAnimSequenceBase* AnimAsset) const;
+
 	/** With the player this close (beyond touching distance, cm) the enemy counts as in reach */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Nagara|Attack", meta=(ClampMin=0, Units="cm"))
 	float AttackReach = 80.f;
@@ -242,6 +261,13 @@ private:
 	bool bStaggered = false;
 	double StaggerEndTime = 0.0;
 	int32 StaggerCount = 0;
+	/** Where the last blow came from (enemy to attacker, ground plane): the stagger's reaction and stumble use it */
+	FVector LastHitToAttacker = FVector::ZeroVector;
+	/** The reaction montage last started, and the clip it plays */
+	TWeakObjectPtr<UAnimMontage> LastReactMontage;
+	TWeakObjectPtr<UAnimSequenceBase> LastReactAnim;
+	/** The clip for a reaction kind (NagaraEnemyRules::EHitReact as an int), falling back to the light or heavy reaction */
+	UAnimSequenceBase* ReactClip(int32 Kind) const;
 	bool bGuarding = false;
 	double GuardEndTime = 0.0;
 	double NextGuardAllowedTime = 0.0;
