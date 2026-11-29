@@ -110,9 +110,20 @@ def render_views(name, out_dir):
 
     gm = bpy.data.meshes.new("POIR_Ground")
     s = max(200.0, radius * 8)
-    gm.from_pydata([(-s, -s, 0), (s, -s, 0), (s, s, 0), (-s, s, 0)], [], [(0, 1, 2, 3)])
-    ground = _add("POIR_Ground", gm)
-    ground.location = (centre.x, centre.y, mn.z - 0.02)
+    profile = [list(p) for p in obj.get("poi_preview_ground", [])]
+    if profile:
+        # preview only: the land the model will stand on in the game, as an (x, z) profile run across Y
+        verts, faces = [], []
+        for x, z in profile:
+            verts += [(x, centre.y - s, z), (x, centre.y + s, z)]
+        for i in range(len(profile) - 1):
+            faces.append((2 * i, 2 * i + 2, 2 * i + 3, 2 * i + 1))
+        gm.from_pydata(verts, [], faces)
+        ground = _add("POIR_Ground", gm)
+    else:
+        gm.from_pydata([(-s, -s, 0), (s, -s, 0), (s, s, 0), (-s, s, 0)], [], [(0, 1, 2, 3)])
+        ground = _add("POIR_Ground", gm)
+        ground.location = (centre.x, centre.y, mn.z - 0.02)
     gm.materials.append(_mat("POIR_GroundMat", (0.06, 0.07, 0.045), 1.0))
 
     doors = [list(d) for d in obj.get("poi_doors", [])]
@@ -137,9 +148,19 @@ def render_views(name, out_dir):
     if spots:
         x, y, z, h, depth = spots[0]
         cam_data.lens = 26
-        _look(cam, Vector((x - 10.0, y - 4.0, z + 2.2)), Vector((x + depth * 0.5, y, z + h * 0.45)))
+        dc = list(obj.get("poi_door_cam", []))
+        if len(dc) == 6:
+            _look(cam, Vector(dc[:3]), Vector(dc[3:]))
+        else:
+            _look(cam, Vector((x - 10.0, y - 4.0, z + 2.2)), Vector((x + depth * 0.5, y, z + h * 0.45)))
         paths.append(_render(scene, out_dir, name, "door"))
         cam_data.lens = 32
+    extra = obj.get("poi_extra_cams")
+    for label in (extra.keys() if extra else []):
+        ex, ey, ez, tx, ty, tz = list(extra[label])
+        cam_data.lens = 24
+        _look(cam, Vector((ex, ey, ez)), Vector((tx, ty, tz)))
+        paths.append(_render(scene, out_dir, name, str(label)))
     _clear_helpers()
     return paths
 

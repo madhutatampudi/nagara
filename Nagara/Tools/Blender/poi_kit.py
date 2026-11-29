@@ -199,17 +199,19 @@ class Model:
         tmp.faces.new(hi)
         self.merge(tmp, slot, smooth)
 
-    def lathe(self, base, profile, segments, slot="Stone", flute=None, smooth=True):
-        """Spin [(radius, z), ...] about Z at base. flute=(count, depth) cuts channels (negative depth raises ribs)."""
+    def lathe(self, base, profile, segments, slot="Stone", flute=None, smooth=True, rot=None):
+        """Spin [(radius, z), ...] about Z at base (or about rot @ Z when rot, a 3x3 Matrix, is given).
+        flute=(count, depth) cuts channels (negative depth raises ribs)."""
         tmp = bmesh.new()
         b = Vector(base)
+        rot = rot or Matrix.Identity(3)
         rings = []
         for radius, z in profile:
             ring = []
             for i in range(segments):
                 a = 2 * math.pi * i / segments
                 r = radius - (flute[1] * (0.5 + 0.5 * math.cos(flute[0] * a)) if flute else 0.0)
-                ring.append(tmp.verts.new(b + Vector((math.cos(a) * r, math.sin(a) * r, z))))
+                ring.append(tmp.verts.new(b + rot @ Vector((math.cos(a) * r, math.sin(a) * r, z))))
             rings.append(ring)
         for lo, hi in zip(rings, rings[1:]):
             for i in range(segments):
@@ -555,7 +557,7 @@ def stairs(m, toe, yaw, width, steps, rise=0.25, tread=0.50, slot="Stone", landi
         flights.append((fs, s))
         k += n
         if k < steps:
-            paving_strip(m, at, s, s + landing_len, width, z, slot)
+            paving_strip(m, at, s, s + landing_len + 0.1, width, z, slot)
             profile.append((s, s + landing_len, z + cheek))
             m.hull_box(at(s + landing_len / 2, 0.0, (z0 + z) / 2), (landing_len, width, z - z0), yaw)
             s += landing_len
@@ -627,7 +629,7 @@ def pillar(m, base, height, capital="bracket", broken_at=None, slot="Stone", tri
     under the capital. broken_at (0..1) snaps the shaft there and lays the upper piece on the ground beside it."""
     x, y, z = base
     w = width
-    cap_h = 0.95 if capital == "bracket" else 0.9
+    cap_h = {"bracket": 0.95, "bracket2": 0.8, "pot": 1.05}.get(capital, 0.9)
     m.block((x, y, z + 0.175), (w + 0.42, w + 0.42, 0.35), 0.0, slot, chamfer=0.04, chips=2)
     m.block((x, y, z + 0.55), (w + 0.18, w + 0.18, 0.40), 0.0, trim, chamfer=0.03, chips=1)
     shaft = height - 0.75 - cap_h
@@ -643,6 +645,8 @@ def pillar(m, base, height, capital="bracket", broken_at=None, slot="Stone", tri
             return
         if kind == "sq":
             m.block((x, y, zc + h / 2), (w, w, h - 0.01), 0.0, slot, chamfer=0.025, chips=1)
+            if h > 0.5:
+                _face_medallions(m, x, y, zc + h / 2, w, min(0.3 * w, h * 0.32), trim)
         elif kind == "oct":
             m.prism((x, y, zc), 8, w * 0.54, w * 0.54, h - 0.01, slot, turn=math.pi / 8)
         elif kind == "hex":
@@ -653,16 +657,25 @@ def pillar(m, base, height, capital="bracket", broken_at=None, slot="Stone", tri
     if gold:
         m.prism((x, y, zc), 24, w * 0.52, w * 0.52, 0.06, "Gold", smooth=True)
         zc += 0.06
-    if capital == "bracket":
+    if capital in ("bracket", "bracket2"):
+        tiers, step = (3, 0.17) if capital == "bracket" else (2, 0.3)
         m.block((x, y, zc + 0.12), (w + 0.12, w + 0.12, 0.24), 0.0, trim, chamfer=0.02, chips=0)
         zc += 0.24
-        for tier in range(3):
-            reach = w * 0.5 + 0.17 * (tier + 1)
+        for tier in range(tiers):
+            reach = w * 0.5 + step * (tier + 1)
             for ang in (0.0, math.pi / 2, math.pi, 1.5 * math.pi):
                 cx, cy = x + math.cos(ang) * reach / 2, y + math.sin(ang) * reach / 2
                 m.block((cx, cy, zc + 0.08), (reach, w * 0.5, 0.16), ang, trim, chamfer=0.015, chips=0)
             zc += 0.16
         m.block((x, y, zc + 0.1), (w + 0.8, w + 0.8, 0.2), 0.0, slot, chamfer=0.03, chips=1)
+    elif capital == "pot":
+        r = w * 0.6
+        m.lathe((x, y, zc), [(r * 0.45, 0.0), (r * 0.9, 0.18), (r * 1.05, 0.4), (r * 0.82, 0.6), (r * 0.5, 0.68), (r * 0.66, 0.78)], 28, trim)
+        for i in range(10):
+            a = 2 * math.pi * i / 10
+            m.block((x + math.cos(a) * r * 0.92, y + math.sin(a) * r * 0.92, zc + 0.56), (0.07, 0.2, 0.34), a, trim,
+                    chamfer=0.01, chips=0, jitter=0.0, tilt=(0.0, -0.45))
+        m.block((x, y, zc + 0.9), (w + 0.6, w + 0.6, 0.2), 0.0, slot, chamfer=0.03, chips=1)
     else:
         r = w * 0.62
         m.lathe((x, y, zc), [(r * 0.55, 0.0), (r * 0.95, 0.12), (r * 1.08, 0.32), (r * 0.95, 0.52), (r * 0.6, 0.62)], 32, trim,
@@ -670,6 +683,18 @@ def pillar(m, base, height, capital="bracket", broken_at=None, slot="Stone", tri
         m.block((x, y, zc + 0.72), (w + 0.55, w + 0.55, 0.2), 0.0, slot, chamfer=0.03, chips=1)
     if hull:
         m.hull_box((x, y, z + height / 2), (w + 0.42, w + 0.42, height))
+
+
+def _face_medallions(m, x, y, zc, w, radius, slot):
+    """A raised eight-petal lotus disc on each of a square pillar section's four faces."""
+    ring = [(math.cos(i * math.pi / 8) * radius * (1.0 if i % 2 == 0 else 0.72),
+             math.sin(i * math.pi / 8) * radius * (1.0 if i % 2 == 0 else 0.72)) for i in range(16)]
+    inner = [(u * 0.45, v * 0.45) for u, v in ring[::2]]
+    for k in range(4):
+        theta = k * math.pi / 2
+        face = (x + math.cos(theta) * w / 2, y + math.sin(theta) * w / 2, zc)
+        m.slab(ring, 0.05, face, theta + math.pi, slot, d0=-0.035)
+        m.slab(inner, 0.05, face, theta + math.pi, slot, d0=-0.06)
 
 
 def _fallen_shaft(m, x, y, z, w, slot, ang=None):
@@ -788,3 +813,112 @@ def rubble(m, centre, radius, count, ground_z, size=(0.25, 0.75), slot="Stone"):
         p = (centre[0] + math.cos(ang) * dist, centre[1] + math.sin(ang) * dist, ground_z + sz * 0.42)
         m.block(p, (sx, sy, sz), m.rng.uniform(0, math.pi), slot, chips=2,
                 tilt=(m.rng.uniform(-0.35, 0.35), m.rng.uniform(-0.25, 0.25)))
+
+
+def ratha_plan(half, proj=0.10, proj_w=0.42, notch=0.10):
+    """Plan of a Nagara tower course: a square with a projecting band at the middle of each face and stepped corners."""
+    face = [(half, -half * (1 - notch)), (half, -proj_w * half), (half * (1 + proj), -proj_w * half),
+            (half * (1 + proj), proj_w * half), (half, proj_w * half), (half, half * (1 - notch))]
+    pts = []
+    for k in range(4):
+        c, sn = math.cos(k * math.pi / 2), math.sin(k * math.pi / 2)
+        for x, y in face:
+            pts.append((x * c - y * sn, x * sn + y * c))
+        cx, cy = half * (1 - notch), half * (1 - notch)
+        pts.append((cx * c - cy * sn, cx * sn + cy * c))
+    return pts
+
+
+def _loft(m, plan, centre, s0, z0, s1, z1, slot):
+    tmp = bmesh.new()
+    lo = [tmp.verts.new((centre[0] + x * s0, centre[1] + y * s0, z0)) for x, y in plan]
+    hi = [tmp.verts.new((centre[0] + x * s1, centre[1] + y * s1, z1)) for x, y in plan]
+    n = len(plan)
+    for i in range(n):
+        j = (i + 1) % n
+        tmp.faces.new((lo[i], lo[j], hi[j], hi[i]))
+    tmp.faces.new(list(reversed(lo)))
+    tmp.faces.new(hi)
+    bmesh.ops.recalc_face_normals(tmp, faces=tmp.faces)
+    m.merge(tmp, slot)
+
+
+def shikhara(m, base, half, height, tiers, slot="Stone", trim="StoneTrim", minis=(), finial=True, hull=True):
+    """A curvilinear Nagara tower: `tiers` separate courses on a ratha plan, curving inward as they rise (stronger near the top),
+    a projecting cornice band on every other course, a ribbed amalaka disc and a pot finial with one gold ring.
+    minis: face angles (radians) that get a smaller tower leaning against the main one at its base."""
+    x, y, z = base
+    plan = ratha_plan(1.0)
+    th = height / tiers
+
+    def scale(i):
+        t = i / tiers
+        return half * (1.0 - 0.58 * t ** 1.45)
+    for i in range(tiers):
+        z0, z1 = z + i * th, z + (i + 1) * th
+        _loft(m, plan, (x, y), scale(i), z0, scale(i + 1) * 1.005, z1 - 0.04, slot)
+        if i % 2 == 1:
+            _loft(m, plan, (x, y), scale(i + 1) * 1.06, z1 - 0.16, scale(i + 1) * 1.06, z1 - 0.02, trim)
+        elif i < tiers - 2 and th > 0.6:
+            _gavakshas(m, x, y, z0, th, scale(i), trim)
+    top = z + height
+    r = scale(tiers) * 0.95
+    if finial:
+        m.lathe((x, y, top), [(r * 0.55, 0.0), (r * 0.95, 0.22), (r * 1.02, 0.5), (r * 0.95, 0.78), (r * 0.5, 1.0)], 40, trim,
+                flute=(28, -0.07))
+        m.lathe((x, y, top + 1.0), [(r * 0.3, 0.0), (r * 0.42, 0.25), (r * 0.48, 0.55), (r * 0.3, 0.85), (r * 0.16, 1.0),
+                                    (r * 0.22, 1.2), (0.02, 1.7)], 24, trim)
+        m.prism((x, y, top + 1.82), 24, r * 0.27, r * 0.27, 0.07, "Gold", smooth=True)
+    for ang in minis:
+        d = half * 0.72            # the small tower's outer face lines up with the main tower's foot, never overhanging it
+        mx_, my_ = x + math.cos(ang) * d, y + math.sin(ang) * d
+        shikhara(m, (mx_, my_, z), half * 0.28, height * 0.36, max(5, tiers // 2), slot, trim, finial=True, hull=False)
+    if hull:
+        lo, hi = half * 1.1, scale(tiers)
+        m.hull_points([(x + sx * lo, y + sy * lo, z) for sx in (-1, 1) for sy in (-1, 1)] +
+                      [(x + sx * hi, y + sy * hi, top + 1.0) for sx in (-1, 1) for sy in (-1, 1)])
+
+
+def _gavakshas(m, x, y, z0, th, sc, slot):
+    """A small horseshoe-arch window relief (gavaksha) on the central band of each face of a tower course."""
+    from nagara_kit import arch_outline
+    hw = min(0.32 * sc, th * 0.42)
+    outline = arch_outline(hw, th * 0.35, th * 0.4, 8)
+    outline = [(u, v + th * 0.08) for u, v in outline]
+    inner = [(u * 0.62, th * 0.08 + (v - th * 0.08) * 0.78 + th * 0.06) for u, v in outline]
+    for k in range(4):
+        theta = k * math.pi / 2
+        face = (x + math.cos(theta) * sc * 1.1, y + math.sin(theta) * sc * 1.1, z0)
+        m.slab(outline, 0.12, face, theta + math.pi, slot, d0=-0.06)
+        m.slab(inner, 0.1, face, theta + math.pi, "Stone", d0=-0.02)
+
+
+def lion(m, base, yaw, scale=1.0, plinth=(2.0, 1.4, 1.2), slot="Stone"):
+    """A weathered seated guardian lion (stylised, archaic blocks) on a plinth, facing -X turned by yaw. base = plinth foot."""
+    o = Vector(base)
+    r = _rot(yaw)
+    pw, pd, ph = plinth
+    m.block(o + Vector((0, 0, ph / 2)), (pd, pw, ph), yaw, slot, chamfer=0.05, chips=2)
+    m.block(o + Vector((0, 0, ph + 0.08)), (pd + 0.12, pw + 0.12, 0.16), yaw, "StoneTrim", chamfer=0.03, chips=1)
+    top = o + Vector((0, 0, ph + 0.16))
+
+    def put(local, size, chamfer=0.1, tilt=(0.0, 0.0), chips=2):
+        p = top + r @ (Vector(local) * scale)
+        m.block(p, tuple(v * scale for v in size), yaw, slot, chamfer=chamfer * scale, chips=chips, tilt=tilt, jitter=0.02)
+    put((0.35, 0.0, 0.42), (0.9, 0.95, 0.84), 0.18)                       # haunches
+    put((-0.05, 0.0, 0.95), (0.75, 0.78, 1.15), 0.15, tilt=(0.0, 0.35))    # chest, leaning back
+    for side in (-1, 1):
+        p = top + r @ (Vector((-0.38, side * 0.2, 0.0)) * scale)
+        m.prism(p, 8, 0.13 * scale, 0.12 * scale, 0.95 * scale, slot, turn=math.pi / 8)
+        put((-0.48, side * 0.2, 0.08), (0.3, 0.22, 0.16), 0.05, chips=1)    # paws
+        put((-0.15, side * 0.27, 2.08), (0.12, 0.1, 0.16), 0.03, chips=0)   # ears
+    put((-0.28, 0.0, 1.75), (0.62, 0.6, 0.6), 0.16)                        # head
+    put((-0.62, 0.0, 1.66), (0.3, 0.36, 0.3), 0.08, chips=1)               # muzzle
+    put((-0.55, 0.0, 1.86), (0.12, 0.5, 0.1), 0.03, chips=0)               # brow
+    # mane: a ribbed collar of curls round the head, facing forward (-X)
+    collar = top + r @ (Vector((0.12, 0.0, 1.74)) * scale)
+    face_fwd = r @ Matrix.Rotation(-math.pi / 2, 3, "Y")
+    m.lathe(collar, [(0.18 * scale, 0.0), (0.48 * scale, 0.04 * scale), (0.6 * scale, 0.18 * scale), (0.52 * scale, 0.34 * scale),
+                     (0.26 * scale, 0.42 * scale)], 28, slot, flute=(14, -0.07 * scale), rot=face_fwd)
+    put((0.72, 0.28, 0.32), (0.12, 0.12, 0.6), 0.04, tilt=(0.3, 0.0), chips=1)  # tail
+    m.hull_box(o + Vector((0, 0, (ph + 2.3 * scale) / 2)), (pd, pw, ph + 2.3 * scale), yaw)
