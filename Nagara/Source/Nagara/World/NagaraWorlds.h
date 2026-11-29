@@ -44,6 +44,14 @@ struct FNagaraWorldLook
 	/** Multipliers on the biome's tree and plant densities */
 	float TreeDensity = 1.f;
 	float PlantDensity = 1.f;
+	/** Optional overrides of the biome's sky and fog (2026-11-30 light pass); a negative value keeps the biome's own */
+	float FogFalloff = -1.f;
+	float SkyBlue = -1.f;
+	float SkyHaze = -1.f;
+	float SunShafts = -1.f;
+	float VolumetricThickness = -1.f;
+	float Contrast = -1.f;
+	FLinearColor SunGlow = FLinearColor(-1.f, -1.f, -1.f, 1.f);
 };
 
 namespace NagaraWorlds
@@ -69,12 +77,22 @@ namespace NagaraWorlds
 	 *  OpenWorldSpurSpacing starts from this */
 	constexpr float SpurSpacing = 30000.f;
 
-	/** The look of a layout (index clamped into 1..Count) */
+	/** The look of a layout (index clamped into 1..Count). -NagaraOldLight gives world 1 its look from before the
+	 *  2026-11-30 light pass, to compare. */
 	NAGARA_API const FNagaraWorldLook& Look(int32 Index);
+
+	/** Look, with the old-light choice made by the caller (tests) instead of the command line */
+	NAGARA_API const FNagaraWorldLook& LookFor(int32 Index, bool bOldLight);
+
+	/** True when the game was started with -NagaraOldLight */
+	NAGARA_API bool OldLightSwitch();
 
 	/** A biome profile with a layout's look laid over it: fog, sun, sky light, colour grade and densities.
 	 *  Index 0 (story mode, raw-seed worlds) returns Base unchanged. */
 	NAGARA_API FNagaraBiomeProfile ApplyLook(const FNagaraBiomeProfile& Base, int32 Index);
+
+	/** ApplyLook with the old-light choice made by the caller */
+	NAGARA_API FNagaraBiomeProfile ApplyLook(const FNagaraBiomeProfile& Base, int32 Index, bool bOldLight);
 
 	/** The terrain spec every layout is built with: the defaults plus ridge spurs every SpurSpacing */
 	NAGARA_API FNagaraTerrainSpec TerrainSpec(float InSpurSpacing = SpurSpacing);

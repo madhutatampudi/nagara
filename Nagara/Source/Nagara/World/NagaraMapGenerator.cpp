@@ -5205,6 +5205,21 @@ void ANagaraMapGenerator::ApplyAtmosphere(const FVector& At)
 		const FLinearColor Hue = MixColor(&FNagaraBiomeProfile::FogColor);
 		const float Peak = FMath::Max3(Hue.R, Hue.G, Hue.B);
 		Fog->SetVolumetricFogAlbedo(Peak > 0.f ? (Hue * (0.95f / Peak)).GetClamped().ToFColor(true) : FColor(218, 237, 255));
+		// a warm glow in the fog toward the sun (world 1 light pass, 2026-11-30); looks without one get the map's own back
+		if (!bHaveMapFogGlow)
+		{
+			MapFogGlow = Fog->DirectionalInscatteringLuminance;
+			MapFogGlowExponent = Fog->DirectionalInscatteringExponent;
+			MapFogGlowStart = Fog->DirectionalInscatteringStartDistance;
+			bHaveMapFogGlow = true;
+		}
+		const FLinearColor Glow = MixColor(&FNagaraBiomeProfile::SunGlow);
+		const bool bGlow = Glow.R + Glow.G + Glow.B > 0.f;
+		constexpr float GlowExponent = 6.f;        // how tightly the glow gathers round the sun
+		constexpr float GlowStart = 4000.f;        // cm: no glow on the near fog round the hero
+		Fog->SetDirectionalInscatteringColor(bGlow ? Glow : MapFogGlow);
+		Fog->SetDirectionalInscatteringExponent(bGlow ? GlowExponent : MapFogGlowExponent);
+		Fog->SetDirectionalInscatteringStartDistance(bGlow ? GlowStart : MapFogGlowStart);
 	}
 	for (TActorIterator<ADirectionalLight> It(GetWorld()); It; ++It)
 	{
@@ -5250,6 +5265,9 @@ void ANagaraMapGenerator::ApplyAtmosphere(const FVector& At)
 		const FLinearColor High = MixColor(&FNagaraBiomeProfile::HighlightTint);
 		S.bOverride_ColorGainHighlights = true;
 		S.ColorGainHighlights = FVector4(High.R, High.G, High.B, 1.f);
+		const float Contrast = Mix(&FNagaraBiomeProfile::Contrast);
+		S.bOverride_ColorContrast = true;
+		S.ColorContrast = FVector4(Contrast, Contrast, Contrast, 1.f);
 		S.bOverride_VignetteIntensity = true;
 		S.VignetteIntensity = Mix(&FNagaraBiomeProfile::Vignette);
 		S.bOverride_BloomIntensity = true;

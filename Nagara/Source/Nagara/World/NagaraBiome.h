@@ -91,6 +91,10 @@ struct FNagaraBiomeProfile
 	FLinearColor HighlightTint = FLinearColor(1.f, 1.f, 1.f);
 	float Vignette = 0.4f;
 	float ExposureBias = -0.9f;
+	/** Grading contrast (1 = unchanged) */
+	float Contrast = 1.f;
+	/** A warm glow in the height fog toward the sun (directional inscattering, fog-colour units); black = the map's own */
+	FLinearColor SunGlow = FLinearColor::Black;
 	/** How far past the goal the Great Tree's hazy silhouette stands (cm); it nears through the journey */
 	float HorizonTreeDistance = 230000.f;
 };

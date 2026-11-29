@@ -515,6 +515,11 @@ private:
 	void ApplyAtmosphere(const FVector& At);
 	/** The biome blend the sun, sky and grading were last set for: they change only when it moves (render state is not free) */
 	float AppliedMoodBlend = -10.f;
+	/** The map fog's own sun glow (directional inscattering), kept for looks that do not set one */
+	FLinearColor MapFogGlow = FLinearColor::Black;
+	float MapFogGlowExponent = 4.f;
+	float MapFogGlowStart = 10000.f;
+	bool bHaveMapFogGlow = false;
 
 	// ---- level
 	void BuildLevel();

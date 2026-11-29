@@ -1,6 +1,8 @@
 // NAGARA - the five hand-picked open-world layouts.
 
 #include "NagaraWorlds.h"
+#include "Misc/CommandLine.h"
+#include "Misc/Parse.h"
 
 namespace
 {
@@ -73,18 +75,71 @@ FNagaraTerrainSpec NagaraWorlds::TerrainSpec(float InSpurSpacing)
 	return Spec;
 }
 
+namespace
+{
+	// World 1 after the 2026-11-30 light pass (owner: "improve the lighting for the game, it should look visually eye
+	// pleasing"). The warm gold meadow kept its low warm sun, but the Highland biome's hazy sky (haze x4.5, blue x0.35)
+	// and a brown fog that barely thinned with height covered the sky: the valley read as a flat beige haze. Now a clear
+	// golden valley: a blue sky, cool blue distance against the warm sun, fog lying low in the valley, a warm glow in the
+	// fog toward the sun, light shafts and a touch more contrast. Values PROPOSED for the owner; -NagaraOldLight = GLooks[0].
+	FNagaraWorldLook MakeClearWorld1()
+	{
+		FNagaraWorldLook L = GLooks[0];
+		L.Mood = TEXT("clear golden valley");
+		L.FogColor = FLinearColor(0.10f, 0.13f, 0.17f);     // cool distance (aerial perspective), not brown haze
+		L.FogDensity = 0.020f;
+		L.SunColor = FLinearColor(1.00f, 0.80f, 0.52f);
+		L.SunIntensity = 5.4f;
+		L.SunElevation = 17.f;
+		L.SkyLightIntensity = 1.5f;                          // rounds 2-3: shade read near black at 1.0 (the old fog lit it)
+		L.Saturation = 0.9f;
+		L.ExposureBias = 0.25f;
+		L.ShadowTint = FLinearColor(0.94f, 0.98f, 1.06f);   // cool shadows against the warm sun
+		L.FogFalloff = 0.28f;                               // the fog thins with height: it lies in the valley
+		L.SkyBlue = 0.9f;
+		L.SkyHaze = 1.5f;
+		L.SunShafts = 2.6f;
+		L.VolumetricThickness = 1.1f;
+		L.Contrast = 1.04f;
+		L.SunGlow = FLinearColor(0.42f, 0.30f, 0.14f);
+		return L;
+	}
+}
+
+bool NagaraWorlds::OldLightSwitch()
+{
+	static const bool bOld = FParse::Param(FCommandLine::Get(), TEXT("NagaraOldLight"));
+	return bOld;
+}
+
+const FNagaraWorldLook& NagaraWorlds::LookFor(int32 Index, bool bOldLight)
+{
+	const int32 I = ClampIndex(Index);
+	if (I == 1 && !bOldLight)
+	{
+		static const FNagaraWorldLook Clear = MakeClearWorld1();
+		return Clear;
+	}
+	return GLooks[I - 1];
+}
+
 const FNagaraWorldLook& NagaraWorlds::Look(int32 Index)
 {
-	return GLooks[ClampIndex(Index) - 1];
+	return LookFor(Index, OldLightSwitch());
 }
 
 FNagaraBiomeProfile NagaraWorlds::ApplyLook(const FNagaraBiomeProfile& Base, int32 Index)
+{
+	return ApplyLook(Base, Index, OldLightSwitch());
+}
+
+FNagaraBiomeProfile NagaraWorlds::ApplyLook(const FNagaraBiomeProfile& Base, int32 Index, bool bOldLight)
 {
 	if (Index <= 0)
 	{
 		return Base;
 	}
-	const FNagaraWorldLook& L = Look(Index);
+	const FNagaraWorldLook& L = LookFor(Index, bOldLight);
 	FNagaraBiomeProfile P = Base;
 	P.FogColor = L.FogColor;
 	P.FogDensity = L.FogDensity;
@@ -99,5 +154,17 @@ FNagaraBiomeProfile NagaraWorlds::ApplyLook(const FNagaraBiomeProfile& Base, int
 	P.OpenTrees *= L.TreeDensity;
 	P.ForestPlants *= L.PlantDensity;
 	P.OpenPlants *= L.PlantDensity;
+	// optional sky and fog overrides; a negative value keeps the biome's own
+	auto Keep = [](float Look, float Own) { return Look >= 0.f ? Look : Own; };
+	P.FogFalloff = Keep(L.FogFalloff, P.FogFalloff);
+	P.SkyBlue = Keep(L.SkyBlue, P.SkyBlue);
+	P.SkyHaze = Keep(L.SkyHaze, P.SkyHaze);
+	P.SunShafts = Keep(L.SunShafts, P.SunShafts);
+	P.VolumetricThickness = Keep(L.VolumetricThickness, P.VolumetricThickness);
+	P.Contrast = Keep(L.Contrast, P.Contrast);
+	if (L.SunGlow.R >= 0.f)
+	{
+		P.SunGlow = L.SunGlow;
+	}
 	return P;
 }

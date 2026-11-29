@@ -266,3 +266,29 @@ bool FNagaraWorldsLooksDifferTest::RunTest(const FString& Parameters)
 		NagaraBiome::Profile(ENagaraBiome::Deepwood).FogDensity);
 	return true;
 }
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FNagaraWorldsWorld1ClearLightTest, "Nagara.World.Layouts.World1ClearLight", NagaraWorldsTestFlags)
+bool FNagaraWorldsWorld1ClearLightTest::RunTest(const FString& Parameters)
+{
+	// owner 2026-11-30: "improve the lighting ... it should look visually eye pleasing". World 1 (the warm gold meadow)
+	// read as a flat beige haze: the Highland biome's sky haze x4.5, sky blue x0.35 and a fog that barely thins with height
+	// covered the sky. The new look keeps the warm low sun but clears the sky and lays the fog in the valley.
+	const FNagaraBiomeProfile Biome = NagaraBiome::Profile(NagaraBiome::ForLevel(NagaraWorlds::Get(1).TerrainLevel));
+	const FNagaraBiomeProfile New = NagaraWorlds::ApplyLook(Biome, 1);
+	TestTrue(FString::Printf(TEXT("sky haze at most x2 (is x%.2f)"), New.SkyHaze), New.SkyHaze <= 2.f);
+	TestTrue(FString::Printf(TEXT("sky blue at least x0.7 (is x%.2f)"), New.SkyBlue), New.SkyBlue >= 0.7f);
+	TestTrue(FString::Printf(TEXT("fog lies low: height falloff at least 0.2 (is %.2f)"), New.FogFalloff), New.FogFalloff >= 0.2f);
+	TestTrue(FString::Printf(TEXT("fog thinner than 0.03 (is %.3f)"), New.FogDensity), New.FogDensity < 0.03f);
+	TestTrue(TEXT("the sun stays low and warm (golden hour)"), New.SunElevation <= 22.f && New.SunColor.R > New.SunColor.B + 0.2f);
+	TestTrue(TEXT("a warm glow in the fog toward the sun"), New.SunGlow.R > New.SunGlow.B && New.SunGlow.R > 0.f);
+	// -NagaraOldLight brings the old look back to compare
+	const FNagaraBiomeProfile Old = NagaraWorlds::ApplyLook(Biome, 1, true);
+	TestEqual(TEXT("old light keeps the biome's sky haze"), Old.SkyHaze, Biome.SkyHaze);
+	TestEqual(TEXT("old light keeps the old fog density"), Old.FogDensity, 0.030f);
+	TestEqual(TEXT("old light has no sun glow of its own"), Old.SunGlow, FLinearColor::Black);
+	// world 5 shares the Highland biome and keeps its own sky: the pass touches world 1 only
+	const FNagaraBiomeProfile W5 = NagaraWorlds::ApplyLook(NagaraBiome::Profile(NagaraBiome::ForLevel(NagaraWorlds::Get(5).TerrainLevel)), 5, false);
+	TestEqual(TEXT("world 5 keeps its biome's sky haze"), W5.SkyHaze, NagaraBiome::Profile(NagaraBiome::ForLevel(NagaraWorlds::Get(5).TerrainLevel)).SkyHaze);
+	TestEqual(TEXT("world 5 keeps neutral contrast"), W5.Contrast, 1.f);
+	return true;
+}

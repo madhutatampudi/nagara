@@ -1,5 +1,34 @@
 # NAGARA â€” Change Log
 
+## 2026-11-30 (Claude Code) - World 1 light pass: a clear golden valley instead of a beige haze (BUILT, CHECKED IN GAME; OWNER LOOK PENDING)
+
+- **Why:** owner, 2026-11-30: "improve the lighting for the game, it should look visually eye pleasing". World 1 read as a flat beige haze: shots at the pinned seed in `Nagara/Saved/Review/light_w1_before/`.
+- **Cause:** world 1's look only set fog colour and density. The Highland biome underneath has a hazy sky (Mie haze x4.5, Rayleigh blue x0.35) and a fog that barely thins with height (falloff 0.12). The brown world 1 fog (0.16/0.14/0.09 at 0.030) climbed over the whole sky.
+- **What:**
+  - **New optional look fields (`FNagaraWorldLook`):** fog falloff, sky blue, sky haze, sun shafts, volumetric thickness, contrast and sun glow. A negative value keeps the biome's own, so worlds 2-5 are unchanged.
+  - **New biome profile fields:** `Contrast` and `SunGlow`.
+  - **The generator:** sets grading contrast. It sets the fog's directional inscattering (a warm glow toward the sun, exponent 6, from 40 m) only when a look asks for one, and otherwise gives the map's own back.
+  - **World 1, "clear golden valley" (PROPOSED):**
+    - Fog: cool blue-grey 0.10/0.13/0.17 at 0.020 with falloff 0.28.
+    - Sky: blue x0.9, haze x1.5.
+    - Sun: warm, 17 degrees, 5.4; shafts 2.6.
+    - Sky light 1.5, saturation 0.9, contrast 1.04, exposure +0.25, cool shadows, sun glow 0.42/0.30/0.14.
+  - **`-NagaraOldLight`** brings back the old world 1 look to compare.
+- **Verified:**
+  - **New test `Nagara.World.Layouts.World1ClearLight`:** failed first (haze x4.50, blue x0.35, falloff 0.12, fog 0.030), then passes. It also checks that the old light comes back and that world 5, which shares the biome, is untouched.
+  - **Tests:** all 8 `Nagara.World.Layouts` tests pass, including `LooksDiffer`.
+  - **Shots, three rounds** at `-NagaraWorld=1 -NagaraSeed=192511744`, trail tour of 9 stops:
+    - Round 1: clear distance, but shade near black where the old fog had been lighting it.
+    - Rounds 2-3: sky light 1.0 to 1.5, exposure -0.05 to +0.25.
+    - Final shots in `light_w1_after3/`: cliffs and hills read through blue air, the shade is teal-green and readable, and the sun stays warm.
+  - **`MapCheck -NagaraWorld=1` at the pinned seed:** 15/15. Perf 30/30/30 fps (need 28); VideoMem peak 2899 MB, 0 over.
+- **Not verified:**
+  - The owner's look.
+  - The game target with these files alone: built only together with the uncommitted combat source, which shares no file with this change.
+  - FPS on a fresh machine: the laptop had run for hours.
+  - The sun glow was not picked out in the shots.
+  - `Lvl_POIPreview` keeps its own light.
+
 ## 2026-11-30 (Claude Code) - World 1 places: small items inside the Grand Temple; brass and ivy materials (BUILT, SHOTS LOOKED AT; OWNER LOOK PENDING)
 
 - **Why:** owner, 2026-11-30: "inside the big temple I want you to create small items to make it aesthetically pleasing". The textures and look come first.
