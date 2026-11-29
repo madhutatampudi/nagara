@@ -8,6 +8,14 @@
 
 namespace
 {
+	/** Planned worlds: the steepest a graded bank may stand above the water beside it (degrees; the walk limit is 35) */
+	constexpr float BankEaseDeg = 25.f;
+	/** Most passes of the bank easing (each carries the easing one sample further from the water) */
+	constexpr int32 BankEasePasses = 24;
+}
+
+namespace
+{
 	/** The planning grid: where a trail may run and what each cell costs to walk */
 	struct FTrailGrid
 	{
@@ -802,6 +810,12 @@ void NagaraTerrain::PlanTrailNetwork(FNagaraTerrain& T)
 		}
 	}
 	const float PadKeepSq = FMath::Square(T.Spec.PadRadius + 250.f);
+	// planned worlds: which dry cells the grading changed, so a bank it left standing above the water can be eased down
+	TArray<uint8> Graded;
+	if (T.Spec.Plan.IsSet())
+	{
+		Graded.SetNumZeroed(Num);
+	}
 	for (int32 I = 0; I < Num; ++I)
 	{
 		const float Surface = T.WaterSurface[I];
@@ -829,6 +843,63 @@ void NagaraTerrain::PlanTrailNetwork(FNagaraTerrain& T)
 		if (bHasWater)
 		{
 			T.Height[I] = FMath::Max(T.Height[I], Surface + 5.f); // a dry bank is graded but stays dry
+		}
+		if (Graded.Num() > 0)
+		{
+			Graded[I] = 1;
+		}
+	}
+	// Planned worlds: a tread graded beside the planned river stands above the water cells the grading leaves alone (fords
+	// stay as they are), a step over 35 degrees at the water's edge. Each graded dry cell is eased down to no more than
+	// BankEaseDeg above any neighbour, like a ford's ramp; only lowered, never below the water, and only cells the grading
+	// changed. The unplanned worlds never reach this.
+	if (Graded.Num() > 0)
+	{
+		const float Ease = FMath::Tan(FMath::DegreesToRadians(BankEaseDeg)) * T.Spec.CellSize;
+		const float EaseDiag = Ease * 1.4142f;
+		for (int32 Pass = 0; Pass < BankEasePasses; ++Pass)
+		{
+			bool bChanged = false;
+			for (int32 Y = 0; Y < T.NumY; ++Y)
+			{
+				for (int32 X = 0; X < T.NumX; ++X)
+				{
+					const int32 I = T.Index(X, Y);
+					if (!Graded[I] || KeepFace[I])
+					{
+						continue;
+					}
+					const float Surface = T.WaterSurface[I];
+					const float Floor = Surface > -BIG_NUMBER * 0.5f ? Surface + 5.f : -BIG_NUMBER;
+					float Limit = T.Height[I];
+					for (int32 DY = -1; DY <= 1; ++DY)
+					{
+						for (int32 DX = -1; DX <= 1; ++DX)
+						{
+							if ((DX || DY) && X + DX >= 0 && Y + DY >= 0 && X + DX < T.NumX && Y + DY < T.NumY)
+							{
+								const int32 N = T.Index(X + DX, Y + DY);
+								// only toward water: a wet neighbour, or a dry one this pass already eased
+								if ((T.WaterSurface[N] > -BIG_NUMBER * 0.5f && T.Height[N] < T.WaterSurface[N]) || Graded[N] == 2)
+								{
+									Limit = FMath::Min(Limit, T.Height[N] + (DX && DY ? EaseDiag : Ease));
+								}
+							}
+						}
+					}
+					Limit = FMath::Max(Limit, Floor);
+					if (Limit < T.Height[I] - 0.5f)
+					{
+						T.Height[I] = Limit;
+						Graded[I] = 2;
+						bChanged = true;
+					}
+				}
+			}
+			if (!bChanged)
+			{
+				break;
+			}
 		}
 	}
 }

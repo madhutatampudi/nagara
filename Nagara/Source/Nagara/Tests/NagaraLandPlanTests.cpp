@@ -3,6 +3,7 @@
 
 #include "Misc/AutomationTest.h"
 #include "Misc/Crc.h"
+#include "HAL/PlatformMisc.h"
 #include "NagaraMissionSites.h"
 #include "NagaraTerrain.h"
 #include "NagaraWorlds.h"
@@ -45,6 +46,61 @@ namespace
 			}
 		}
 		return FCrc::MemCrc32(Values.GetData(), Values.Num() * sizeof(int32));
+	}
+
+	/** Land the hero can reach from the start at his climbing limit (ClimbSlopeDeg), on a 400 cm grid: dry or wading depth */
+	struct FClimbReach
+	{
+		float Cell = 400.f;
+		int32 NX = 0, NY = 0;
+		float HalfY = 0.f;
+		TArray<uint8> Seen;
+		/** Whether the cell at P or one beside it is reached */
+		bool Near(const FVector2D& P) const
+		{
+			const int32 CX = FMath::RoundToInt(P.X / Cell), CY = FMath::RoundToInt((P.Y + HalfY) / Cell);
+			for (int32 DY = -1; DY <= 1; ++DY)
+			{
+				for (int32 DX = -1; DX <= 1; ++DX)
+				{
+					if (CX + DX >= 0 && CY + DY >= 0 && CX + DX < NX && CY + DY < NY && Seen[(CY + DY) * NX + CX + DX])
+					{
+						return true;
+					}
+				}
+			}
+			return false;
+		}
+	};
+
+	FClimbReach BuildClimbReach(const FNagaraTerrain& T)
+	{
+		FClimbReach R;
+		R.NX = FMath::FloorToInt(T.SizeX / R.Cell) + 1;
+		R.NY = FMath::FloorToInt(T.SizeY / R.Cell) + 1;
+		R.HalfY = T.SizeY * 0.5f;
+		R.Seen.SetNumZeroed(R.NX * R.NY);
+		const auto Walk = [&](int32 X, int32 Y)
+		{
+			const FVector2D P(X * R.Cell, -R.HalfY + Y * R.Cell);
+			return NagaraTerrain::SampleWaterDepth(T, P) <= T.Spec.WadeDepth && NagaraTerrain::SlopeDegAt(T, P) < T.Spec.ClimbSlopeDeg;
+		};
+		const FVector2D From = T.Sites[T.StartSite].Local;
+		TArray<FIntPoint> Queue = { FIntPoint(FMath::RoundToInt(From.X / R.Cell), FMath::RoundToInt((From.Y + R.HalfY) / R.Cell)) };
+		R.Seen[Queue[0].Y * R.NX + Queue[0].X] = 1;
+		for (int32 q = 0; q < Queue.Num(); ++q)
+		{
+			for (const FIntPoint& D : { FIntPoint(1, 0), FIntPoint(-1, 0), FIntPoint(0, 1), FIntPoint(0, -1) })
+			{
+				const FIntPoint N = Queue[q] + D;
+				if (N.X >= 0 && N.Y >= 0 && N.X < R.NX && N.Y < R.NY && !R.Seen[N.Y * R.NX + N.X] && Walk(N.X, N.Y))
+				{
+					R.Seen[N.Y * R.NX + N.X] = 1;
+					Queue.Add(N);
+				}
+			}
+		}
+		return R;
 	}
 }
 
@@ -797,7 +853,8 @@ bool FNagaraPlanWaterTest::RunTest(const FString& Parameters)
 	// the gorge: 500 cm of walkable ledge on the south side, a wall on both banks
 	{
 		float NarrowestLedge = BIG_NUMBER, LowestSouthWall = BIG_NUMBER, LowestNorthWall = BIG_NUMBER;
-		int32 Stations = 0;
+		int32 Stations = 0, SealedStations = 0;
+		const FClimbReach Climb = BuildClimbReach(T);
 		for (int32 i = 5; i <= 12; ++i) // 2000-4800 cm below the pool
 		{
 			const FVector2D C = River->Course[i];
@@ -828,6 +885,12 @@ bool FNagaraPlanWaterTest::RunTest(const FString& Parameters)
 				}
 				if (Sign > 0.f)
 				{
+					// the hero can walk out of the ledge: its middle is reached from the start at his climbing limit
+					const FVector2D LedgeMid = C + Out * (Edge + Ledge * 0.5f);
+					if (!Climb.Near(LedgeMid))
+					{
+						++SealedStations;
+					}
 					NarrowestLedge = FMath::Min(NarrowestLedge, Ledge);
 					LowestSouthWall = FMath::Min(LowestSouthWall, Wall);
 				}
@@ -839,6 +902,8 @@ bool FNagaraPlanWaterTest::RunTest(const FString& Parameters)
 			++Stations;
 		}
 		Report(FString::Printf(TEXT("PlanWater gorge over %d stations: narrowest south ledge %.0f cm, lowest south wall %.0f cm, lowest north wall %.0f cm above the water"), Stations, NarrowestLedge, LowestSouthWall, LowestNorthWall));
+		TestEqual(TEXT("no south ledge station is sealed from the start at the hero's climbing limit"), SealedStations, 0);
+		TestEqual(TEXT("the land has no trap pockets"), NagaraTerrain::FindTrapPockets(T), 0);
 		TestTrue(FString::Printf(TEXT("the gorge keeps a south ledge at least 500 cm wide (%.0f)"), NarrowestLedge), NarrowestLedge >= 500.f);
 		TestTrue(FString::Printf(TEXT("the gorge's south wall stands at least 700 cm above the water (%.0f)"), LowestSouthWall), LowestSouthWall >= 700.f);
 		TestTrue(FString::Printf(TEXT("the gorge's north wall stands at least 700 cm above the water (%.0f)"), LowestNorthWall), LowestNorthWall >= 700.f);
@@ -980,6 +1045,40 @@ bool FNagaraPlanLandmarkTrailsTest::RunTest(const FString& Parameters)
 		}
 	}
 	TestEqual(TEXT("trail seeds failing"), Failed.Num(), 0);
+	return true;
+}
+
+// Survey, not a gate: set NAGARA_LANDMARK_SURVEY=N (N trail seeds, 1..N) to build world 1 for each and count the ones the
+// trail and land validators refuse, with the reasons. Slow (minutes), so it does nothing otherwise.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FNagaraPlanLandmarkSurveyTest, "Nagara.World.Plan.LandmarkSurvey", NagaraLandPlanTestFlags)
+bool FNagaraPlanLandmarkSurveyTest::RunTest(const FString& Parameters)
+{
+	const int32 Count = FCString::Atoi(*FPlatformMisc::GetEnvironmentVariable(TEXT("NAGARA_LANDMARK_SURVEY")));
+	if (Count <= 0)
+	{
+		AddInfo(TEXT("skipped: set NAGARA_LANDMARK_SURVEY=<number of trail seeds> to run"));
+		return true;
+	}
+	const FNagaraWorldLayout& W = NagaraWorlds::Get(1);
+	int32 Failed = 0;
+	for (int32 Seed = 1; Seed <= Count; ++Seed)
+	{
+		FNagaraTerrainSpec Spec = NagaraWorlds::WorldSpec(1);
+		Spec.Trails.Seed = Seed;
+		const FNagaraTerrain T = NagaraTerrain::Generate(W.TerrainSeed, W.TerrainLevel, Spec);
+		FString Problem = NagaraTerrain::ValidateTrails(T);
+		if (Problem.IsEmpty())
+		{
+			Problem = NagaraTerrain::Validate(T);
+		}
+		if (!Problem.IsEmpty())
+		{
+			++Failed;
+			UE_LOG(LogTemp, Display, TEXT("LANDMARK_SURVEY seed %d FAIL: %s"), Seed, *Problem);
+		}
+	}
+	UE_LOG(LogTemp, Display, TEXT("LANDMARK_SURVEY %d of %d trail seeds fail"), Failed, Count);
+	AddInfo(FString::Printf(TEXT("survey: %d of %d trail seeds fail"), Failed, Count));
 	return true;
 }
 

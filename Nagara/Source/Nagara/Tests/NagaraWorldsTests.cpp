@@ -158,7 +158,28 @@ bool FNagaraWorldsClosedTest::RunTest(const FString& Parameters)
 	{
 		const FNagaraWorldLayout& W = NagaraWorlds::Get(i);
 		const FNagaraTerrain Open = NagaraTerrain::Generate(W.TerrainSeed, W.TerrainLevel);
-		const FNagaraTerrain Closed = NagaraTerrain::Generate(W.TerrainSeed, W.TerrainLevel, NagaraWorlds::WorldSpec(i));
+		const FNagaraTerrainSpec ClosedSpec = NagaraWorlds::WorldSpec(i);
+		const FNagaraTerrain Closed = NagaraTerrain::Generate(W.TerrainSeed, W.TerrainLevel, ClosedSpec);
+		if (ClosedSpec.Plan.IsSet())
+		{
+			// The approved design removes the ridge spurs for a planned world (WorldSpec turns them off): its drawn ridges
+			// close the land instead. So no spurs are cut, and the plan's ridges must hide more of the far land from its
+			// sites than the same plan without them.
+			TestEqual(FString::Printf(TEXT("layout %d (%s) cuts no spurs"), i, W.Name), Closed.SpurTips.Num(), 0);
+			TestEqual(FString::Printf(TEXT("layout %d (%s) has no spur mask"), i, W.Name), Closed.SpurMask.Num(), 0);
+			FNagaraTerrainSpec BareSpec = ClosedSpec;
+			BareSpec.Plan.Landforms.RemoveAll([](const FNagaraPlannedLandform& L) { return L.Kind == ENagaraLandformKind::Ridge; });
+			const FNagaraTerrain Bare = NagaraTerrain::Generate(W.TerrainSeed, W.TerrainLevel, BareSpec);
+			const float HiddenWith = LayoutHiddenShare(Closed);
+			const float HiddenBare = LayoutHiddenShare(Bare);
+			// information for the owner: the land world 1 had before the plan, with its ridge spurs
+			const float HiddenOldSpurs = LayoutHiddenShare(NagaraTerrain::Generate(W.TerrainSeed, W.TerrainLevel, NagaraWorlds::TerrainSpec()));
+			AddInfo(FString::Printf(TEXT("layout %d (%s): hidden from its sites on average %.0f%% default spec, %.0f%% planned without ridges, %.0f%% planned, %.0f%% old spur land (information only)"),
+				i, W.Name, LayoutHiddenShare(Open) * 100.f, HiddenBare * 100.f, HiddenWith * 100.f, HiddenOldSpurs * 100.f));
+			TestTrue(FString::Printf(TEXT("layout %d (%s): the plan's ridges hide more of the far land from its sites (%.3f without, %.3f with)"), i, W.Name, HiddenBare, HiddenWith),
+				HiddenWith > HiddenBare);
+			continue;
+		}
 		// a spur every 300 m: at least three in the shortest (1.8 km) level
 		TestTrue(FString::Printf(TEXT("layout %d (%s) has at least 3 ridge spurs (got %d)"), i, W.Name, Closed.SpurTips.Num()), Closed.SpurTips.Num() >= 3);
 		int32 SpurCells = 0, Raised = 0;
