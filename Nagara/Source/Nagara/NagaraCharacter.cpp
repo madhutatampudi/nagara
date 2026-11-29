@@ -101,6 +101,8 @@ ANagaraCharacter::ANagaraCharacter()
 	Sword->SetupAttachment(GetMesh(), TEXT("hand_r"));
 	Sword->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	Sword->SetGenerateOverlapEvents(false);
+	// the combat component traces this mesh's blade to land sword hits (UNagaraCombatComponent::TickBladeTrace)
+	Sword->ComponentTags.Add(TEXT("NagaraBlade"));
 
 	GuardShield = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("GuardShield"));
 	GuardShield->SetupAttachment(RootComponent);

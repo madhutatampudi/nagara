@@ -1,6 +1,7 @@
 // NAGARA - scripted runtime check of Phase 3 combat. Drives the player through its Do* entry points and
 // a test enemy, then records PASS/FAIL rows. Runs when the game starts with -NagaraCombatCheck (or bRunInPlay).
-// -NagaraAstraCheck (or bAstraOnly) runs only the four Astra checks.
+// -NagaraAstraCheck (or bAstraOnly) runs only the four Astra checks. -NagaraHitTimingCheck runs only the blade hit-timing stage;
+// -NagaraBladeTrace=0 turns the blade trace off (the old sweep) to compare; -NagaraStepIn=N caps the attack step-in (0 = off).
 
 #pragma once
 
@@ -50,7 +51,7 @@ private:
 
 	enum class EStage : uint8
 	{
-		Warmup, LightCombo, MeleeSparks, Finisher, HeavyString, Charged, Block, PerfectBlock, GuardBreak, Dodge, PlainHit, Riposte, Astra, AstraSerpent, AstraBastion, AstraStorm, Death, AIFight, Done
+		Warmup, LightCombo, MeleeSparks, Finisher, HeavyString, Charged, Block, PerfectBlock, GuardBreak, Dodge, PlainHit, Riposte, Astra, AstraSerpent, AstraBastion, AstraStorm, HitTiming, Death, AIFight, Done
 	};
 
 	struct FRow
@@ -73,9 +74,16 @@ private:
 	/** Damage one Astra hit of this slot should deal right now (spec damage x level x run multiplier x empower) */
 	float ExpectedAstraDamage(int32 Slot, bool bSecondary) const;
 	int32 CountMovedProps() const;
+	/** Damage a string deals when every one of its swings lands: the sum of the steps' base damage (staggers only add to it) */
+	float FullStringDamage(const TArray<FName>& StepNames) const;
 
 	bool bActive = false;
 	bool bLaunchedFromCommandLine = false;
+	/** -NagaraHitTimingCheck: only the blade hit-timing stage */
+	bool bHitTimingOnly = false;
+	/** Second dummy behind the player during HitTiming: a swing must never reach it */
+	TWeakObjectPtr<ANagaraEnemy> Behind;
+	float BehindHPBefore = 0.f;
 	EStage Stage = EStage::Warmup;
 	double StageStart = 0.0;
 	int32 Step = 0;

@@ -3,6 +3,7 @@
 #include "NagaraCombatCheck.h"
 #include "NagaraCharacter.h"
 #include "NagaraCombatComponent.h"
+#include "NagaraComboData.h"
 #include "NagaraAstraTypes.h"
 #include "NagaraEnemy.h"
 #include "NagaraHitSparks.h"
@@ -32,7 +33,8 @@ void ANagaraCombatCheck::BeginPlay()
 	Super::BeginPlay();
 	const bool bAstraCmd = FParse::Param(FCommandLine::Get(), TEXT("NagaraAstraCheck"));
 	bAstraOnly = bAstraOnly || bAstraCmd;
-	bLaunchedFromCommandLine = FParse::Param(FCommandLine::Get(), TEXT("NagaraCombatCheck")) || bAstraCmd;
+	bHitTimingOnly = FParse::Param(FCommandLine::Get(), TEXT("NagaraHitTimingCheck"));
+	bLaunchedFromCommandLine = FParse::Param(FCommandLine::Get(), TEXT("NagaraCombatCheck")) || bAstraCmd || bHitTimingOnly;
 	bActive = bLaunchedFromCommandLine || bRunInPlay;
 	SetActorTickEnabled(bActive);
 	if (bActive)
@@ -148,6 +150,22 @@ int32 ANagaraCombatCheck::CountMovedProps() const
 	return Moved;
 }
 
+float ANagaraCombatCheck::FullStringDamage(const TArray<FName>& StepNames) const
+{
+	const UNagaraCombatComponent* C = Player.IsValid() ? Player->GetCombat() : nullptr;
+	if (!C || !C->ComboData)
+	{
+		return 1.0e9f; // no data: the stage cannot pass
+	}
+	float Sum = 0.f;
+	for (const FName& N : StepNames)
+	{
+		const FNagaraAttackStep* S = C->ComboData->Steps.FindByPredicate([&N](const FNagaraAttackStep& X) { return X.Name == N; });
+		Sum += S ? S->Damage * C->DamageMultiplier : 1.0e9f;
+	}
+	return Sum;
+}
+
 bool ANagaraCombatCheck::PlayerIdle() const
 {
 	return Player.IsValid() && Player->GetCombat()->GetState() == ENagaraCombatState::Idle;
@@ -229,7 +247,19 @@ void ANagaraCombatCheck::Tick(float DeltaSeconds)
 			}
 			FacePlayerToward(Enemy->GetActorLocation());
 			PlaceEnemyInFront(Enemy.Get(), 160.f);
-			EnterStage(bAstraOnly ? EStage::Astra : EStage::LightCombo);
+			int32 BladeTrace = 1;
+			if (FParse::Value(FCommandLine::Get(), TEXT("NagaraBladeTrace="), BladeTrace))
+			{
+				Player->GetCombat()->bBladeHitTrace = BladeTrace != 0;
+			}
+			float StepIn = -1.f;
+			if (FParse::Value(FCommandLine::Get(), TEXT("NagaraStepIn="), StepIn) && StepIn >= 0.f)
+			{
+				Player->GetCombat()->AttackMaxStepIn = StepIn;
+			}
+			UE_LOG(LogNagaraCombatCheck, Display, TEXT("NAGARA_CHECK blade hit trace %s, attack step-in up to %.0f cm"),
+				Player->GetCombat()->bBladeHitTrace ? TEXT("ON") : TEXT("OFF (old sweep)"), Player->GetCombat()->AttackMaxStepIn);
+			EnterStage(bAstraOnly ? EStage::Astra : (bHitTimingOnly ? EStage::HitTiming : EStage::LightCombo));
 		}
 		break;
 
@@ -249,8 +279,10 @@ void ANagaraCombatCheck::Tick(float DeltaSeconds)
 			FString Seq;
 			for (int32 i = HistoryBefore; i < H.Num(); ++i) { Seq += H[i].ToString() + TEXT(" "); }
 			const float Dmg = EnemyHPBefore - E->CurrentHP;
-			Record(TEXT("LightCombo"), Seq.Contains(TEXT("Light1 Light2 Light3")) && Dmg >= 20.f,
-				FString::Printf(TEXT("steps [%s] enemy damage %.0f"), *Seq.TrimEnd(), Dmg));
+			// every swing must land (2026-11-29: a string whose last swing whiffed used to pass)
+			const float Full = FullStringDamage({ TEXT("Light1"), TEXT("Light2"), TEXT("Light3") });
+			Record(TEXT("LightCombo"), Seq.Contains(TEXT("Light1 Light2 Light3")) && Dmg + 0.5f >= Full,
+				FString::Printf(TEXT("steps [%s] enemy damage %.0f (all landed = %.0f+)"), *Seq.TrimEnd(), Dmg, Full));
 			EnterStage(EStage::MeleeSparks);
 		}
 		break;
@@ -309,8 +341,10 @@ void ANagaraCombatCheck::Tick(float DeltaSeconds)
 			FString Seq;
 			for (int32 i = HistoryBefore; i < H.Num(); ++i) { Seq += H[i].ToString() + TEXT(" "); }
 			const int32 Staggers = E->GetStaggerCount() - StaggersBefore;
-			Record(TEXT("FinisherString"), Seq.Contains(TEXT("Light1 Light2 Heavy Finisher")) && Staggers > 0,
-				FString::Printf(TEXT("steps [%s] enemy damage %.0f, staggers %d"), *Seq.TrimEnd(), EnemyHPBefore - E->CurrentHP, Staggers));
+			const float Full = FullStringDamage({ TEXT("Light1"), TEXT("Light2"), TEXT("Heavy"), TEXT("Finisher") });
+			const float Dmg = EnemyHPBefore - E->CurrentHP;
+			Record(TEXT("FinisherString"), Seq.Contains(TEXT("Light1 Light2 Heavy Finisher")) && Staggers > 0 && Dmg + 0.5f >= Full,
+				FString::Printf(TEXT("steps [%s] enemy damage %.0f (all landed = %.0f+), staggers %d"), *Seq.TrimEnd(), Dmg, Full, Staggers));
 			Mark = FVector::ZeroVector;
 			EnterStage(EStage::HeavyString);
 		}
@@ -336,8 +370,9 @@ void ANagaraCombatCheck::Tick(float DeltaSeconds)
 			FString Seq;
 			for (int32 i = HistoryBefore; i < H.Num(); ++i) { Seq += H[i].ToString() + TEXT(" "); }
 			const float Dmg = EnemyHPBefore - E->CurrentHP;
-			Record(TEXT("HeavyString"), Seq.Contains(TEXT("Heavy Cleave Earthshaker")) && Dmg >= 60.f,
-				FString::Printf(TEXT("steps [%s] enemy damage %.0f"), *Seq.TrimEnd(), Dmg));
+			const float Full = FullStringDamage({ TEXT("Heavy"), TEXT("Cleave"), TEXT("Earthshaker") });
+			Record(TEXT("HeavyString"), Seq.Contains(TEXT("Heavy Cleave Earthshaker")) && Dmg + 0.5f >= Full,
+				FString::Printf(TEXT("steps [%s] enemy damage %.0f (all landed = %.0f+)"), *Seq.TrimEnd(), Dmg, Full));
 			EnterStage(EStage::Charged);
 		}
 		break;
@@ -641,9 +676,72 @@ void ANagaraCombatCheck::Tick(float DeltaSeconds)
 					Dmg, Want, Emp, Moved, AstraProps.Num()));
 			Mark = FVector::ZeroVector;
 			C->ResetCombat();
-			EnterStage(bAstraOnly ? EStage::Done : EStage::Death);
+			EnterStage(bAstraOnly ? EStage::Done : EStage::HitTiming);
 		}
 		break;
+
+	case EStage::HitTiming: // the video's calibration: every swing at a dummy in front and one behind; the blade must land, and only in front
+	{
+		static const TCHAR* const TimedSteps[] = {
+			TEXT("Light1"), TEXT("Light2"), TEXT("Light3"), TEXT("Heavy"), TEXT("Finisher"), TEXT("RisingSlash"),
+			TEXT("Skyfall"), TEXT("Cleave"), TEXT("DashStrike"), TEXT("EvasiveSlash"), TEXT("Riposte") };
+		constexpr int32 NumTimed = UE_ARRAY_COUNT(TimedSteps);
+		const int32 Index = Step / 2;
+		if (Index >= NumTimed)
+		{
+			if (ANagaraEnemy* B = Behind.Get()) { B->Destroy(); }
+			C->ResetCombat();
+			EnterStage(bHitTimingOnly ? EStage::Done : EStage::Death);
+			break;
+		}
+		if (Step % 2 == 0)
+		{
+			if (T < 0.4) { break; } // let the last swing's knockback settle
+			if (!Behind.IsValid()) { Behind = SpawnEnemy(StartLocation - StartForward * 160.f, true); }
+			ANagaraEnemy* B = Behind.Get();
+			C->ResetCombat();
+			P->SetActorLocation(StartLocation, false, nullptr, ETeleportType::TeleportPhysics);
+			P->GetCharacterMovement()->StopMovementImmediately();
+			FacePlayerToward(StartLocation + StartForward * 100.f);
+			E->ResetForTest(); E->CurrentHP = 1000.f;
+			PlaceEnemyInFront(E, 160.f);
+			EnemyHPBefore = E->CurrentHP;
+			if (B)
+			{
+				B->ResetForTest(); B->CurrentHP = 1000.f;
+				const FVector Loc = StartLocation - StartForward * 160.f + FVector(0, 0, 5.f);
+				B->SetActorLocationAndRotation(Loc, FRotator(0.f, StartForward.Rotation().Yaw, 0.f), false, nullptr, ETeleportType::TeleportPhysics);
+				B->GetCharacterMovement()->StopMovementImmediately();
+				BehindHPBefore = B->CurrentHP;
+			}
+			if (!C->DebugStartStep(TimedSteps[Index]))
+			{
+				Record(FString::Printf(TEXT("Hit_%s"), TimedSteps[Index]), false, TEXT("could not start the step"));
+				Step += 2;
+			}
+			else
+			{
+				Step += 1;
+			}
+			StageStart = GetWorld()->GetTimeSeconds();
+		}
+		else if ((T > 0.5 && PlayerIdle()) || T > 4.0)
+		{
+			const FNagaraBladeStats& BS = C->GetBladeStats();
+			const ANagaraEnemy* B = Behind.Get();
+			const float Front = EnemyHPBefore - E->CurrentHP;
+			const float Back = B ? BehindHPBefore - B->CurrentHP : 0.f;
+			const bool bBlade = BS.bBladeWindow && BS.Step == FName(TimedSteps[Index]);
+			const FString Contact = BS.FirstContactTime >= 0.f ? FString::Printf(TEXT("%.2fs"), BS.FirstContactTime) : FString(TEXT("never"));
+			Record(FString::Printf(TEXT("Hit_%s"), TimedSteps[Index]), bBlade && Front > 0.f && Back == 0.f,
+				FString::Printf(TEXT("%s: blade contact %s (authored hit %.2fs, window %.2f-%.2fs), tip reach %.0f cm, blade %.0f cm, %d frames %d sweeps; front damage %.0f, behind %.0f"),
+					bBlade ? TEXT("blade") : TEXT("OLD SWEEP"), *Contact, BS.HitNotifyTime, BS.WindowStart, BS.WindowEnd,
+					BS.MaxTipReach, BS.BladeLength, BS.Samples, BS.Sweeps, Front, Back));
+			Step += 1;
+			StageStart = GetWorld()->GetTimeSeconds();
+		}
+		break;
+	}
 
 	case EStage::Death:
 		if (Step == 0)

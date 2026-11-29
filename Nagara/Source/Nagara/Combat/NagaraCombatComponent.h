@@ -27,6 +27,38 @@ DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FNagaraAstraGlowEvent, float, Intens
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FNagaraAstraRumbleEvent, float, Intensity, float, Duration);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FNagaraVajraStormEvent, bool, bEmpowered);
 
+class UStaticMeshComponent;
+class UNagaraCombatComponent;
+
+/** Runs the blade trace after animation has posed the sword for this frame (TG_PostUpdateWork) */
+struct FNagaraBladeTraceTickFunction : public FTickFunction
+{
+	UNagaraCombatComponent* Target = nullptr;
+	virtual void ExecuteTick(float DeltaTime, ELevelTick TickType, ENamedThreads::Type CurrentThread, const FGraphEventRef& MyCompletionGraphEvent) override;
+	virtual FString DiagnosticMessage() override { return TEXT("NagaraBladeTrace"); }
+};
+
+/** What the blade did during the last attack step (runtime checks and tuning: the hit-timing calibration) */
+struct FNagaraBladeStats
+{
+	FName Step;
+	/** False = this step used the old sphere in front of the body (blade trace off, no blade, no hit frame, or a ground slam) */
+	bool bBladeWindow = false;
+	/** Authored hit frame and the blade window around it, in montage seconds */
+	float HitNotifyTime = -1.f;
+	float WindowStart = -1.f;
+	float WindowEnd = -1.f;
+	/** Montage seconds of the blade's first contact with a fighter (-1 = it never touched one) */
+	float FirstContactTime = -1.f;
+	/** Furthest the blade tip got from the character's centre, flat (cm) */
+	float MaxTipReach = 0.f;
+	/** Grip-to-tip length the trace used (cm, includes BladeReachBonus) */
+	float BladeLength = 0.f;
+	/** Frames traced and sphere sweeps made */
+	int32 Samples = 0;
+	int32 Sweeps = 0;
+};
+
 UCLASS(ClassGroup=(Nagara), meta=(BlueprintSpawnableComponent))
 class UNagaraCombatComponent : public UActorComponent
 {
@@ -156,6 +188,56 @@ public:
 	/** Melee blows throw sparks (gold) or an emerald ring (guarded) from one pooled effect actor. Off = no melee sparks. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Combat|Feel")
 	bool bMeleeHitSparks = true;
+
+	// ---------------- Hit timing: the blade decides when and where a swing lands ----------------
+
+	/**
+	 *  On: the sword's blade (the owner's static mesh tagged NagaraBlade) is swept every frame through a short window around each
+	 *  attack's authored hit frame, so a swing lands when and where the blade really touches. Off: the old single sphere in front
+	 *  of the body at the hit frame. Ground slams (AreaRadius) always use their circle.
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Combat|Hit Timing")
+	bool bBladeHitTrace = true;
+
+	/** Seconds of montage time before the authored hit frame that the blade can already hit (a step's HitWindowLead overrides) */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Combat|Hit Timing", meta=(ClampMin=0, Units="s"))
+	float BladeWindowLead = 0.12f;
+
+	/** Seconds after the authored hit frame that the blade can still hit (a step's HitWindowTrail overrides) */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Combat|Hit Timing", meta=(ClampMin=0, Units="s"))
+	float BladeWindowTrail = 0.12f;
+
+	/** Radius of the spheres swept along the blade: forgiveness on top of the blade itself */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Combat|Hit Timing", meta=(ClampMin=1, Units="cm"))
+	float BladeTraceRadius = 20.f;
+
+	/** Extra reach traced past the blade tip */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Combat|Hit Timing", meta=(ClampMin=0, Units="cm"))
+	float BladeReachBonus = 20.f;
+
+	/** Points traced along the blade, grip to tip */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Combat|Hit Timing", meta=(ClampMin=2, ClampMax=12))
+	int32 BladeTracePoints = 5;
+
+	/** The blade's movement between two frames is swept in pieces no longer than this, so a fast swing at 30 FPS cannot skip a target */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Combat|Hit Timing", meta=(ClampMin=5, Units="cm"))
+	float BladeMaxSubstep = 25.f;
+
+	/** An attack whose soft-lock target stands farther than this (centre to centre) steps in toward it, so the blade can reach */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Combat|Hit Timing", meta=(ClampMin=0, Units="cm"))
+	float AttackStrikeDistance = 165.f;
+
+	/** Most an attack steps in toward its target (0 = never: pure spacing) */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Combat|Hit Timing", meta=(ClampMin=0, Units="cm"))
+	float AttackMaxStepIn = 90.f;
+
+	/** Seconds the step-in takes, eased, from the start of the swing */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Combat|Hit Timing", meta=(ClampMin=0.02, Units="s"))
+	float AttackStepInTime = 0.15f;
+
+	/** A blade jump longer than this between frames is the sword changing hands or a teleport, not a swing: the sweep restarts there */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Combat|Hit Timing", meta=(ClampMin=50, Units="cm"))
+	float BladeTeleportDistance = 150.f;
 
 	// ---------------- Legacy Agni burst (orange prototype; kept working, used only if bUseLegacyAgniAstra) ----------------
 
@@ -290,6 +372,15 @@ public:
 	void HandleAttackTrace();
 	void HandleCheckCombo();
 	void HandleCheckChargedAttack();
+
+	/** Blade trace for this frame (called by BladeTick after animation) */
+	void TickBladeTrace();
+
+	/** What the blade did during the current / last attack step */
+	const FNagaraBladeStats& GetBladeStats() const { return BladeStats; }
+
+	/** Runtime checks: starts the named attack step from neutral (no input rules). False if unknown or it could not play. */
+	bool DebugStartStep(FName StepName);
 
 	// ---------------- Being hit ----------------
 
@@ -467,6 +558,14 @@ private:
 	void SetDesiredYawToward(const AActor* Target, bool bSnap);
 	void NotifyDangerAhead();
 	void ApplyStepToActor(AActor* Target, UPrimitiveComponent* HitComponent, const FNagaraAttackStep& Step, const FVector& ImpactPoint);
+	/** Applies one swept hit result unless its actor was already hit this step. True if it was a new actor. */
+	bool ApplySweepHit(const FHitResult& H, const FNagaraAttackStep& Step);
+	/** Opens the blade window for a step from its montage's DoAttackTrace notify (no window = the old sweep) */
+	void SetupBladeWindow(const FNagaraAttackStep& Step);
+	/** World grip and tip of the blade this frame (tip includes BladeReachBonus). False if the owner has no blade. */
+	bool GetBladeSegment(FVector& OutGrip, FVector& OutTip) const;
+	/** Sweeps the blade from last frame's pose to this frame's */
+	void SweepBlade(const FVector& PrevGrip, const FVector& PrevTip, const FVector& Grip, const FVector& Tip, const FNagaraAttackStep& Step, float MontagePos);
 	void ApplyDamageAmount(float Amount);
 	void Stagger(float Duration, bool bHeavy);
 	void Die();
@@ -564,6 +663,24 @@ private:
 
 	/** Owner component tagged "NagaraGuard", shown while blocking */
 	TWeakObjectPtr<UPrimitiveComponent> GuardVisual;
+
+	/** The sword: owner static mesh tagged "NagaraBlade"; its grip and tip in the mesh's own space (from its bounds) */
+	TWeakObjectPtr<UStaticMeshComponent> BladeComp;
+	FVector BladeLocalGrip = FVector::ZeroVector;
+	FVector BladeLocalTip = FVector::ZeroVector;
+	bool bBladeWindowActive = false;
+	float BladeWindowStartT = 0.f;
+	float BladeWindowEndT = 0.f;
+	bool bHasBladeSample = false;
+	FVector PrevBladeGrip = FVector::ZeroVector;
+	FVector PrevBladeTip = FVector::ZeroVector;
+	FNagaraBladeStats BladeStats;
+	FNagaraBladeTraceTickFunction BladeTick;
+
+	/** Step-in toward the soft-lock target at the start of the current swing (cm still to cover at the start, direction, time done) */
+	float StepInDistance = 0.f;
+	FVector StepInDir = FVector::ForwardVector;
+	float StepInElapsed = 0.f;
 
 	void ApplyBoonRadialStrike(float Radius, float Damage, float PoiseDamage, bool bGuardBreak, AActor* ExcludeActor = nullptr);
 

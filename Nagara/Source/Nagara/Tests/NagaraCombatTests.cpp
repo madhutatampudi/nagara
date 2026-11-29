@@ -208,6 +208,57 @@ bool FNagaraPoiseTest::RunTest(const FString&)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FNagaraHitWindowTest, "Nagara.Combat.HitTiming.Window", NagaraCombatTestFlags)
+bool FNagaraHitWindowTest::RunTest(const FString&)
+{
+	float S = 0.f, E = 0.f;
+	TestTrue(TEXT("a hit frame inside the section gives a window"), NagaraCombat::ComputeHitWindow(0.30f, 0.12f, 0.10f, 0.f, 1.f, S, E));
+	TestEqual(TEXT("window opens Lead before the hit frame"), S, 0.18f, 1.e-4f);
+	TestEqual(TEXT("window closes Trail after the hit frame"), E, 0.40f, 1.e-4f);
+
+	TestTrue(TEXT("a hit frame near the section start still gives a window"), NagaraCombat::ComputeHitWindow(1.05f, 0.12f, 0.10f, 1.f, 2.f, S, E));
+	TestEqual(TEXT("window never opens before its section"), S, 1.f, 1.e-4f);
+	TestTrue(TEXT("a hit frame near the section end still gives a window"), NagaraCombat::ComputeHitWindow(1.95f, 0.12f, 0.10f, 1.f, 2.f, S, E));
+	TestEqual(TEXT("window never runs past its section"), E, 2.f, 1.e-4f);
+
+	TestFalse(TEXT("no hit frame (-1): no window, the old sweep stays in charge"), NagaraCombat::ComputeHitWindow(-1.f, 0.12f, 0.10f, 0.f, 1.f, S, E));
+	TestFalse(TEXT("an empty section: no window"), NagaraCombat::ComputeHitWindow(0.5f, 0.12f, 0.10f, 1.f, 1.f, S, E));
+	TestTrue(TEXT("negative lead and trail count as zero"), NagaraCombat::ComputeHitWindow(0.5f, -1.f, 0.05f, 0.f, 1.f, S, E) && FMath::IsNearlyEqual(S, 0.5f));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FNagaraBladeSweepTest, "Nagara.Combat.HitTiming.BladeSweep", NagaraCombatTestFlags)
+bool FNagaraBladeSweepTest::RunTest(const FString&)
+{
+	TestEqual(TEXT("a short move is one piece"), NagaraCombat::BladeSubsteps(20.f, 25.f, 12), 1);
+	TestEqual(TEXT("a 60 cm move in 25 cm pieces is 3 pieces"), NagaraCombat::BladeSubsteps(60.f, 25.f, 12), 3);
+	TestEqual(TEXT("a huge move is capped"), NagaraCombat::BladeSubsteps(10000.f, 25.f, 12), 12);
+	TestEqual(TEXT("a zero piece length never divides by zero"), NagaraCombat::BladeSubsteps(100.f, 0.f, 12), 1);
+
+	// a 100 cm blade turning 90 degrees about a still grip between two frames
+	const FVector Grip(0.f, 0.f, 0.f);
+	const FVector Tip0(100.f, 0.f, 0.f);
+	const FVector Tip1(0.f, 100.f, 0.f);
+	TestTrue(TEXT("alpha 0 is last frame's blade"), NagaraCombat::BladePointAt(Grip, Tip0, Grip, Tip1, 0.f, 1.f).Equals(Tip0, 0.01f));
+	TestTrue(TEXT("alpha 1 is this frame's blade"), NagaraCombat::BladePointAt(Grip, Tip0, Grip, Tip1, 1.f, 1.f).Equals(Tip1, 0.01f));
+	const FVector Mid = NagaraCombat::BladePointAt(Grip, Tip0, Grip, Tip1, 0.5f, 1.f);
+	TestEqual(TEXT("halfway through the arc the tip keeps its full reach (a straight line would cut in to 71 cm)"), float(Mid.Size()), 100.f, 0.5f);
+	TestTrue(TEXT("halfway through the arc the tip points at 45 degrees"), Mid.GetSafeNormal().Equals(FVector(1.f, 1.f, 0.f).GetSafeNormal(), 0.01f));
+	TestTrue(TEXT("along 0 is the grip"), NagaraCombat::BladePointAt(Grip, Tip0, Grip, Tip1, 0.5f, 0.f).Equals(Grip, 0.01f));
+	TestEqual(TEXT("along 0.5 is half the blade"), float(NagaraCombat::BladePointAt(Grip, Tip0, Grip, Tip1, 0.5f, 0.5f).Size()), 50.f, 0.5f);
+
+	// step-in toward a target the last hit knocked back
+	TestEqual(TEXT("a target inside striking distance: no step-in"), NagaraCombat::AttackStepInDistance(150.f, 165.f, 90.f), 0.f);
+	TestEqual(TEXT("a target 47 cm beyond striking distance: step in 47 cm"), NagaraCombat::AttackStepInDistance(212.f, 165.f, 90.f), 47.f, 0.01f);
+	TestEqual(TEXT("a far target: the step-in is capped"), NagaraCombat::AttackStepInDistance(400.f, 165.f, 90.f), 90.f);
+	TestEqual(TEXT("max 0 turns the step-in off"), NagaraCombat::AttackStepInDistance(400.f, 165.f, 0.f), 0.f);
+
+	// the grip slides as well (a lunge): the grip point follows a straight line
+	const FVector G1(40.f, 0.f, 0.f);
+	TestTrue(TEXT("a sliding grip moves in a line"), NagaraCombat::BladePointAt(Grip, Tip0, G1, G1 + FVector(100.f, 0.f, 0.f), 0.5f, 0.f).Equals(FVector(20.f, 0.f, 0.f), 0.01f));
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FNagaraCombatAssetsTest, "Nagara.Combat.Assets.Wiring", NagaraCombatTestFlags)
 bool FNagaraCombatAssetsTest::RunTest(const FString&)
 {

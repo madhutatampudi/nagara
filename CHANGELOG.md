@@ -1,5 +1,43 @@
 # NAGARA â€” Change Log
 
+## 2026-11-29 (Claude Code) - Combat 1 of 2: sword hits land where and when the blade touches (BUILT, CHECKED IN GAME; finishers come next)
+
+- **Why:** the owner watched a Combat Fury video and asked, 2026-11-29: "build the finishers and hit timing first ... I want combat to feel like souls-like." No paid kit was bought (owner: "don't buy anything"). The idea comes from the video: time each attack by testing where the blade really touches. Free kits that time hits the same way: the MIT Unreal Melee Combat System (a per-frame trace window). See `GAME_NOTES.md`.
+- **What:**
+  - **Before:** each attack hit once, at a hand-picked frame (the `DoAttackTrace` notify), with a sphere swept straight ahead of the body.
+  - **Now:** the sword (`ANagaraCharacter::Sword`, tagged `NagaraBlade`) is traced every frame through a window of 0.12 s either side of that frame (montage time; `FNagaraAttackStep::HitWindowLead/Trail` override per step).
+    - The trace runs after animation (`TG_PostUpdateWork`), so it reads this frame's pose.
+    - The 140 cm blade plus a 20 cm `BladeReachBonus` is swept at 5 points, from last frame's pose to this one's.
+    - The blade turns along an arc (slerp) rather than cutting the corner, in pieces of 25 cm or less, so a fast swing at 30 FPS cannot skip a target.
+    - Sparks spawn at the blade's contact point.
+    - Ground slams (`AreaRadius`) keep their circle.
+    - `bBladeHitTrace = false` brings back the old sweep.
+  - **Step-in (my call):** an attack whose soft-lock target stands beyond 165 cm (centre to centre) slides in by the gap, at most 90 cm, over 0.15 s.
+    - The slide is collision-swept, so root-motion swings get it too.
+    - Without it, the L L H **Finisher** whiffed: the Heavy's stagger knockback left the enemy 212 cm away, which the old 300 cm sweep had hidden.
+    - `AttackMaxStepIn = 0` turns it off for pure spacing.
+  - **Pure rules, unit tested:** `NagaraCombat::ComputeHitWindow`, `BladeSubsteps`, `BladePointAt` and `AttackStepInDistance`.
+- **Checks (changed in the open):**
+  - **New `HitTiming` stage in `-NagaraCombatCheck`** (also run alone with `-NagaraHitTimingCheck`), the video's calibration. For 11 swings it places a dummy 160 cm in front and one 160 cm behind. The blade must hit the front dummy and never the back one. It logs first contact against the authored frame. `-NagaraBladeTrace=0` and `-NagaraStepIn=N` switch the two features for comparisons.
+  - **String stages made stricter:** `LightCombo`, `FinisherString` and `HeavyString` now need every swing in the string to land (the sum of the steps' base damage, read from `DA_SwordCombo`). `FinisherString` used to pass with its last swing missing; `LightCombo` only asked for 20 damage, `HeavyString` for 60.
+- **Verified:**
+  - **Build:** clean.
+  - **Unit tests:** `Nagara.Combat`, 10 of 10 (2 new).
+  - **New checks failing first:**
+    - `-NagaraHitTimingCheck -NagaraBladeTrace=0`: 0/11. The old sweep is reported as not blade.
+    - The stricter `FinisherString` with `-NagaraStepIn=0`: FAIL, 38 of 64 damage.
+  - **`HitTiming` with the blade on:** 11/11. First blade contact came 0.00-0.06 s before the authored frame (Finisher 0.01 s after). Tip reach was 209-289 cm and the dummy behind was never touched.
+  - **`-NagaraCombatCheck`:** 28/28 in 3 runs (17 before plus 11). `FinisherString` dealt 80 damage, the same as the baseline before the change; the baseline run (old sweep) at this session's start was 17/17. `EnemyAI` hit the player after 10.0, 11.3 and 6.6 s.
+  - **Other checks that fight:** `-NagaraTutorialCheck` 5/5, `-NagaraStoryCheck` 6/6, `Lvl_ForestWorldV2 -NagaraMapCheck` 15/15 (with the death loop).
+  - **Builds:** `NagaraEditor` and `Nagara` with `-DisableAdaptiveUnity`: clean.
+  - **Blueprints:** `CompileAllBlueprints`, 0 errors.
+  - **Picture:** the check's Finisher screenshot was looked at. The hero stands close after the step-in, mid-swing, with nothing broken.
+- **Not done:**
+  - **Charged heavy:** `ChargedHeavy` is not in `HitTiming`, because starting it directly runs its charge loop. It still lands in the `ChargedGuardBrk` stage.
+  - **No-sword fallback:** the old-sweep fallback for a character without a `NagaraBlade` mesh (the Mannequin) was not run.
+  - **Spark placement:** the screenshot is taken before contact, so where sparks now land was not judged in a picture.
+  - **Full suite:** the full unit suite (`Nagara`, about 65 min) was not run; only `Nagara.Combat`.
+
 ## 2026-11-29 (Claude Code) - World 1 land step 1: planned land built (CHECKED IN GAME; site-pad rings and a few patterns left for the owner gate)
 
 - **What (branch `highland-land`, plan `Docs/Plans/2026-11-28-highland-land-step1-plan.md`, design `Docs/Design/2026-11-28-highland-valley-land-design.md`):** world 1's land is built from a hand-made plan instead of generated spurs. Worlds 2-5 and story mode are unchanged.
