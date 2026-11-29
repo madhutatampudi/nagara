@@ -1,6 +1,8 @@
 # Highland Valley land: a planned pine and birch forest valley — design
 
-**Date:** 2026-11-28 · **Status:** APPROVED by the owner 2026-11-28 (with the answers to Q1-Q3) · **World:** 1 (Highland Valley) only · Names of places are PLACEHOLDER.
+**Date:** 2026-11-28 · **Status:** step 1 built 2026-11-29 (APPROVED by the owner 2026-11-28, with the answers to Q1-Q3) · **World:** 1 (Highland Valley) only · Names of places are PLACEHOLDER.
+
+Step 1 note (2026-11-29): the even round-bump pattern the visual check found turned out to be the site pads, not stamped hills; it carries into step 2 (sites).
 
 ## Why
 After playing world 1 on 2026-11-28 the owner approved the trail rock clusters and said the map itself is still bad. Their points:

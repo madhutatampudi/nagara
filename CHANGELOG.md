@@ -1,5 +1,33 @@
 # NAGARA â€” Change Log
 
+## 2026-11-29 (Claude Code) - World 1 land step 1: planned land built (CHECKED IN GAME; site-pad rings and a few patterns left for the owner gate)
+
+- **What (branch `highland-land`, plan `Docs/Plans/2026-11-28-highland-land-step1-plan.md`, design `Docs/Design/2026-11-28-highland-valley-land-design.md`):** world 1's land is built from a hand-made plan instead of generated spurs. Worlds 2-5 and story mode are unchanged.
+  - **Outline:** a drawn outline, no spurs.
+  - **Landforms:** ridges, a tower knoll, a stone-circle hilltop and hollows.
+  - **Bumps:** small noise-gated bumps.
+  - **Water:** a river from a waterfall step through a gorge to an end pool; bank easing along the river; the gorge's cut-off ledges filled in.
+  - **Landmarks:** 3 PLACEHOLDER landmarks, each the forced end of its own trail.
+  - **Checks and map:** NavReach covers the landmarks; the Tab map shows landmark rings, fog-gated (only seen ones).
+- **Verified:**
+  - **Unit tests:** the full suite `Nagara`, 111 of 111.
+  - **`MapCheck -NagaraWorld=1`, three runs:** 15/15, 15/15 and 14/15.
+    - The 14/15 was the first, cold run (seed 192511744): Layout built in 6838 ms against the 5.5 s limit. The identical rerun built in 4426 ms and passed 15/15; a random-seed run (4568 ms) passed 15/15. Instances 668,126 / 668,126 / 669,477.
+    - Every run: Perf 30/30/30 fps, NavReach 9 of 9 sites and landmarks, NavLag 2.0 s, Ford, Camp, NextLevel, DeathLoop, VideoMem peak about 2900 MB.
+  - **Worlds 2-5:** instance counts (357,306 / 688,334 / 729,639 / 597,274) and `NAGARA_TRAILS` lines identical to the Task 0 baselines; `Plan.OthersUnchanged` green with its checksums unchanged.
+  - **Landmark survey:** 0 of 200 trail seeds fail.
+  - **Visual check:** the top-down plan picture, the new and the old Tab map and three ground shots were looked at. The new outline passes: no copied quarter, no repeated ridge or bay (the old map had four evenly spaced wedges).
+- **Not done (shown to the owner at the gate, left for step 2):**
+  - **Site-pad rings:** round, evenly sized rings round every site remain on the plan picture and the Tab map. They are the site pads, not hills: switching the bumps off leaves them, switching the pads off removes them.
+    - Numbers: the pad imprint (height with pads minus without), p95 over land seeds 1-20, is 90 cm (median; range 85-96) and 9 degrees of slope.
+    - Cause: about 130-145 content sites on 115 ha, 55 m apart, each with a 30 cm flat core that costs about 1 m of cut beside sites on 2-3 degree ground.
+    - A wider blend does not help: 2000 cm (the widest that leaves every core untouched) gives 95 cm and 7.7 degrees; 4000 cm breaks the cores (up to 194 cm of spread).
+    - Ruled: no ground change in step 1. Fixing it means flatter site ground or a relaxed core rule, both step 2 (sites).
+  - **Bumps:** mildly even, Clark-Evans R median 1.23 (min 1.03, max 1.52, 1 = random), about 12-29 bumps on about 10% of the land. Left as is.
+  - **Site lattice, trail zig-zags, ridge erosion lines:** seen in the pictures, left for later.
+- **Plan picture:** `Docs/Design/2026-11-28-highland-land-W1-plan.png` is rendered with Trails.Shot on the game's own land and trail seed (192511744). Its trails line equals the game's `NAGARA_TRAILS` line except for the length (4995 m against 4964 m); the counts and ends are the same.
+- **Hidden far-land share (Layouts.Closed info):** default spec 82%, planned without ridges 70%, planned 79%, old spur land 90%.
+
 ## 2026-11-28 (Claude Code) - Highland step 1: rock clusters at trail bends and forks, side-mission sites in world 1 (BUILT, CHECKED IN GAME; owner approved the clusters)
 
 - **What (branch `highland-step1`, plan `Docs/Plans/2026-11-28-highland-step1-trails-mission-sites.md`):** branching trails step 2 for world 1 only (the owner's Highland Valley focus), plus where the five side missions stand.
