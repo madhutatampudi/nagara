@@ -377,7 +377,7 @@ def build_materials():
              textures={"BaseTex": bark["D"], "ARMTex": bark["ARM"], "NormalTex": bark["N"]})
     # round 2: at 0.30/0.03/0.02 with 0.5 light through, the sunlit banner read pale orange: darker, less light through
     instance("MI_POI_Cloth", ivy, scalars={"MaskGamma": 2.2, "Translucency": 0.15, "Roughness": 0.85, "Specular": 0.2},
-             vectors={"LeafColor": (0.16, 0.015, 0.01)})
+             vectors={"LeafColor": (0.085, 0.006, 0.006)})   # round 3: 0.16 still read bright orange in sun: deep crimson
 
 
 def role_materials():
