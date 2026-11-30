@@ -1355,6 +1355,15 @@ void UNagaraCombatComponent::TickBladeTrace()
 	}
 	++BladeStats.Samples;
 	BladeStats.BladeLength = float(FVector::Dist(Grip, Tip));
+	static const bool bBladeLog = FParse::Param(FCommandLine::Get(), TEXT("NagaraBladeLog"));
+	if (bBladeLog || CVarCombatDebug.GetValueOnGameThread() > 1)
+	{
+		// where the blade is on each sample, in the hero's frame (forward, right, up from the actor), for fitting swings to a body
+		const FTransform& A = GetOwner()->GetActorTransform();
+		const FVector TL = A.InverseTransformPosition(Tip), GL = A.InverseTransformPosition(Grip);
+		UE_LOG(LogTemp, Display, TEXT("NAGARA_BLADE step=%s pos=%.2f tip=(%.0f, %.0f, %.0f) grip=(%.0f, %.0f, %.0f)"), *Step->Name.ToString(), Pos,
+			TL.X, TL.Y, TL.Z, GL.X, GL.Y, GL.Z);
+	}
 	BladeStats.MaxTipReach = FMath::Max(BladeStats.MaxTipReach, float(FVector::Dist2D(Tip, GetOwner()->GetActorLocation())));
 	// a long jump is the sword moving between back and hand (or a teleport), not a swing: start the sweep again from here
 	if (bHasBladeSample && FVector::Dist(PrevBladeGrip, Grip) <= BladeTeleportDistance)

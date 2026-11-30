@@ -1,5 +1,20 @@
 # NAGARA â€” Change Log
 
+## 2026-11-30 (Claude Code) - Second hero: scaled to 1.76 m, attack reach matching; rising slash lands (CHECKED IN GAME)
+
+- **Why:** with the second hero the rising slash missed on every full CombatCheck. The blade logs (`-NagaraBladeLog`, new) showed his swing arc 15-19 cm higher at 1.90 m. His arms are also about 10 cm shorter than the Eternal Warrior's (35-39 cm against 48, measured on the mesh), so his grip ran behind and above the arc the hit timings were tuned for.
+- **What:**
+  - `rig_ets.py` scales him to 1.76 m, about the Eternal Warrior's 1.74 m that the reach, capsule and locomotion were tuned for.
+  - New `NagaraReachMatch` (pure, 2 unit tests): during attacks the sword hand reaches, by arm IK, where the shared skeleton's reference arm puts it. That is the Eternal Warrior's lengths run up from this body's pelvis through the spine, clavicle and arm with the same rotations.
+  - Reaching from his own shoulder, then from his clavicle, was not enough (the grip still ran ~5 cm high and back; his torso is a few cm longer). From the pelvis it lands.
+  - On the Eternal Warrior it does nothing: the gap is zero. Settings `Humanize.bAttackReachMatch` and `AttackReachMatch`.
+- **Verified:**
+  - CombatCheck with him 40/40 twice (rising slash contact 0.28 s, the Eternal Warrior's moment). The Eternal Warrior 40/40.
+  - Sword clip grip gap at most 3.7 cm; CastPose 4/4; Blueprints 0/0.
+  - Unit tests `Nagara.Hero.ReachMatch` 2/2.
+  - Videos re-recorded at his new size (`newhero_gait.mp4`, `newhero_casts.mp4`).
+- **Not verified:** the ReachMatch unit tests were not seen failing against a stub (the CombatCheck row was seen failing before the fix). The full unit suite is still owed.
+
 ## 2026-11-30 (Claude Code) - Second hero "Emerald Thorn Sovereign" (Meshy, PLACEHOLDER name) is the player (BUILT, CHECKED IN GAME)
 
 - **Owner:** "use this for the main character ... perform the test" (the Meshy download `Meshy_AI_Emerald_Thorn_Sovereign_20261118_texture_remesh_tri_fbx.zip`).

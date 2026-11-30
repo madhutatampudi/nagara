@@ -164,6 +164,10 @@ struct FNagaraHumanizeSettings
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Melee", meta=(Units="deg")) float SwingPitchVariation = 2.f;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Melee") float AttackEaseIn = 14.f;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Melee") float AttackEaseOut = 6.f;      // recovery back to idle / locomotion
+	/** reach matching (NagaraReachMatch, 2026-11-30): during attacks the sword hand reaches where the skeleton's reference
+	 *  arm (the Eternal Warrior's) puts it, from this body's shoulder, so bodies with other arm lengths swing the tuned arcs */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Melee") bool bAttackReachMatch = true;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Melee") float AttackReachMatch = 1.f;
 
 	// Astra casts: hand-keyed poses (NagaraCastPose, 2026-11-30; the four Astras had no cast animation)
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Cast") bool bCastPoses = true;
@@ -211,6 +215,7 @@ struct FNagaraHeroAnimProxy : public FAnimInstanceProxy
 	float SpringYaw = 0.f, SpringVel = 0.f;
 	bool bSpringInit = false;
 	float DebugFollow = 0.f, DebugSink = 0.f;
+	float DebugReachGap = 0.f;   // how far the sword hand was from the reference arm's hand before reach matching (cm)
 	float ClothAccum = 0.f;
 	float CarryW = 0.f;
 	// torso clearance: eased extra swing per arm (deg) and the hands' distance from the torso line before it (cm)
@@ -245,6 +250,7 @@ struct FNagaraHeroAnimProxy : public FAnimInstanceProxy
 		FCompactPoseBoneIndex Head = FCompactPoseBoneIndex(INDEX_NONE);
 		FCompactPoseBoneIndex UpperL = FCompactPoseBoneIndex(INDEX_NONE);
 		FCompactPoseBoneIndex UpperR = FCompactPoseBoneIndex(INDEX_NONE);
+		FCompactPoseBoneIndex ClavR = FCompactPoseBoneIndex(INDEX_NONE);
 		FCompactPoseBoneIndex LowerL = FCompactPoseBoneIndex(INDEX_NONE);
 		FCompactPoseBoneIndex LowerR = FCompactPoseBoneIndex(INDEX_NONE);
 		FCompactPoseBoneIndex HandL = FCompactPoseBoneIndex(INDEX_NONE);

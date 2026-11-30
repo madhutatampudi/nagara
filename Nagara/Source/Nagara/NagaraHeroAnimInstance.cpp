@@ -9,6 +9,7 @@
 #include "NagaraCombatComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "NagaraCastPose.h"
+#include "NagaraReachMatch.h"
 
 FVector4 UNagaraHeroAnimInstance::GetHumanizeDebug()
 {
@@ -209,6 +210,7 @@ void FNagaraHeroAnimProxy::EnsureBoneCache(const FBoneContainer& BC)
 	BoneCache.HandR = Resolve(TEXT("hand_r"));
 	BoneCache.ThighL = Resolve(TEXT("thigh_l"));
 	BoneCache.CalfL = Resolve(TEXT("calf_l"));
+	BoneCache.ClavR = Resolve(TEXT("clavicle_r"));
 	BoneCache.FootL = Resolve(TEXT("foot_l"));
 	BoneCache.ThighR = Resolve(TEXT("thigh_r"));
 	BoneCache.CalfR = Resolve(TEXT("calf_r"));
@@ -484,7 +486,7 @@ void FNagaraHeroAnimProxy::ApplyHumanize(FPoseContext& Output)
 void FNagaraHeroAnimProxy::ApplyMeleeAndGuard(FCSPose<FCompactPose>& CS, const FBoneContainer& BC, const FVector& F, const FVector& R, const FVector& U)
 {
 	EnsureBoneCache(BC);
-	const FCompactPoseBoneIndex Pelvis = BoneCache.Pelvis, Spine1 = BoneCache.Spine1, Spine3 = BoneCache.Spine3,
+	const FCompactPoseBoneIndex Pelvis = BoneCache.Pelvis, Spine1 = BoneCache.Spine1, Spine2 = BoneCache.Spine2, Spine3 = BoneCache.Spine3,
 		Neck = BoneCache.Neck, UpperL = BoneCache.UpperL, UpperR = BoneCache.UpperR,
 		LowerL = BoneCache.LowerL, LowerR = BoneCache.LowerR, HandL = BoneCache.HandL, HandR = BoneCache.HandR,
 		Weapon = BoneCache.Weapon;
@@ -540,6 +542,53 @@ void FNagaraHeroAnimProxy::ApplyMeleeAndGuard(FCSPose<FCompactPose>& CS, const F
 		Rot(Spine1, AxisAngle(U, Follow * 0.4f) * AxisAngle(R, Pitch * 0.5f));
 		Rot(Spine3, AxisAngle(U, Follow * 0.6f) * AxisAngle(R, Pitch * 0.5f));
 		if (Neck.GetInt() != INDEX_NONE) { Rot(Neck, AxisAngle(U, -Follow * 0.5f) * AxisAngle(R, -Pitch * 0.6f)); }
+	}
+
+	// ---- reach matching: the sword hand follows the reference arm's hand (relative to this body's shoulder) during swings ----
+	DebugReachGap = 0.f;
+	if (Settings.bAttackReachMatch && AttackW > 0.001f)
+	{
+		const USkeleton* Skel = BC.GetSkeletonAsset();
+		const int32 SkUpper = BC.GetSkeletonIndex(UpperR);
+		const int32 SkLower = BC.GetSkeletonIndex(LowerR);
+		const int32 SkHand = BC.GetSkeletonIndex(HandR);
+		const FCompactPoseBoneIndex ClavR = BoneCache.ClavR;
+		if (Skel && SkUpper != INDEX_NONE && SkLower != INDEX_NONE && SkHand != INDEX_NONE)
+		{
+			const TArray<FTransform>& SkelRef = Skel->GetReferenceSkeleton().GetRefBonePose();
+			FTransform A = CS.GetComponentSpaceTransform(UpperR), B = CS.GetComponentSpaceTransform(LowerR), C = CS.GetComponentSpaceTransform(HandR);
+			// the reference shoulder: forward kinematics from this body's pelvis up the spine and clavicle with the reference
+			// lengths (2026-11-30: from this body's own shoulder, then clavicle, the grip still ran ~5 cm high and back: his torso
+			// is a few cm longer, and the rising slash grazed over the target)
+			FVector RefShoulder = A.GetLocation();
+			const FCompactPoseBoneIndex Chain[] = { Pelvis, Spine1, Spine2, Spine3, ClavR, UpperR };
+			bool bChain = true;
+			for (const FCompactPoseBoneIndex& Bn : Chain) { bChain &= Bn.GetInt() != INDEX_NONE && BC.GetSkeletonIndex(Bn) != INDEX_NONE; }
+			if (bChain)
+			{
+				FVector P = CS.GetComponentSpaceTransform(Pelvis).GetLocation();
+				for (int32 i = 1; i < int32(UE_ARRAY_COUNT(Chain)); ++i)
+				{
+					P += CS.GetComponentSpaceTransform(Chain[i - 1]).GetRotation().RotateVector(SkelRef[BC.GetSkeletonIndex(Chain[i])].GetTranslation());
+				}
+				RefShoulder = P;
+			}
+			const FVector RefHand = RefShoulder + NagaraReachMatch::ReferenceHandFromShoulder(A.GetRotation(), B.GetRotation(),
+				SkelRef[SkLower].GetTranslation(), SkelRef[SkHand].GetTranslation());
+			DebugReachGap = float(FVector::Dist(RefHand, C.GetLocation()));
+			if (DebugReachGap > 0.5f)
+			{
+				const FQuat HandRot = C.GetRotation();
+				const FVector Goal = FMath::Lerp(C.GetLocation(), RefHand, AttackW * Settings.AttackReachMatch);
+				// keep the elbow bending the way the clip bends it
+				const FVector Mid = (A.GetLocation() + C.GetLocation()) * 0.5f;
+				const FVector Bend = (B.GetLocation() - Mid).GetSafeNormal();
+				const FVector Pole = B.GetLocation() + (Bend.IsNearlyZero() ? R : Bend) * 30.f;
+				AnimationCore::SolveTwoBoneIK(A, B, C, Pole, Goal, false, 1.f, 1.f);
+				C.SetRotation(HandRot);
+				SetCS(CS, { FBoneTransform(UpperR, A), FBoneTransform(LowerR, B), FBoneTransform(HandR, C) });
+			}
+		}
 	}
 
 	// ---- block guard ----

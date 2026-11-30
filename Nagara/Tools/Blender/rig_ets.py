@@ -54,8 +54,14 @@ bpy.context.view_layer.objects.active = body
 bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
 zs = [v.co.z for v in body.data.vertices]
 lift = -min(zs)
+# the game's combat (reach, hit windows, capsule) and locomotion were tuned for the Eternal Warrior (about 1.74 m); at
+# Meshy's 1.90 m his rising slash passed 15-19 cm over the target (2026-11-30). Scale him to TARGET_HEIGHT.
+TARGET_HEIGHT = 1.76
+k = TARGET_HEIGHT / (max(zs) - min(zs))
 for v in body.data.vertices:
     v.co.z += lift
+    v.co *= k
+log("scaled to %.2f m (x%.3f)" % (TARGET_HEIGHT, k))
 V = [inv @ (body.matrix_world @ v.co) for v in body.data.vertices]   # rig space
 H = max(v.z for v in V)
 log("mesh: %d verts, height %.3f m (lifted %.3f)" % (len(V), H, lift))
