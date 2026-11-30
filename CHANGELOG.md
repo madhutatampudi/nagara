@@ -1,5 +1,33 @@
 # NAGARA â€” Change Log
 
+## 2026-11-30 (Claude Code) - Blender tools: procedural rock / basalt / obsidian materials and a UE5 bake-and-pack pipeline (BUILT, TESTED HEADLESS)
+
+- **Owner:** asked for Blender Python tools that make the textures for the highland rock kit, the waterfall cliffs and the obsidian shrine (concept sheets 12, 21, 34, 124), exporting only BC / N / ORM to Unreal.
+- **What:**
+  - `Tools/Blender/build_nagara_materials.py` builds three Cycles materials. Each is driven by one node group, with its tweakable inputs in panels and its sections in labelled frames:
+    - `MAT_Highland_Granite_Moss`: macro strata slabs, strata bands, jagged fractures and grit. Cracks appear only in patches, so the rock never reads as a cell network. Edge wear comes from Pointiness, crevices from an AO node (0.4 m). Olive moss grows only on faces sloping less than 45° (roughness 0.92).
+    - `MAT_Waterfall_Wet_Basalt`: Z-stretched columnar joints, patchy ledge breaks and rain gullies. The rock is wet in the lower part (by height) and in vertical streaks: 40% darker, roughness 0.08–0.22, against 0.65–0.80 dry. Dark wet moss sits on ledges and in cracks.
+    - `MAT_Obsidian_RoyalGold_Shrine`: conchoidal chips (smooth F1 dishes with lit rims), and dust in carvings from AO and concave Pointiness. Gold comes from a `GoldMask` colour attribute (#C89B3C, metallic 0.98, tarnished bronze in recesses).
+    - No emerald anywhere.
+  - `Tools/Blender/bake_and_pack_ue5.py` bakes each selected mesh to `T_<Asset>_BC` (sRGB), `_N` (tangent, -Y DirectX) and `_ORM` (AO, roughness and metallic packed with NumPy), and exports `SM_<Asset>.fbx` (scale 1.0, Face smoothing, Apply Transform, `FBX_SCALE_UNITS` as in `prep_fab_rock_kit.py`). How it works:
+    - Base colour and metallic are baked through an Emission override, because the Diffuse bake turns metallic gold black.
+    - It runs Smart UV Project (margin 0.02) when a mesh has no UVs.
+    - A `<name>_high` object is baked selected-to-active onto `<name>`.
+    - Resolution is 4K for cliff, wall, arch, shrine and waterfall names, 2K otherwise; a `nagara_bake_res` property overrides it.
+    - It uses the GPU (OptiX or CUDA) when one is found, otherwise the CPU; 64 samples, no denoise.
+- **Checked** headless in Blender 5.2 on a test boulder, cliff and shrine block, at 256 px on the CPU:
+  - all 9 maps and 3 FBX were written, and Smart UV Project ran on the boulder with no UVs;
+  - the normal maps are centred at (0.5, 0.5, 1);
+  - the ORM is right: rock rough and non-metal, wet basalt glossy, gold metallic with low roughness;
+  - a Cycles preview was looked at twice. The first version read as a turtle shell (the granite) and black plastic (the basalt); the cracks were then masked into patches and the wet zone reduced.
+- **Not checked:**
+  - Blender 4.x itself (written against the 4.x API, run on 5.2);
+  - the GPU path;
+  - 2K and 4K bakes;
+  - a `_high` source;
+  - the maps in Unreal;
+  - the node frames' layout in the node editor (not opened).
+
 ## 2026-11-30 (Claude Code) - Sword swings draw a blade trail (owner's Modular Weapon Trails Lite) (BUILT, LOOKED AT IN GAME)
 
 - **Why:** next row of `Docs/Plans/2026-11-30-fab-assets-plan.md` (section 1, combat feel, row 2), after the Astra casts.
