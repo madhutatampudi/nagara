@@ -1,5 +1,41 @@
 # NAGARA â€” Change Log
 
+## 2026-11-30 (Claude Code) - Hero foot sliding: walk and jog clips placed at their real speed (APPLIED, CHECKED IN GAME; PARTLY FIXED)
+
+- **Owner:** approved the play-rate fix on 2026-11-30 (diagnosis: `Docs/Research/2026-11-30-hero-animation-diagnosis.md`).
+- **What:**
+  - Measured each locomotion clip's real ground speed from its planted feet with `Nagara/Tools/Python/hero_gait_speeds.py` (read only). Walk is about 257 cm/s and jog about 481 cm/s. The blend space `EW_BS_Idle_Walk_Run1` had placed them at 300 and 600.
+  - `Nagara/Tools/Python/hero_gait_fix.py` moves the walk row to 257 and the jog row to 481.1. It also gives the side and back clips a small speed correction (0.92 to 1.08). The Speed axis now ends at 481.1, so sprint (700 cm/s) plays the jog 1.46 times faster instead of clamping. Snap to grid is off on the Speed axis.
+  - New `UNagaraEditorLibrary::RebuildBlendSpace` (editor only). The engine rebuilds a blend space only from its editor window, so the script calls this after moving samples. The script refuses to save if any sample becomes invalid (27 of 27 valid).
+  - Gait clip (`-NagaraGaitClip`): stills at walk, jog and sprint (`Saved/Screenshots/Hero/gait_<cam>_<walk|jog|sprint>.png`), and a `NAGARA_SLIP` line every half second. The line gives each foot's slowest speed while it is down, and the speed the anim blueprint feeds the blend space.
+- **Verified** (world 1, seed 1234, side camera, the same run before and after):
+  - Walk (202 cm/s): slide per plant fell from 7.2 cm average (worst 8.0) to 4.0 cm (worst 5.3). It is still over the 2 cm limit on 10 of 12 plants.
+  - Walk slip speed fell from about 20-30 cm/s, always forward, to about 5-18 cm/s.
+  - Jog (450) and sprint (700): the slide no longer always goes one way, but its size is about the same (jog about 40-60 cm/s), and no planted foot is detected yet. Cause: inside the retargeted jog clip, the planted foot itself moves unevenly (404 to 591 cm/s within one step), so no single playback speed can hold it still.
+  - The anim blueprint feeds the real capsule speed (`GroundSpeed` 202 / 450 / 700) and uses `EW_BS_Idle_Walk_Run1` (asset registry).
+  - Stills: the walk and jog poses are intact (`Saved/Screenshots/Hero/after_gaitfix/`; before in `before_gaitfix/`).
+  - Editor build clean; Blueprints 0 errors, 0 warnings.
+- **Not verified:**
+  - Unit tests were not rerun after this change. The C++ change is only the gait-clip debug block and the new editor helper.
+  - The owner has not watched it in motion.
+  - Strafing and walking backwards were not measured.
+- **Next (needs the owner):** a foot lock (IK holds a planted foot still) for the slide left over, or GASP's locomotion clips (download approved; waiting on the owner's Fab sign-in).
+- **Rollback:** `git checkout` the blend space asset.
+
+## 2026-11-30 (Claude Code) - Merge `combat-souls` into `world1-places` (MERGED, CHECKED IN GAME)
+
+- **Owner:** approved the merge on 2026-11-30.
+- **What:**
+  - Merge commit 0ff7fff brings in blade-timed hits, executions, directional hit reactions, blood and the Blood setting.
+  - Only `CHANGELOG.md` and `GAME_NOTES.md` conflicted. Both keep every entry from both branches.
+  - The copy of the combat work that sat uncommitted in this tree matched `combat-souls` file for file. It is kept in `git stash` ("combat copy in world1-places tree...") and can be dropped.
+- **Verified:**
+  - Editor build clean; unit tests 127/127; Blueprints 0 errors, 0 warnings.
+  - CombatCheck 40/40; StoryCheck 6/6.
+  - MapCheck world 2 (seed 192511744): 15/15.
+  - MapCheck world 1 (seed 192511744): 18/19, then 19/19. The one fail was the known `Layout` build-time row: 5083 ms against 5000, then 4648 ms on the rerun (OpenChecks C85 item 2).
+- **Not verified:** the standalone build (C83); the owner's look at combat and blood.
+
 ## 2026-11-30 (Claude Code) - Combat: Settings > Gameplay > Blood (BUILT, CHECKED IN GAME; branch `combat-souls`)
 
 - **What:**

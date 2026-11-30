@@ -29,3 +29,20 @@
 1. Fix the foot sliding first. It is measurable, needs no download, and is the biggest "stiff, generic" tell in motion. Start with option (a), play-rate matching (no plugin).
 2. Then root motion or a foot lock for the attacks.
 3. Block and Astra casts wait for the animation source decision (GASP or Fab: needs the owner).
+
+## Fix 1 applied: play-rate matching (2026-11-30, owner OK)
+
+`Tools/Python/hero_gait_fix.py` placed the walk row at 257 cm/s and the jog row at 481 cm/s, the speeds the clips' planted feet imply (`hero_gait_speeds.py`; the rows were at 300 and 600). Same gait run before and after (world 1, seed 1234):
+
+| Measure | Before | After |
+|---|---|---|
+| Walk 202 cm/s: slide per plant (`NAGARA_FOOT`) | 7.2 cm average, worst 8.0 | 4.0 cm average, worst 5.3 (10 of 12 still over 2 cm) |
+| Walk: slowest foot speed while down (`NAGARA_SLIP`) | about 20-30 cm/s, always forward | about 5-18 cm/s |
+| Jog 450 cm/s: slowest foot speed while down | about 13-131 cm/s, mostly forward | about 13-90 cm/s (one 186), both ways |
+| Jog and sprint: planted feet detected | none | none |
+
+**What is left:** inside the retargeted jog clip the planted foot itself moves unevenly: 404 to 591 cm/s within one step (10th to 90th percentile), around its 481 cm/s average. Walk is 202 to 315 cm/s. No single playback speed holds such a foot still.
+
+**Next options (need the owner):**
+1. A foot lock: while a foot is down, IK pins it where it landed and releases it smoothly as it lifts. This would go in the existing humanize layer, which already has two-bone leg IK.
+2. Cleaner source clips: GASP's locomotion (download approved 2026-11-30, waiting on the owner's Fab sign-in).

@@ -452,6 +452,63 @@ void ANagaraCharacter::Tick(float DeltaSeconds)
 				GaitT, GetVelocity().Size2D(), AI ? *AI->GetClass()->GetName() : TEXT("none"), Mon ? *Mon->GetName() : TEXT("none"),
 				H.X, H.Y, H.Z, H.W, LeanRoll, LeanPitch, CurrentLandDip, ClothPush);
 		}
+		// stills for the foot-sliding fix (2026-11-30): one mid-walk, mid-jog and mid-sprint, named by the clip camera
+		static int32 GaitShot = 0;
+		const float GaitShotT[] = { 5.f, 10.f, 13.f };
+		const TCHAR* GaitShotName[] = { TEXT("walk"), TEXT("jog"), TEXT("sprint") };
+		if (GaitShot < 3 && GaitT > GaitShotT[GaitShot])
+		{
+			const FString Dir = FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir() / TEXT("Screenshots/Hero"));
+			IFileManager::Get().MakeDirectory(*Dir, true);
+			FScreenshotRequest::RequestScreenshot(Dir / FString::Printf(TEXT("gait_%s_%s.png"), bHasCamMode ? *CachedCamMode : TEXT("default"),
+				GaitShotName[GaitShot]), false, false);
+			UE_LOG(LogTemp, Display, TEXT("NAGARA_GAIT shot=%s speed=%.0f"), GaitShotName[GaitShot], GetVelocity().Size2D());
+			++GaitShot;
+		}
+		// foot slip (2026-11-30): per half second, each foot's slowest ground speed while it is down (within 2.5 cm of
+		// its lowest recent height). A planted foot reads ~0; a skating one reads the speed it slides at. Signed along
+		// the facing: + the foot slides forward (the body outruns the clip), - backward (the clip outruns the body).
+		{
+			static float SlipWin = 0.f;
+			static float SlipMin[2] = { BIG_NUMBER, BIG_NUMBER };
+			static float SlipSigned[2] = { 0.f, 0.f };
+			static FVector SlipPrev[2];
+			static float SlipLowZ[2] = { BIG_NUMBER, BIG_NUMBER };
+			static bool bSlipInit = false;
+			const TCHAR* SlipBones[2] = { TEXT("foot_l"), TEXT("foot_r") };
+			for (int32 k = 0; k < 2; ++k)
+			{
+				const FVector X = GetMesh()->GetSocketLocation(SlipBones[k]);
+				if (!bSlipInit) { SlipPrev[k] = X; }
+				SlipLowZ[k] = FMath::Min(SlipLowZ[k] + 8.f * DeltaSeconds, X.Z);
+				if (DeltaSeconds > 0.f && X.Z - SlipLowZ[k] < 2.5f)
+				{
+					const FVector V = (X - SlipPrev[k]) / DeltaSeconds;
+					const float H = FVector(V.X, V.Y, 0.f).Size();
+					if (H < SlipMin[k]) { SlipMin[k] = H; SlipSigned[k] = FVector::DotProduct(FVector(V.X, V.Y, 0.f), Fwd); }
+				}
+				SlipPrev[k] = X;
+			}
+			bSlipInit = true;
+			SlipWin += DeltaSeconds;
+			if (SlipWin >= 0.5f)
+			{
+				// what the anim blueprint feeds its locomotion blend space (Blueprint variables, read by name)
+				auto AnimVar = [this](const TCHAR* Name) -> double
+				{
+					UAnimInstance* AI = GetMesh()->GetAnimInstance();
+					const FProperty* P = AI ? AI->GetClass()->FindPropertyByName(Name) : nullptr;
+					if (const FDoubleProperty* D = CastField<FDoubleProperty>(P)) { return D->GetPropertyValue_InContainer(AI); }
+					if (const FFloatProperty* F = CastField<FFloatProperty>(P)) { return F->GetPropertyValue_InContainer(AI); }
+					return -1.0;
+				};
+				UE_LOG(LogTemp, Display, TEXT("NAGARA_SLIP t=%.2f speed=%.0f abpSpeed=%.0f abpDir=%.0f L=%.0f(%+.0f) R=%.0f(%+.0f)"), GaitT,
+					GetVelocity().Size2D(), AnimVar(TEXT("GroundSpeed")), AnimVar(TEXT("Direction")),
+					SlipMin[0] < BIG_NUMBER ? SlipMin[0] : -1.f, SlipSigned[0], SlipMin[1] < BIG_NUMBER ? SlipMin[1] : -1.f, SlipSigned[1]);
+				SlipWin = 0.f;
+				SlipMin[0] = SlipMin[1] = BIG_NUMBER;
+			}
+		}
 		if (GaitT > 24.f) { FPlatformMisc::RequestExit(false, TEXT("NagaraGaitClip")); }
 	}
 
