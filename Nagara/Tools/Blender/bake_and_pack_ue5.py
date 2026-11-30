@@ -35,7 +35,8 @@ import numpy as np
 HIGH_RES_KEYS = ("cliff", "wall", "arch", "shrine", "waterfall")
 RES_HIGH = 4096
 RES_DEFAULT = 2048
-SAMPLES = 64
+SAMPLES = 64           # the AO pass
+TECH_SAMPLES = 16      # every other pass (anti-aliasing only)
 UV_ISLAND_MARGIN = 0.02
 HIGHPOLY_SUFFIX = "_high"
 CAGE_EXTRUSION = 0.05  # metres the bake rays start outside the low-poly surface (high-poly bakes only)
@@ -223,6 +224,8 @@ class BakeTargets:
 
 
 def run_bake(kind, margin, high, **extra):
+    # only AO is a noisy estimate; colour, normal, roughness and metal need samples just for anti-aliasing
+    bpy.context.scene.cycles.samples = SAMPLES if kind == "AO" else min(SAMPLES, TECH_SAMPLES)
     bpy.ops.object.bake(type=kind, margin=margin, use_clear=True, target="IMAGE_TEXTURES", save_mode="INTERNAL",
                         use_selected_to_active=high is not None, cage_extrusion=CAGE_EXTRUSION if high else 0.0, **extra)
 
@@ -324,7 +327,16 @@ def bake_objects(objects, opts, out_root):
         for obj in objects:
             if obj.type != "MESH" or obj.name.endswith(HIGHPOLY_SUFFIX):
                 continue
-            r = bake_asset(obj, opts, out_root)
+            # bake each asset alone: other meshes in the scene (a kit built at the origin) would shadow its AO and Pointiness
+            keep = {obj.name, obj.name + HIGHPOLY_SUFFIX}
+            hidden = [o for o in scene.objects if o.type == "MESH" and o.name not in keep and not o.hide_render]
+            for o in hidden:
+                o.hide_render = True
+            try:
+                r = bake_asset(obj, opts, out_root)
+            finally:
+                for o in hidden:
+                    o.hide_render = False
             if r:
                 results[obj.name] = r
     finally:

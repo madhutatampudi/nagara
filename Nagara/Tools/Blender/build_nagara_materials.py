@@ -460,6 +460,8 @@ def build_obsidian_group():
         ("Gold", "Gold Roughness Min", "FLOAT", 0.25, 0.0, 1.0),
         ("Gold", "Gold Roughness Max", "FLOAT", 0.40, 0.0, 1.0),
         ("Gold", "Tarnish Amount", "FLOAT", 0.6, 0.0, 1.0),
+        ("Gold", "Filigree Amount", "FLOAT", 0.85, 0.0, 1.0),
+        ("Gold", "Filigree Scale", "FLOAT", 4.0, 0.5, 100.0),
         ("Pattern", "Texture Scale", "FLOAT", 1.0, 0.01, 100.0),
         ("Pattern", "Chip Scale", "FLOAT", 6.0, 0.1, 100.0),
         ("Pattern", "Chip Coverage", "FLOAT", 0.45, 0.0, 1.0),
@@ -496,7 +498,16 @@ def build_obsidian_group():
     concave = g.maprange(g.o(geo, "Pointiness"), 0.5, 0.44, x=-150, y=800, frame=f, label="Concave")
     dust = g.math("MULTIPLY", g.math("MULTIPLY_ADD", occl, 1.2, g.math("MULTIPLY", concave, 0.5, x=50, y=800, frame=f), x=50, y=600,
                                      frame=f), G("Dust Amount"), x=250, y=650, frame=f, clamp=True)
-    gm = g.math("MINIMUM", g.math("MAXIMUM", G("Gold Mask"), 0.0, x=-150, y=300, frame=f), 1.0, x=50, y=300, frame=f)
+    band = g.math("MINIMUM", g.math("MAXIMUM", G("Gold Mask"), 0.0, x=-150, y=300, frame=f), 1.0, x=50, y=300, frame=f)
+    # inside the painted band the gold is a swirling filigree inlaid in carved obsidian, not flat paint
+    fil = g.node("ShaderNodeTexWave", -350, -100, f, "Filigree swirls", wave_type="RINGS")
+    g.feed(g.i(fil, "Vector"), P)
+    g.feed(g.i(fil, "Scale"), G("Filigree Scale"))
+    g.feed(g.i(fil, "Distortion"), 6.0)
+    g.feed(g.i(fil, "Detail"), 1.5)
+    # thin raised lines (the top third of each ring), so dark carved obsidian shows between the gold swirls
+    swirl = g.maprange(g.o(fil, "Fac"), 0.64, 0.74, x=-150, y=-100, frame=f, label="Filigree lines", smooth=True)
+    gm = g.math("MULTIPLY", band, g.mix_float(G("Filigree Amount"), 1.0, swirl, x=50, y=-100, frame=f), x=250, y=300, frame=f)
     tarnish = g.math("MULTIPLY", g.math("MULTIPLY_ADD", occl, 1.5, g.math("MULTIPLY", grit, 0.15, x=50, y=100, frame=f), x=250, y=150,
                                         frame=f), G("Tarnish Amount"), x=450, y=150, frame=f, clamp=True)
 
