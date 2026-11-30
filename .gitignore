@@ -56,3 +56,30 @@ graphify-out/*.sig
 
 # packaged game builds (2026-11-28)
 Build/
+
+# Fab packs the owner added 2026-11-30 (Docs/Plans/2026-11-30-fab-assets-plan.md). Owner: commit only what the game
+# uses. Each line comes out (and the pack's demo maps get their own ignore) when a pack starts being used.
+Nagara/Content/_SplineVFX/
+Nagara/Content/Vefects/
+Nagara/Content/UnpackBlueprints/
+Nagara/Content/UltimateBridgeCreator/
+Nagara/Content/StylizedBarrierShader/
+Nagara/Content/SliderX/
+Nagara/Content/Knife_light/
+Nagara/Content/Imortal_Loot_Drop_VFX/
+Nagara/Content/GroundFire01/
+Nagara/Content/GoodSkyV3/
+Nagara/Content/Free_Magic/
+Nagara/Content/Free_Interaction_Animation/
+Nagara/Content/FogOfWar/
+Nagara/Content/FogArea/
+Nagara/Content/DrapEffet/
+Nagara/Content/ArrowTrail/
+Nagara/Content/Advanced_Auto_Material/
+Nagara/Content/__ExternalActors__/SmartSlider/
+Nagara/Content/__ExternalObjects__/SmartSlider/
+Nagara/Content/__ExternalActors__/Free_Magic/
+Nagara/Content/__ExternalObjects__/Free_Magic/
+# plugins not in use: AnimGen sample content (later), MotionLLM Assistant (owner: unused, cloud credits)
+Nagara/Plugins/AnimGenExample/
+Nagara/Plugins/MotionLL5ba4c7366fe3V1/
