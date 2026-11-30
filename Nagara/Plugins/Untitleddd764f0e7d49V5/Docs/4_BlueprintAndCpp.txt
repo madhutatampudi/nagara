@@ -1,0 +1,47 @@
+MODULAR WEAPON TRAILS LITE - BLUEPRINT AND C++
+
+The notify is the main way to use the plugin. These functions are optional, for trails that are not driven by an
+animation (abilities started by code, cutscenes, tools). Category: Weapon Trails Lite.
+
+9. BLUEPRINT API
+----------------
+Start Weapon Trail (Weapon: Mesh Component, Settings: Weapon Trail Lite Settings) -> Handle
+  Starts drawing between two points of a Static or Skeletal Mesh Component until you stop it. Use the Make node of
+  Weapon Trail Lite Settings (defaults: Steel Motion, sockets TrailStart / TrailEnd). Returns an unset handle when the
+  trail cannot start (missing socket, invalid mesh); the reason is written to the Output Log.
+Stop Weapon Trail (Handle, Remove Immediately = false)
+  Stops adding sections; drawn sections fade over their lifetime. Remove Immediately deletes the trail now.
+  Safe with unset or finished handles.
+Is Weapon Trail Active (Handle) -> bool
+  True while the trail is emitting or fading.
+Set Weapon Trail Source (Actor, Weapon)
+  ANS_WeaponTrailLite notifies (Attached Weapon Component mode) on this actor use this mesh first. Call it when a
+  character switches weapons. Applies to trails started afterwards.
+Clear Weapon Trail Source (Actor)
+
+Handles never keep anything alive; keep them in a variable and stop the trail when your ability ends.
+
+10. C++ API
+-----------
+Module: ModularWeaponTrailsLite. Add "ModularWeaponTrailsLite" to your Build.cs dependencies.
+
+  #include "WeaponTrailLiteLibrary.h"
+  FWeaponTrailLiteSettings Settings;               // WeaponTrailLiteTypes.h
+  Settings.StartSocketName = NAME_None;            // use offsets instead of sockets
+  Settings.StartLocalOffset = FVector(0, 0, 15);
+  Settings.EndSocketName = NAME_None;
+  Settings.EndLocalOffset = FVector(0, 0, 95);
+  Settings.Color = FLinearColor(1.f, 0.5f, 0.2f);
+  FWeaponTrailLiteHandle Handle = UWeaponTrailLiteLibrary::StartWeaponTrail(SwordComponent, Settings);
+  ...
+  UWeaponTrailLiteLibrary::StopWeaponTrail(Handle);
+
+For more control, UWeaponTrailLiteSubsystem (a world subsystem: World->GetSubsystem<UWeaponTrailLiteSubsystem>())
+offers StartTrail / StopTrail / IsTrailActive / StopAllTrails and ResolveWeapon (the same weapon lookup the notify
+uses). Classes:
+  UAnimNotifyState_WeaponTrailLite  the notify (stateless; safe to share between characters)
+  UWeaponTrailLiteSubsystem         owns all trails of a world, sessions, weapon lookup, trail budget
+  UWeaponTrailLiteComponent         one trail; created and destroyed by the subsystem, not added by hand
+  UWeaponTrailLitePreset            a look (material)
+  UWeaponTrailLiteProjectSettings   Project Settings > Plugins > Weapon Trails Lite
+  WeaponTrailLite::BuildStrip       the trail geometry (WeaponTrailLiteGeometry.h)

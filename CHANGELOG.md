@@ -1,5 +1,35 @@
 # NAGARA â€” Change Log
 
+## 2026-11-30 (Claude Code) - Sword swings draw a blade trail (owner's Modular Weapon Trails Lite) (BUILT, LOOKED AT IN GAME)
+
+- **Why:** next row of `Docs/Plans/2026-11-30-fab-assets-plan.md` (section 1, combat feel, row 2), after the Astra casts.
+- **What:**
+  - Each sword swing draws a trail from 0.2 s before its authored hit frame to 0.12 s after (`SwingTrailLead`/`SwingTrailTail`). The trail is drawn by the plugin's C++ API on the blade mesh (`BladeComp`), along the outer 45% of the blade.
+  - Three strengths, picked by the new pure rule `NagaraCombat::SwingTrailTier` from the blow's poise damage:
+    - light: steel, faint, 0.16 s;
+    - heavy (from 15 poise, or a guard break): warm steel;
+    - special (from 35 poise, and every finisher): gold, 0.3 s.
+  - While an Astra empowers the hero the trail is emerald.
+  - The trail has its own window, apart from the blade hit window, so Earthshaker (a slam) and executions get one. The charged heavy's release also sets one (it plays a charge-montage section and skips the step setup).
+  - The trail stops at the end of the window, on a new step, or when the sword jumps more than `BladeTeleportDistance` in a frame. It is removed when the player is removed.
+  - `nagara.SwingTrail 0` turns it off.
+  - The game module links `ModularWeaponTrailsLite`.
+  - The hit-frame lookup moved into `FindSectionHitTime`, which the hit window and the trail share.
+- **Tried and changed after looking:** the first look (width 0.75 of the 160 cm blade, opacity 0.45-0.9) drew solid grey and beige sheets. It is now narrower, more transparent (0.22/0.35/0.5) and shorter-lived. Videos: `Saved/Review/video/swing_trails.mp4` (before), `swing_trails2.mp4` (after).
+- **Verified:**
+  - Build clean.
+  - Unit tests `Nagara.Combat.BladeTrail.Tier` 1/1 and `HitTiming` 2/2.
+  - CombatCheck 40/40 twice (before and after the shared hit-frame refactor), with the default hero (Emerald Thorn Sovereign). `NAGARA_TRAIL` lines show a trail on every blade step, including Earthshaker, the charged heavy and every Execution.
+  - The sword clip, recorded and looked at.
+- **Not verified:**
+  - The owner's look.
+  - The Eternal Warrior's body (same sword; not recorded).
+  - The trail during hitstop.
+  - The Tier test was not seen failing first.
+  - Blueprints were not compiled, and no packaged build was made with the plugin linked.
+  - The trail is matte, because the plugin's Steel Motion material keeps one brightness in any light. A glowing (HDR) variant would need our own material instance.
+- **Git:** only the plugin's `.uplugin`, Source, Config, Resources, Docs, README, `Content/Materials` and `Content/Presets` are committed. Its demo content stays out.
+
 ## 2026-11-30 (Claude Code) - Astra casts use the owner's Fab effects (BUILT, LOOKED AT IN GAME)
 
 - **Owner:** asked to use the Fab packs he added. Order picked from `Docs/Plans/2026-11-30-fab-assets-plan.md`: Astra casts, then combat feel, then loot, then world look.

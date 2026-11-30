@@ -7,6 +7,7 @@
 #include "NagaraCombatTypes.h"
 #include "NagaraAstraTypes.h"
 #include "NagaraItems.h"
+#include "WeaponTrailLiteTypes.h"
 #include "NagaraCombatComponent.generated.h"
 
 class ACharacter;
@@ -312,6 +313,49 @@ public:
 	/** A blade jump longer than this between frames is the sword changing hands or a teleport, not a swing: the sweep restarts there */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Combat|Hit Timing", meta=(ClampMin=50, Units="cm"))
 	float BladeTeleportDistance = 150.f;
+
+	// ---------------- blade trail (plan row 2: the owner's Modular Weapon Trails Lite; nagara.SwingTrail 0 turns it off) ----------------
+
+	/** Seconds of montage time before the authored hit frame that the blade trail starts drawing (the swing's wind-through) */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Combat|Blade Trail", meta=(ClampMin=0, Units="s"))
+	float SwingTrailLead = 0.2f;
+
+	/** Seconds after the authored hit frame that the blade trail keeps drawing (the follow-through) */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Combat|Blade Trail", meta=(ClampMin=0, Units="s"))
+	float SwingTrailTail = 0.12f;
+
+	/** Poise damage from which a swing gets the heavy trail */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Combat|Blade Trail", meta=(ClampMin=0))
+	float SwingTrailHeavyPoise = 15.f;
+
+	/** Poise damage from which a swing gets the special trail (finishers always do) */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Combat|Blade Trail", meta=(ClampMin=0))
+	float SwingTrailSpecialPoise = 35.f;
+
+	/** Trail tint for light, heavy and special swings (steel, warm steel, gold: the game's palette) */
+	UPROPERTY(EditAnywhere, Category="Combat|Blade Trail")
+	FLinearColor SwingTrailColors[3] = { FLinearColor(0.80f, 0.86f, 1.f), FLinearColor(1.f, 0.9f, 0.72f), FLinearColor(1.f, 0.72f, 0.25f) };
+
+	/** Trail opacity for light, heavy and special swings */
+	UPROPERTY(EditAnywhere, Category="Combat|Blade Trail", meta=(ClampMin=0, ClampMax=1))
+	float SwingTrailOpacity[3] = { 0.22f, 0.35f, 0.5f };
+
+	/** Seconds each part of the trail stays visible, for light, heavy and special swings */
+	UPROPERTY(EditAnywhere, Category="Combat|Blade Trail", meta=(ClampMin=0.05, Units="s"))
+	float SwingTrailLifetime[3] = { 0.16f, 0.22f, 0.3f };
+
+	/** Share of the blade the trail covers, measured from the tip (1 = grip to tip) */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Combat|Blade Trail", meta=(ClampMin=0.1, ClampMax=1))
+	float SwingTrailWidth = 0.45f;
+
+	/** Trail tint while the hero is empowered by an Astra (emerald) */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Combat|Blade Trail")
+	FLinearColor SwingTrailEmpoweredColor = FLinearColor(0.04f, 1.f, 0.38f);
+
+	/** Blade trails started so far, for checks */
+	int32 GetSwingTrailsStarted() const { return SwingTrailsStarted; }
+	/** draws, starts and stops the blade trail; run by the blade tick after animation */
+	void TickSwingTrail();
 
 	// ---------------- Legacy Agni burst (orange prototype; kept working, used only if bUseLegacyAgniAstra) ----------------
 
@@ -781,6 +825,22 @@ private:
 	FVector PrevBladeTip = FVector::ZeroVector;
 	FNagaraBladeStats BladeStats;
 	FNagaraBladeTraceTickFunction BladeTick;
+
+	/** The blade trail: its window in the current step's montage time (independent of the hit window, so slams and finishers
+	 *  draw one too), the step it belongs to, and the live trail */
+	TWeakObjectPtr<const UAnimMontage> SwingTrailMontage;
+	float SwingTrailStartT = 0.f;
+	float SwingTrailEndT = 0.f;
+	int32 SwingTrailStepSerial = 0;
+	int32 SwingTrailStartedSerial = -1;
+	FWeaponTrailLiteHandle SwingTrail;
+	FVector SwingTrailPrevGrip = FVector::ZeroVector;
+	int32 SwingTrailsStarted = 0;
+	void StopSwingTrail(bool bRemoveNow);
+	/** a new swing's trail window around its hit frame (no window when HitTime < 0 or M is null) */
+	void SetupSwingTrail(const UAnimMontage* M, float HitTime, float SectionStart, float SectionEnd);
+	/** the earliest DoAttackTrace notify in a montage section (-1 if none), and the section's start and end */
+	static float FindSectionHitTime(const UAnimMontage* M, FName SectionName, float& OutStart, float& OutEnd);
 
 	/** The finisher in progress: its target, and whether the current swing is one */
 	TWeakObjectPtr<AActor> FinisherTarget;

@@ -372,6 +372,19 @@ namespace NagaraCombat
 	}
 
 	/**
+	 *  How strong a swing's blade trail is (0 light, 1 heavy, 2 special): finishers are special; otherwise by the poise the blow
+	 *  deals (at least HeavyPoise = heavy, at least SpecialPoise = special); a guard break is at least heavy.
+	 */
+	inline int32 SwingTrailTier(float PoiseDamage, bool bGuardBreak, bool bFinisher, float HeavyPoise, float SpecialPoise)
+	{
+		if (bFinisher || PoiseDamage >= SpecialPoise)
+		{
+			return 2;
+		}
+		return (bGuardBreak || PoiseDamage >= HeavyPoise) ? 1 : 0;
+	}
+
+	/**
 	 *  Whether a finisher can start on a target: it must be open to one (an earned stagger) and alive, within Range cm, and
 	 *  inside the cone (full angle, degrees) around the attacker's aim. DirDot = dot of the aim and the direction to the target.
 	 */

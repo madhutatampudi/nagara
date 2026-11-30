@@ -227,6 +227,19 @@ bool FNagaraHitWindowTest::RunTest(const FString&)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FNagaraSwingTrailTierTest, "Nagara.Combat.BladeTrail.Tier", NagaraCombatTestFlags)
+bool FNagaraSwingTrailTierTest::RunTest(const FString&)
+{
+	// thresholds as on the combat component: heavy from 15 poise, special from 35
+	TestEqual(TEXT("a light swing (8 poise) gets the light trail"), NagaraCombat::SwingTrailTier(8.f, false, false, 15.f, 35.f), 0);
+	TestEqual(TEXT("a heavy swing (20 poise) gets the heavy trail"), NagaraCombat::SwingTrailTier(20.f, false, false, 15.f, 35.f), 1);
+	TestEqual(TEXT("exactly the heavy threshold is heavy"), NagaraCombat::SwingTrailTier(15.f, false, false, 15.f, 35.f), 1);
+	TestEqual(TEXT("a big blow (45 poise) gets the special trail"), NagaraCombat::SwingTrailTier(45.f, true, false, 15.f, 35.f), 2);
+	TestEqual(TEXT("a guard break is at least heavy"), NagaraCombat::SwingTrailTier(5.f, true, false, 15.f, 35.f), 1);
+	TestEqual(TEXT("a finisher is always special"), NagaraCombat::SwingTrailTier(0.f, false, true, 15.f, 35.f), 2);
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FNagaraBladeSweepTest, "Nagara.Combat.HitTiming.BladeSweep", NagaraCombatTestFlags)
 bool FNagaraBladeSweepTest::RunTest(const FString&)
 {

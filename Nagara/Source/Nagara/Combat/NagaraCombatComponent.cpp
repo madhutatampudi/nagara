@@ -11,6 +11,7 @@
 #include "NiagaraFunctionLibrary.h"
 #include "NiagaraComponent.h"
 #include "NiagaraSystem.h"
+#include "WeaponTrailLiteLibrary.h"
 #include "NagaraGameUserSettings.h"
 #include "NagaraCharacter.h"
 #include "NagaraEnemy.h"
@@ -47,6 +48,10 @@ static TAutoConsoleVariable<int32> CVarCombatDebug(
 static TAutoConsoleVariable<int32> CVarFabVFX(
 	TEXT("nagara.FabVFX"), 1,
 	TEXT("1 = the owner's Fab effects on Astra casts (circles, bursts, lightning, barrier shader); 0 = only the built-in effects"));
+
+static TAutoConsoleVariable<int32> CVarSwingTrail(
+	TEXT("nagara.SwingTrail"), 1,
+	TEXT("1 = sword swings draw a blade trail (the owner's Modular Weapon Trails Lite); 0 = no trail"));
 
 static TAutoConsoleVariable<int32> CVarBlood(
 	TEXT("nagara.Blood"), 1,
@@ -851,6 +856,7 @@ void UNagaraCombatComponent::StartCharge()
 	CurrentStep = ComboData->HeavyStart;
 	StepStartTime = Now();
 	bChargeActive = true;
+	SetupSwingTrail(nullptr, -1.f, 0.f, 0.f); // no trail while the blow is held; the release sets one
 	bCharged = false;
 	bPressDuringCharge = false;
 	ChargeLoops = 0;
@@ -922,6 +928,11 @@ void UNagaraCombatComponent::ResolveCharge()
 		Anim->Montage_JumpToSection(ComboData->ChargeAttackSection, ComboData->ChargeMontage);
 		Anim->Montage_SetPlayRate(ComboData->ChargeMontage, Step.PlayRate * AttackSpeedScale);
 	}
+	// the released blow draws a blade trail like any other swing
+	float SectionStart = 0.f;
+	float SectionEnd = 0.f;
+	const float HitTime = FindSectionHitTime(ComboData->ChargeMontage, ComboData->ChargeAttackSection, SectionStart, SectionEnd);
+	SetupSwingTrail(ComboData->ChargeMontage, HitTime, SectionStart, SectionEnd);
 	NotifyDangerAhead();
 	OnStepStarted.Broadcast(Step.Name);
 }
@@ -1186,6 +1197,101 @@ void FNagaraBladeTraceTickFunction::ExecuteTick(float DeltaTime, ELevelTick Tick
 	if (IsValid(Target))
 	{
 		Target->TickBladeTrace();
+		Target->TickSwingTrail();
+	}
+}
+
+float UNagaraCombatComponent::FindSectionHitTime(const UAnimMontage* M, FName SectionName, float& OutStart, float& OutEnd)
+{
+	OutStart = 0.f;
+	OutEnd = M ? M->GetPlayLength() : 0.f;
+	if (!M)
+	{
+		return -1.f;
+	}
+	int32 Section = SectionName.IsNone() ? 0 : M->GetSectionIndex(SectionName);
+	Section = M->IsValidSectionIndex(Section) ? Section : 0;
+	if (M->IsValidSectionIndex(Section))
+	{
+		M->GetSectionStartAndEndTime(Section, OutStart, OutEnd);
+	}
+	// the authored hit frame: the earliest DoAttackTrace notify inside the section
+	float HitTime = -1.f;
+	for (const FAnimNotifyEvent& Ev : M->Notifies)
+	{
+		const float T = Ev.GetTriggerTime();
+		if (Ev.Notify && Ev.Notify->IsA<UAnimNotify_DoAttackTrace>() && T >= OutStart && T < OutEnd && (HitTime < 0.f || T < HitTime))
+		{
+			HitTime = T;
+		}
+	}
+	return HitTime;
+}
+
+void UNagaraCombatComponent::SetupSwingTrail(const UAnimMontage* M, float HitTime, float SectionStart, float SectionEnd)
+{
+	++SwingTrailStepSerial;
+	SwingTrailMontage.Reset();
+	if (M && NagaraCombat::ComputeHitWindow(HitTime, SwingTrailLead, SwingTrailTail, SectionStart, SectionEnd, SwingTrailStartT, SwingTrailEndT))
+	{
+		SwingTrailMontage = M;
+	}
+}
+
+void UNagaraCombatComponent::StopSwingTrail(bool bRemoveNow)
+{
+	if (SwingTrail.IsSet())
+	{
+		UWeaponTrailLiteLibrary::StopWeaponTrail(SwingTrail, bRemoveNow);
+		SwingTrail = FWeaponTrailLiteHandle();
+	}
+}
+
+void UNagaraCombatComponent::TickSwingTrail()
+{
+	UStaticMeshComponent* Blade = BladeComp.Get();
+	const UAnimMontage* M = SwingTrailMontage.Get();
+	UAnimInstance* Anim = (Blade && M && State == ENagaraCombatState::Attacking && CVarSwingTrail.GetValueOnGameThread() != 0) ? GetAnim() : nullptr;
+	const bool bPlaying = Anim && Anim->Montage_IsPlaying(M);
+	const float Pos = bPlaying ? Anim->Montage_GetPosition(M) : -1.f;
+	const bool bInWindow = bPlaying && Pos >= SwingTrailStartT && Pos <= SwingTrailEndT;
+	const FVector Grip = Blade ? Blade->GetComponentTransform().TransformPosition(BladeLocalGrip) : FVector::ZeroVector;
+
+	if (SwingTrail.IsSet())
+	{
+		// a new step, the window passed, or the sword jumped (back to hand, a body swap): this trail is done
+		const bool bJumped = FVector::Dist(Grip, SwingTrailPrevGrip) > BladeTeleportDistance;
+		if (bJumped || !bInWindow || SwingTrailStartedSerial != SwingTrailStepSerial)
+		{
+			StopSwingTrail(bJumped);
+		}
+	}
+	SwingTrailPrevGrip = Grip;
+	if (SwingTrail.IsSet() || !bInWindow || SwingTrailStartedSerial == SwingTrailStepSerial || !ComboData || !ComboData->Steps.IsValidIndex(CurrentStep))
+	{
+		return;
+	}
+	SwingTrailStartedSerial = SwingTrailStepSerial; // one trail per swing, even if it cannot start
+
+	const FNagaraAttackStep& Step = ComboData->Steps[CurrentStep];
+	const int32 Tier = NagaraCombat::SwingTrailTier(Step.PoiseDamage, Step.bGuardBreak, bFinisherActive, SwingTrailHeavyPoise, SwingTrailSpecialPoise);
+	FWeaponTrailLiteSettings S;
+	S.StartSocketName = NAME_None;
+	S.EndSocketName = NAME_None;
+	S.bFitBladeAutomatically = false;
+	S.StartLocalOffset = BladeLocalGrip;
+	S.EndLocalOffset = BladeLocalTip;
+	S.WidthMultiplier = SwingTrailWidth;
+	S.Color = GetEmpoweredRemaining() > 0.f ? SwingTrailEmpoweredColor : SwingTrailColors[Tier];
+	S.Opacity = SwingTrailOpacity[Tier];
+	S.Lifetime = SwingTrailLifetime[Tier];
+	S.FadeDuration = SwingTrailLifetime[Tier] * 0.7f;
+	SwingTrail = UWeaponTrailLiteLibrary::StartWeaponTrail(Blade, S);
+	if (SwingTrail.IsSet())
+	{
+		++SwingTrailsStarted;
+		UE_LOG(LogTemp, Display, TEXT("NAGARA_TRAIL start step=%s tier=%d pos=%.2f window=%.2f-%.2f"),
+			bFinisherActive ? TEXT("Execution") : *Step.Name.ToString(), Tier, Pos, SwingTrailStartT, SwingTrailEndT);
 	}
 }
 
@@ -1319,28 +1425,19 @@ void UNagaraCombatComponent::SetupBladeWindow(const FNagaraAttackStep& Step)
 	bHasBladeSample = false;
 	BladeStats = FNagaraBladeStats();
 	BladeStats.Step = Step.Name;
-	if (!bBladeHitTrace || !BladeComp.IsValid() || !Step.Montage || Step.AreaRadius > 0.f)
+	if (!Step.Montage)
 	{
+		SetupSwingTrail(nullptr, -1.f, 0.f, 0.f);
 		return;
 	}
-	const UAnimMontage* M = Step.Montage;
-	int32 Section = Step.Section.IsNone() ? 0 : M->GetSectionIndex(Step.Section);
-	Section = M->IsValidSectionIndex(Section) ? Section : 0;
 	float SectionStart = 0.f;
-	float SectionEnd = M->GetPlayLength();
-	if (M->IsValidSectionIndex(Section))
+	float SectionEnd = 0.f;
+	const float HitTime = FindSectionHitTime(Step.Montage, Step.Section, SectionStart, SectionEnd);
+	// the blade trail's own window (slams and finishers draw one too, and it does not need hit tracing)
+	SetupSwingTrail(Step.Montage, HitTime, SectionStart, SectionEnd);
+	if (!bBladeHitTrace || !BladeComp.IsValid() || Step.AreaRadius > 0.f)
 	{
-		M->GetSectionStartAndEndTime(Section, SectionStart, SectionEnd);
-	}
-	// the authored hit frame: the earliest DoAttackTrace notify inside the step's section
-	float HitTime = -1.f;
-	for (const FAnimNotifyEvent& Ev : M->Notifies)
-	{
-		const float T = Ev.GetTriggerTime();
-		if (Ev.Notify && Ev.Notify->IsA<UAnimNotify_DoAttackTrace>() && T >= SectionStart && T < SectionEnd && (HitTime < 0.f || T < HitTime))
-		{
-			HitTime = T;
-		}
+		return;
 	}
 	const float Lead = Step.HitWindowLead >= 0.f ? Step.HitWindowLead : BladeWindowLead;
 	const float Trail = Step.HitWindowTrail >= 0.f ? Step.HitWindowTrail : BladeWindowTrail;
@@ -2675,6 +2772,7 @@ void UNagaraCombatComponent::NotifyBarrierEnded(ANagaraAstraEffect* Barrier)
 void UNagaraCombatComponent::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
 	EndAstraHitStop(); // never leave the world or an actor slowed down
+	StopSwingTrail(true);
 	if (BladeTick.IsTickFunctionRegistered())
 	{
 		BladeTick.UnRegisterTickFunction();
