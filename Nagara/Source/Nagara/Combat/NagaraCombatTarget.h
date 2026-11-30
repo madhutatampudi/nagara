@@ -27,4 +27,13 @@ public:
 
 	/** True while the target can still be hit */
 	virtual bool IsCombatAlive() const = 0;
+
+	/** True while a finisher can be done on the target: an earned opening (perfect-block stagger, guard break, posture break) */
+	virtual bool IsOpenToFinisher() const { return false; }
+
+	/** Opens the target to a finisher for Duration seconds; it stays staggered at least that long */
+	virtual void OpenToFinisher(float Duration) {}
+
+	/** A finisher has started on the target: it turns to face By and holds still for HoldTime seconds, until the blow lands */
+	virtual void BeginFinisher(AActor* By, float HoldTime) {}
 };

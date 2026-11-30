@@ -89,7 +89,8 @@ void UNagaraMovesScreen::BuildTree()
 	AddMoveLine(LOCTEXT("MvFinisher", "RISING FINISHER"), LOCTEXT("MvFinisherD", "Light, Light, Heavy, Light - launches and staggers nearby raiders."));
 	AddMoveLine(LOCTEXT("MvHeavy", "CRUSHING STRING"), LOCTEXT("MvHeavyD", "Heavy x3 - Heavy -> Cleave -> Earthshaker ground slam."));
 	AddMoveLine(LOCTEXT("MvCharged", "CHARGED BREAK"), LOCTEXT("MvChargedD", "Hold Heavy - shatters enemy shields (gold guard discs)."));
-	AddMoveLine(LOCTEXT("MvParry", "PERFECT BLOCK"), LOCTEXT("MvParryD", "Raise Guard just before a gold-flashing swing lands; follow with Light for Riposte."));
+	AddMoveLine(LOCTEXT("MvParry", "PERFECT BLOCK"), LOCTEXT("MvParryD", "Raise Guard just before a gold-flashing swing lands; the attacker reels, open to an Execution."));
+	AddMoveLine(LOCTEXT("MvExecution", "EXECUTION"), LOCTEXT("MvExecutionD", "Light on an enemy with the crimson mark: after a perfect block, a broken guard, or a full posture bar. Kills most foes."));
 	AddMoveLine(LOCTEXT("MvRed", "DANGER TELLS"), LOCTEXT("MvRedD", "Gold flash can be parried. Crimson/Red strikes break guard - dodge instead."));
 	AddMoveLine(LOCTEXT("MvAstra1", "VAJRA BREAKER [1]"), LOCTEXT("MvAstra1D", "Leaping thunder slam that shatters shields in a wide ring."));
 	AddMoveLine(LOCTEXT("MvAstra2", "SERPENT'S REACH [2]"), LOCTEXT("MvAstra2D", "Forward emerald shockwave that pierces and knocks raiders back."));

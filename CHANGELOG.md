@@ -1,5 +1,44 @@
 # NAGARA â€” Change Log
 
+## 2026-11-30 (Claude Code) - Combat: Settings > Gameplay > Blood (BUILT, CHECKED IN GAME; branch `combat-souls`)
+
+- **What:**
+  - A **Blood** toggle on the Settings Gameplay tab (`UNagaraGameUserSettings::bBlood`, saved with the other settings). It joins `nagara.Blood` and `bBloodOnHit` as a way to turn blood off.
+  - Removed a duplicate `IConsoleManager.h` include that the blood slice had added to the combat check.
+- **Check:** new CombatCheck row `BloodSetting`: with Settings > Blood off, a landed blow must lay no droplets and no splat.
+- **Verified:**
+  - `BloodSetting` seen failing with the setting ignored.
+  - CombatCheck 40/40 twice.
+- **Not verified:** the new row on the Settings screen was not seen. The `-NagaraUIShot` run photographs only the first tab.
+
+## 2026-11-30 (Claude Code) - Combat: blows draw blood (procedural, no download) (BUILT, CHECKED IN GAME; branch `combat-souls`)
+
+- **Why:** owner priority (2026-11-29): blood splashes, after finishers and hit timing. The Fab "Free Blood VFX" pack in the owner's library would need their sign-in and OK; this is made in code instead.
+- **What:**
+  - **`Combat/NagaraBloodBurst`:** one persistent, pooled effect actor per combat component, on the Astra effect base.
+    - Each blow that lands on an enemy throws red droplets (sphere instances stretched along their flight) away from the attacker. They arc up over the shoulders, because players see blows from behind the hero.
+    - A splat decal fades in where they land (after 0.28 s), stays about 8 s, then fades out. Splats are rate-limited to one per 0.12 s.
+    - Heavier blows bleed more: strength = damage / 10 (light 1, heavy 1.8, charged 2.5).
+    - Every number is an editable property.
+  - **`Tools/Python/blood_materials.py`:**
+    - `M_BloodDrop`: lit, flagged for instanced meshes.
+    - `M_BloodSplat`: a deferred decal with a world-noise ragged edge, faded by the decal lifetime.
+  - **`UNagaraCombatComponent`:** `bBloodOnHit`, `PlayBloodFX`, `GetBloodBurst`. Console `nagara.Blood 0` turns blood off.
+- **Check:** new CombatCheck stages.
+  - **`Blood`:** a light blow on a raider. It needs damage, live droplets and a splat laid. Shots: `Saved/Review/blood/NagaraCombat_Blood_{Drops,Splat}.png`.
+  - **`BloodOff`:** the same blow with `nagara.Blood 0` must lay no droplets and no splat.
+- **Verified:**
+  - Both stages were seen failing first: `Blood` before the hook, and `BloodOff` with the switch ignored.
+  - CombatCheck 39/39 in three runs on the final code: 12 droplets and 1 splat each time.
+  - Shots looked at over four rounds:
+    - the drops hid behind the enemy, so they now arc up;
+    - the drops read white: the material lacked the instanced-mesh usage flag (the game used the default material), and its shine was lowered.
+- **Not yet:**
+  - Owner look in the forest light.
+  - No blood option in the Settings screen yet, only the console variable.
+  - No blood on the hero.
+  - Splats on slopes and steps are not checked.
+
 ## 2026-11-30 (Claude Code) - Loot drops ring: PLACEHOLDER synthesised sounds (BUILT, CHECKED IN GAME, NOT LISTENED TO)
 
 - **Why:** the drop moment had no sound, and the project had no loot sounds. These are original tones made in code: no samples, no download.
@@ -146,6 +185,20 @@
   - death keep, caps and colours.
 - **Not yet:** the save profile (task 2), drops in the world with beams (task 3), stats in combat (task 4, needs the branch join), screens.
 
+## 2026-11-30 (Claude Code) - Combat check: an execution while other raiders attack (CHECKED IN GAME)
+
+- **Why:** the finisher entry listed one untested case: finishing one enemy while others attack. Only a scripted swing by a passive bystander had been tested.
+- **What:** new CombatCheck stage `CrowdFinisher` / `CrowdResumes`.
+  - A victim is opened to a finisher while two awake raiders stand beside the hero on their own AI.
+  - LMB must start the Execution and kill the victim, with no damage to the hero while it runs.
+  - Afterwards the raiders must land a hit within 10 s (the project rule: enemies must also act).
+  - The check's "test enemy disappeared" guard now spares this stage, because it runs after the Death stage and spawns its own enemies.
+- **Verified:**
+  - Seen failing with `-NagaraFinisherRange=0`: LMB gives Light1, the victim lives, and the hero drops from 100 to 64 in that window. So the raiders really attack during it.
+  - Then 37/37 in 3 of 3 runs: Execution, victim killed, hero HP unchanged during it (100, 100, 88), raiders hit again after 0.6-1.8 s.
+  - `Nagara.Combat` unit tests 12/12.
+- **Also on 2026-11-30:** `combat-souls` was built from scratch on its own (a source-only worktree): both targets succeed. Its checks need the project's content, so they ran on the combined tree.
+
 ## 2026-11-30 (Claude Code) - World 1 places: the raiders' marks at the Raiders' Keep (BUILT; UNREAL SHOTS PARTLY OWED)
 
 - **Why:** the keep's remaining plan task 3 pieces, for gate B. The names are PLACEHOLDERS.
@@ -186,6 +239,29 @@
 - **Not verified:**
   - The owner's look.
   - MapCheck after this change. It is a parameter change with no new textures, so frame time and video memory should not move, but this was not measured.
+
+## 2026-11-30 (Claude Code) - Combat 3: hit reactions that follow the blow (BUILT, CHECKED IN GAME)
+
+- **Why:** the owner's combat priorities include "stronger impact reactions". The 2026-11-30 goal was "finish the combat system".
+- **What:**
+  - **The rule `NagaraEnemyRules::PickHitReact`:** a blow from behind plays the back reaction, whatever its weight. A heavy blow or a stagger plays the heavy one. A hit with at least `MediumReactPoise` (12) poise damage plays the medium one. Anything else plays the light one.
+  - **New `ANagaraEnemy` properties:** `MediumHitReacts`, `BackHitReact`, `MediumReactPoise`, `HeavyStumble` (360 cm/s).
+  - **Stumble:** a heavy stagger pushes the enemy back a step. The push is added to a launch already pending that frame, because a second `LaunchCharacter` replaced it: that cut the Astras' knockback to the stumble alone in the first run.
+  - **The Raider's clips (`Tools/Python/combat_hitreacts.py`):** Mannequin `MM_HitReact_Front_Med_01/02` and `MM_HitReact_Back_Med_01`. These are the only directional clips in the project: front and back, no left or right.
+- **Verified:**
+  - Unit tests `Nagara.Combat` 12/12, including the new `Nagara.Combat.HitReact.Rules`.
+  - **New CombatCheck stages `BackHitReact` and `HeavyStumble`.** They check the reaction montage really playing and the distance moved.
+    - Seen failing first with `-NagaraHeavyStumble=0` and the back clip unwired: "no (clip not set)", "pushed back 0 cm".
+    - Next run 31/35: the regression above (Astra pushes 17-18 cm), plus a stumble of 37 cm at 280 cm/s, and the passive dummy never flinching. A locked AI does not flinch on light hits, so the stage wakes it for that blow.
+    - Then 35/35 in 3 of 3 runs: back reaction yes, stumble 48 cm.
+  - **Astra Breaker push across the three runs:** 1247, 290 and 1468 cm. Its spread before this change was not recorded.
+  - StoryCheck 6/6, TutorialCheck 5/5.
+  - `-DisableAdaptiveUnity` builds of both targets OK; CompileAllBlueprints 0 errors.
+- **Not done:**
+  - No left and right reactions (no clips).
+  - The hero's own reactions are unchanged.
+  - A sleeping or locked enemy still does not flinch on a light hit (existing behaviour).
+  - Looked at: the stage now takes `NagaraCombat_HitReactBack.png` and `NagaraCombat_HitReactHeavy.png`. The back flinch and the heavy stagger read; the hero's camera hides part of the enemy. World 1 MapCheck on the combined tree: 14/15 twice, the only failure `Layout` build time 5103 / 5274 ms against 5000. It was 4599 ms on the same seed earlier tonight, with identical instances; suspected laptop throttling after hours of load (OpenChecks C85).
 
 ## 2026-11-30 (Claude Code) - World 1 places: the Raiders' Keep, modelled and in Unreal (BUILT, SHOTS LOOKED AT; GATE B PENDING)
 
@@ -307,6 +383,100 @@
   - Not placed in the world (Part B). No in-game walk of the stairs or doors in Unreal.
   - The approach view: the main stair reads as a dark rubble slope, not steps (Blender shows clear steps), and the stair-foot hero is not in frame.
   - The commit adds 433 MB to Git LFS; not pushed (check the GitHub LFS quota first).
+
+## 2026-11-29 (Claude Code) - Combat 2 of 2: finishers (Executions), earned like a souls-like (BUILT, CHECKED IN GAME)
+
+- **Why:** the owner asked for finishers first (2026-11-29). The rule (my call, after review): a finisher is **earned, never free**. Before this change, one plain L L H string broke a Raider's poise (8 + 8 + 20 = 36 against 30); if any stagger opened a kill, every fight would be L L H then kill, the "no thought" swinging the owner wants gone.
+- **What:**
+  - **When an enemy opens (`INagaraCombatTarget::IsOpenToFinisher / OpenToFinisher / BeginFinisher`).** Only three ways; a flinch stagger from poise never opens one:
+    - **Perfect block:** the attacker reels for `PerfectBlockStaggerTime`. This is a souls-like riposte, and it replaces the old Riposte step after a parry.
+    - **Guard break:** a charged heavy through a guard.
+    - **Posture break:** a new meter on `ANagaraEnemy`. Every hit adds its poise damage, blocked hits x1.5. It drains at 12/s after 2 s without a hit. When it reaches 100 the enemy is open for 2.5 s.
+      - One L L H L string adds 76, so it takes more than one string. A heavy adds 20, so five heavies break it.
+      - Normal Raiders (85-150 HP) mostly die before their posture breaks. Elites (220+) get broken and finished.
+      - The bar over an enemy now shows this posture meter, not poise.
+  - **The finisher (`UNagaraCombatComponent::TryStartFinisher`).** Light on an open enemy within 280 cm and a 140 degree cone wins over the combo, the riposte and the dodge counter, buffered presses included.
+    - The hero turns, closes to 120 cm, and plays the thrust (`DA_SwordCombo` `FinisherStep` = the Riposte swing) at 0.8 speed.
+    - The blow lands on the target at the swing's hit frame, not by blade trace, so it cannot miss or hit a bystander.
+    - Finisher damage = `FinisherHealthShare` x max HP (1 = kills; a boss can set less).
+    - The hero cannot be hurt until the swing ends.
+    - Feel: a 0.14 s hit-stop, a camera push-in and shake (scaled by `AstraCameraShakeScale`), and a 0.12 s black-and-white impact frame (the video's idea). The impact frame is off with Reduce Motion.
+    - The move is named "Execution" in the step history and the HUD, because "Finisher" was already the L L H L string's last hit.
+  - **HUD:** an open enemy shows a pulsing crimson diamond in a gold square with "LMB  FINISH" above it, so it is shape as well as colour. It names the keyboard key like the other prompts; swap in a glyph when gamepad glyphs arrive.
+    - Move panel line: "Crimson mark, L - Execution (parry / break)".
+    - The perfect-block callout reads "LMB = FINISH".
+    - The moves screen gets an EXECUTION entry.
+  - **Pure rules, unit tested (`Nagara.Combat.Finisher.Rules`):** `NagaraCombat::CanStartFinisher` and `NagaraEnemyRules::AddPosture / DrainPosture / FinisherDamage`. The test also pins the souls-like rule on the shipped numbers: one L L H L string stays under max posture, two break it.
+- **Checks (changed in the open):**
+  - **The `Riposte` stage is now `ParryFinisher`:** perfect block, then LMB, must give an Execution that kills a fresh normal-health Raider, with no damage to the hero. The old Riposte step is still the opener when the parried attacker is out of finisher reach. Not checked separately.
+  - **New stages:**
+    - `NoFreeFinisher`: after one L L H L string the enemy is not open, at posture 76 of 100.
+    - `GuardBrkOpens`.
+    - `FinisherIFrames`: a second enemy's guard-break swing mid-finisher is Dodged, damage 0.
+    - `ImpactFrame`: the camera's colour actually went black and white.
+    - `PostureFinisher`: heavy swings on an elite-health (220) Raider until it opens, then LMB kills it.
+  - **Switches to watch them fail:** `-NagaraFinisherRange=0` (no finishers) and `-NagaraMaxPosture=N`.
+- **Verified:**
+  - **Build:** clean.
+  - **Unit tests:** `Nagara.Combat`, 11/11.
+  - **Failing first:** with `-NagaraFinisherRange=0 -NagaraMaxPosture=70`, five of the new stages fail as they should, 28/33.
+    - `ParryFinisher`: LMB gave the Riposte.
+    - `FinisherIFrames`: the finisher never started.
+    - `ImpactFrame`: never shown.
+    - `PostureFinisher`: LMB gave a plain Light1.
+    - `NoFreeFinisher`: a 70 meter is filled by one string and opens.
+    - `GuardBrkOpens` has no switch, so it was not seen failing.
+  - **`-NagaraCombatCheck`:** 33/33 in 5 of the 6 runs since the final build. The posture broke after 5 heavy swings every time.
+    - **One run failed one row, 32/33.** `Hit_EvasiveSlash` showed an extra Light3 swing after the slash (Light3 is EvasiveSlash's light follow-up). The check presses nothing at that point, so the likely cause is a stray click or key in the check window, a known problem (`GAME_NOTES.md`). Not proven. Rebuilt and run 4 more times with nothing touching the window: 33/33 each time.
+    - **Earlier run, 18:29:** `PostureFinisher` failed: the posture reached only 64 after 10 heavies. The record does not show whether that run came before the last posture tuning. Every run since has passed.
+  - **Other checks:** `-NagaraTutorialCheck` 5/5, `-NagaraStoryCheck` 6/6, `Lvl_ForestWorld -NagaraMapCheck` 16/16.
+  - **Move panel fixed:** the new Execution row sat below the panel's dark box, because the box height was a fixed 547. It is now worked out from the number of rows. Looked at in `NagaraCombat_Finisher.png` after the fix: the row is inside.
+  - **Strict builds (2026-11-30):** `NagaraEditor` and `Nagara` with `-DisableAdaptiveUnity` both succeed (0 errors); `CompileAllBlueprints` 0 errors, 0 warnings.
+  - **Pictures looked at:**
+    - `NagaraCombat_FinisherMark.png`: the mark and "LMB FINISH" over the open Raider.
+    - `NagaraCombat_ImpactFrame.png`: the world in black and white during the thrust, the HUD in colour, "FINISH" and "EXECUTION" shown.
+- **Not done:**
+  - **No paired animation:** the enemy plays its stagger and then ragdolls when it dies. A matched victim animation would need new animation work.
+  - **Bosses:** no boss has `FinisherHealthShare` below 1 yet.
+  - **Untested combination:** finishing one of several enemies at once while others attack was tested with one passive bystander only.
+
+## 2026-11-29 (Claude Code) - Combat 1 of 2: sword hits land where and when the blade touches (BUILT, CHECKED IN GAME; finishers come next)
+
+- **Why:** the owner watched a Combat Fury video and asked, 2026-11-29: "build the finishers and hit timing first ... I want combat to feel like souls-like." No paid kit was bought (owner: "don't buy anything"). The idea comes from the video: time each attack by testing where the blade really touches. Free kits that time hits the same way: the MIT Unreal Melee Combat System (a per-frame trace window). See `GAME_NOTES.md`.
+- **What:**
+  - **Before:** each attack hit once, at a hand-picked frame (the `DoAttackTrace` notify), with a sphere swept straight ahead of the body.
+  - **Now:** the sword (`ANagaraCharacter::Sword`, tagged `NagaraBlade`) is traced every frame through a window of 0.12 s either side of that frame (montage time; `FNagaraAttackStep::HitWindowLead/Trail` override per step).
+    - The trace runs after animation (`TG_PostUpdateWork`), so it reads this frame's pose.
+    - The 140 cm blade plus a 20 cm `BladeReachBonus` is swept at 5 points, from last frame's pose to this one's.
+    - The blade turns along an arc (slerp) rather than cutting the corner, in pieces of 25 cm or less, so a fast swing at 30 FPS cannot skip a target.
+    - Sparks spawn at the blade's contact point.
+    - Ground slams (`AreaRadius`) keep their circle.
+    - `bBladeHitTrace = false` brings back the old sweep.
+  - **Step-in (my call):** an attack whose soft-lock target stands beyond 165 cm (centre to centre) slides in by the gap, at most 90 cm, over 0.15 s.
+    - The slide is collision-swept, so root-motion swings get it too.
+    - Without it, the L L H **Finisher** whiffed: the Heavy's stagger knockback left the enemy 212 cm away, which the old 300 cm sweep had hidden.
+    - `AttackMaxStepIn = 0` turns it off for pure spacing.
+  - **Pure rules, unit tested:** `NagaraCombat::ComputeHitWindow`, `BladeSubsteps`, `BladePointAt` and `AttackStepInDistance`.
+- **Checks (changed in the open):**
+  - **New `HitTiming` stage in `-NagaraCombatCheck`** (also run alone with `-NagaraHitTimingCheck`), the video's calibration. For 11 swings it places a dummy 160 cm in front and one 160 cm behind. The blade must hit the front dummy and never the back one. It logs first contact against the authored frame. `-NagaraBladeTrace=0` and `-NagaraStepIn=N` switch the two features for comparisons.
+  - **String stages made stricter:** `LightCombo`, `FinisherString` and `HeavyString` now need every swing in the string to land (the sum of the steps' base damage, read from `DA_SwordCombo`). `FinisherString` used to pass with its last swing missing; `LightCombo` only asked for 20 damage, `HeavyString` for 60.
+- **Verified:**
+  - **Build:** clean.
+  - **Unit tests:** `Nagara.Combat`, 10 of 10 (2 new).
+  - **New checks failing first:**
+    - `-NagaraHitTimingCheck -NagaraBladeTrace=0`: 0/11. The old sweep is reported as not blade.
+    - The stricter `FinisherString` with `-NagaraStepIn=0`: FAIL, 38 of 64 damage.
+  - **`HitTiming` with the blade on:** 11/11. First blade contact came 0.00-0.06 s before the authored frame (Finisher 0.01 s after). Tip reach was 209-289 cm and the dummy behind was never touched.
+  - **`-NagaraCombatCheck`:** 28/28 in 3 runs (17 before plus 11). `FinisherString` dealt 80 damage, the same as the baseline before the change; the baseline run (old sweep) at this session's start was 17/17. `EnemyAI` hit the player after 10.0, 11.3 and 6.6 s.
+  - **Other checks that fight:** `-NagaraTutorialCheck` 5/5, `-NagaraStoryCheck` 6/6, `Lvl_ForestWorldV2 -NagaraMapCheck` 15/15 (with the death loop).
+  - **Builds:** `NagaraEditor` and `Nagara` with `-DisableAdaptiveUnity`: clean.
+  - **Blueprints:** `CompileAllBlueprints`, 0 errors.
+  - **Picture:** the check's Finisher screenshot was looked at. The hero stands close after the step-in, mid-swing, with nothing broken.
+- **Not done:**
+  - **Charged heavy:** `ChargedHeavy` is not in `HitTiming`, because starting it directly runs its charge loop. It still lands in the `ChargedGuardBrk` stage.
+  - **No-sword fallback:** the old-sweep fallback for a character without a `NagaraBlade` mesh (the Mannequin) was not run.
+  - **Spark placement:** the screenshot is taken before contact, so where sparks now land was not judged in a picture.
+  - **Full suite:** the full unit suite (`Nagara`, about 65 min) was not run; only `Nagara.Combat`.
 
 ## 2026-11-29 (Claude Code) - World 1 land step 1: planned land built (CHECKED IN GAME; site-pad rings and a few patterns left for the owner gate)
 

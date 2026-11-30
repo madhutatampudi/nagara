@@ -208,6 +208,117 @@ bool FNagaraPoiseTest::RunTest(const FString&)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FNagaraHitWindowTest, "Nagara.Combat.HitTiming.Window", NagaraCombatTestFlags)
+bool FNagaraHitWindowTest::RunTest(const FString&)
+{
+	float S = 0.f, E = 0.f;
+	TestTrue(TEXT("a hit frame inside the section gives a window"), NagaraCombat::ComputeHitWindow(0.30f, 0.12f, 0.10f, 0.f, 1.f, S, E));
+	TestEqual(TEXT("window opens Lead before the hit frame"), S, 0.18f, 1.e-4f);
+	TestEqual(TEXT("window closes Trail after the hit frame"), E, 0.40f, 1.e-4f);
+
+	TestTrue(TEXT("a hit frame near the section start still gives a window"), NagaraCombat::ComputeHitWindow(1.05f, 0.12f, 0.10f, 1.f, 2.f, S, E));
+	TestEqual(TEXT("window never opens before its section"), S, 1.f, 1.e-4f);
+	TestTrue(TEXT("a hit frame near the section end still gives a window"), NagaraCombat::ComputeHitWindow(1.95f, 0.12f, 0.10f, 1.f, 2.f, S, E));
+	TestEqual(TEXT("window never runs past its section"), E, 2.f, 1.e-4f);
+
+	TestFalse(TEXT("no hit frame (-1): no window, the old sweep stays in charge"), NagaraCombat::ComputeHitWindow(-1.f, 0.12f, 0.10f, 0.f, 1.f, S, E));
+	TestFalse(TEXT("an empty section: no window"), NagaraCombat::ComputeHitWindow(0.5f, 0.12f, 0.10f, 1.f, 1.f, S, E));
+	TestTrue(TEXT("negative lead and trail count as zero"), NagaraCombat::ComputeHitWindow(0.5f, -1.f, 0.05f, 0.f, 1.f, S, E) && FMath::IsNearlyEqual(S, 0.5f));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FNagaraBladeSweepTest, "Nagara.Combat.HitTiming.BladeSweep", NagaraCombatTestFlags)
+bool FNagaraBladeSweepTest::RunTest(const FString&)
+{
+	TestEqual(TEXT("a short move is one piece"), NagaraCombat::BladeSubsteps(20.f, 25.f, 12), 1);
+	TestEqual(TEXT("a 60 cm move in 25 cm pieces is 3 pieces"), NagaraCombat::BladeSubsteps(60.f, 25.f, 12), 3);
+	TestEqual(TEXT("a huge move is capped"), NagaraCombat::BladeSubsteps(10000.f, 25.f, 12), 12);
+	TestEqual(TEXT("a zero piece length never divides by zero"), NagaraCombat::BladeSubsteps(100.f, 0.f, 12), 1);
+
+	// a 100 cm blade turning 90 degrees about a still grip between two frames
+	const FVector Grip(0.f, 0.f, 0.f);
+	const FVector Tip0(100.f, 0.f, 0.f);
+	const FVector Tip1(0.f, 100.f, 0.f);
+	TestTrue(TEXT("alpha 0 is last frame's blade"), NagaraCombat::BladePointAt(Grip, Tip0, Grip, Tip1, 0.f, 1.f).Equals(Tip0, 0.01f));
+	TestTrue(TEXT("alpha 1 is this frame's blade"), NagaraCombat::BladePointAt(Grip, Tip0, Grip, Tip1, 1.f, 1.f).Equals(Tip1, 0.01f));
+	const FVector Mid = NagaraCombat::BladePointAt(Grip, Tip0, Grip, Tip1, 0.5f, 1.f);
+	TestEqual(TEXT("halfway through the arc the tip keeps its full reach (a straight line would cut in to 71 cm)"), float(Mid.Size()), 100.f, 0.5f);
+	TestTrue(TEXT("halfway through the arc the tip points at 45 degrees"), Mid.GetSafeNormal().Equals(FVector(1.f, 1.f, 0.f).GetSafeNormal(), 0.01f));
+	TestTrue(TEXT("along 0 is the grip"), NagaraCombat::BladePointAt(Grip, Tip0, Grip, Tip1, 0.5f, 0.f).Equals(Grip, 0.01f));
+	TestEqual(TEXT("along 0.5 is half the blade"), float(NagaraCombat::BladePointAt(Grip, Tip0, Grip, Tip1, 0.5f, 0.5f).Size()), 50.f, 0.5f);
+
+	// step-in toward a target the last hit knocked back
+	TestEqual(TEXT("a target inside striking distance: no step-in"), NagaraCombat::AttackStepInDistance(150.f, 165.f, 90.f), 0.f);
+	TestEqual(TEXT("a target 47 cm beyond striking distance: step in 47 cm"), NagaraCombat::AttackStepInDistance(212.f, 165.f, 90.f), 47.f, 0.01f);
+	TestEqual(TEXT("a far target: the step-in is capped"), NagaraCombat::AttackStepInDistance(400.f, 165.f, 90.f), 90.f);
+	TestEqual(TEXT("max 0 turns the step-in off"), NagaraCombat::AttackStepInDistance(400.f, 165.f, 0.f), 0.f);
+
+	// the grip slides as well (a lunge): the grip point follows a straight line
+	const FVector G1(40.f, 0.f, 0.f);
+	TestTrue(TEXT("a sliding grip moves in a line"), NagaraCombat::BladePointAt(Grip, Tip0, G1, G1 + FVector(100.f, 0.f, 0.f), 0.5f, 0.f).Equals(FVector(20.f, 0.f, 0.f), 0.01f));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FNagaraFinisherRulesTest, "Nagara.Combat.Finisher.Rules", NagaraCombatTestFlags)
+bool FNagaraFinisherRulesTest::RunTest(const FString&)
+{
+	// who can be finished
+	TestTrue(TEXT("open, alive, close and in front: yes"), NagaraCombat::CanStartFinisher(true, true, 200.f, 1.f, 280.f, 140.f));
+	TestFalse(TEXT("not open (no earned stagger): no"), NagaraCombat::CanStartFinisher(false, true, 200.f, 1.f, 280.f, 140.f));
+	TestFalse(TEXT("dead: no"), NagaraCombat::CanStartFinisher(true, false, 200.f, 1.f, 280.f, 140.f));
+	TestFalse(TEXT("out of range: no"), NagaraCombat::CanStartFinisher(true, true, 300.f, 1.f, 280.f, 140.f));
+	TestFalse(TEXT("behind the hero: no"), NagaraCombat::CanStartFinisher(true, true, 200.f, -1.f, 280.f, 140.f));
+	TestTrue(TEXT("60 degrees off inside a 140 degree cone: yes"), NagaraCombat::CanStartFinisher(true, true, 200.f, FMath::Cos(FMath::DegreesToRadians(60.f)), 280.f, 140.f));
+	TestFalse(TEXT("80 degrees off outside a 140 degree cone: no"), NagaraCombat::CanStartFinisher(true, true, 200.f, FMath::Cos(FMath::DegreesToRadians(80.f)), 280.f, 140.f));
+
+	// posture meter
+	float Posture = 0.f;
+	TestFalse(TEXT("posture 40 of 100 does not break"), NagaraEnemyRules::AddPosture(Posture, 40.f, 100.f));
+	TestTrue(TEXT("posture reaching 100 breaks"), NagaraEnemyRules::AddPosture(Posture, 60.f, 100.f));
+	TestEqual(TEXT("posture never passes its max"), Posture, 100.f);
+	TestEqual(TEXT("no drain during the delay"), NagaraEnemyRules::DrainPosture(50.f, 12.f, 1.f, 2.f, 1.f), 50.f);
+	TestEqual(TEXT("drains after the delay"), NagaraEnemyRules::DrainPosture(50.f, 12.f, 3.f, 2.f, 1.f), 38.f);
+	TestEqual(TEXT("drain stops at zero"), NagaraEnemyRules::DrainPosture(5.f, 12.f, 3.f, 2.f, 1.f), 0.f);
+
+	// finisher damage
+	TestEqual(TEXT("share 1 deals full max health (kills)"), NagaraEnemyRules::FinisherDamage(100.f, 1.f, 35.f), 100.f);
+	TestEqual(TEXT("a boss share of 0.3 deals 30% of max health"), NagaraEnemyRules::FinisherDamage(500.f, 0.3f, 35.f), 150.f);
+	TestEqual(TEXT("never less than the swing itself"), NagaraEnemyRules::FinisherDamage(50.f, 0.1f, 35.f), 35.f);
+
+	// souls-like: one full L L H L string must not open a free finisher with the shipped numbers; two strings may
+	TArray<FNagaraAttackStep> S;
+	int32 Light = 0, Heavy = 0, Charged = 0;
+	NagaraCombat::MakeDefaultSwordCombo(S, Light, Heavy, Charged);
+	float StringPosture = 0.f;
+	for (const TCHAR* Name : { TEXT("Light1"), TEXT("Light2"), TEXT("Heavy"), TEXT("Finisher") })
+	{
+		const int32 I = Find(S, Name);
+		StringPosture += S.IsValidIndex(I) ? S[I].PoiseDamage : 0.f;
+	}
+	const float MaxPosture = GetDefault<ANagaraEnemy>()->MaxPosture;
+	TestTrue(FString::Printf(TEXT("one L L H L string (%.0f posture) stays under an enemy's max posture (%.0f)"), StringPosture, MaxPosture), StringPosture < MaxPosture);
+	TestTrue(TEXT("two strings break it"), StringPosture * 2.f >= MaxPosture);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FNagaraHitReactRulesTest, "Nagara.Combat.HitReact.Rules", NagaraCombatTestFlags)
+bool FNagaraHitReactRulesTest::RunTest(const FString&)
+{
+	// 2026-11-30 (owner: stronger impact reactions): the reaction follows where the blow came from and how hard it was
+	using NagaraEnemyRules::EHitReact;
+	const FVector Facing(1.f, 0.f, 0.f);
+	const FVector Front(1.f, 0.f, 0.f), Behind(-1.f, 0.2f, 0.f), Side(0.f, 1.f, 0.f);
+	TestTrue(TEXT("a light hit from the front plays the light reaction"), NagaraEnemyRules::PickHitReact(Facing, Front, 4.f, false, 12.f) == EHitReact::Light);
+	TestTrue(TEXT("a hit with medium poise damage plays the medium reaction"), NagaraEnemyRules::PickHitReact(Facing, Front, 15.f, false, 12.f) == EHitReact::Medium);
+	TestTrue(TEXT("a heavy blow from the front plays the heavy reaction"), NagaraEnemyRules::PickHitReact(Facing, Front, 0.f, true, 12.f) == EHitReact::Heavy);
+	TestTrue(TEXT("a light hit from behind plays the back reaction"), NagaraEnemyRules::PickHitReact(Facing, Behind, 4.f, false, 12.f) == EHitReact::Back);
+	TestTrue(TEXT("a heavy blow from behind plays the back reaction too"), NagaraEnemyRules::PickHitReact(Facing, Behind, 0.f, true, 12.f) == EHitReact::Back);
+	TestTrue(TEXT("a hit from the side is not from behind"), NagaraEnemyRules::PickHitReact(Facing, Side, 4.f, false, 12.f) == EHitReact::Light);
+	TestTrue(TEXT("height does not matter: an attacker above and behind is still behind"),
+		NagaraEnemyRules::PickHitReact(Facing, FVector(-1.f, 0.f, 3.f), 4.f, false, 12.f) == EHitReact::Back);
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FNagaraCombatAssetsTest, "Nagara.Combat.Assets.Wiring", NagaraCombatTestFlags)
 bool FNagaraCombatAssetsTest::RunTest(const FString&)
 {

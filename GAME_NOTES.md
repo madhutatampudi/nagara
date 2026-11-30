@@ -21,6 +21,13 @@
 
 ## Skills
 - ai-gamedev-skills pack (19 skills) installed globally 2026-11-17; keep improving them from project lessons (see memory).
+- `/watch` (2026-11-29): yt-dlp and ffmpeg were installed with winget into `%LOCALAPPDATA%\Microsoft\WinGet\Packages\yt-dlp.yt-dlp_*` and `...\Gyan.FFmpeg_*\ffmpeg-9.1-full_build\bin`. Shells opened before the install don't see them: prepend both folders to `$env:Path`. Call Python by its full path, `C:\Program Files\Python313\python.exe`, because the WindowsApps `python` alias can win on PATH. Saved detail is `transcript`, so pass `--detail balanced` to get frames. `--sub-lang auto` picked an Arabic auto-translation, and a second request with `--sub-lang en` hit YouTube 429. Ask for `--sub-lang en` on the first run.
+- Combat Fury (2026-11-29, from the Clydiie video at 6:02): a Blueprint melee kit by BP Systems on Fab (https://fab.com/listings/0650782c-d86f-40a5-a35d-0432f4dc4b5a), about INR 5,300, not in the owner's Fab library as of 11-26. UE 5.8 support is unconfirmed: the only version evidence is a 5.6 camera fix. It has enemy/boss AI, attack groups, three lock-on modes, buffered/air combos, parry, a "Fear" posture stat, finishers with camera close-ups, dodge/roll, magic and XP. In the video, the big costs were the skeleton swap and marking a hit window on every attack.
+- Free Combat Fury alternatives (2026-11-29 search). None covers parry + posture + finishers + lock-on + AI. Best references:
+  - georgehuan1994/Unreal-Melee-Combat-System (GitHub, MIT, Blueprint, UE 5.1): its hits use a notify-STATE window with multi-sphere traces each frame, and i-frames come from a notify state.
+  - Tulip4attoo/Soul-like-Game-UE5 (C++/BP, UE 5.0, no licence found): lock-on switching, BT + EQS enemies.
+  - Paid and excluded: Ultimate Damage System (about INR 8,370), which does have parry/posture/executions.
+  - Fab's free listings can't be searched without a browser.
 
 - 2026-11-20: Enemy Meshy prompts (5 enemies + weapons) in Docs/Characters/MeshyPrompts_Enemies.md; attack patterns in Docs/Design/2026-11-20-enemy-experience-and-attack-patterns.md (PROPOSED). Enemy glow colours avoid emerald (reserved for player).
 - 2026-11-26: Project layout & check lessons: git root & `CHANGELOG.md`/`Docs/`/`GAME_NOTES.md` live at `D:\AI\Game\`, while `Nagara.uproject` and `Source/` live at `D:\AI\Game\Nagara\`. GUI `UnrealEditor.exe` returns immediately unless launched via `Start-Process -Wait -PassThru`. `EW_MM_Sword_*` FBXs carry `EW_Rig` root `scale3d=(100,100,100)` with cm translations, so `hero_import_sword_anims.py` must always force `scale3d=(1,1,1)` even when translations don't scale. Ground shockwave rings use `PlaneMesh` + `M_AstraRing` (`MAT_DIR=/Game/Combat/Materials`, `BP_DIR=/Game/Combat/Blueprints`). `-NagaraTerrainCheck` is for `Test/Lvl_TerrainTest`; `Lvl_ForestWorldV2` runs `-NagaraMapCheck`. Always re-run `Automation RunTests Nagara` focused suites (`~4s`) while iterating (`Nagara.World.*` takes `~80 min` for procedural seed stress tests).
@@ -46,6 +53,10 @@
 - A Nanite mesh that draws as shredded jagged slabs while the PC is short of memory is streaming starvation, not a broken mesh: the same shot with memory free was whole. Compare with an `r.Nanite 0` (fallback) shot before touching the mesh.
 - `POI_Mask` arrives sRGB-encoded, so the POI materials use `MaskGamma` 2.2 (at 1.0 the moss covered every tread).
 - Editor shot runs (`poi_shot_editor.py`) stall after one shot when the editor window sits behind other windows (its viewport stops redrawing, the next HighResShot never completes). Run them with the PC idle. In-game checks (trail tour, MapCheck) kept working while the PC was in use, but they take keyboard focus: don't run them while the owner is typing.
+
+## Remote and backup (2026-11-29)
+- Private GitHub remote: origin = https://github.com/madhutatampudi/nagara (all branches + LFS pushed). gh CLI at C:\Program Files\GitHub CLI\gh.exe.
+- Offline pack: D:\AI\Nagara_VM_Transfer (bundle + lfs-objects + RESTORE.txt). Uncommitted combat work as of that day is on branch wip/vm-snapshot (untested).
 
 ## Loot in game (2026-11-30)
 - Keys: **I** gear screen (gamepad: pause > GEAR); **[R]** at the gold PLACEHOLDER stash chest 5 m from the open-world start opens the stash. Open-world death shows the keep-one pick on top of the death screen.

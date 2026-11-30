@@ -96,6 +96,14 @@ struct FNagaraAttackStep
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Attack|Trace", meta=(ClampMin=0, Units="cm"))
 	float AreaRadius = 0.f;
 
+	/** Blade hits: seconds of montage time before the authored hit frame that the blade can already hit (< 0 = the combat component's default) */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Attack|Trace", meta=(Units="s"))
+	float HitWindowLead = -1.f;
+
+	/** Blade hits: seconds after the authored hit frame that the blade can still hit (< 0 = the combat component's default) */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Attack|Trace", meta=(Units="s"))
+	float HitWindowTrail = -1.f;
+
 	/** Forward speed driven at the start of the attack (dash strikes). 0 = none. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Attack|Movement", meta=(ClampMin=0, Units="cm/s"))
 	float Lunge = 0.f;
@@ -177,6 +185,8 @@ struct FNagaraHit
 	UPROPERTY(BlueprintReadWrite, Category="Hit") float Knockback = 0.f;
 	UPROPERTY(BlueprintReadWrite, Category="Hit") float Launch = 0.f;
 	UPROPERTY(BlueprintReadWrite, Category="Hit") bool bGuardBreak = false;
+	/** A finisher's killing blow on a target that was open to it: the target applies its own finisher damage */
+	UPROPERTY(BlueprintReadWrite, Category="Hit") bool bFinisher = false;
 	/** Who delivered it (for facing checks, perfect-block stagger and kill credit) */
 	UPROPERTY(BlueprintReadWrite, Category="Hit") TObjectPtr<AActor> Instigator = nullptr;
 	/** World location the hit came from (usually the attacker's position) */
@@ -342,6 +352,78 @@ namespace NagaraCombat
 			return Current;
 		}
 		return FMath::Min(MaxPoise, Current + Rate * DeltaSeconds);
+	}
+
+	// ---------------- blade hit timing (the sword itself decides when and where a swing lands) ----------------
+
+	/**
+	 *  The stretch of montage time in which the blade can hit: Lead seconds before the authored hit frame to Trail seconds after,
+	 *  kept inside the step's section. Returns false (no window) when the hit time is unknown (< 0) or the section is empty.
+	 */
+	inline bool ComputeHitWindow(float HitTime, float Lead, float Trail, float SectionStart, float SectionEnd, float& OutStart, float& OutEnd)
+	{
+		if (HitTime < 0.f || SectionEnd <= SectionStart)
+		{
+			return false;
+		}
+		OutStart = FMath::Clamp(HitTime - FMath::Max(Lead, 0.f), SectionStart, SectionEnd);
+		OutEnd = FMath::Clamp(HitTime + FMath::Max(Trail, 0.f), SectionStart, SectionEnd);
+		return OutEnd > OutStart;
+	}
+
+	/**
+	 *  Whether a finisher can start on a target: it must be open to one (an earned stagger) and alive, within Range cm, and
+	 *  inside the cone (full angle, degrees) around the attacker's aim. DirDot = dot of the aim and the direction to the target.
+	 */
+	inline bool CanStartFinisher(bool bOpen, bool bAlive, float Distance, float DirDot, float Range, float ConeDegrees)
+	{
+		if (!bOpen || !bAlive || Distance > Range)
+		{
+			return false;
+		}
+		return ConeDegrees >= 360.f || DirDot >= FMath::Cos(FMath::DegreesToRadians(ConeDegrees * 0.5f));
+	}
+
+	/**
+	 *  How far an attack steps in toward its soft-lock target: the gap beyond StrikeDistance (centre to centre), capped at MaxStepIn.
+	 *  0 when the target is already in striking distance. Keeps a combo's next swing from whiffing at an enemy the last hit knocked back.
+	 */
+	inline float AttackStepInDistance(float TargetDistance, float StrikeDistance, float MaxStepIn)
+	{
+		return FMath::Clamp(TargetDistance - StrikeDistance, 0.f, FMath::Max(MaxStepIn, 0.f));
+	}
+
+	/** How many pieces a blade movement of MoveDistance cm is swept in, so no piece is longer than MaxStep cm (1..MaxSubsteps) */
+	inline int32 BladeSubsteps(float MoveDistance, float MaxStep, int32 MaxSubsteps)
+	{
+		if (MaxStep <= KINDA_SMALL_NUMBER || MoveDistance <= MaxStep)
+		{
+			return 1;
+		}
+		return FMath::Clamp(FMath::CeilToInt(MoveDistance / MaxStep), 1, FMath::Max(MaxSubsteps, 1));
+	}
+
+	/**
+	 *  A point on the blade between two frames. Alpha 0..1 runs from the previous frame's blade to this frame's; Along 0..1 runs
+	 *  from the grip to the tip. The blade turns (slerp) rather than sliding in a straight line, so a fast arc keeps its reach
+	 *  between frames instead of cutting the corner.
+	 */
+	inline FVector BladePointAt(const FVector& PrevGrip, const FVector& PrevTip, const FVector& Grip, const FVector& Tip, float Alpha, float Along)
+	{
+		const FVector PrevSpan = PrevTip - PrevGrip;
+		const FVector Span = Tip - Grip;
+		const float PrevLen = PrevSpan.Size();
+		const float Len = Span.Size();
+		const FVector G = FMath::Lerp(PrevGrip, Grip, Alpha);
+		if (PrevLen <= KINDA_SMALL_NUMBER || Len <= KINDA_SMALL_NUMBER)
+		{
+			return G + FMath::Lerp(PrevSpan, Span, Alpha) * Along;
+		}
+		const FVector PrevDir = PrevSpan / PrevLen;
+		const FVector Dir = Span / Len;
+		const FQuat Turn = FQuat::FindBetweenNormals(PrevDir, Dir);
+		const FVector D = FQuat::Slerp(FQuat::Identity, Turn, Alpha).RotateVector(PrevDir);
+		return G + D * (FMath::Lerp(PrevLen, Len, Alpha) * Along);
 	}
 
 	/** Step indices of the default sword combo */
