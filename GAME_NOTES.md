@@ -14,6 +14,8 @@
 - Known flaws: a diagonal wrong-coloured band on the back where the sword was; the pommel tip is slightly short. Normal maps are Blender (OpenGL): flip green on import in UE.
 - Do not run heavy Blender while measuring frame rate on this laptop (it throttles).
 
+- Second hero (2026-11-30): Meshy "Emerald Thorn Sovereign" (PLACEHOLDER) is the default player body on the Eternal Warrior's skeleton. `nagara.Hero 0` or `-NagaraHero=ew` brings the Eternal Warrior back. Rebuild: `blender -b EternalWarrior_work/stage2_v4_skirtfix.blend -P Tools/Blender/rig_ets.py -- <meshy fbx> <work dir>`, then `run_game.ps1 -Script hero_ets_import.py`. A mesh on a shared skeleton must match its bone units (cm under an unscaled armature node), keep the root's axes and keep the socket bones (`weapon_r`).
+
 ## Building
 - UBT's adaptive unity compiles git-modified files on their own, so a name clash between two files' anonymous namespaces only shows once they are committed (or in a packaged build). Before committing or packaging, build with `-DisableAdaptiveUnity` (both `NagaraEditor` and `Nagara` targets; the engine is an installed build, so the game target takes about 1 min). Give per-file helpers a file prefix (`TrailSmooth01`, `LandSmooth01`); the HUD palette lives in `Combat/NagaraHUDPalette.h`.
 - No git remote is configured for `D:\AI\Game` (2026-11-28): `git push` has nowhere to go until one is added.

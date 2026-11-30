@@ -1,5 +1,35 @@
 # NAGARA â€” Change Log
 
+## 2026-11-30 (Claude Code) - Second hero "Emerald Thorn Sovereign" (Meshy, PLACEHOLDER name) is the player (BUILT, CHECKED IN GAME)
+
+- **Owner:** "use this for the main character ... perform the test" (the Meshy download `Meshy_AI_Emerald_Thorn_Sovereign_20261118_texture_remesh_tri_fbx.zip`).
+- **The model:** one mesh, 10,117 triangles, 1.90 m, T-pose, no rig, one material with base colour, normal, roughness and metallic maps. Dark armour with gold filigree, emerald gems and a long green tabard. No weapon: he carries the Eternal Warrior's sword.
+- **How** (the Eternal Warrior is kept):
+  - `Tools/Blender/rig_ets.py` rigs him on a copy of `EW_Rig`. It uses the same 44 bones, keeps each bone's axis convention, fits the joints to landmarks measured on the mesh, starts the cloth chains at the belt (no shoulder cape), applies automatic weights, and keeps cloth weights on cloth only. The working files are in `D:\AI\Blender\Meshy\EmeraldThornSovereign_work`, not in git.
+  - `Tools/Python/hero_ets_import.py` imports him onto `EW_Hero_Body_Skeleton` with `M_ETS_Body` (`Content/Characters/EmeraldThornSovereign`). It sets the skeleton's translation retargeting: top bone and root Animation, pelvis AnimationScaled, the rest Skeleton. That makes each mesh keep its own bone lengths (checked in the engine source: `BoneContainer` reads the mesh's reference pose).
+  - `nagara.Hero` (default 1) or `-NagaraHero=ew|ets` picks the body at spawn. He uses the same anim blueprint, animations, foot lock and cast poses.
+- **Fixed on the way:**
+  - The cloth chains cached bone indices and crashed after the body swap; they now rebuild when the bone layout changes.
+  - The first export put bone offsets in metres under a x100 armature node, where the Eternal Warrior's mesh has centimetres under an unscaled node. With Skeleton translation mode that shrank the body 100 times, so the bones are now stored in centimetres under a 0.01 object scale.
+  - The root bone is no longer re-aimed (its axes must match).
+  - The export keeps the non-deform sword sockets (`weapon_r`, `weapon_back`, `crown`).
+- **Verified in game (him as the player):**
+  - Idle in the arena: animated and textured, hands 40/37 cm from the torso.
+  - Gait, lock off then on: walk 8.71 -> 0.00 cm per plant; jog slip median 54 -> 2 cm/s (20 of 20 samples under 10).
+  - Sword clip: grip gap at most 3.7 cm (the Eternal Warrior's value), feet 0.22 cm average (one plant 4.67 cm).
+  - CastPose 4/4.
+  - MapCheck world 1: 18/19; only the known Layout build-time row failed (5103 ms).
+  - The Eternal Warrior (`-NagaraHero=ew`) still passes CombatCheck 40/40 with the new skeleton setting.
+  - Videos: `Saved/Review/video/newhero_gait.mp4`, `newhero_casts.mp4`.
+- **Failing or not verified:**
+  - **CombatCheck with him: 37/40, then 38/40.** `Hit_RisingSlash` fails both times: the blade never touches the target, reaching 209 cm against the Eternal Warrior's 217. Also failed once each, then passed: `CrowdFinisher`/`CrowdResumes` (run 1) and `GuardBreak` (run 2).
+  - Not done:
+    - the owner's look;
+    - the normal map's green channel (flipped, unchecked);
+    - the sword's angle on his back;
+    - the blend-space rows (257/481 cm/s) for his longer stride (the foot lock covers it today);
+    - the full unit suite (owed since the low-memory stop).
+
 ## 2026-11-30 (Claude Code) - Hand-keyed Astra cast poses (BUILT, CHECKED IN GAME)
 
 - **Owner:** chose hand-made cast animation (no download) on 2026-11-30.

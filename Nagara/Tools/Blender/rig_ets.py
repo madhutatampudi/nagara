@@ -325,7 +325,8 @@ body.select_set(True)
 rig.select_set(True)
 bpy.context.view_layer.objects.active = body
 fbx = os.path.join(OUT, "export", "ETS_Hero_Body.fbx")
-bpy.ops.export_scene.fbx(filepath=fbx, use_selection=True, object_types={"ARMATURE", "MESH"}, use_armature_deform_only=True,
+bpy.ops.export_scene.fbx(filepath=fbx, use_selection=True, object_types={"ARMATURE", "MESH"}, use_armature_deform_only=False,   # keep weapon_r, weapon_back, crown (the sword sockets)
+                        
                          add_leaf_bones=False, bake_anim=False, apply_scale_options="FBX_SCALE_ALL", axis_forward="-Z",
                          axis_up="Y", use_mesh_modifiers=True, mesh_smooth_type="FACE")
 log("exported " + fbx)
