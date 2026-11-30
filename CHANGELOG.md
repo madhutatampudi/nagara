@@ -11,7 +11,7 @@
 - **Verified** (world 1, seed 1234, side camera, the same run before and after):
   - Walk (202 cm/s): slide per plant fell from 7.2 cm average (worst 8.0) to 4.0 cm (worst 5.3). It is still over the 2 cm limit on 10 of 12 plants.
   - Walk slip speed fell from about 20-30 cm/s, always forward, to about 5-18 cm/s.
-  - Jog (450) and sprint (700): the slide no longer always goes one way, but its size is about the same (jog about 40-60 cm/s), and no planted foot is detected yet. Cause: inside the retargeted jog clip, the planted foot itself moves unevenly (404 to 591 cm/s within one step), so no single playback speed can hold it still.
+  - Jog (450) and sprint (700): the slide no longer always goes one way, but its size is about the same (jog about 40-60 cm/s), and no planted foot is detected yet. Likely cause: inside the retargeted jog clip, the planted foot itself moves unevenly (404 to 591 cm/s within one step), so no single playback speed can hold it still. That spread counts every frame within 3 cm of the foot's lowest point, heel strike and toe-off included, so it is an upper bound; the humanize layer's leg IK was not ruled out.
   - The anim blueprint feeds the real capsule speed (`GroundSpeed` 202 / 450 / 700) and uses `EW_BS_Idle_Walk_Run1` (asset registry).
   - Stills: the walk and jog poses are intact (`Saved/Screenshots/Hero/after_gaitfix/`; before in `before_gaitfix/`).
   - Editor build clean; Blueprints 0 errors, 0 warnings.

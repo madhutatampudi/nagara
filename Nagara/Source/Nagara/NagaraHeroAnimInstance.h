@@ -42,7 +42,8 @@ struct FNagaraHumanizeSettings
 	GENERATED_BODY()
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Humanize") bool bEnabled = true;
-	/** speed (cm/s) at which the gait layers reach full strength (walk samples sit at 300, jog at 600) */
+	/** speed (cm/s) at which the gait layers reach full strength (the locomotion blend space's walk row sits at 257 cm/s
+	 *  and its jog row at 481, the clips' real speeds since hero_gait_fix.py, 2026-11-30) */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Humanize") float FullGaitSpeed = 300.f;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Humanize", meta=(Units="cm")) float PelvisSway = 1.6f;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Humanize", meta=(Units="cm")) float PelvisBob = 1.0f;

@@ -41,7 +41,7 @@
 | Jog 450 cm/s: slowest foot speed while down | about 13-131 cm/s, mostly forward | about 13-90 cm/s (one 186), both ways |
 | Jog and sprint: planted feet detected | none | none |
 
-**What is left:** inside the retargeted jog clip the planted foot itself moves unevenly: 404 to 591 cm/s within one step (10th to 90th percentile), around its 481 cm/s average. Walk is 202 to 315 cm/s. No single playback speed holds such a foot still.
+**What is left (likely cause):** inside the retargeted jog clip the planted foot itself moves unevenly: 404 to 591 cm/s within one step (10th to 90th percentile), around its 481 cm/s average. Walk is 202 to 315 cm/s. No single playback speed holds such a foot still. The spread counts every frame within 3 cm of the foot's lowest point, so heel strike and toe-off inflate it; the humanize layer's leg IK and cycle variation were not ruled out as an extra source in game.
 
 **Next options (need the owner):**
 1. A foot lock: while a foot is down, IK pins it where it landed and releases it smoothly as it lifts. This would go in the existing humanize layer, which already has two-bone leg IK.
