@@ -13,6 +13,7 @@
 #include "NagaraPickup.h"
 #include "NagaraLootDrop.h"
 #include "NagaraProfileSave.h"
+#include "NagaraGearScreen.h"   // the loot check drives the gear screen as a player would
 #include "NagaraPressurePlate.h"
 #include "NagaraPushableBlock.h"
 #include "NagaraRouteGoal.h"
@@ -483,6 +484,24 @@ void ANagaraMapGenerator::SetUpPlayer()
 	if (bStoryMode && !FParse::Param(FCommandLine::Get(), TEXT("NagaraTutorialCheck")) && Story && !Story->IsStoryActive())
 	{
 		Story->StartStorySession(1);
+	}
+	// the stash chest (loot core task 5): open world, a few steps ahead and to the right of where the hero starts; PLACEHOLDER chest
+	if (!bStoryMode && !StashChest.IsValid() && GetWorld())
+	{
+		const FVector At = Spawn + FVector(420.f, 280.f, 0.f);
+		const float Z = Terrain ? Terrain->GroundZAt(At) : Spawn.Z - 100.f;
+		const FTransform Xf(FRotator(0.f, 200.f, 0.f), FVector(At.X, At.Y, Z));
+		if (ANagaraInteractable* Chest = GetWorld()->SpawnActorDeferred<ANagaraInteractable>(ANagaraInteractable::StaticClass(), Xf, nullptr, nullptr,
+			ESpawnActorCollisionHandlingMethod::AlwaysSpawn))
+		{
+			Chest->InteractId = TEXT("StashChest");
+			Chest->Kind = ENagaraInteractKind::OpenStash;
+			Chest->PromptLabel = NSLOCTEXT("NagaraLoot", "StashPrompt", "Open the stash");
+			Chest->bReusable = true;
+			Chest->SetVisualMeshAndColor(LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube")), FLinearColor(1.f, 0.78f, 0.36f), 0.6f);
+			Chest->FinishSpawning(Xf);
+			StashChest = Chest;
+		}
 	}
 	const UNagaraRunSubsystem* Run = GetGameInstance()->GetSubsystem<UNagaraRunSubsystem>();
 	if (UNagaraCombatComponent* Combat = P->GetCombat())
@@ -2643,7 +2662,8 @@ void ANagaraMapGenerator::TickCheck(float DeltaSeconds)
 					if (ANagaraLootDrop* D = GetWorld()->SpawnActor<ANagaraLootDrop>(ANagaraLootDrop::StaticClass(), FVector(SP.X, SP.Y, Z + 10.f),
 						FRotator::ZeroRotator, Params))
 					{
-						D->InitItem(NagaraLoot::RollItem(ENagaraGearTier(t), 1, 0u, ShowId, ShowRng, LootTuning));
+						D->InitItem(NagaraLoot::RollItem(ENagaraGearTier(t), 1, 0u, ShowId, ShowRng, LootTuning),
+							t == int32(ENagaraGearTier::Legendary));   // the legendary announces itself: the beam shot shows the banner
 						ShowcaseDrops.Add(D);
 					}
 				}
@@ -2655,7 +2675,13 @@ void ANagaraMapGenerator::TickCheck(float DeltaSeconds)
 		}
 		else if (CheckStep == 21 && T > 1.2)
 		{
+			// a screenshot is taken at the end of the frame: nothing may change in this step (walking onto a drop here once
+			// replaced the legendary banner with a pickup banner at alpha 0 before the shot was taken)
 			Shot(TEXT("Loot_Beam"));
+			CheckStep = 40; CheckStageTime = Now;
+		}
+		else if (CheckStep == 40 && T > 0.3)
+		{
 			if (const ANagaraLootDrop* D = LootTarget.Get())
 			{
 				CheckTeleport(D->GetActorLocation() + FVector(0.f, 0.f, FeetUp));   // walk over it
@@ -2670,13 +2696,154 @@ void ANagaraMapGenerator::TickCheck(float DeltaSeconds)
 			const int32 Spawned = int32(CheckValue) % 1000;
 			const bool bColours = CheckValue < 1000.f;
 			Shot(TEXT("Loot_Pickup"));
-			for (const TWeakObjectPtr<ANagaraLootDrop>& W : ShowcaseDrops)
-			{
-				if (ANagaraLootDrop* D = W.Get()) { D->Destroy(); }
-			}
-			ShowcaseDrops.Reset();
 			CheckRecord(TEXT("LootDrop"), Spawned >= 2 && bColours && bPicked && Bag == LootBagBefore + 1,
 				CheckText + FString::Printf(TEXT("; walked over one: %s, bag %d -> %d"), bPicked ? TEXT("picked up") : TEXT("STILL THERE"), LootBagBefore, Bag));
+			CheckStep = 41; CheckStageTime = Now;   // the pickup shot is taken at the end of this frame: open nothing yet
+		}
+		else if (CheckStep == 41 && T > 0.3)
+		{
+			const UNagaraProfileSubsystem* Profiles = GetGameInstance()->GetSubsystem<UNagaraProfileSubsystem>();
+			// the showcase pieces go into the check's own (empty, never saved) bag after the picked one, so the gear screen
+			// shot shows a list of every tier; the bag counts below are taken after this
+			UNagaraProfileSubsystem* ShowProfiles = GetGameInstance()->GetSubsystem<UNagaraProfileSubsystem>();
+			for (const TWeakObjectPtr<ANagaraLootDrop>& W : ShowcaseDrops)
+			{
+				if (ANagaraLootDrop* D = W.Get())
+				{
+					if (ShowProfiles && ShowProfiles->GetProfile()) { NagaraProfile::AddToBag(*ShowProfiles->GetProfile(), D->GetItem()); }
+					D->Destroy();
+				}
+			}
+			ShowcaseDrops.Reset();
+			// loot task 5: open the gear screen (the game keeps running for the check) and wear the first bag piece through it
+			const UNagaraProfileSave* Profile = Profiles ? Profiles->GetProfile() : nullptr;
+			CheckGear = Profile && Profile->Bag.Num() > 0 ? UNagaraGearScreen::Open(GetWorld()->GetFirstPlayerController(), false) : nullptr;
+			if (!CheckGear.IsValid())
+			{
+				CheckRecord(TEXT("LootGear"), false, TEXT("the gear screen did not open (or the bag is empty)"));
+				CheckCampGoFar(FeetUp);
+				return;
+			}
+			GearItemId = Profile->Bag[0].Id;
+			GearSlot = int32(Profile->Bag[0].Slot);
+			LootBagBefore = Profile->Bag.Num();
+			CheckStep = 23; CheckStageTime = Now;
+		}
+		else if (CheckStep == 23 && T > 1.0)
+		{
+			// a screenshot is taken at the end of the frame: shoot, and change nothing until the next step
+			Shot(TEXT("Loot_Gear"));
+			CheckValue = float(CheckGear.IsValid() ? CheckGear->NumBagRows() : -1);
+			CheckStep = 24; CheckStageTime = Now;
+		}
+		else if (CheckStep == 24 && T > 0.3)
+		{
+			const int32 Rows = int32(CheckValue);
+			if (!CheckGear.IsValid() || !CheckGear->EquipBagItem(0))
+			{
+				CheckRecord(TEXT("LootGear"), false, FString::Printf(TEXT("could not wear the piece (screen rows %d)"), Rows));
+				if (CheckGear.IsValid()) { CheckGear->CloseScreen(); }
+				CheckCampGoFar(FeetUp);
+				return;
+			}
+			CheckStep = 25; CheckStageTime = Now;
+		}
+		else if (CheckStep == 25 && T > 0.8)
+		{
+			Shot(TEXT("Loot_GearWorn"));
+			CheckStep = 26; CheckStageTime = Now;
+		}
+		else if (CheckStep == 26 && T > 0.3)
+		{
+			const UNagaraProfileSubsystem* Profiles = GetGameInstance()->GetSubsystem<UNagaraProfileSubsystem>();
+			const UNagaraProfileSave* Profile = Profiles ? Profiles->GetProfile() : nullptr;
+			const bool bWorn = Profile && Profile->Worn.IsValidIndex(GearSlot) && Profile->Worn[GearSlot].Id == GearItemId;
+			const int32 Bag = Profile ? Profile->Bag.Num() : -1;
+			const int32 Rows = CheckGear.IsValid() ? CheckGear->NumBagRows() : -1;
+			const int32 RowsBefore = int32(CheckValue);
+			if (CheckGear.IsValid()) { CheckGear->CloseScreen(); }
+			CheckRecord(TEXT("LootGear"), bWorn && Bag == LootBagBefore - 1 && RowsBefore == LootBagBefore && Rows == Bag,
+				FString::Printf(TEXT("gear screen: %d bag rows; wore piece %d: %s; bag %d -> %d, rows now %d"), RowsBefore, GearItemId,
+					bWorn ? TEXT("in its slot") : TEXT("NOT WORN"), LootBagBefore, Bag, Rows));
+			CheckStep = 27; CheckStageTime = Now;
+		}
+		else if (CheckStep == 27 && T > 0.5)
+		{
+			// the stash chest stands by the start on the ground; using it opens the stash screen (the chest's own path)
+			ANagaraInteractable* Chest = StashChest.Get();
+			const UNagaraProfileSave* Profile = GetGameInstance()->GetSubsystem<UNagaraProfileSubsystem>()->GetProfile();
+			if (!Chest || !Profile || Profile->Bag.Num() == 0)
+			{
+				CheckRecord(TEXT("LootStash"), false, Chest ? TEXT("the bag is empty: nothing to stash") : TEXT("no stash chest"));
+				CheckCampGoFar(FeetUp);
+				return;
+			}
+			const FVector C = Chest->GetActorLocation();
+			const float FromStart = FVector::Dist2D(C, ChunkCenter(Layout.Start) + FVector(-300.f, 0.f, 0.f));
+			const float OffGround = Terrain ? FMath::Abs(C.Z - Terrain->GroundZAt(C)) : 0.f;
+			CheckText = FString::Printf(TEXT("chest %.1f m from the start, %.0f cm off the ground"), FromStart / 100.f, OffGround);
+			CheckValue = FromStart < 1200.f && OffGround < 40.f ? 1.f : 0.f;
+			Chest->Interact(P);
+			CheckGear = UNagaraGearScreen::GetOpen();
+			LootBagBefore = Profile->Bag.Num();
+			StashBefore = Profile->Stash.Num();
+			GearItemId = Profile->Bag[0].Id;
+			CheckStep = 28; CheckStageTime = Now;
+		}
+		else if (CheckStep == 28 && T > 1.0)
+		{
+			Shot(TEXT("Loot_Stash"));
+			CheckStep = 29; CheckStageTime = Now;
+		}
+		else if (CheckStep == 29 && T > 0.3)
+		{
+			const bool bScreen = CheckGear.IsValid() && CheckGear->GetMode() == ENagaraGearMode::Stash;
+			const bool bMoved = bScreen && CheckGear->StashBagItem(0);
+			const UNagaraProfileSave* Profile = GetGameInstance()->GetSubsystem<UNagaraProfileSubsystem>()->GetProfile();
+			const bool bInStash = Profile && Profile->Stash.Num() == StashBefore + 1 && Profile->Stash.Last().Id == GearItemId
+				&& Profile->Bag.Num() == LootBagBefore - 1;
+			if (CheckGear.IsValid()) { CheckGear->CloseScreen(); }
+			CheckRecord(TEXT("LootStash"), CheckValue > 0.5f && bScreen && bMoved && bInStash,
+				CheckText + FString::Printf(TEXT("; stash screen %s; piece %d %s; stash %d -> %d, bag %d -> %d"), bScreen ? TEXT("open") : TEXT("NOT OPEN"),
+					GearItemId, bInStash ? TEXT("moved to the stash") : TEXT("NOT MOVED"), StashBefore, Profile ? Profile->Stash.Num() : -1,
+					LootBagBefore, Profile ? Profile->Bag.Num() : -1));
+			CheckStep = 30; CheckStageTime = Now;
+		}
+		else if (CheckStep == 30 && T > 0.5)
+		{
+			// the death pick (the death screen itself is skipped in checks; this is the screen it opens on top)
+			const UNagaraProfileSave* Profile = GetGameInstance()->GetSubsystem<UNagaraProfileSubsystem>()->GetProfile();
+			const TArray<FNagaraGearItem> Pick = Profile ? NagaraProfile::DeathPickList(*Profile) : TArray<FNagaraGearItem>();
+			CheckGear = Pick.Num() > 0 ? UNagaraGearScreen::OpenDeathPick(GetWorld()->GetFirstPlayerController()) : nullptr;
+			if (!CheckGear.IsValid())
+			{
+				CheckRecord(TEXT("LootDeath"), false, FString::Printf(TEXT("death pick did not open (%d pieces worn and carried)"), Pick.Num()));
+				CheckCampGoFar(FeetUp);
+				return;
+			}
+			LootBagBefore = Pick.Num();
+			StashBefore = Profile->Stash.Num();
+			GearItemId = Pick.Last().Id;   // keep the last one (a bag piece), so worn and bag must both empty
+			CheckStep = 31; CheckStageTime = Now;
+		}
+		else if (CheckStep == 31 && T > 1.0)
+		{
+			Shot(TEXT("Loot_DeathPick"));
+			CheckStep = 32; CheckStageTime = Now;
+		}
+		else if (CheckStep == 32 && T > 0.3)
+		{
+			const int32 Rows = CheckGear.IsValid() ? CheckGear->NumBagRows() : -1;
+			const bool bKept = CheckGear.IsValid() && CheckGear->KeepDeathPick(LootBagBefore - 1);
+			const UNagaraProfileSave* Profile = GetGameInstance()->GetSubsystem<UNagaraProfileSubsystem>()->GetProfile();
+			const bool bLost = Profile && Profile->Bag.Num() == 0 && NagaraProfile::WornList(*Profile).Num() == 0;
+			const bool bStashed = Profile && Profile->Stash.Num() == StashBefore + 1 && Profile->Stash.Last().Id == GearItemId;
+			const bool bClosed = UNagaraGearScreen::GetOpen() == nullptr;
+			if (!bClosed && UNagaraGearScreen::GetOpen()) { UNagaraGearScreen::GetOpen()->CloseScreen(); }
+			CheckRecord(TEXT("LootDeath"), Rows == LootBagBefore && bKept && bLost && bStashed && bClosed,
+				FString::Printf(TEXT("death pick: %d rows for %d pieces; kept piece %d %s; worn and bag %s; stash %d -> %d; screen %s"), Rows,
+					LootBagBefore, GearItemId, bStashed ? TEXT("in the stash") : TEXT("NOT STASHED"), bLost ? TEXT("emptied") : TEXT("NOT EMPTIED"),
+					StashBefore, Profile ? Profile->Stash.Num() : -1, bClosed ? TEXT("closed") : TEXT("STILL OPEN")));
 			CheckCampGoFar(FeetUp);
 		}
 		else if (CheckStep == 5 && T > 2.0)

@@ -23,8 +23,8 @@ class NAGARA_API ANagaraLootDrop : public AActor
 public:
 	ANagaraLootDrop();
 
-	/** Sets the item and dresses the drop in its tier colour */
-	void InitItem(const FNagaraGearItem& InItem);
+	/** Sets the item and dresses the drop in its tier colour. bAnnounce: a legendary or set piece shows a banner as it falls. */
+	void InitItem(const FNagaraGearItem& InItem, bool bAnnounce = true);
 	const FNagaraGearItem& GetItem() const { return Item; }
 	/** The beam's colour, as set on its material (for the loot check) */
 	FLinearColor GetBeamColour() const { return BeamColour; }

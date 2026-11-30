@@ -19,7 +19,9 @@ enum class ENagaraInteractKind : uint8
 	Talk,
 	OfferBoon,
 	HealCamp,
-	TravelMap
+	TravelMap,
+	/** The stash chest (loot core task 5, PLACEHOLDER chest): opens the stash screen */
+	OpenStash
 };
 
 UCLASS()

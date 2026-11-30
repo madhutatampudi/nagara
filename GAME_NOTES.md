@@ -46,3 +46,8 @@
 - A Nanite mesh that draws as shredded jagged slabs while the PC is short of memory is streaming starvation, not a broken mesh: the same shot with memory free was whole. Compare with an `r.Nanite 0` (fallback) shot before touching the mesh.
 - `POI_Mask` arrives sRGB-encoded, so the POI materials use `MaskGamma` 2.2 (at 1.0 the moss covered every tread).
 - Editor shot runs (`poi_shot_editor.py`) stall after one shot when the editor window sits behind other windows (its viewport stops redrawing, the next HighResShot never completes). Run them with the PC idle. In-game checks (trail tour, MapCheck) kept working while the PC was in use, but they take keyboard focus: don't run them while the owner is typing.
+
+## Loot in game (2026-11-30)
+- Keys: **I** gear screen (gamepad: pause > GEAR); **[R]** at the gold PLACEHOLDER stash chest 5 m from the open-world start opens the stash. Open-world death shows the keep-one pick on top of the death screen.
+- Code: rules `Combat/NagaraLoot` + `Combat/NagaraProfileSave` (pure, `Nagara.Loot.*`), drop actor `World/NagaraLootDrop`, screen `UI/NagaraGearScreen` (modes Gear / Stash / DeathPick), beam material `Tools/Python/loot_materials.py`.
+- Checks never touch the real save: `UNagaraProfileSubsystem` starts empty and does not save under `NagaraCLI::IsAutomatedCheck()`. MapCheck world 1 rows `LootDrop/LootGear/LootStash/LootDeath`; a check shot step must change nothing else (screenshots are taken at frame end).

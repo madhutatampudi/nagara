@@ -44,6 +44,18 @@ namespace NagaraProfile
 	NAGARA_API bool Equip(UNagaraProfileSave& Save, int32 BagIndex);
 	/** The worn pieces as a list for NagaraLoot::SumStats */
 	NAGARA_API TArray<FNagaraGearItem> WornList(const UNagaraProfileSave& Save);
+	/** Bag piece BagIndex into the stash (false when the stash is full or there is no such piece) */
+	NAGARA_API bool MoveToStash(UNagaraProfileSave& Save, int32 BagIndex);
+	/** Stash piece StashIndex into the bag (false when the bag is full or there is no such piece) */
+	NAGARA_API bool MoveToBag(UNagaraProfileSave& Save, int32 StashIndex);
+	/** The owned-set bits rebuilt from what is really held (stash, bag, worn): a set piece lost on death drops again */
+	NAGARA_API int32 HeldSetMask(const UNagaraProfileSave& Save);
+	/** Death (owner's option C): the pieces the player may keep, worn first (slot order), then the bag */
+	NAGARA_API TArray<FNagaraGearItem> DeathPickList(const UNagaraProfileSave& Save);
+	/** Death (option C): keeps entry PickIndex of DeathPickList and loses the rest of worn and bag. The kept piece goes to the
+	 *  stash; when the stash is full it stays in the bag instead (builder's call on the design's open "stash full" question).
+	 *  Returns the kept piece, or an empty item when there was nothing to keep (then nothing changes). */
+	NAGARA_API FNagaraGearItem KeepOnDeath(UNagaraProfileSave& Save, int32 PickIndex);
 }
 
 /** Holds the profile for the session: loaded on start (a new one when none is saved), saved on demand */

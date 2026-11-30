@@ -352,3 +352,98 @@ const TCHAR* NagaraLoot::AffixName(ENagaraAffix Affix)
 {
 	return GLootAffixes[FMath::Clamp(int32(Affix), 0, AffixCountAll - 1)].Name;
 }
+
+// ---- gear screen helpers
+const TCHAR* NagaraLoot::SlotName(ENagaraGearSlot Slot)
+{
+	static const TCHAR* Names[] = { TEXT("WEAPON"), TEXT("ARMOUR"), TEXT("HELM"), TEXT("AMULET"), TEXT("RING") };
+	return Names[FMath::Clamp(int32(Slot), 0, SlotCount - 1)];
+}
+
+const TCHAR* NagaraLoot::LegendaryName(ENagaraLegendary Legendary)
+{
+	// PLACEHOLDER names (Docs/Decisions.md, 2026-11-30)
+	switch (Legendary)
+	{
+	case ENagaraLegendary::ExecutionersOath: return TEXT("EXECUTIONER'S OATH");
+	case ENagaraLegendary::BreakersWeight: return TEXT("BREAKER'S WEIGHT");
+	case ENagaraLegendary::AstraWeave: return TEXT("ASTRA WEAVE");
+	default: return TEXT("");
+	}
+}
+
+const TCHAR* NagaraLoot::LegendaryText(ENagaraLegendary Legendary)
+{
+	// PLACEHOLDER wording of the decided powers (Docs/Decisions.md, 2026-11-30); the powers themselves are loot task 6
+	switch (Legendary)
+	{
+	case ENagaraLegendary::ExecutionersOath: return TEXT("An execution refills 25% Astra and heals 8%.");
+	case ENagaraLegendary::BreakersWeight: return TEXT("Heavy attacks deal 60% more posture damage; light attacks 15% less damage.");
+	case ENagaraLegendary::AstraWeave: return TEXT("An Astra within 1 s of a perfect block costs nothing (6 s cooldown).");
+	default: return TEXT("");
+	}
+}
+
+FString NagaraLoot::ItemName(const FNagaraGearItem& Item)
+{
+	FString N = FString::Printf(TEXT("%s %s"), TierName(Item.Tier), SlotName(Item.Slot));
+	if (Item.Legendary != ENagaraLegendary::None)
+	{
+		N += FString::Printf(TEXT(" - %s"), LegendaryName(Item.Legendary));
+	}
+	return N;
+}
+
+FString NagaraLoot::FormatAffix(ENagaraAffix Affix, float Value)
+{
+	// a dodge cost value is a reduction: +5 means the dodge costs 5% less
+	const float Shown = Affix == ENagaraAffix::DodgeCost ? -Value : Value;
+	const TCHAR* Sign = Shown < 0.f ? TEXT("-") : TEXT("+");
+	const float A = FMath::Abs(Shown);
+	if (Affix == ENagaraAffix::Poise)
+	{
+		return FString::Printf(TEXT("%s%.0f %s"), Sign, A, AffixName(Affix));
+	}
+	if (Affix == ENagaraAffix::PerfectBlockWindow)
+	{
+		return FString::Printf(TEXT("%s%.0f MS %s"), Sign, A, AffixName(Affix));
+	}
+	return FString::Printf(TEXT("%s%.1f%% %s"), Sign, A, AffixName(Affix));
+}
+
+TArray<float> NagaraLoot::ItemStats(const FNagaraGearItem& Item)
+{
+	TArray<float> V;
+	V.Init(0.f, AffixCountAll);
+	if (!Item.IsValid())
+	{
+		return V;
+	}
+	for (const TArray<FNagaraAffixRoll>* List : { &Item.Main, &Item.Affixes })
+	{
+		for (const FNagaraAffixRoll& R : *List)
+		{
+			V[FMath::Clamp(int32(R.Affix), 0, AffixCountAll - 1)] += R.Value;
+		}
+	}
+	return V;
+}
+
+TArray<FNagaraAffixRoll> NagaraLoot::CompareItems(const FNagaraGearItem& New, const FNagaraGearItem& Worn)
+{
+	const TArray<float> A = ItemStats(New);
+	const TArray<float> B = ItemStats(Worn);
+	TArray<FNagaraAffixRoll> Out;
+	for (int32 i = 0; i < AffixCountAll; ++i)
+	{
+		const float D = A[i] - B[i];
+		if (!FMath::IsNearlyZero(D, 0.05f))
+		{
+			FNagaraAffixRoll R;
+			R.Affix = ENagaraAffix(i);
+			R.Value = D;
+			Out.Add(R);
+		}
+	}
+	return Out;
+}

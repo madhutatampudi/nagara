@@ -128,4 +128,17 @@ namespace NagaraLoot
 	NAGARA_API FLinearColor TierColour(ENagaraGearTier Tier);
 	NAGARA_API const TCHAR* TierName(ENagaraGearTier Tier);
 	NAGARA_API const TCHAR* AffixName(ENagaraAffix Affix);
+	/** Gear screen words (2026-11-30): WEAPON, ARMOUR...; legendary names and one-line powers are PLACEHOLDER (Docs/Decisions.md) */
+	NAGARA_API const TCHAR* SlotName(ENagaraGearSlot Slot);
+	NAGARA_API const TCHAR* LegendaryName(ENagaraLegendary Legendary);
+	NAGARA_API const TCHAR* LegendaryText(ENagaraLegendary Legendary);
+	/** "RARE HELM", "LEGENDARY WEAPON - EXECUTIONER'S OATH" */
+	NAGARA_API FString ItemName(const FNagaraGearItem& Item);
+	/** One stat as the player reads it: "+6.2% DAMAGE", "+4 POISE", "+18 MS PERFECT BLOCK WINDOW", "-5.1% DODGE COST"
+	 *  (dodge cost values are a reduction, so a positive value reads as a minus) */
+	NAGARA_API FString FormatAffix(ENagaraAffix Affix, float Value);
+	/** Every stat an item gives, main and affixes added up, indexed by ENagaraAffix (an empty item gives zeros) */
+	NAGARA_API TArray<float> ItemStats(const FNagaraGearItem& Item);
+	/** New minus worn for each stat that differs, in affix order; a positive value is always better for the player */
+	NAGARA_API TArray<FNagaraAffixRoll> CompareItems(const FNagaraGearItem& New, const FNagaraGearItem& Worn);
 }

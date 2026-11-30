@@ -14,6 +14,7 @@
 #include "NagaraCombatComponent.h"
 #include "NagaraDeathScreen.h"
 #include "NagaraPauseScreen.h"
+#include "NagaraGearScreen.h"
 #include "NagaraRunSubsystem.h"
 #include "NagaraMapGenerator.h"
 #include "Engine/GameInstance.h"
@@ -119,6 +120,7 @@ void ANagaraPlayerController::SetupInputComponent()
 			InputComponent->BindKey(EKeys::Escape, IE_Pressed, this, &ANagaraPlayerController::HandleEscape);
 			InputComponent->BindKey(EKeys::Gamepad_Special_Right, IE_Pressed, this, &ANagaraPlayerController::HandleEscape);
 			InputComponent->BindKey(EKeys::R, IE_Pressed, this, &ANagaraPlayerController::HandleInteractKey);
+			InputComponent->BindKey(EKeys::I, IE_Pressed, this, &ANagaraPlayerController::OpenGear);
 			// quick-slot items (owner, 2026-11-28): Q picks, G uses; on a gamepad LB picks and RT uses (the D-pad is the
 			// four Astras in IMC_Default; LB and RT were free there)
 			InputComponent->BindKey(EKeys::Q, IE_Pressed, this, &ANagaraPlayerController::CycleItemNext);
@@ -151,6 +153,15 @@ void ANagaraPlayerController::TogglePause()
 	{
 		UNagaraPauseScreen::Open(this);
 	}
+}
+
+void ANagaraPlayerController::OpenGear()
+{
+	if (NagaraCLI::IsAutomatedCheck() || bFullMapOpen)
+	{
+		return;
+	}
+	UNagaraGearScreen::Open(this);
 }
 
 void ANagaraPlayerController::HandleInteractKey()

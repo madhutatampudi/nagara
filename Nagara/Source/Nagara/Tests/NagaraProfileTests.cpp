@@ -102,4 +102,66 @@ bool FNagaraProfileRulesTest::RunTest(const FString&)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FNagaraProfileStashDeathTest, "Nagara.Loot.Profile.StashAndDeath", NagaraProfileTestFlags)
+bool FNagaraProfileStashDeathTest::RunTest(const FString&)
+{
+	auto Piece = [](int32 Id, ENagaraGearSlot Slot) { FNagaraGearItem I; I.Id = Id; I.Slot = Slot; return I; };
+	UNagaraProfileSave* P = NewObject<UNagaraProfileSave>();
+	NagaraProfile::Upgrade(*P);
+	P->Bag = { Piece(1, ENagaraGearSlot::Ring), Piece(2, ENagaraGearSlot::Helm), Piece(3, ENagaraGearSlot::Weapon) };
+
+	// stash: pieces move both ways, never past either cap
+	TestTrue(TEXT("bag piece into the stash"), NagaraProfile::MoveToStash(*P, 1));
+	TestTrue(TEXT("moved: stash 1, bag 2"), P->Stash.Num() == 1 && P->Stash[0].Id == 2 && P->Bag.Num() == 2);
+	TestTrue(TEXT("and back into the bag"), NagaraProfile::MoveToBag(*P, 0));
+	TestTrue(TEXT("moved back: stash 0, bag 3"), P->Stash.Num() == 0 && P->Bag.Num() == 3 && P->Bag.Last().Id == 2);
+	TestFalse(TEXT("no such bag piece"), NagaraProfile::MoveToStash(*P, 7));
+	UNagaraProfileSave* Full = NewObject<UNagaraProfileSave>();
+	NagaraProfile::Upgrade(*Full);
+	for (int32 i = 0; i < UNagaraProfileSave::StashSize; ++i) { Full->Stash.Add(Piece(100 + i, ENagaraGearSlot::Ring)); }
+	for (int32 i = 0; i < UNagaraProfileSave::BagSize; ++i) { Full->Bag.Add(Piece(200 + i, ENagaraGearSlot::Ring)); }
+	TestFalse(TEXT("a full stash takes nothing"), NagaraProfile::MoveToStash(*Full, 0));
+	TestFalse(TEXT("a full bag takes nothing"), NagaraProfile::MoveToBag(*Full, 0));
+	TestTrue(TEXT("nothing moved"), Full->Stash.Num() == UNagaraProfileSave::StashSize && Full->Bag.Num() == UNagaraProfileSave::BagSize);
+
+	// death (option C): worn first, then the bag; keep one, lose the rest; the kept piece goes to the stash
+	// set pieces: the worn helm (set 0, piece 1) is kept, the carried ring (set 1, piece 3) is lost, the stashed amulet
+	// (set 0, piece 2) was safe all along; only the lost one may drop again
+	auto SetPiece = [&](int32 Id, ENagaraGearSlot Slot, int32 Set, int32 PieceIdx)
+	{
+		FNagaraGearItem I = Piece(Id, Slot); I.Tier = ENagaraGearTier::Set; I.SetId = Set; I.SetPiece = PieceIdx; return I;
+	};
+	auto Bit = [](int32 Set, int32 PieceIdx) { return int32(1u << (Set * NagaraLoot::PiecesPerSet + PieceIdx)); };
+	UNagaraProfileSave* D = NewObject<UNagaraProfileSave>();
+	NagaraProfile::Upgrade(*D);
+	D->Worn[int32(ENagaraGearSlot::Helm)] = SetPiece(10, ENagaraGearSlot::Helm, 0, 1);
+	D->Bag = { SetPiece(11, ENagaraGearSlot::Ring, 1, 3), Piece(12, ENagaraGearSlot::Weapon) };
+	D->Stash = { SetPiece(9, ENagaraGearSlot::Amulet, 0, 2) };
+	D->OwnedSetMask = Bit(0, 1) | Bit(1, 3) | Bit(0, 2);
+	const TArray<FNagaraGearItem> List = NagaraProfile::DeathPickList(*D);
+	TestTrue(TEXT("pick list: worn then bag"), List.Num() == 3 && List[0].Id == 10 && List[1].Id == 11 && List[2].Id == 12);
+	const FNagaraGearItem Kept = NagaraProfile::KeepOnDeath(*D, 0);
+	TestEqual(TEXT("the picked piece is kept"), Kept.Id, 10);
+	TestEqual(TEXT("bag emptied"), D->Bag.Num(), 0);
+	TestEqual(TEXT("worn still one entry per slot"), D->Worn.Num(), NagaraLoot::SlotCount);
+	TestEqual(TEXT("nothing worn"), NagaraProfile::WornList(*D).Num(), 0);
+	TestTrue(TEXT("kept piece added to the stash, old stash kept"), D->Stash.Num() == 2 && D->Stash[0].Id == 9 && D->Stash[1].Id == 10);
+	TestEqual(TEXT("the lost set piece is no longer owned; the kept and the stashed ones still are"), D->OwnedSetMask,
+		Bit(0, 1) | Bit(0, 2));
+
+	// a full stash: the kept piece stays in the bag
+	Full->Worn[0] = Piece(300, ENagaraGearSlot::Weapon);
+	const FNagaraGearItem KeptFull = NagaraProfile::KeepOnDeath(*Full, 0);
+	TestTrue(TEXT("full stash: kept piece in the bag"), KeptFull.Id == 300 && Full->Bag.Num() == 1 && Full->Bag[0].Id == 300
+		&& Full->Stash.Num() == UNagaraProfileSave::StashSize);
+
+	// nothing to keep: nothing changes
+	UNagaraProfileSave* E = NewObject<UNagaraProfileSave>();
+	NagaraProfile::Upgrade(*E);
+	E->Stash = { Piece(5, ENagaraGearSlot::Ring) };
+	TestFalse(TEXT("nothing to keep"), NagaraProfile::KeepOnDeath(*E, 0).IsValid());
+	TestEqual(TEXT("stash untouched"), E->Stash.Num(), 1);
+	return true;
+}
+
 #endif

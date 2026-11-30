@@ -20,24 +20,6 @@ DEFINE_LOG_CATEGORY_STATIC(LogNagaraLoot, Log, All);
 
 namespace
 {
-	const TCHAR* LootSlotName(ENagaraGearSlot S)
-	{
-		static const TCHAR* Names[] = { TEXT("WEAPON"), TEXT("ARMOUR"), TEXT("HELM"), TEXT("AMULET"), TEXT("RING") };
-		return Names[FMath::Clamp(int32(S), 0, 4)];
-	}
-
-	const TCHAR* LootLegendaryName(ENagaraLegendary L)
-	{
-		// PLACEHOLDER names (Docs/Decisions.md, 2026-11-30)
-		switch (L)
-		{
-		case ENagaraLegendary::ExecutionersOath: return TEXT("EXECUTIONER'S OATH");
-		case ENagaraLegendary::BreakersWeight: return TEXT("BREAKER'S WEIGHT");
-		case ENagaraLegendary::AstraWeave: return TEXT("ASTRA WEAVE");
-		default: return TEXT("");
-		}
-	}
-
 	/** Beam brightness by tier: a common drop is a faint glint, a legendary one a pillar you see across the valley
 	 *  (Common, Magic, Rare, Legendary, Set; 2026-11-30 round 2: commons were as bright as rares) */
 	float LootBeamIntensity(ENagaraGearTier T)
@@ -100,12 +82,7 @@ ANagaraLootDrop::ANagaraLootDrop()
 
 FString ANagaraLootDrop::DisplayName(const FNagaraGearItem& I)
 {
-	FString N = FString::Printf(TEXT("%s %s"), NagaraLoot::TierName(I.Tier), LootSlotName(I.Slot));
-	if (I.Legendary != ENagaraLegendary::None)
-	{
-		N += FString::Printf(TEXT(" - %s"), LootLegendaryName(I.Legendary));
-	}
-	return N;
+	return NagaraLoot::ItemName(I);
 }
 
 FString ANagaraLootDrop::Summary(const FNagaraGearItem& I)
@@ -113,7 +90,7 @@ FString ANagaraLootDrop::Summary(const FNagaraGearItem& I)
 	FString S;
 	for (const FNagaraAffixRoll& R : I.Main)
 	{
-		S += FString::Printf(TEXT("%s+%.1f %s"), S.IsEmpty() ? TEXT("") : TEXT("   "), R.Value, NagaraLoot::AffixName(R.Affix));
+		S += FString::Printf(TEXT("%s%s"), S.IsEmpty() ? TEXT("") : TEXT("   "), *NagaraLoot::FormatAffix(R.Affix, R.Value));
 	}
 	if (I.Affixes.Num() > 0)
 	{
@@ -122,7 +99,7 @@ FString ANagaraLootDrop::Summary(const FNagaraGearItem& I)
 	return S;
 }
 
-void ANagaraLootDrop::InitItem(const FNagaraGearItem& InItem)
+void ANagaraLootDrop::InitItem(const FNagaraGearItem& InItem, bool bAnnounce)
 {
 	Item = InItem;
 	BeamColour = NagaraLoot::TierColour(Item.Tier);
@@ -149,6 +126,15 @@ void ANagaraLootDrop::InitItem(const FNagaraGearItem& InItem)
 	BaseGlow = 1500.f * Intensity;
 	Core->SetRelativeScale3D(FVector(bPulse ? 0.42f : (Item.Tier == ENagaraGearTier::Common ? 0.18f : 0.28f)));
 	Label->SetWorldSize(Item.Tier >= ENagaraGearTier::Rare ? 32.f : 22.f);
+	// the best drops announce themselves (no slow motion here: finishers own the global time dilation)
+	if (bPulse && bAnnounce)
+	{
+		if (UNagaraRouteSubsystem* Route = GetWorld() ? GetWorld()->GetSubsystem<UNagaraRouteSubsystem>() : nullptr)
+		{
+			Route->ShowBanner(Item.Tier == ENagaraGearTier::Set ? NSLOCTEXT("NagaraLoot", "SetFell", "A SET PIECE FELL")
+				: NSLOCTEXT("NagaraLoot", "LegendaryFell", "A LEGENDARY FELL"), FText::FromString(DisplayName(Item)), 3.f);
+		}
+	}
 }
 
 void ANagaraLootDrop::BeginPlay()

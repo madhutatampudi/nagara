@@ -30,7 +30,7 @@ private:
 	void AskReturnToTitle();
 	void AskQuit();
 
-	enum class EPauseItem : uint8 { Resume, Moves, Settings, Restart, Title, Quit };
+	enum class EPauseItem : uint8 { Resume, Gear, Moves, Settings, Restart, Title, Quit };
 	TArray<EPauseItem> Entries;
 
 	UPROPERTY() TObjectPtr<UVerticalBox> TrackerBox = nullptr;

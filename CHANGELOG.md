@@ -1,5 +1,48 @@
 # NAGARA â€” Change Log
 
+## 2026-11-30 (Claude Code) - Loot core, task 5: gear screen, stash chest, death pick (BUILT, CHECKED IN GAME)
+
+- **What:**
+  - **`UI/NagaraGearScreen`, one screen in three modes.** Every change saves the profile at once.
+    - **Gear** (**I**, or **pause > GEAR** on a gamepad):
+      - Worn slots, with every worn stat added up.
+      - The bag (20). Each row has a tier mark (o + * # @, so the tier never rests on colour alone) and the name in its tier colour.
+      - A detail card: main stat, affixes, the legendary power, the set piece, then each stat against the worn piece as BETTER (green) or WORSE (red).
+      - Enter / (A) / click wears the piece; the replaced piece goes back in the bag.
+    - **Stash:** a PLACEHOLDER gold chest 5 m from the open-world start ([R] "Open the stash"). Stash (40) and bag side by side; Enter moves a piece across; a full side says so.
+    - **Death pick** (owner's option C), on top of the open-world death screen.
+      - Worn and carried pieces in one list; the player keeps one, which goes to the stash. The rest is lost.
+      - When the stash is full, the kept piece stays in the bag (the builder's call on the design's open question).
+      - Back does nothing, and accept presses are ignored for 0.45 s, because the player is likely still mashing when they fall.
+  - **Rules, pure `NagaraProfile`:**
+    - `MoveToStash` and `MoveToBag`.
+    - `DeathPickList` and `KeepOnDeath`.
+    - `HeldSetMask`: a set piece lost on death no longer counts as owned, so bad-luck protection can drop it again.
+  - **Rules, pure `NagaraLoot`:** `SlotName`, `LegendaryName`, `LegendaryText` (PLACEHOLDER wording), `ItemName`, `FormatAffix` (% / points / ms; dodge cost reads as a reduction), `ItemStats`, `CompareItems`.
+  - **The drop:** a legendary or set piece announces itself with a banner, "A LEGENDARY FELL" / "A SET PIECE FELL". There is no slow motion, because finishers own the global time dilation.
+  - **`UNagaraButton::SetLabelRestColor`:** a row label rests in its tier colour.
+  - **`ENagaraInteractKind::OpenStash`.**
+- **Checks:** MapCheck world 1 gains four rows after the camp.
+  - **`LootGear`:** the gear screen opens and wears a piece through it.
+  - **`LootStash`:** the chest stands by the start on the ground; using it opens the stash; a piece moves in.
+  - **`LootDeath`:** the death pick lists every worn and carried piece; keeping one empties worn and bag, stashes it, and closes the screen.
+  - **Shots:** `Saved/Review/loot/NagaraMap_Loot_{Beam,Pickup,Gear,GearWorn,Stash,DeathPick}.png`.
+  - **Shot timing:** a screenshot is taken at the end of the frame, so each shot step now changes nothing else. Three shots had caught the next step's state:
+    - the pickup shot showed the gear screen;
+    - walking onto a drop in the beam-shot frame replaced the legendary banner, and the new one was still at alpha 0.
+- **Verified:**
+  - `Nagara.Loot.*` 11/11. `GearScreenWords`, `Compare` and `StashAndDeath` were each seen failing against stubs first.
+  - With the stubs in, MapCheck showed `LootStash` and `LootDeath` FAIL; with the real rules, MapCheck world 1 at the pinned seed passes 19/19.
+  - Every shot looked at.
+  - StoryCheck 6/6: the story death screen is unchanged, and there is no pick in story mode.
+  - `CompileAllBlueprints`: 0 errors, 0 warnings.
+  - Full `Nagara` unit suite: see the commit body.
+- **Not verified (OpenChecks C86):**
+  - Nothing was pressed by a person: the I key, pause GEAR, gamepad, mouse, the [R] chest prompt, and the mash-lock.
+  - The real death flow (death screen > pick > death screen > next loop) never ran: checks skip the death screen.
+  - Real save and load to disk never ran: saving is off in checks.
+  - Stats do not change combat until task 4 (the branch join).
+
 ## 2026-11-30 (Claude Code) - Loot drops: the beam tells you the rank from across the field (BUILT, CHECKED IN GAME)
 
 - **Why:** "attention grabbing" (owner, 2026-11-30). In the first version a Common drop had the same tall, bright beam as a Rare one.

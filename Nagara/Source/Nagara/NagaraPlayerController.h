@@ -63,6 +63,8 @@ public:
 
 	UFUNCTION(BlueprintCallable, Category="Input|UI")
 	void TogglePause();
+	/** I: the gear screen (worn, bag, compare); gamepads reach it from the pause menu */
+	void OpenGear();
 
 	UFUNCTION(BlueprintCallable, Category="Input|Interact")
 	void HandleInteractKey();

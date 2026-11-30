@@ -6,6 +6,7 @@
 #include "NagaraConfirmDialog.h"
 #include "NagaraEncounter.h"
 #include "NagaraMovesScreen.h"
+#include "NagaraGearScreen.h"
 #include "NagaraRouteSubsystem.h"
 #include "NagaraRunSubsystem.h"
 #include "NagaraSettingsScreen.h"
@@ -108,6 +109,7 @@ void UNagaraPauseScreen::BuildTree()
 	const bool bStory = Story && Story->IsStoryActive();
 
 	AddBranch(EPauseItem::Resume, LOCTEXT("PauseResume", "RESUME"));
+	AddBranch(EPauseItem::Gear, LOCTEXT("PauseGear", "GEAR"));
 	AddBranch(EPauseItem::Moves, LOCTEXT("PauseMoves", "MOVES & CONTROLS"));
 	AddBranch(EPauseItem::Settings, LOCTEXT("PauseSettings", "SETTINGS"));
 	AddBranch(EPauseItem::Restart, bStory ? LOCTEXT("PauseCheckpoint", "RESTART CHECKPOINT") : LOCTEXT("PauseAbandon", "ABANDON RUN"));
@@ -224,6 +226,9 @@ void UNagaraPauseScreen::OnActivateItem(int32 Index)
 	{
 	case EPauseItem::Resume:
 		CloseScreen();
+		break;
+	case EPauseItem::Gear:
+		UNagaraGearScreen::OpenFromMenu(GetOwningPlayer());   // sets gear mode (a pooled screen may last have been the stash)
 		break;
 	case EPauseItem::Moves:
 		if (UNagaraUIManager* UI = GetUIManager()) { UI->PushScreen(UNagaraMovesScreen::StaticClass()); }

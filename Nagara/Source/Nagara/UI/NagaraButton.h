@@ -62,6 +62,8 @@ public:
 	void SetAccent(bool bInAccent);
 	/** Settings rows: resting stripe colour */
 	void SetRestColor(const FLinearColor& InColor);
+	/** Gear rows: the label rests in this colour (the item's tier) instead of the kind's own; focus still lights it */
+	void SetLabelRestColor(const FLinearColor& InColor) { LabelRest = InColor; bLabelRest = true; ApplyVisuals(true); }
 	/** Re-applies fonts (text size setting) */
 	void RefreshFonts(float TextScale);
 
@@ -100,6 +102,8 @@ private:
 	bool bAccent = false;
 	bool bWasFocused = false;
 	FLinearColor RestColor = FLinearColor(0.f, 0.f, 0.f, 0.f);
+	FLinearColor LabelRest = FLinearColor::White;
+	bool bLabelRest = false;
 
 	float Lit = 0.f;
 	float Press = 0.f;

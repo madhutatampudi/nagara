@@ -592,6 +592,13 @@ private:
 	TWeakObjectPtr<class ANagaraLootDrop> LootTarget;
 	/** The loot check lays one drop of each tier in a row for its beam screenshot (they do not count in the check) */
 	TArray<TWeakObjectPtr<class ANagaraLootDrop>> ShowcaseDrops;
+	/** The loot check opens the gear screen and wears the picked piece through it */
+	TWeakObjectPtr<class UNagaraGearScreen> CheckGear;
+	int32 GearItemId = 0;
+	int32 GearSlot = 0;
+	/** The stash chest at the world start (open world; PLACEHOLDER chest) */
+	TWeakObjectPtr<class ANagaraInteractable> StashChest;
+	int32 StashBefore = 0;
 	/** Rolls and lays the gear an enemy drops where it fell (world 1 only for now) */
 	void SpawnGearDrops(const FVector& At, ENagaraDropSource Source);
 	/** The hero's item numbers (drop chance, camp cache size), or the defaults before there is a hero */

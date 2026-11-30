@@ -221,4 +221,55 @@ bool FNagaraLootColoursTest::RunTest(const FString&)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FNagaraLootWordsTest, "Nagara.Loot.Rules.GearScreenWords", NagaraLootTestFlags)
+bool FNagaraLootWordsTest::RunTest(const FString&)
+{
+	// the gear screen's words: units per stat, dodge cost read as a reduction, names with the legendary power
+	TestEqual(TEXT("percent stat"), NagaraLoot::FormatAffix(ENagaraAffix::Damage, 6.24f), FString(TEXT("+6.2% DAMAGE")));
+	TestEqual(TEXT("a loss"), NagaraLoot::FormatAffix(ENagaraAffix::Damage, -2.f), FString(TEXT("-2.0% DAMAGE")));
+	TestEqual(TEXT("poise in points"), NagaraLoot::FormatAffix(ENagaraAffix::Poise, 4.4f), FString(TEXT("+4 POISE")));
+	TestEqual(TEXT("block window in ms"), NagaraLoot::FormatAffix(ENagaraAffix::PerfectBlockWindow, 18.f),
+		FString(TEXT("+18 MS PERFECT BLOCK WINDOW")));
+	TestEqual(TEXT("dodge cost is a reduction"), NagaraLoot::FormatAffix(ENagaraAffix::DodgeCost, 5.1f), FString(TEXT("-5.1% DODGE COST")));
+
+	FNagaraGearItem L;
+	L.Id = 7; L.Slot = ENagaraGearSlot::Weapon; L.Tier = ENagaraGearTier::Legendary; L.Legendary = ENagaraLegendary::ExecutionersOath;
+	TestEqual(TEXT("legendary name"), NagaraLoot::ItemName(L), FString(TEXT("LEGENDARY WEAPON - EXECUTIONER'S OATH")));
+	TestTrue(TEXT("legendary power has words"), FCString::Strlen(NagaraLoot::LegendaryText(ENagaraLegendary::AstraWeave)) > 10);
+	FNagaraGearItem H;
+	H.Id = 8; H.Slot = ENagaraGearSlot::Helm; H.Tier = ENagaraGearTier::Rare;
+	TestEqual(TEXT("plain name"), NagaraLoot::ItemName(H), FString(TEXT("RARE HELM")));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FNagaraLootCompareTest, "Nagara.Loot.Rules.Compare", NagaraLootTestFlags)
+bool FNagaraLootCompareTest::RunTest(const FString&)
+{
+	// new minus worn, per stat, main and affixes added up, in affix order; nothing worn compares against zero
+	auto Roll = [](ENagaraAffix A, float V) { FNagaraAffixRoll R; R.Affix = A; R.Value = V; return R; };
+	FNagaraGearItem New;
+	New.Id = 1; New.Main = { Roll(ENagaraAffix::Damage, 10.f) }; New.Affixes = { Roll(ENagaraAffix::CritChance, 3.f), Roll(ENagaraAffix::Damage, 2.f) };
+	FNagaraGearItem Worn;
+	Worn.Id = 2; Worn.Main = { Roll(ENagaraAffix::Damage, 6.f) }; Worn.Affixes = { Roll(ENagaraAffix::MaxHealth, 8.f) };
+
+	const TArray<float> S = NagaraLoot::ItemStats(New);
+	TestEqual(TEXT("stats cover every affix"), S.Num(), NagaraLoot::AffixCountAll);
+	if (S.Num() == NagaraLoot::AffixCountAll)
+	{
+		TestEqual(TEXT("main and affix damage add up"), S[int32(ENagaraAffix::Damage)], 12.f);
+	}
+	const TArray<FNagaraAffixRoll> D = NagaraLoot::CompareItems(New, Worn);
+	TestEqual(TEXT("three stats differ"), D.Num(), 3);
+	if (D.Num() == 3)
+	{
+		TestTrue(TEXT("damage +6 first"), D[0].Affix == ENagaraAffix::Damage && FMath::IsNearlyEqual(D[0].Value, 6.f));
+		TestTrue(TEXT("health -8 second"), D[1].Affix == ENagaraAffix::MaxHealth && FMath::IsNearlyEqual(D[1].Value, -8.f));
+		TestTrue(TEXT("crit +3 third"), D[2].Affix == ENagaraAffix::CritChance && FMath::IsNearlyEqual(D[2].Value, 3.f));
+	}
+	const TArray<FNagaraAffixRoll> E = NagaraLoot::CompareItems(New, FNagaraGearItem());
+	TestEqual(TEXT("against an empty slot: every stat of the new piece"), E.Num(), 2);
+	TestEqual(TEXT("same item: nothing differs"), NagaraLoot::CompareItems(New, New).Num(), 0);
+	return true;
+}
+
 #endif
