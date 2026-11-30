@@ -32,7 +32,7 @@ The kingdom renewed its covenant every generation, with a voice by population, b
 2. **Debt.** The Factor owes the Company. The Tollkeepers feel the kingdom owes them. The camp owes the hero, and starts to resent it. And the loop is, possibly, a debt someone is paying.
 3. **The work left half-done.** The specialists left their tools mid-task (relics, APPROVED as tools). The covenant renewal was due. The hero is finishing other people's work, and the story asks whether he should.
 
-**The emotional promise:** the player comes for the mystery and stays for the people. The ending must cost a person, not only a world (APPROVED: breaking the cycle has weight; the sacrifice itself stays OPEN).
+**The emotional promise:** the player comes for the mystery and stays for the people. Breaking the cycle has weight and consequences (APPROVED). What the sacrifice is stays OPEN, and nothing here narrows it.
 
 ---
 
@@ -45,7 +45,7 @@ Seven chapters. Each has a human problem, a faction focus, a place, and a step f
 | 1 | Awakening (missions as approved 2026-11-22) | A camp surviving, not recovering | Salt Company raiders, first Rootborn | Forgotten Forest, World 1 | Mission 5 or 6: the first loop hint (already planned) |
 | 2 | The manifest | Is the camp trading with the people stripping the kingdom? | Salt Company | World 1 Highland Valley, World 5 Pass | The Company is buying *tools* by name, for someone |
 | 3 | The roll | The camp's newcomer and the Ash Vow's list | Ash Vow | World 4 Deepwood Gorge, World 2 Wetland | The Assessor's roll has a name that is crossed out and written again |
-| 4 | The crossings | Tollkeepers who were never counted ask why they should be now | Tollkeepers | World 3 River Steps | A toll ledger notes a payment from someone who looks like the hero |
+| 4 | The crossings | Tollkeepers who were never counted ask why they should be now | Tollkeepers | World 3 River Steps | The Tollkeepers' ledger and the Assessor's roll disagree about who lived in the newcomer lane, and both are sure |
 | 5 | The works | What were the Rootborn protecting? | Rootborn | All five worlds' specialist works | The works were all doing the same unfinished task |
 | 6 | The last records | The camp splits over the covenant renewal | All four meet | The Nagara (Great City) | The records contradict each other about the day of the fall |
 | 7 | The forgotten age | Breaking the cycle, and what it costs | — | The Great Tree | Owner's decisions |
@@ -96,7 +96,7 @@ The Story Bible §8.1 has twenty points. Below, each profile covers all twenty i
 - **Relationships:** Maren (old sparring partner); Ysa (he thinks she is reckless and is proud of her); the courtyard survivor (he will not sit with her at first: she traded with the Company too, openly, and he can't forgive in her what he hides in himself).
 - **Arc:** from hiding his Company trade to admitting it at the fire. This is the camp's first act of repair (theme 1).
 - **Gameplay:** gear upgrades; re-tempering; the Guardian path's crafts; trains the moves list.
-- **Dialogue:** loud, short, workshop metaphors ("That swing's all handle, no head."). He says the hero's name only once in the whole game, at the right moment.
+- **Dialogue:** loud, short, workshop metaphors ("That swing's all handle, no head."). He calls the hero "you" or "lad" until, once, at the right moment, he uses the name the camp has started using for him (the hero's real name, if he has one, is part of the identity mystery).
 - **Possible fates:** lives; may take the Factor's surrendered crew as apprentices (chapter 2 choice).
 
 ### 3.3 Ysa, the scout
@@ -145,7 +145,7 @@ Kept nearly empty on purpose (identity OPEN; the 2026-11-25 arc's Decision 4).
 - **Look (PROPOSED):** a long travel cloak the colour of dried moss, a covered face, no visible weapon, boots worn on one side from a long limp. Always seen at a distance: on a ridge, across a river, at the edge of a camp's firelight.
 - **Why the look:** it gives nothing away. The one detail the player can find is the limp, which is a hook that can tie to any of the owner's later choices.
 - **Rules for writing him:** no exposition, never fights beside the hero, never explains. Appears once per chapter at most.
-- **What he does is OPEN:** watcher, debtor, a past ally, a future self, someone else. The owner decides in a later round.
+- **What he does is OPEN.** The owner decides in round 2, and no option there may reveal or narrow the hero's identity.
 
 ### 3.6 The courtyard survivor, and her grandfather
 

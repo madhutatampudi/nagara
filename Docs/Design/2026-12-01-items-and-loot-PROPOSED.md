@@ -42,7 +42,7 @@ Every item was made by one of five makers. The maker decides its **look** (mater
 | **Salt Company** | Oil-blacked outsider steel, riveted, crude; red glass; chains; beast-plate trophies | Duelist (raw damage, crit) | A tally mark and a price | Raiders, Breakers, Hook Haulers |
 | **Ash Vow** | Ash-grey leather, violet lamp-moss stains, hook-blades, count-mark ash lines | Duelist (dodge, speed) | A name on the roll, or a crossed-out one | Hush Knives, Reciters, Ash Sworn |
 | **Tollkeeper** | Mixed outsider and forest cloth, painted household signs, patched and repaired many times | Mixed; often gold find and potion healing | A ledger entry: who paid, who didn't | Toll Guards; trade with Tamo |
-| **Rootborn-grown** | Bark, heartwood, thorn, foxfire glow (colour per enemy decision 6.1) | Astra-weaver | No words. Haddu: "Grown, not made." | Rootborn, the Old Thornback |
+| **Rootborn-grown** | Bark, heartwood, thorn, foxfire glow (colour per enemy decision 6.1) | Guardian (poise, health); **never Astra**, because whether the forest is a source of Astra is OPEN | No words. Haddu: "Grown, not made." | Rootborn, the Old Thornback |
 
 **Story use:** Haddu (relic and record reading) reads a maker's line on any Legendary or Set item. Gathering every line from one maker opens a **codex page** about them. This is the "story records" permanent progression (APPROVED as a permanent unlock type).
 
@@ -74,7 +74,7 @@ Every item was made by one of five makers. The maker decides its **look** (mater
 | **Tally Guard** | Salt Company | A riveted steel crossguard, a chain-wrapped grip, red glass in the pommel | "Paid for in timber. Three loads." | Duelist |
 | **Hook Pommel** | Ash Vow | Ash-grey wrap, a hook-blade pommel spike, a violet moss stain | "Taken from the Company. Returned with interest." | Duelist |
 | **Ledger Wrap** | Tollkeeper | Painted cord in four household colours, knotted many times | "Toll for the river ford, paid in kind." | mixed |
-| **Thornheart Grip** | Rootborn | A heartwood grip with a living thorn crossguard that has grown around the blade's base | (no words) | Astra-weaver |
+| **Thornheart Grip** | Rootborn | A heartwood grip with a living thorn crossguard that has grown around the blade's base | (no words) | Guardian |
 
 **Asset spec:**
 - one modular attach socket set on the sword (`socket_guard`, `socket_grip`, `socket_pommel`);
@@ -145,13 +145,13 @@ Each set belongs to one path (approved 2026-11-30), has a story owner, a repeate
 - **2 pieces:** +block reduction (built). **4 pieces:** a perfect block staggers all nearby enemies (built).
 - **Story use (PROPOSED):** Husk Archers hesitate for 0.5 s before their first shot at a hero wearing the full set. It is a quiet, unexplained beat, and it fits the "guardians cannot tell friend from foe" rule: *almost*. This needs the owner's OK, because it touches recognition (decision 9.3).
 
-### 4.2 The Keeper's Lamp (built "Astra set") · Astra-weaver · Kingdom
+### 4.2 The Keeper's Lamp (built "Astra set") · Astra-weaver · maker unknown
 
-- **Story:** the tools and dress of a knowledge keeper who tended the underground stores by lamplight; Haddu's order. **Codex line:** "Light the work, not the worker."
+- **Story:** found in the keepers' underground archives, but **Haddu says it is not his order's work**, and he cannot read its maker's line. Like Astra Weave (5.3), it is a small mystery item. This keeps open whether the specialists knew Astra (OPEN, §2A.5). **Codex line:** unreadable until the owner decides what Astra is.
 - **Motif:** a small flame inside a ring.
-- **Pieces:** Keeper's Robe-Coat, Reading Circlet, Lamp Pendant, Wick Ring.
+- **Pieces:** Lamp Coat, Reading Circlet, Lamp Pendant, Wick Ring.
 - **2 pieces:** +Astra charge (built). **4 pieces:** Astras cost no energy for 3 s after a kill (built).
-- **Story use:** Haddu gives a short line the first time the hero wears the full set ("You look like someone I used to argue with.").
+- **Story use:** Haddu studies it and is visibly unsettled that he cannot place it. No line about the hero.
 
 ### 4.3 The Company's Due (new) · Duelist · Salt Company
 
@@ -228,7 +228,7 @@ Synergies are discovered in play, and Haddu notes each one found in the codex.
 | Item | Status | Maker / story | Effect | Look |
 |---|---|---|---|---|
 | Health potion | built | Maren's tincture | heals (built) | A stoppered clay bottle, a red-brown liquid, a cord seal |
-| Astra elixir | built | Haddu's recipe, which he is "fairly sure of" | Astra charge (built) | A thin glass vial, emerald-bright liquid (allowed: it feeds the hero's Astra) |
+| Astra elixir | built | Maker OPEN: its origin depends on what Astra is (§2A.5), so no NPC brews it yet; it is found, not crafted | Astra charge (built) | A thin glass vial, emerald-bright liquid (allowed: it feeds the hero's Astra) |
 | Herb pouch | built (placeholder effect) | Nesh's garden | **New:** cures Spore-sick and Burning, plus Fleet 10 s | A cloth pouch with a herb sprig sticking out |
 | Ration | built | camp food | heals over time | Flatbread wrapped in a leaf, tied with grass |
 | **Weapon oil** | new | Torvan's | the blade **Burns** on hit for 20 s, and gives off light in caves | A small tin flask; the blade's edge glows orange-gold (not emerald) |
@@ -252,7 +252,13 @@ Four crafting materials, one per faction. Each is spent with one camp NPC. Loot 
 | **Heartwood** | Rootborn | Haddu | relic upgrades (a third charge, improved synergies) and reading legendaries |
 | **Toll tokens** | Tollkeepers, trade | Tamo | buying a chosen base from a list, rerolling a set piece's slot |
 
-**Gold** (built) stays the run currency, and the echo of the fallen keeps it (built). Materials are **profile-wide**: they survive death, as permanent progression (approved type: gear and story records persist).
+**Gold** (built) stays the run currency, and the echo of the fallen keeps it (built).
+
+**Whether materials survive death is an owner decision (9.5).** Profile-wide materials would be a carried-home meta-currency, and the 2026-11-16 loot decision **rejected** exactly that (option B). The 2026-11-28 change reversed only the rejection of rarity gear. Two ways:
+- **Run-only:** materials are lost on death like gold. At the end of a run, the camp NPC turns what was carried home into one service (a reroll, a potion charge). This keeps the approved rule. **Recommended.**
+- **Profile-wide:** materials survive death. This reverses an approved decision, and the owner must say so.
+
+Toll tokens are one item with two uses: spend one at a crossing (§7), or trade a handful to Tamo.
 
 ---
 
@@ -262,8 +268,9 @@ Four crafting materials, one per faction. Each is spent with one camp NPC. Loot 
 2. **Every item has a maker,** with a codex page per maker read by Haddu? **Recommended: yes.** This is the main story-integration idea.
 3. **The Gatekeeper's Watch makes Husk Archers hesitate?** It touches the OPEN question of recognition. **Recommended: yes, as an unexplained 0.5 s hesitation only.**
 4. **Story legendaries (5.4-5.8)** given by NPC choices? **Recommended: yes.** Spare-or-kill choices then change what you get and what is said, never whether you get something.
-5. **Four crafting materials, one per faction and NPC?** **Recommended: yes.** It gives the camp NPCs a gameplay reason to matter.
+5. **Four crafting materials, one per faction and NPC?** **Recommended: yes, as run-only** (§8). Making them survive death would reverse the approved 2026-11-16 rejection of a carried-home meta-currency (option B), and that is the owner's call.
 6. **Count-ash (a stealth consumable)** may need a simple stealth system (enemies ignore the hero). **Recommended: later**, after the Ash Vow enemies exist.
+7. **Astra-linked items have no maker yet** (the Keeper's Lamp set, Astra Weave, the Astra elixir), because whether the specialists or the forest knew Astra is OPEN. **Recommended:** keep them as "maker unknown" until the owner decides what Astra is.
 
 ---
 

@@ -191,7 +191,7 @@ The gold embroidery is a knowledge keeper's robe, taken from the dead or kept fr
 
 ## 4. New enemy ideas (brainstorm)
 
-Twelve new ideas, three per side, each tied to a world. Stats are PROPOSED. "Build" says what it needs: **reuse** = the current humanoid rig and animations, **new rig** = it needs a model and rig first.
+Twelve new ideas across the four sides (Salt Company 3, Ash Vow 3, Rootborn 4, Tollkeepers 2; the built Raider is listed for reference), each tied to a world. Stats are PROPOSED. "Build" says what it needs: **reuse** = the current humanoid rig and animations, **new rig** = it needs a model and rig first.
 
 ### Salt Company
 
@@ -276,7 +276,7 @@ Twelve new ideas, three per side, each tied to a world. Stats are PROPOSED. "Bui
 
 ## 7. Build notes (for later; nothing is built from this document)
 
-- Ten of the seventeen enemies here reuse the humanoid rig (Raider, Hook Hauler, Pot Thrower, Barge Pole, Ash Sworn, Canopy Drop, Moss Warden, Toll Guard, Toll Chief, plus the Breaker and Reciter body types). New rigs: Thornback, Reed Lurker, Weir Warden, Cairn Ram, Lantern Husk.
+- Thirteen of the eighteen enemies here are humanoid and reuse the hero's rig family: Raider, Hook Hauler, Pot Thrower, Barge Pole, Ash Sworn, Canopy Drop, Moss Warden, Toll Guard, Toll Chief, Hush Knife, Salt Breaker, Moss Reciter and Husk Archer. Five need new rigs: Thornback, Reed Lurker, Weir Warden, Cairn Ram, Lantern Husk.
 - Existing systems that carry most of this: the tell language, attack tokens, poise and guard, the encounter placer in the map generator.
 - New systems: a hook pull (Hook Hauler), ground fire (Pot Thrower, Ash Sworn), slow zones (Moss Warden), a third-party camp tag (section 1), and a toll interaction (Tollkeepers).
 - Recommended first build after approval: **Hook Hauler and Pot Thrower** in the World 1 Raiders' Keep. That uses the built Raider rig and the built keep, and gives World 1 a second and third enemy type.

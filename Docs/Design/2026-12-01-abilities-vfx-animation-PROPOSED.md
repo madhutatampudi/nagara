@@ -24,7 +24,7 @@
 
 There is **no stamina and no ailment system** yet (`NagaraItems.h` says so). The status effects in section 4 are a new system.
 
-**Colour language (fixed; every effect must respect it):**
+**Colour language.** The roles are fixed by `Docs/ArtDirection.md`: emerald is the player and Astra, red is danger and enemy telegraphs. The violet and foxfire roles and **every hex value are PROPOSED** and should be matched to the built HUD and loot colours when building.
 
 | Colour | Means | Never used for |
 |---|---|---|
