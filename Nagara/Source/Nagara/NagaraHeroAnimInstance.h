@@ -77,8 +77,14 @@ struct FNagaraHumanizeSettings
 	 *  that ends up closer than ArmClearanceRadius to the pelvis->spine_03 line (measured across the torso) is swung out at
 	 *  the shoulder just far enough to clear it. Off during montages (attacks) and while blocking. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Humanize") bool bArmClearance = true;
-	/** armour half-width plus the hand (cm), from the torso line to the hand bone */
+	/** armour half-width plus the hand (cm), from the torso line to the hand bone, sideways */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Humanize", meta=(Units="cm")) float ArmClearanceRadius = 22.f;
+	/** the side radius at and below the pelvis (cm); it eases to ArmClearanceRadius halfway up the spine (flared hips, tabards) */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Humanize", meta=(Units="cm")) float ArmClearanceHipRadius = 22.f;
+	/** the same to the front and back (cm): the body is an ellipse across the torso line */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Humanize", meta=(Units="cm")) float ArmClearanceDepth = 22.f;
+	/** also keep the forearm's middle out of the body, not only the hand */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Humanize") bool bArmClearanceForearm = true;
 	/** hands lower than this below the pelvis are left alone (cm) */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Humanize", meta=(Units="cm")) float ArmClearanceBelowPelvis = 30.f;
 	/** largest extra swing the guard may add per arm (deg), and how fast it eases (1/s) */
@@ -220,6 +226,7 @@ struct FNagaraHeroAnimProxy : public FAnimInstanceProxy
 	float CarryW = 0.f;
 	// torso clearance: eased extra swing per arm (deg) and the hands' distance from the torso line before it (cm)
 	float ClearDegL = 0.f, ClearDegR = 0.f, DebugHandDistL = 0.f, DebugHandDistR = 0.f;
+	float DebugArmInsideL = 0.f, DebugArmInsideR = 0.f;   // how far the hand or forearm was inside the body ellipse (cm, before the guard)
 	// sword carry damping while moving (smoothed hand pose relative to the chest)
 	FVector CarryPos = FVector::ZeroVector;
 	FQuat CarryRot = FQuat::Identity;
@@ -307,6 +314,8 @@ public:
 	FNagaraFootLockState GetFootLockState(int32 Foot);
 	/** torso clearance debug: X/Y left/right hand distance from the torso line (cm, before the guard), Z/W guard swing (deg) */
 	UFUNCTION(BlueprintCallable, Category="Humanize") FVector4 GetArmClearanceDebug();
+	/** how far each arm (hand or forearm) was inside the body ellipse before the guard (cm): X left, Y right */
+	FVector2D GetArmInsideDebug();
 
 	/** latest layer values (sway cm, counter-yaw deg, arm spread deg, gait phase 0..1) for logs/tests */
 	UFUNCTION(BlueprintPure, Category="Humanize")

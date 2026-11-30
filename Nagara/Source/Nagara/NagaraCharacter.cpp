@@ -146,6 +146,15 @@ void ANagaraCharacter::BeginPlay()
 			{
 				Body->SetSkeletalMeshAsset(HeroMesh);
 				UE_LOG(LogTemp, Display, TEXT("NAGARA_HERO body %s"), *HeroMesh->GetName());
+				// his body for the arm-clearance guard, measured on the mesh at 1.76 m (2026-11-30): torso half-width 25-29 cm
+				// at the hips and tabard, 15-17 cm at the chest, 15 cm deep; plus ~4 cm for the hand
+				if (UNagaraHeroAnimInstance* HAI = Cast<UNagaraHeroAnimInstance>(Body->GetAnimInstance()))
+				{
+					HAI->Humanize.ArmClearanceHipRadius = 32.f;
+					HAI->Humanize.ArmClearanceRadius = 21.f;
+					HAI->Humanize.ArmClearanceDepth = 19.f;
+					HAI->Humanize.ArmClearanceBelowPelvis = 45.f;
+				}
 			}
 			else
 			{
@@ -401,8 +410,9 @@ void ANagaraCharacter::Tick(float DeltaSeconds)
 			if (UNagaraHeroAnimInstance* HAI = Cast<UNagaraHeroAnimInstance>(GetMesh()->GetAnimInstance()))
 			{
 				const FVector4 C = HAI->GetArmClearanceDebug();
-				UE_LOG(LogTemp, Display, TEXT("NAGARA_IDLE cam=%s handDistL=%.1f handDistR=%.1f guardDegL=%.1f guardDegR=%.1f radius=%.1f"),
-					*Cam, C.X, C.Y, C.Z, C.W, HAI->Humanize.ArmClearanceRadius);
+				const FVector2D Inside = HAI->GetArmInsideDebug();
+				UE_LOG(LogTemp, Display, TEXT("NAGARA_IDLE cam=%s handDistL=%.1f handDistR=%.1f guardDegL=%.1f guardDegR=%.1f radius=%.1f insideL=%.1f insideR=%.1f"),
+					*Cam, C.X, C.Y, C.Z, C.W, HAI->Humanize.ArmClearanceRadius, Inside.X, Inside.Y);
 			}
 			const FString Dir = FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir() / TEXT("Screenshots/Hero"));
 			IFileManager::Get().MakeDirectory(*Dir, true);
@@ -543,6 +553,13 @@ void ANagaraCharacter::Tick(float DeltaSeconds)
 					if (const FFloatProperty* F = CastField<FFloatProperty>(P)) { return F->GetPropertyValue_InContainer(AI); }
 					return -1.0;
 				};
+				if (UNagaraHeroAnimInstance* ArmAI = Cast<UNagaraHeroAnimInstance>(GetMesh()->GetAnimInstance()))
+				{
+					const FVector4 C = ArmAI->GetArmClearanceDebug();
+					const FVector2D Inside = ArmAI->GetArmInsideDebug();
+					UE_LOG(LogTemp, Display, TEXT("NAGARA_ARM t=%.2f speed=%.0f insideL=%.1f insideR=%.1f guardDegL=%.1f guardDegR=%.1f handDistL=%.0f handDistR=%.0f"),
+						GaitT, GetVelocity().Size2D(), Inside.X, Inside.Y, C.Z, C.W, C.X, C.Y);
+				}
 				FVector4 Lock(0, 0, 0, 0);
 				if (UNagaraHeroAnimInstance* HAI = Cast<UNagaraHeroAnimInstance>(GetMesh()->GetAnimInstance())) { Lock = HAI->GetFootLockDebug(); }
 				UE_LOG(LogTemp, Display, TEXT("NAGARA_SLIP t=%.2f speed=%.0f abpSpeed=%.0f abpDir=%.0f L=%.0f(%+.0f) R=%.0f(%+.0f) lockcm=%.1f/%.1f locks=%.0f breaks=%.0f"), GaitT,

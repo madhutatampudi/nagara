@@ -62,6 +62,12 @@ FNagaraFootLockState UNagaraHeroAnimInstance::GetFootLockState(int32 Foot)
 	return GetProxyOnGameThread<FNagaraHeroAnimProxy>().FootLock[FMath::Clamp(Foot, 0, 1)];
 }
 
+FVector2D UNagaraHeroAnimInstance::GetArmInsideDebug()
+{
+	const FNagaraHeroAnimProxy& P = GetProxyOnGameThread<FNagaraHeroAnimProxy>();
+	return FVector2D(P.DebugArmInsideL, P.DebugArmInsideR);
+}
+
 float UNagaraHeroAnimInstance::GetClothPush()
 {
 	return GetProxyOnGameThread<FNagaraHeroAnimProxy>().DebugClothPush;
@@ -364,23 +370,45 @@ void FNagaraHeroAnimProxy::ApplyHumanize(FPoseContext& Output)
 		const FVector Axis = (TorsoB - TorsoA).GetSafeNormal();
 		const float Wclr = (Settings.bArmClearance && !In.bBlocking) ? NotMontage : 0.f;
 		auto Across = [&](const FVector& P) { const FVector D = P - TorsoA; return D - Axis * FVector::DotProduct(D, Axis); };
-		auto Clear = [&](FCompactPoseBoneIndex Upper, FCompactPoseBoneIndex Hand, float& EasedDeg, float& DebugDist)
+		// 2026-11-30: the body is an ellipse across the torso line (side radius ArmClearanceRadius, front/back radius
+		// ArmClearanceDepth, per body), and the forearm's middle is checked as well as the hand: the second hero's hands sank
+		// into his flared hip plates when walking and his forearms crossed into his chest when jogging
+		auto Deficit = [&](const FVector& P)
+		{
+			const FVector D = Across(P);
+			const float X = FVector::DotProduct(D, R), Y = FVector::DotProduct(D, F);
+			// side radius by height: ArmClearanceHipRadius at and below the pelvis, easing to ArmClearanceRadius halfway up the spine
+			const float Up = FVector::DotProduct(P - TorsoA, Axis);
+			const float Half = FMath::Max(0.5f * float(FVector::Dist(TorsoA, TorsoB)), 1.f);
+			const float W = FMath::Max(FMath::Lerp(Settings.ArmClearanceHipRadius, Settings.ArmClearanceRadius, FMath::SmoothStep(0.f, 1.f, Up / Half)), 1.f);
+			const float Dp = FMath::Max(Settings.ArmClearanceDepth, 1.f);
+			const float N = FMath::Sqrt(FMath::Square(X / W) + FMath::Square(Y / Dp));
+			const float Len = D.Size();
+			return N < 1.f ? (Len / FMath::Max(N, 0.01f)) - Len : 0.f;   // how far inside the ellipse, along this direction (cm)
+		};
+		auto Clear = [&](FCompactPoseBoneIndex Upper, FCompactPoseBoneIndex Lower, FCompactPoseBoneIndex Hand, float& EasedDeg, float& DebugDist, float& DebugInside)
 		{
 			if (Hand.GetInt() == INDEX_NONE) { EasedDeg = 0.f; return; }
 			const FVector Sh = CS.GetComponentSpaceTransform(Upper).GetLocation();
 			const FVector Hp = CS.GetComponentSpaceTransform(Hand).GetLocation();
+			const FVector El = Lower.GetInt() != INDEX_NONE ? CS.GetComponentSpaceTransform(Lower).GetLocation() : (Sh + Hp) * 0.5f;
+			const FVector Fm = (El + Hp) * 0.5f;   // the forearm's middle
 			DebugDist = Across(Hp).Size();
 			float TargetDeg = 0.f;
 			FVector RotAxis = FVector::ZeroVector;
 			const FVector Out = Across(Sh).GetSafeNormal();          // from the torso line out to this shoulder
 			const FVector Arm = Hp - Sh;
 			const bool bLowEnough = FVector::DotProduct(Hp - TorsoA, Axis) < -Settings.ArmClearanceBelowPelvis;
-			if (Wclr > 0.f && !bLowEnough && !Out.IsNearlyZero() && Arm.SizeSquared() > 1.f)
+			const float DefHand = bLowEnough ? 0.f : Deficit(Hp);
+			const float DefFore = Settings.bArmClearanceForearm ? Deficit(Fm) : 0.f;
+			DebugInside = FMath::Max(DefHand, DefFore);
+			if (Wclr > 0.f && !Out.IsNearlyZero() && Arm.SizeSquared() > 1.f)
 			{
-				const float Deficit = Settings.ArmClearanceRadius - DebugDist;
-				if (Deficit > 0.f)
+				// the swing that clears the deeper point: a point at distance L from the shoulder moves ~L*angle
+				const float Need = FMath::Max(DefHand / FMath::Max(Arm.Size(), 1.f), DefFore / FMath::Max(float(FVector::Dist(Sh, Fm)), 1.f));
+				if (Need > 0.f)
 				{
-					TargetDeg = FMath::Min(FMath::RadiansToDegrees(Deficit / Arm.Size()), Settings.ArmClearanceMaxDeg) * Wclr;
+					TargetDeg = FMath::Min(FMath::RadiansToDegrees(Need), Settings.ArmClearanceMaxDeg) * Wclr;
 				}
 			}
 			EasedDeg = Ease(EasedDeg, TargetDeg, Dt, Settings.ArmClearanceSpeed);
@@ -392,8 +420,8 @@ void FNagaraHeroAnimProxy::ApplyHumanize(FPoseContext& Output)
 				SetCS(CS, { FBoneTransform(Upper, T) });
 			}
 		};
-		Clear(UpperL, HandL, ClearDegL, DebugHandDistL);
-		Clear(UpperR, HandR, ClearDegR, DebugHandDistR);
+		Clear(UpperL, LowerL, HandL, ClearDegL, DebugHandDistL, DebugArmInsideL);
+		Clear(UpperR, LowerR, HandR, ClearDegR, DebugHandDistR, DebugArmInsideR);
 	}
 
 	// 4a) sword carry: while moving, the sword hand follows a smoothed version of its clip pose (relative to the chest),
@@ -422,7 +450,9 @@ void FNagaraHeroAnimProxy::ApplyHumanize(FPoseContext& Output)
 	}
 
 	// 4b) hand on sword: after standing a moment, the left hand comes to rest on the grip just below the sword hand
-	HandW = Ease(HandW, (StillTime > Settings.HandOnSwordDelay) ? Settings.HandOnSword * IdleW : 0.f, Dt, 3.f);
+	// only with the sword in the hand: at rest it hangs on the back, and the left hand reached across the body to an empty
+	// right hand (2026-11-30, through the second hero's tabard)
+	HandW = Ease(HandW, (StillTime > Settings.HandOnSwordDelay && In.bSwordInHand) ? Settings.HandOnSword * IdleW : 0.f, Dt, 3.f);
 	if (HandW > 0.001f && LowerL.GetInt() != INDEX_NONE && HandL.GetInt() != INDEX_NONE && HandR.GetInt() != INDEX_NONE)
 	{
 		FTransform A = CS.GetComponentSpaceTransform(UpperL), B = CS.GetComponentSpaceTransform(LowerL), C = CS.GetComponentSpaceTransform(HandL);
