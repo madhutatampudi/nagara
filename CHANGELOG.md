@@ -1,5 +1,16 @@
 # NAGARA â€” Change Log
 
+## 2026-11-30 (Claude Code) - Combat: Settings > Gameplay > Blood (BUILT, CHECKED IN GAME; branch `combat-souls`)
+
+- **What:**
+  - A **Blood** toggle on the Settings Gameplay tab (`UNagaraGameUserSettings::bBlood`, saved with the other settings). It joins `nagara.Blood` and `bBloodOnHit` as a way to turn blood off.
+  - Removed a duplicate `IConsoleManager.h` include that the blood slice had added to the combat check.
+- **Check:** new CombatCheck row `BloodSetting`: with Settings > Blood off, a landed blow must lay no droplets and no splat.
+- **Verified:**
+  - `BloodSetting` seen failing with the setting ignored.
+  - CombatCheck 40/40 twice.
+- **Not verified:** the new row on the Settings screen was not seen. The `-NagaraUIShot` run photographs only the first tab.
+
 ## 2026-11-30 (Claude Code) - Combat: blows draw blood (procedural, no download) (BUILT, CHECKED IN GAME; branch `combat-souls`)
 
 - **Why:** owner priority (2026-11-29): blood splashes, after finishers and hit timing. The Fab "Free Blood VFX" pack in the owner's library would need their sign-in and OK; this is made in code instead.

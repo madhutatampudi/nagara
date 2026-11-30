@@ -8,7 +8,7 @@
 #include "NagaraEnemy.h"
 #include "NagaraHitSparks.h"
 #include "NagaraBloodBurst.h"
-#include "HAL/IConsoleManager.h"
+#include "NagaraGameUserSettings.h"
 #include "NagaraPhysicsSubsystem.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
@@ -415,6 +415,30 @@ void ANagaraCombatCheck::Tick(float DeltaSeconds)
 				if (IConsoleVariable* V = IConsoleManager::Get().FindConsoleVariable(TEXT("nagara.Blood"))) { V->Set(1); }
 				Record(TEXT("BloodOff"), Dmg > 0.f && BloodPeak == 0 && Splats == 0,
 					FString::Printf(TEXT("nagara.Blood 0: enemy damage %.0f, live droplets %d, splats laid %d (want 0 and 0)"), Dmg, BloodPeak, Splats));
+				// the player's switch: Settings > Blood off (not saved to the config file)
+				if (UNagaraGameUserSettings* S = UNagaraGameUserSettings::Get()) { S->bBlood = false; }
+				E->ResetForTest(); E->CurrentHP = 1000.f;
+				PlaceEnemyInFront(E, 160.f);
+				FacePlayerToward(E->GetActorLocation());
+				EnemyHPBefore = E->CurrentHP;
+				BloodSplatsBefore = B ? B->GetSplatCount() : 0;
+				BloodPeak = 0;
+				BloodStepT = float(T);
+				P->DoLightAttack();
+				Step = 4;
+			}
+		}
+		else if (Step == 4)
+		{
+			const ANagaraBloodBurst* B = C->GetBloodBurst();
+			BloodPeak = FMath::Max(BloodPeak, B ? B->GetLiveParticleCount() : 0);
+			if ((T > BloodStepT + 1.2f && PlayerIdle()) || T > BloodStepT + 3.5f)
+			{
+				const int32 Splats = (B ? B->GetSplatCount() : 0) - BloodSplatsBefore;
+				const float Dmg = EnemyHPBefore - E->CurrentHP;
+				if (UNagaraGameUserSettings* S = UNagaraGameUserSettings::Get()) { S->bBlood = true; }
+				Record(TEXT("BloodSetting"), Dmg > 0.f && BloodPeak == 0 && Splats == 0,
+					FString::Printf(TEXT("Settings > Blood off: enemy damage %.0f, live droplets %d, splats laid %d (want 0 and 0)"), Dmg, BloodPeak, Splats));
 				EnterStage(EStage::Finisher);
 			}
 		}

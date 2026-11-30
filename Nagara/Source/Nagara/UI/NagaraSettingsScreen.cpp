@@ -502,6 +502,7 @@ void UNagaraSettingsScreen::BuildOptions(ENagaraSettingsTab Tab, TArray<FNagaraS
 		Out.Add(Toggle(LOCTEXT("CombatText", "Combat feedback text"), NotWiredText(), true, &S->bCombatText));
 		Out.Add(Toggle(LOCTEXT("DamageNumbers", "Damage numbers"), NotWiredText(), true, &S->bDamageNumbers));
 		Out.Add(Toggle(LOCTEXT("MoveNames", "Move name under the hero"), NotWiredText(), true, &S->bMoveNames));
+		Out.Add(Toggle(LOCTEXT("Blood", "Blood"), LOCTEXT("BloodDesc", "Droplets and splats when a blow lands on an enemy."), true, &S->bBlood));
 		Out.Add(Choice(LOCTEXT("Hints", "Control hints"), FText::Format(LOCTEXT("HintsDesc", "Automatic shows them in the first loop only. {0}"), NotWiredText()), FText::GetEmpty(),
 			{ LOCTEXT("Always", "Always"), LOCTEXT("Automatic", "Automatic"), LOCTEXT("Never", "Never") }, static_cast<float>(NagaraDefaults::ControlHints),
 			[S]() { return static_cast<float>(S->ControlHints); }, [S](float V) { S->ControlHints = FMath::Clamp(FMath::RoundToInt(V), 0, 2); }));

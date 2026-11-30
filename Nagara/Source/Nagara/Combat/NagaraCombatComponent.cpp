@@ -8,6 +8,7 @@
 #include "NagaraAstraEffect.h"
 #include "NagaraHitSparks.h"
 #include "NagaraBloodBurst.h"
+#include "NagaraGameUserSettings.h"
 #include "NagaraCharacter.h"
 #include "NagaraEnemy.h"
 #include "NagaraStoryTypes.h"
@@ -1536,9 +1537,10 @@ void UNagaraCombatComponent::PlayMeleeHitFX(const FVector& Location, bool bBlock
 void UNagaraCombatComponent::PlayBloodFX(const FVector& Location, const FVector& Dir, float Strength)
 {
 	UWorld* World = GetWorld();
-	if (!bBloodOnHit || CVarBlood.GetValueOnGameThread() == 0 || !World)
+	const UNagaraGameUserSettings* Settings = UNagaraGameUserSettings::Get();
+	if (!bBloodOnHit || CVarBlood.GetValueOnGameThread() == 0 || (Settings && !Settings->bBlood) || !World)
 	{
-		return;
+		return;   // off in Settings > Blood, by nagara.Blood 0, or on this component
 	}
 	// one persistent effect actor per combat component, made on the first blow that draws blood
 	ANagaraBloodBurst* FX = BloodBurst.Get();
