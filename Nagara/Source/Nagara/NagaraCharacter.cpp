@@ -31,6 +31,8 @@
 #include "EngineUtils.h"
 #include "NagaraEnemy.h"
 #include "NagaraHeroAnimInstance.h"
+#include "HAL/IConsoleManager.h"
+#include "Engine/SkeletalMesh.h"
 #include "NagaraInteractable.h"
 #include "NagaraGameUserSettings.h"
 
@@ -121,9 +123,36 @@ ANagaraCharacter::ANagaraCharacter()
 	// are set in the derived blueprint asset named ThirdPersonCharacter (to avoid direct content references in C++)
 }
 
+// which hero body the player wears (2026-11-30): both share the Eternal Warrior's skeleton, anim blueprint and animations
+static TAutoConsoleVariable<int32> CVarNagaraHero(
+	TEXT("nagara.Hero"), 1,
+	TEXT("Player body: 1 = Emerald Thorn Sovereign (Meshy, PLACEHOLDER name; owner's main character from 2026-11-30), 0 = the Eternal Warrior. ")
+	TEXT("Launch switch -NagaraHero=ew|ets overrides it. Read when the hero spawns."));
+
 void ANagaraCharacter::BeginPlay()
 {
 	Super::BeginPlay();
+	// hero body: swap the Eternal Warrior's mesh for the second hero's on the same skeleton (before the sword attaches)
+	if (USkeletalMeshComponent* Body = GetMesh())
+	{
+		int32 Hero = CVarNagaraHero.GetValueOnGameThread();
+		FString Arg;
+		if (FParse::Value(FCommandLine::Get(), TEXT("NagaraHero="), Arg)) { Hero = Arg.Equals(TEXT("ew"), ESearchCase::IgnoreCase) ? 0 : 1; }
+		const USkeletalMesh* Current = Body->GetSkeletalMeshAsset();
+		if (Hero == 1 && Current && Current->GetName() == TEXT("EW_Hero_Body"))
+		{
+			static const FSoftObjectPath SecondHero(TEXT("/Game/Characters/EmeraldThornSovereign/ETS_Hero_Body.ETS_Hero_Body"));
+			if (USkeletalMesh* HeroMesh = Cast<USkeletalMesh>(SecondHero.TryLoad()))
+			{
+				Body->SetSkeletalMeshAsset(HeroMesh);
+				UE_LOG(LogTemp, Display, TEXT("NAGARA_HERO body %s"), *HeroMesh->GetName());
+			}
+			else
+			{
+				UE_LOG(LogTemp, Warning, TEXT("NAGARA_HERO second hero mesh missing, keeping the Eternal Warrior"));
+			}
+		}
+	}
 	// at rest the sword is on the back; it moves to the hand while the hero is attacking or guarding
 	AttachSwordToBack();
 

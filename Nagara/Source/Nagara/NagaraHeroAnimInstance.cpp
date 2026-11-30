@@ -661,8 +661,15 @@ void FNagaraHeroAnimProxy::SimulateCloth(FCSPose<FCompactPose>& CS, const FBoneC
 		const int32 I = Ref.FindBoneIndex(FName(*Name));
 		return I == INDEX_NONE ? FCompactPoseBoneIndex(INDEX_NONE) : BC.MakeCompactPoseIndex(FMeshPoseBoneIndex(I));
 	};
+	// the chains hold compact bone indices: rebuild them when the bone layout changes (a body swap, LOD change), as the bone
+	// cache does; 2026-11-30 the second hero's body crashed on the Eternal Warrior's stale indices
+	if (Chains.Num() > 0 && ChainSerial != BC.GetSerialNumber())
+	{
+		Chains.Reset();
+	}
 	if (Chains.Num() == 0)
 	{
+		ChainSerial = BC.GetSerialNumber();
 		const TCHAR* Prefix[] = { TEXT("cape_c_"), TEXT("cape_l_"), TEXT("cape_r_"), TEXT("skirt_f_") };
 		for (const TCHAR* P : Prefix)
 		{

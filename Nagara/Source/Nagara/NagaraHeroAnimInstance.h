@@ -227,6 +227,7 @@ struct FNagaraHeroAnimProxy : public FAnimInstanceProxy
 	// cloth chain state (world space)
 	struct FChain { TArray<FCompactPoseBoneIndex> Bones; TArray<FVector> Pos, Prev; bool bInit = false; };
 	TArray<FChain> Chains;
+	uint16 ChainSerial = 0;   // the bone container the chains were built for
 	// cloth diagnostics (2026-11-23): resets (a chain snapped to its target) and collision pushes, logged once a second
 	int32 DbgWinResets = 0;
 	float DbgWinMaxPush = 0.f, DbgLogTimer = 0.f;
