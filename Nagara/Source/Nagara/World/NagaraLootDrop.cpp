@@ -14,6 +14,7 @@
 #include "GameFramework/PlayerController.h"
 #include "Kismet/GameplayStatics.h"
 #include "Materials/MaterialInstanceDynamic.h"
+#include "Sound/SoundBase.h"
 #include "UObject/ConstructorHelpers.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogNagaraLoot, Log, All);
@@ -39,6 +40,11 @@ namespace
 ANagaraLootDrop::ANagaraLootDrop()
 {
 	PrimaryActorTick.bCanEverTick = true;
+	DropSound = TSoftObjectPtr<USoundBase>(FSoftObjectPath(TEXT("/Game/Audio/Loot/S_Loot_Drop.S_Loot_Drop")));
+	LegendarySound = TSoftObjectPtr<USoundBase>(FSoftObjectPath(TEXT("/Game/Audio/Loot/S_Loot_Legendary.S_Loot_Legendary")));
+	PickupSound = TSoftObjectPtr<USoundBase>(FSoftObjectPath(TEXT("/Game/Audio/Loot/S_Loot_Pickup.S_Loot_Pickup")));
+	TierPitch = { 0.80f, 1.00f, 1.12f, 1.26f, 1.19f };
+	TierVolume = { 0.35f, 0.55f, 0.80f, 1.00f, 1.00f };
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> Cylinder(TEXT("/Engine/BasicShapes/Cylinder.Cylinder"));
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> Sphere(TEXT("/Engine/BasicShapes/Sphere.Sphere"));
 	static ConstructorHelpers::FObjectFinder<UMaterialInterface> BeamBase(TEXT("/Game/World/Loot/M_LootBeam.M_LootBeam"));
@@ -78,6 +84,12 @@ ANagaraLootDrop::ANagaraLootDrop()
 	Label->SetRelativeLocation(FVector(0.f, 0.f, 150.f));
 	Label->SetHorizontalAlignment(EHTA_Center);
 	Label->SetWorldSize(26.f);
+}
+
+bool ANagaraLootDrop::AreSoundsReady()
+{
+	const ANagaraLootDrop* D = GetDefault<ANagaraLootDrop>();
+	return D->DropSound.LoadSynchronous() && D->LegendarySound.LoadSynchronous() && D->PickupSound.LoadSynchronous();
 }
 
 FString ANagaraLootDrop::DisplayName(const FNagaraGearItem& I)
@@ -126,9 +138,20 @@ void ANagaraLootDrop::InitItem(const FNagaraGearItem& InItem, bool bAnnounce)
 	BaseGlow = 1500.f * Intensity;
 	Core->SetRelativeScale3D(FVector(bPulse ? 0.42f : (Item.Tier == ENagaraGearTier::Common ? 0.18f : 0.28f)));
 	Label->SetWorldSize(Item.Tier >= ENagaraGearTier::Rare ? 32.f : 22.f);
+	// the drop rings: higher and louder the rarer it is
+	const int32 T = FMath::Clamp(int32(Item.Tier), 0, 4);
+	if (USoundBase* Glint = DropSound.LoadSynchronous())
+	{
+		UGameplayStatics::PlaySoundAtLocation(this, Glint, GetActorLocation(), TierVolume.IsValidIndex(T) ? TierVolume[T] : 1.f,
+			TierPitch.IsValidIndex(T) ? TierPitch[T] : 1.f);
+	}
 	// the best drops announce themselves (no slow motion here: finishers own the global time dilation)
 	if (bPulse && bAnnounce)
 	{
+		if (USoundBase* Swell = LegendarySound.LoadSynchronous())
+		{
+			UGameplayStatics::PlaySound2D(this, Swell);
+		}
 		if (UNagaraRouteSubsystem* Route = GetWorld() ? GetWorld()->GetSubsystem<UNagaraRouteSubsystem>() : nullptr)
 		{
 			Route->ShowBanner(Item.Tier == ENagaraGearTier::Set ? NSLOCTEXT("NagaraLoot", "SetFell", "A SET PIECE FELL")
@@ -193,6 +216,10 @@ void ANagaraLootDrop::OnTriggerOverlap(UPrimitiveComponent* OverlappedComp, AAct
 	}
 	bTaken = true;
 	Profiles->Save();
+	if (USoundBase* Blip = PickupSound.LoadSynchronous())
+	{
+		UGameplayStatics::PlaySound2D(this, Blip);
+	}
 	if (Route) { Route->ShowBanner(FText::FromString(DisplayName(Item)), FText::FromString(Summary(Item)), 2.5f); }
 	UE_LOG(LogNagaraLoot, Display, TEXT("NAGARA_LOOT picked up %s (id %d, item level %d), bag %d"), *DisplayName(Item), Item.Id, Item.ItemLevel,
 		Profile->Bag.Num());

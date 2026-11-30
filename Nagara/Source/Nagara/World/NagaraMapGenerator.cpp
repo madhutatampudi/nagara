@@ -2637,8 +2637,10 @@ void ANagaraMapGenerator::TickCheck(float DeltaSeconds)
 			}
 			// count every drop spawned: the hero may already have walked over one while collecting the camp reward
 			const int32 Spawned = LootDrops.Num();
-			CheckText = FString::Printf(TEXT("%d gear drops from the camp (%d still lying there), tier colours %s"), Spawned, Live,
-				bColours ? TEXT("right") : TEXT("WRONG"));
+			const bool bSounds = ANagaraLootDrop::AreSoundsReady();
+			CheckText = FString::Printf(TEXT("%d gear drops from the camp (%d still lying there), tier colours %s, sounds %s"), Spawned, Live,
+				bColours ? TEXT("right") : TEXT("WRONG"), bSounds ? TEXT("loaded") : TEXT("MISSING"));
+			bColours &= bSounds;   // a missing sound fails the row like a wrong colour
 			const UNagaraProfileSubsystem* Profiles = GetGameInstance()->GetSubsystem<UNagaraProfileSubsystem>();
 			if (!First || !Profiles || !Profiles->GetProfile())
 			{

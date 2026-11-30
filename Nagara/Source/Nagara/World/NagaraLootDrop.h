@@ -14,6 +14,7 @@ class UStaticMeshComponent;
 class UPointLightComponent;
 class UTextRenderComponent;
 class UMaterialInstanceDynamic;
+class USoundBase;
 
 UCLASS()
 class NAGARA_API ANagaraLootDrop : public AActor
@@ -38,6 +39,17 @@ public:
 	/** Beam height (cm) and how long it takes to rise (s) */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Loot") float BeamHeight = 900.f;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Loot") float RiseTime = 0.5f;
+
+	/** PLACEHOLDER synthesised sounds (Tools/Audio/gen_loot_sounds.py): a glint on every drop, a swell on top for announced
+	 *  legendary and set drops, a blip on pickup */
+	UPROPERTY(EditAnywhere, Category="Loot|Sound") TSoftObjectPtr<USoundBase> DropSound;
+	UPROPERTY(EditAnywhere, Category="Loot|Sound") TSoftObjectPtr<USoundBase> LegendarySound;
+	UPROPERTY(EditAnywhere, Category="Loot|Sound") TSoftObjectPtr<USoundBase> PickupSound;
+	/** The drop glint's pitch and volume per tier (Common, Magic, Rare, Legendary, Set): rarer rings higher and louder */
+	UPROPERTY(EditAnywhere, Category="Loot|Sound") TArray<float> TierPitch;
+	UPROPERTY(EditAnywhere, Category="Loot|Sound") TArray<float> TierVolume;
+	/** True when the three default loot sounds load (for the loot check) */
+	static bool AreSoundsReady();
 
 protected:
 	virtual void BeginPlay() override;

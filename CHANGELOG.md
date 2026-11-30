@@ -1,5 +1,23 @@
 # NAGARA â€” Change Log
 
+## 2026-11-30 (Claude Code) - Loot drops ring: PLACEHOLDER synthesised sounds (BUILT, CHECKED IN GAME, NOT LISTENED TO)
+
+- **Why:** the drop moment had no sound, and the project had no loot sounds. These are original tones made in code: no samples, no download.
+- **What:**
+  - **`Tools/Audio/gen_loot_sounds.py`** (Python standard library) writes three WAVs:
+    - `S_Loot_Drop`: a struck-bell glint.
+    - `S_Loot_Legendary`: a rising chord swell with a run of small bells.
+    - `S_Loot_Pickup`: a bright double blip.
+  - **`Tools/Python/loot_sounds_import.py`** imports them to `/Game/Audio/Loot` on the `SC_Effects` sound class, so the effects volume applies.
+  - **`ANagaraLootDrop`:**
+    - Every drop plays the glint at its spot, pitched and scaled by tier: Common 0.8 pitch and quiet, up to Legendary 1.26 and full. `TierPitch` and `TierVolume` are editable.
+    - Announced legendary and set drops add the swell.
+    - A pickup plays the blip.
+- **Verified:**
+  - MapCheck world 1 at the pinned seed: 19/19. The `LootDrop` row now also requires the three sounds to load ("sounds loaded").
+  - No audio errors in the log.
+- **Not verified:** nobody has listened to them (OpenChecks C86 item 6). Replace them with designed audio in the audio pass.
+
 ## 2026-11-30 (Claude Code) - Loot core, task 5: gear screen, stash chest, death pick (BUILT, CHECKED IN GAME)
 
 - **What:**
