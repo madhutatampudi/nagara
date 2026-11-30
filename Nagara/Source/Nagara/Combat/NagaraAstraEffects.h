@@ -138,6 +138,10 @@ protected:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Astra|Budget", meta=(ClampMin=1, ClampMax=60))
 	float RepelRate = 10.f;
 
+	/** the dome's surface: the owner's Stylized Barrier Shader preset, tinted (nagara.FabVFX 0 keeps the built-in dome) */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Astra|Look")
+	TSoftObjectPtr<UMaterialInterface> BarrierShader;
+
 	/** Seconds for the dome to grow / collapse */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Astra|Look", meta=(ClampMin=0.05, Units="s"))
 	float GrowTime = 0.28f;

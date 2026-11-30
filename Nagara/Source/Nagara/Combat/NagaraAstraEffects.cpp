@@ -12,6 +12,7 @@
 #include "Engine/OverlapResult.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
+#include "HAL/IConsoleManager.h"
 #include "GameFramework/Character.h"
 #include "GameFramework/ProjectileMovementComponent.h"
 #include "Materials/MaterialInstanceDynamic.h"
@@ -373,6 +374,8 @@ ANagaraAstra_DivineBastion::ANagaraAstra_DivineBastion()
 	GoldColor = FLinearColor(1.f, 0.85f, 0.45f);     // accent: white/gold
 	Glow = 2.f;
 	Runes = MakeExtraISM(this, Root, TEXT("Runes"));
+	BarrierShader = TSoftObjectPtr<UMaterialInterface>(FSoftObjectPath(
+		TEXT("/Game/StylizedBarrierShader/Materials/StylizedBarrierShader/MI/MI_BarrierShader_01.MI_BarrierShader_01")));
 }
 
 float ANagaraAstra_DivineBastion::DomeRadius() const
@@ -391,7 +394,26 @@ void ANagaraAstra_DivineBastion::BeginAstra()
 			AttachToActor(Caster, FAttachmentTransformRules::KeepWorldTransform);
 		}
 	}
-	DomeMID = MakeMID(ShapeMaterial, EnergyColor, Glow * 0.5f);
+	DomeMID = nullptr;
+	const IConsoleVariable* FabVFX = IConsoleManager::Get().FindConsoleVariable(TEXT("nagara.FabVFX"));
+	if ((!FabVFX || FabVFX->GetInt() != 0) && !BarrierShader.IsNull())
+	{
+		if (UMaterialInterface* Barrier = BarrierShader.LoadSynchronous())
+		{
+			DomeMID = UMaterialInstanceDynamic::Create(Barrier, this);
+			DomeMID->SetVectorParameterValue(TEXT("Barrier Color"), EnergyColor * 1.6f);
+			DomeMID->SetVectorParameterValue(TEXT("Edge Color"), GoldColor * 2.f);
+			DomeMID->SetVectorParameterValue(TEXT("Smoke Color"), EnergyColor * 0.6f);
+			// the preset's secondary tints and refraction turned the hero inside blue-purple (seen 2026-11-30)
+			DomeMID->SetScalarParameterValue(TEXT("Barrier Secondary Color"), 0.f);
+			DomeMID->SetScalarParameterValue(TEXT("Smoke Secondary Color"), 0.f);
+			DomeMID->SetScalarParameterValue(TEXT("Refraction"), 1.f);
+		}
+	}
+	if (!DomeMID)
+	{
+		DomeMID = MakeMID(ShapeMaterial, EnergyColor, Glow * 0.5f);
+	}
 	if (DomeMID)
 	{
 		Shape->SetMaterial(0, DomeMID);
@@ -508,6 +530,7 @@ void ANagaraAstra_DivineBastion::TickAstra(float Dt)
 		if (DomeMID)
 		{
 			DomeMID->SetScalarParameterValue(TEXT("Glow"), Glow * 0.5f * (1.f + 2.5f * Flash) * Flicker);
+			DomeMID->SetScalarParameterValue(TEXT("Total Intensity"), (1.f + 2.5f * Flash) * Flicker);   // the barrier shader's
 		}
 
 		// gold rune tiles orbit the warrior

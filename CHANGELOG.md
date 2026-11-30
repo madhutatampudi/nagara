@@ -1,5 +1,22 @@
 # NAGARA â€” Change Log
 
+## 2026-11-30 (Claude Code) - Astra casts use the owner's Fab effects (BUILT, LOOKED AT IN GAME)
+
+- **Owner:** asked to use the Fab packs he added. Order picked from `Docs/Plans/2026-11-30-fab-assets-plan.md`: Astra casts, then combat feel, then loot, then world look.
+- **What:**
+  - Casting circles under the feet and an impact burst for each Astra, from **Free_Magic** (its Color parameters set to emerald, gold for the Storm). Set up in `UNagaraCombatComponent::AstraFabFX`.
+  - The **Divine Bastion** dome now uses the **Stylized Barrier Shader** (preset 01, emerald with a gold edge) instead of the flat green dome that washed the screen.
+  - `nagara.FabVFX 0` turns all of it off.
+  - The game module now links Niagara.
+  - `UNagaraEditorLibrary::DumpNiagaraUserParams` lists an effect's tint parameters.
+- **Tried and changed after looking** (cast clip videos in the lit arena):
+  - Free_Magic Area's mesh parts are big blue ice crystals: scaled to 0.
+  - The Vefects lightning has a fixed blue-purple colour curve: replaced by a gold burst.
+  - Circle2 carries an untintable blue ray: Circle1 is used instead.
+  - The barrier preset's secondary tints and refraction turned the hero inside blue-purple: set to 0 and 1.
+- **Checked:** the cast clip in the arena, once. All four casts spawned their effects (`NAGARA_FABFX` lines); shots and video `Saved/Review/video/casts_fabfx.mp4`. Per the owner's rule no full suites were run: unit tests, CombatCheck and MapCheck were not run for this.
+- **Git:** only the used parts of the two packs are committed (Free_Magic Materials/Mesh/Textures/VFX_Niagara; Barrier Materials/Textures, ~236 MB). Dependencies were checked in Unreal (35 packages). The demo folders and maps stay out.
+
 ## 2026-11-30 (Claude Code) - Second hero: scaled to 1.76 m, attack reach matching; rising slash lands (CHECKED IN GAME)
 
 - **Why:** with the second hero the rising slash missed on every full CombatCheck. The blade logs (`-NagaraBladeLog`, new) showed his swing arc 15-19 cm higher at 1.90 m. His arms are also about 10 cm shorter than the Eternal Warrior's (35-39 cm against 48, measured on the mesh), so his grip ran behind and above the arc the hit timings were tuned for.

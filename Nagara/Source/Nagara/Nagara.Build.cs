@@ -28,6 +28,8 @@ public class Nagara : ModuleRules
 
 		// Frame timing for the physics benchmark (GGameThreadTime / GPU cycles)
 		PrivateDependencyModuleNames.AddRange(new string[] { "RenderCore", "RHI" });
+		// Niagara: the owner's Fab effect packs (casts, slashes, loot drops), 2026-11-30
+		PrivateDependencyModuleNames.Add("Niagara");
 
 		// Loading screen (UI/NagaraLoadingScreen): the engine's movie player draws it on the loading thread
 		PrivateDependencyModuleNames.AddRange(new string[] { "MoviePlayer", "Slate", "SlateCore" });

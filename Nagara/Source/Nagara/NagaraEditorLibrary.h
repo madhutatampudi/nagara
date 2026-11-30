@@ -11,6 +11,7 @@
 class UBlendSpace;
 class USkeleton;
 class USkeletalMesh;
+class UNiagaraSystem;
 
 UCLASS()
 class UNagaraEditorLibrary : public UBlueprintFunctionLibrary
@@ -35,4 +36,8 @@ public:
 	/** A skeletal mesh's reference pose, bone by bone ("name t=(x,y,z) s=(x,y,z);"), first MaxBones bones (read only) */
 	UFUNCTION(BlueprintCallable, Category="Nagara|Editor")
 	static FString DumpRefPose(USkeletalMesh* Mesh, int32 MaxBones);
+
+	/** A Niagara system's user parameters ("type name;"), so a script can see what an effect lets us tint or size */
+	UFUNCTION(BlueprintCallable, Category="Nagara|Editor")
+	static FString DumpNiagaraUserParams(UNiagaraSystem* System);
 };

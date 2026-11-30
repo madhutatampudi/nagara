@@ -4,6 +4,7 @@
 #include "Animation/BlendSpace.h"
 #include "Animation/Skeleton.h"
 #include "Engine/SkeletalMesh.h"
+#include "NiagaraSystem.h"
 
 int32 UNagaraEditorLibrary::RebuildBlendSpace(UBlendSpace* BlendSpace)
 {
@@ -65,4 +66,14 @@ FString UNagaraEditorLibrary::DumpRefPose(USkeletalMesh* Mesh, int32 MaxBones)
 			T.GetTranslation().X, T.GetTranslation().Y, T.GetTranslation().Z, T.GetScale3D().X, T.GetScale3D().Y, T.GetScale3D().Z);
 	}
 	return Out;
+}
+
+FString UNagaraEditorLibrary::DumpNiagaraUserParams(UNiagaraSystem* System)
+{
+	if (!System) { return TEXT("no system"); }
+	TArray<FNiagaraVariable> Vars;
+	System->GetExposedParameters().GetUserParameters(Vars);
+	FString Out;
+	for (const FNiagaraVariable& V : Vars) { Out += FString::Printf(TEXT("%s %s; "), *V.GetType().GetName(), *V.GetName().ToString()); }
+	return Out.IsEmpty() ? TEXT("(no user parameters)") : Out;
 }

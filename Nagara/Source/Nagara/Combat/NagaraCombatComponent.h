@@ -59,6 +59,42 @@ struct FNagaraBladeStats
 	int32 Sweeps = 0;
 };
 
+/** Fab effects for one Astra (owner's packs, 2026-11-30; Docs/Plans/2026-11-30-fab-assets-plan.md rows 5-9): a Niagara
+ *  system under the feet while it is cast, and one where it lands. Colour goes to the systems' Color* user parameters. */
+USTRUCT(BlueprintType)
+struct FNagaraAstraFabFX
+{
+	GENERATED_BODY()
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Astra|Fab FX")
+	TSoftObjectPtr<class UNiagaraSystem> Cast;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Astra|Fab FX")
+	TSoftObjectPtr<class UNiagaraSystem> Impact;
+
+	/** tint for the systems' Color* parameters (emerald for the hero's Astras, gold for the Storm) */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Astra|Fab FX")
+	FLinearColor Color = FLinearColor(0.04f, 1.f, 0.38f);
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Astra|Fab FX", meta=(ClampMin=0.05))
+	float CastScale = 1.f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Astra|Fab FX", meta=(ClampMin=0.05))
+	float ImpactScale = 1.f;
+
+	/** where the impact effect sits: this far ahead of the feet (cm) */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Astra|Fab FX", meta=(Units="cm"))
+	float ImpactForward = 0.f;
+
+	/** keep the impact effect's own colours (systems whose colour is a curve, not a Color parameter) */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Astra|Fab FX")
+	bool bImpactOwnColors = false;
+
+	/** float user parameters set on the impact effect (e.g. Scale_Mesh1 0 drops a pack's ice crystals) */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Astra|Fab FX")
+	TMap<FName, float> ImpactFloats;
+};
+
 UCLASS(ClassGroup=(Nagara), meta=(BlueprintSpawnableComponent))
 class UNagaraCombatComponent : public UActorComponent
 {
@@ -454,6 +490,13 @@ public:
 	UFUNCTION(BlueprintPure, Category="Combat|Astras") float GetEmpoweredRemaining() const;
 	/** Type of the Astra being cast right now (valid while GetState() == CastingAstra) */
 	UFUNCTION(BlueprintPure, Category="Combat|Astras") ENagaraAstraType GetCastingAstra() const { return CastingType; }
+
+	/** Fab effects per Astra (cast and impact); nagara.FabVFX 0 turns them off */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Combat|Astras")
+	TMap<ENagaraAstraType, FNagaraAstraFabFX> AstraFabFX;
+
+	/** Fab effect systems spawned so far (casts and impacts), for checks */
+	int32 GetFabFXSpawned() const { return FabFXSpawned; }
 	/** Seconds since the current Astra cast started, or -1 when not casting (drives the hand-keyed cast poses) */
 	UFUNCTION(BlueprintPure, Category="Combat|Astras") float GetAstraCastElapsed() const;
 
@@ -695,6 +738,10 @@ private:
 	bool bAstraHovering = false;
 	bool bAstraSlamming = false;
 	TWeakObjectPtr<UAnimMontage> AstraMontage;
+
+	/** spawn the Fab effect for the current Astra's cast (bImpact false) or impact */
+	void PlayAstraFabFX(bool bImpact);
+	int32 FabFXSpawned = 0;
 
 	double EmpoweredEndTime = -1.0;
 	float EmpowerMultiplier = 1.f;

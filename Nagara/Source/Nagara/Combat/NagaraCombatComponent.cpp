@@ -8,6 +8,9 @@
 #include "NagaraAstraEffect.h"
 #include "NagaraHitSparks.h"
 #include "NagaraBloodBurst.h"
+#include "NiagaraFunctionLibrary.h"
+#include "NiagaraComponent.h"
+#include "NiagaraSystem.h"
 #include "NagaraGameUserSettings.h"
 #include "NagaraCharacter.h"
 #include "NagaraEnemy.h"
@@ -41,6 +44,10 @@ static TAutoConsoleVariable<int32> CVarCombatDebug(
 	TEXT("nagara.Combat.Debug"), 0,
 	TEXT("1 = draw attack sweeps, Astra radius and log every hit result"));
 
+static TAutoConsoleVariable<int32> CVarFabVFX(
+	TEXT("nagara.FabVFX"), 1,
+	TEXT("1 = the owner's Fab effects on Astra casts (circles, bursts, lightning, barrier shader); 0 = only the built-in effects"));
+
 static TAutoConsoleVariable<int32> CVarBlood(
 	TEXT("nagara.Blood"), 1,
 	TEXT("1 = blows that land on an enemy draw blood (droplets and a splat); 0 = no blood"));
@@ -49,6 +56,38 @@ static const FName DefaultSlotName(TEXT("DefaultSlot"));
 
 UNagaraCombatComponent::UNagaraCombatComponent()
 {
+	// the owner's Fab effects on Astra casts (plan rows 5-9): casting circles and bursts from Free_Magic (tintable),
+	// the Storm's strike from Vefects (its own colour curve)
+	{
+		auto Sys = [](const TCHAR* Path) { return TSoftObjectPtr<UNiagaraSystem>(FSoftObjectPath(Path)); };
+		const FLinearColor Emerald(0.04f, 1.f, 0.38f), Gold(1.f, 0.78f, 0.3f);
+		FNagaraAstraFabFX Breaker;
+		Breaker.Cast = Sys(TEXT("/Game/Free_Magic/VFX_Niagara/NS_Free_Magic_Circle1.NS_Free_Magic_Circle1"));
+		Breaker.Impact = Sys(TEXT("/Game/Free_Magic/VFX_Niagara/NS_Free_Magic_Area1.NS_Free_Magic_Area1"));
+		Breaker.Color = Emerald; Breaker.ImpactForward = 160.f; Breaker.ImpactScale = 1.2f;
+		// Area1's mesh parts are big blue ice crystals (seen 2026-11-30): off; its wave, sparks and smoke stay, tinted
+		Breaker.ImpactFloats.Add(TEXT("Scale_Mesh1"), 0.f);
+		Breaker.ImpactFloats.Add(TEXT("Scale_Mesh2"), 0.f);
+		AstraFabFX.Add(ENagaraAstraType::VajraBreaker, Breaker);
+		FNagaraAstraFabFX Serpent;
+		Serpent.Cast = Sys(TEXT("/Game/Free_Magic/VFX_Niagara/NS_Free_Magic_Circle1.NS_Free_Magic_Circle1"));
+		Serpent.Impact = Sys(TEXT("/Game/Free_Magic/VFX_Niagara/NS_Free_Magic_Hit1.NS_Free_Magic_Hit1"));
+		Serpent.Color = Emerald; Serpent.CastScale = 0.8f; Serpent.ImpactForward = 120.f;
+		AstraFabFX.Add(ENagaraAstraType::SerpentsReach, Serpent);
+		FNagaraAstraFabFX Bastion;
+		// Circle2 has an untintable blue ray (seen 2026-11-30): the clean Circle1, larger
+		Bastion.Cast = Sys(TEXT("/Game/Free_Magic/VFX_Niagara/NS_Free_Magic_Circle1.NS_Free_Magic_Circle1"));
+		Bastion.Color = Emerald; Bastion.CastScale = 1.3f;
+		AstraFabFX.Add(ENagaraAstraType::DivineBastion, Bastion);
+		FNagaraAstraFabFX Storm;
+		Storm.Cast = Sys(TEXT("/Game/Free_Magic/VFX_Niagara/NS_Free_Magic_Aura.NS_Free_Magic_Aura"));
+		// the Vefects lightning's colour is a fixed blue-purple curve (seen 2026-11-30): a gold burst instead, crystals off
+		Storm.Impact = Sys(TEXT("/Game/Free_Magic/VFX_Niagara/NS_Free_Magic_Area1.NS_Free_Magic_Area1"));
+		Storm.Color = Gold; Storm.ImpactScale = 1.5f;
+		Storm.ImpactFloats.Add(TEXT("Scale_Mesh1"), 0.f);
+		Storm.ImpactFloats.Add(TEXT("Scale_Mesh2"), 0.f);
+		AstraFabFX.Add(ENagaraAstraType::VajraStorm, Storm);
+	}
 	PrimaryComponentTick.bCanEverTick = true;
 	PrimaryComponentTick.TickGroup = TG_PrePhysics;
 	NagaraAstra::MakeDefaultSpecs(AstraSpecs);
@@ -2306,6 +2345,7 @@ bool UNagaraCombatComponent::CastAstra(ENagaraAstraType Type)
 	}
 
 	PlayAstraFeel(Spec->CastFeel, Char->GetActorLocation(), 1.f, nullptr); // anticipation
+	PlayAstraFabFX(false);
 	SetFeedback(AstraDisplayName(Type), Type == ENagaraAstraType::VajraStorm ? AstraGold : AstraEmerald);
 	StepHistory.Add(Spec->Name);
 	OnStepStarted.Broadcast(Spec->Name);
@@ -2370,6 +2410,48 @@ void UNagaraCombatComponent::EndAstraMotion()
 	bAstraSlamming = false;
 }
 
+void UNagaraCombatComponent::PlayAstraFabFX(bool bImpact)
+{
+	ACharacter* Char = GetCharacter();
+	const FNagaraAstraFabFX* FX = AstraFabFX.Find(CastingType);
+	if (!Char || !FX || CVarFabVFX.GetValueOnGameThread() == 0 || !GetWorld())
+	{
+		return;
+	}
+	UNiagaraSystem* System = (bImpact ? FX->Impact : FX->Cast).LoadSynchronous();
+	if (!System)
+	{
+		return;
+	}
+	const float HalfHeight = Char->GetCapsuleComponent() ? Char->GetCapsuleComponent()->GetScaledCapsuleHalfHeight() : 88.f;
+	const FVector Fwd = Char->GetActorForwardVector().GetSafeNormal2D();
+	const FVector Feet = Char->GetActorLocation() - FVector(0.f, 0.f, HalfHeight - 2.f);
+	const float Scale = bImpact ? FX->ImpactScale : FX->CastScale;
+	UNiagaraComponent* NC = bImpact
+		? UNiagaraFunctionLibrary::SpawnSystemAtLocation(GetWorld(), System, Feet + Fwd * FX->ImpactForward, Fwd.Rotation(), FVector(Scale), true, true)
+		: UNiagaraFunctionLibrary::SpawnSystemAttached(System, Char->GetRootComponent(), NAME_None, FVector(0.f, 0.f, -(HalfHeight - 2.f)),
+			FRotator::ZeroRotator, FVector(Scale), EAttachLocation::KeepRelativeOffset, true, ENCPoolMethod::None, true, true);
+	if (!NC)
+	{
+		return;
+	}
+	if (!(bImpact && FX->bImpactOwnColors))
+	{
+		// the packs name their tints Color, ColorA/B or Color_<part>; setting a name a system lacks does nothing
+		static const FName Names[] = { TEXT("Color"), TEXT("ColorA"), TEXT("ColorB"), TEXT("Color_Circle"), TEXT("Color_Mesh1"),
+			TEXT("Color_Mesh2"), TEXT("Color_Ray"), TEXT("Color_Spiral1"), TEXT("Color_Sparks1"), TEXT("Color_Sparks2"), TEXT("Color_Trace"),
+			TEXT("Color_Wave"), TEXT("Color_Flash") };
+		for (const FName& N : Names) { NC->SetVariableLinearColor(N, FX->Color); }
+		NC->SetVariableLinearColor(TEXT("Color_Smoke"), FX->Color * 0.35f);
+	}
+	if (bImpact)
+	{
+		for (const TPair<FName, float>& F : FX->ImpactFloats) { NC->SetVariableFloat(F.Key, F.Value); }
+	}
+	++FabFXSpawned;
+	UE_LOG(LogTemp, Display, TEXT("NAGARA_FABFX %s %s: %s"), AstraDisplayName(CastingType), bImpact ? TEXT("impact") : TEXT("cast"), *System->GetName());
+}
+
 void UNagaraCombatComponent::DoAstraImpact()
 {
 	bAstraImpactPending = false;
@@ -2405,6 +2487,7 @@ void UNagaraCombatComponent::DoAstraImpact()
 		}
 	}
 
+	PlayAstraFabFX(true);
 	if (CastingType == ENagaraAstraType::VajraStorm && Spec->EmpowerTime > 0.f)
 	{
 		const bool bWasEmpowered = GetEmpoweredRemaining() > 0.f;
