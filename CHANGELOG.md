@@ -1,5 +1,31 @@
 # NAGARA â€” Change Log
 
+## 2026-12-01 (Claude Code) - Enemy factions, characters and story, abilities, items and loot (DESIGN ONLY, PROPOSED)
+
+- **Owner:**
+  - picked enemy-origin option C: human factions plus forest-grown guardians;
+  - asked for enemy ideas with attributes, looks and backstories;
+  - asked for NPC backstories and a deeper story, improved in rounds;
+  - asked for abilities with VFX and animation detail, and items and loot with looks, story purpose and buffs/debuffs;
+  - said "don't build anything yet".
+- **Recorded (APPROVED):** option C in `Docs/Decisions.md` and Story Bible §2A.6, with what it leaves OPEN and two canon limits (the neighbours are not invaders; newcomers as a group are not enemies).
+- **Written (all PROPOSED, PLACEHOLDER names):**
+  - `Docs/Design/2026-12-01-enemy-factions-and-roster-PROPOSED.md`: four sides, the five roster enemies re-read for option C (why each looks the way it does), three named bosses with §12 profiles, twelve new enemies, faction-vs-faction encounters, seven owner decisions;
+  - `Nagara/Narrative/2026-12-01-characters-and-story-PROPOSED.md`: the spine ("who counts?"), a seven-chapter shape, full profiles for the camp NPCs and six new characters, a relationship map, and story round 1 (what the fall was, three options, recommending C);
+  - `Docs/Design/2026-12-01-abilities-vfx-animation-PROPOSED.md`: the four built Astras and nine new abilities, frame by frame, with VFX layers, a shared VFX library, a status catalogue (buffs and debuffs) and a clip list;
+  - `Docs/Design/2026-12-01-items-and-loot-PROPOSED.md`: items by maker, tier looks, bases per slot, four sets, eight legendaries (five tied to story choices), ten relics, consumables, faction materials for the camp NPCs, and asset and texture specs.
+- **Found:** the five roster enemies are not in code; only the generic grunt, elite and raider stats exist (used as the baseline). There is no stamina or ailment system yet.
+- **Not done:** nothing built. The owner's picks are owed on the decision lists in each document.
+
+## 2026-12-01 (Claude Code) - Highland kit bake fixed: each asset is baked alone (TESTED HEADLESS)
+
+- **Found:** the 2026-11-30 kit bake had stopped before `SM_HL_Pillar_Broken` and `SM_HL_Shrine_Pedestal`. Every piece's AO had also been baked with the other eight pieces stacked at the origin, so each was shadowed by the others (the broken pillar sat inside the intact one: mean AO 0.03).
+- **Fixed:**
+  - `Tools/Blender/bake_and_pack_ue5.py` hides every other mesh from render while each asset bakes, then restores them;
+  - `build_highland_kit.py` gained `--only=<name,...>` to finish a cut-off bake.
+- **Verified:** all 9 pieces rebaked on the GPU. Mean ORM red channel (AO) before and after: broken pillar 0.03 → 0.78, intact pillar 0.43 → 0.65, large boulder 0.22 → 0.68, shrine 0.24 → 0.43.
+- **Not verified:** the textures in Unreal (import pending the UE build).
+
 ## 2026-11-30 (Claude Code) - Blender tools: procedural rock / basalt / obsidian materials and a UE5 bake-and-pack pipeline (BUILT, TESTED HEADLESS)
 
 - **Owner:** asked for Blender Python tools that make the textures for the highland rock kit, the waterfall cliffs and the obsidian shrine (concept sheets 12, 21, 34, 124), exporting only BC / N / ORM to Unreal.
