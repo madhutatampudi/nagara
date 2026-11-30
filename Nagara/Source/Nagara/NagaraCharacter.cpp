@@ -246,6 +246,7 @@ void ANagaraCharacter::Tick(float DeltaSeconds)
 	static const bool bCmdIdleShot = FParse::Param(FCommandLine::Get(), TEXT("NagaraIdleShot"));
 	static const bool bCmdGaitClip = FParse::Param(FCommandLine::Get(), TEXT("NagaraGaitClip"));
 	static const bool bCmdIdleClip = FParse::Param(FCommandLine::Get(), TEXT("NagaraIdleClip"));
+	static const bool bCmdCastClip = FParse::Param(FCommandLine::Get(), TEXT("NagaraCastClip"));
 	static const bool bCmdHeroDebug = FParse::Param(FCommandLine::Get(), TEXT("NagaraHeroDebug"));
 	static const bool bCmdHasCamParam = FCString::Strstr(FCommandLine::Get(), TEXT("-NagaraCam=")) != nullptr;
 	static FString CachedCamMode;
@@ -563,6 +564,104 @@ void ANagaraCharacter::Tick(float DeltaSeconds)
 			{
 				FScreenshotRequest::RequestScreenshot(RecDir / FString::Printf(TEXT("f_%05d.png"), RecFrame++), false, false);
 			}
+		}
+	}
+
+	// cast clip (launch with -NagaraCastClip [-NagaraCam=q3]): the four Astras one after another, standing, with the hand-keyed
+	// cast poses (NagaraCastPose). Every 0.05 s of a cast it logs where the sword hand and blade actually are; per cast it checks
+	// the pose that was reached (not the keys asked for) and takes a still at the telling moment, then quits. 2026-11-30.
+	if (bCmdCastClip && GetMesh() && Combat)
+	{
+		static float CastT = 0.f, CastLog = 0.f;
+		static int32 CastIdx = -1;
+		static float CastStartT = 0.f;
+		static float PeakUp = -1000.f, ImpactUp = 0.f, ImpactFwd = 0.f, ImpactBladeUp = 0.f, MaxW = 0.f;
+		static bool bImpactTaken = false, bPeakShot = false;
+		static int32 Passed = 0, Rows = 0;
+		CastT += DeltaSeconds;
+		const ENagaraAstraType Order[] = { ENagaraAstraType::VajraBreaker, ENagaraAstraType::SerpentsReach, ENagaraAstraType::DivineBastion, ENagaraAstraType::VajraStorm };
+		const TCHAR* Names[] = { TEXT("Breaker"), TEXT("Serpent"), TEXT("Bastion"), TEXT("Storm") };
+		// run with -UseFixedTimeStep -FPS=30: a still takes ~0.45 s to save, and with a real-time clock that frame skipped the
+		// Breaker's slam (seen 2026-11-30); a fixed step keeps every pose of the cast on screen
+		const float Starts[] = { 1.5f, 4.0f, 6.5f, 9.0f };
+		static float WorstFrame = 0.f;
+		static float RightMost = -1000.f, ImpactRight = 0.f;
+		UNagaraHeroAnimInstance* HAI = Cast<UNagaraHeroAnimInstance>(GetMesh()->GetAnimInstance());
+		auto Shot = [&](const TCHAR* What)
+		{
+			const FString Dir = FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir() / TEXT("Screenshots/Hero"));
+			IFileManager::Get().MakeDirectory(*Dir, true);
+			FScreenshotRequest::RequestScreenshot(Dir / FString::Printf(TEXT("cast_%s_%s.png"), Names[CastIdx], What), false, false);
+		};
+		auto Finish = [&]()
+		{
+			if (CastIdx < 0) { return; }
+			// the pose that was reached: the keys' intent, with room for the IK falling short of a key (arm reach)
+			bool bOk = MaxW > 0.9f;
+			FString Want;
+			switch (Order[CastIdx])
+			{
+			case ENagaraAstraType::VajraBreaker:  bOk &= PeakUp > 25.f && ImpactUp < -10.f && ImpactBladeUp < -0.2f; Want = TEXT("hilt over the head, then low with the blade down"); break;
+			case ENagaraAstraType::SerpentsReach: bOk &= RightMost > 20.f && RightMost - ImpactRight > 25.f && FMath::Abs(ImpactBladeUp) < 0.5f;
+				Want = FString::Printf(TEXT("coiled right then swept left with the blade flat: right %.0f -> %.0f cm"), RightMost, ImpactRight); break;
+			case ENagaraAstraType::DivineBastion: bOk &= ImpactUp < -5.f && ImpactBladeUp < -0.8f;                     Want = TEXT("blade planted point-down"); break;
+			default:                              bOk &= PeakUp > 35.f && ImpactUp < -10.f && ImpactBladeUp < -0.8f;   Want = TEXT("sword to the sky, then planted point-down"); break;
+			}
+			++Rows; Passed += bOk ? 1 : 0;
+			UE_LOG(LogTemp, Display, TEXT("NAGARA_CHECK CastPose%-8s %s  weight %.2f, highest hand %.0f cm, at impact hand %.0f up / %.0f forward, blade up %.2f, worst frame %.0f ms (want: %s)"),
+				Names[CastIdx], bOk ? TEXT("PASS") : TEXT("FAIL"), MaxW, PeakUp, ImpactUp, ImpactFwd, ImpactBladeUp, WorstFrame * 1000.f, *Want);
+		};
+		const int32 Next = CastIdx + 1;
+		if (Next < 4 && CastT >= Starts[Next])
+		{
+			Finish();
+			CastIdx = Next;
+			CastStartT = CastT;
+			PeakUp = -1000.f; MaxW = 0.f; bImpactTaken = false; bPeakShot = false; WorstFrame = 0.f; RightMost = -1000.f;
+			Combat->AddAstraEnergy(200.f);
+			const bool bCast = Combat->CastAstra(Order[CastIdx]);
+			UE_LOG(LogTemp, Display, TEXT("NAGARA_CAST start %s cast=%d"), Names[CastIdx], bCast ? 1 : 0);
+		}
+		if (CastIdx >= 0 && HAI)
+		{
+			const FNagaraAstraSpec* Spec = Combat->FindAstraSpec(Order[CastIdx]);
+			// the cast's own clock (world time): the hero's tick slows during hit-stop, so CastT would run behind
+			const float CombatE = Combat->GetAstraCastElapsed();
+			const float E = CombatE >= 0.f ? CombatE : CastT - CastStartT;
+			const FVector4 D = HAI->GetCastPoseDebug();   // weight, hand up, hand forward, blade up
+			// the pose read here was evaluated last frame: judge it at the cast time it was evaluated at, not at E
+			const float EvalE = HAI->GetCastPoseEvalTime();
+			MaxW = FMath::Max(MaxW, float(D.X));
+			if (Spec && EvalE >= 0.f && EvalE < Spec->ImpactDelay && D.X > 0.5f && D.Y > PeakUp) { PeakUp = D.Y; }
+			if (Spec && EvalE >= 0.f && EvalE < Spec->ImpactDelay && D.X > 0.5f) { RightMost = FMath::Max(RightMost, float(HAI->GetCastHand().Y)); }
+			if (Spec && E < Spec->CastTime) { WorstFrame = FMath::Max(WorstFrame, DeltaSeconds); }
+			// the telling still: the highest wind-up for the overhead casts, then the blow
+			if (Spec && !bPeakShot && (Order[CastIdx] == ENagaraAstraType::VajraBreaker || Order[CastIdx] == ENagaraAstraType::VajraStorm)
+				&& E >= Spec->ImpactDelay * (Order[CastIdx] == ENagaraAstraType::VajraStorm ? 0.7f : 0.66f))
+			{
+				Shot(TEXT("windup")); bPeakShot = true;
+			}
+			else if (Spec && !bImpactTaken && EvalE >= Spec->ImpactDelay)
+			{
+				ImpactUp = D.Y; ImpactFwd = D.Z; ImpactBladeUp = D.W; ImpactRight = HAI->GetCastHand().Y; bImpactTaken = true;
+				UE_LOG(LogTemp, Display, TEXT("NAGARA_CAST %s impact pose evaluated at %.2f s (impact %.2f)"), Names[CastIdx], EvalE, Spec->ImpactDelay);
+				Shot(TEXT("impact"));
+			}
+			CastLog += DeltaSeconds;
+			if (CastLog >= 0.05f && E < (Spec ? Spec->CastTime + 0.2f : 2.f))
+			{
+				CastLog = 0.f;
+				const UAnimMontage* Mon = HAI->GetCurrentActiveMontage();
+				UE_LOG(LogTemp, Display, TEXT("NAGARA_CAST %s t=%.2f state=%d w=%.2f handUp=%.0f handFwd=%.0f bladeUp=%.2f slotW=%.2f montage=%s"), Names[CastIdx], E,
+					int32(Combat->GetState()), D.X, D.Y, D.Z, D.W, HAI->GetSlotMontageGlobalWeight(TEXT("DefaultSlot")), Mon ? *Mon->GetName() : TEXT("none"));
+			}
+		}
+		if (CastT > 12.f)
+		{
+			Finish();
+			CastIdx = -1;
+			UE_LOG(LogTemp, Display, TEXT("NAGARA_CHECK SUMMARY CastPose %d/%d passed"), Passed, Rows);
+			FPlatformMisc::RequestExit(false, TEXT("NagaraCastClip"));
 		}
 	}
 

@@ -8,6 +8,7 @@
 #include "NagaraCharacter.h"
 #include "NagaraCombatComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "NagaraCastPose.h"
 
 FVector4 UNagaraHeroAnimInstance::GetHumanizeDebug()
 {
@@ -37,6 +38,22 @@ FVector4 UNagaraHeroAnimInstance::GetFootLockDebug()
 {
 	const FNagaraHeroAnimProxy& P = GetProxyOnGameThread<FNagaraHeroAnimProxy>();
 	return FVector4(P.DebugFootLockL, P.DebugFootLockR, P.FootLock[0].Locks + P.FootLock[1].Locks, P.FootLock[0].Breaks + P.FootLock[1].Breaks);
+}
+
+FVector4 UNagaraHeroAnimInstance::GetCastPoseDebug()
+{
+	const FNagaraHeroAnimProxy& P = GetProxyOnGameThread<FNagaraHeroAnimProxy>();
+	return FVector4(P.CastW, P.DebugCastHand.Z, P.DebugCastHand.X, P.DebugCastBlade.Z);
+}
+
+FVector UNagaraHeroAnimInstance::GetCastHand()
+{
+	return GetProxyOnGameThread<FNagaraHeroAnimProxy>().DebugCastHand;
+}
+
+float UNagaraHeroAnimInstance::GetCastPoseEvalTime()
+{
+	return GetProxyOnGameThread<FNagaraHeroAnimProxy>().DebugCastEvalTime;
 }
 
 FNagaraFootLockState UNagaraHeroAnimInstance::GetFootLockState(int32 Foot)
@@ -81,6 +98,7 @@ void UNagaraHeroAnimInstance::NativeUpdateAnimation(float DeltaSeconds)
 	I.bAttacking = false;
 	I.bBlocking = false;
 	I.bDodging = false;
+	I.bCasting = false;
 	if (const ANagaraCharacter* Hero = Cast<ANagaraCharacter>(Char))
 	{
 		if (const UNagaraCombatComponent* Combat = Hero->GetCombat())
@@ -89,6 +107,18 @@ void UNagaraHeroAnimInstance::NativeUpdateAnimation(float DeltaSeconds)
 			I.bAttacking = St == ENagaraCombatState::Attacking;
 			I.bBlocking = St == ENagaraCombatState::Blocking;
 			I.bDodging = St == ENagaraCombatState::Dodging;
+			if (St == ENagaraCombatState::CastingAstra)
+			{
+				I.CastType = Combat->GetCastingAstra();
+				I.CastElapsed = Combat->GetAstraCastElapsed();
+				if (const FNagaraAstraSpec* Spec = Combat->FindAstraSpec(I.CastType))
+				{
+					I.bCasting = I.CastElapsed >= 0.f;
+					I.CastTime = Spec->CastTime;
+					I.CastBlendIn = Spec->BlendIn;
+					I.CastBlendOut = Spec->BlendOut;
+				}
+			}
 			const FName Step = I.bAttacking ? Combat->GetCurrentStepName() : NAME_None;
 			if (I.bAttacking && (!bWasAttacking || Step != LastStepName))
 			{
@@ -124,6 +154,9 @@ void FNagaraHeroAnimProxy::PreUpdate(UAnimInstance* InAnimInstance, float DeltaS
 		// -NagaraNoFootLock: the foot lock off, to compare against (before/after recordings and checks)
 		static const bool bNoFootLock = FParse::Param(FCommandLine::Get(), TEXT("NagaraNoFootLock"));
 		if (bNoFootLock) { Settings.bFootLock = false; }
+		// -NagaraNoCastPoses: the Astra casts with only their placeholder clips, to compare against
+		static const bool bNoCastPoses = FParse::Param(FCommandLine::Get(), TEXT("NagaraNoCastPoses"));
+		if (bNoCastPoses) { Settings.bCastPoses = false; }
 	}
 	Dt = FMath::Clamp(DeltaSeconds, 0.f, 0.1f);
 }
@@ -234,9 +267,9 @@ void FNagaraHeroAnimProxy::ApplyHumanize(FPoseContext& Output)
 	const float VarR = 1.f + Settings.CycleVariation * FMath::PerlinNoise1D(Cycles * 0.59f + Seed + 41.f);
 
 	// 0) idle life: slow, seeded weight shift between the legs and breathing (feet stay planted via the leg IK below)
-	const bool bStill = In.Speed < 10.f && In.MontageWeight < 0.05f && In.bGrounded && !In.bBlocking && !In.bAttacking;
+	const bool bStill = In.Speed < 10.f && In.MontageWeight < 0.05f && In.bGrounded && !In.bBlocking && !In.bAttacking && !In.bCasting;
 	StillTime = bStill ? StillTime + Dt : 0.f;
-	IdleW = Ease(IdleW, (Settings.bIdleLife && In.bGrounded && !In.bBlocking && !In.bAttacking) ? (1.f - MoveW) * NotMontage : 0.f, Dt, 2.5f);
+	IdleW = Ease(IdleW, (Settings.bIdleLife && In.bGrounded && !In.bBlocking && !In.bAttacking && !In.bCasting) ? (1.f - MoveW) * NotMontage : 0.f, Dt, 2.5f);
 	IdleTime += Dt;
 	const float Breath = FMath::Sin(2.f * PI * Settings.BreathRate * IdleTime);
 	const float BreathW = Settings.bIdleLife ? FMath::Lerp(Settings.BreathWhileMoving, 1.f, IdleW) * NotMontage : 0.f;
@@ -372,7 +405,7 @@ void FNagaraHeroAnimProxy::ApplyHumanize(FPoseContext& Output)
 		if (!bCarryInit) { CarryPos = Rel.GetLocation(); CarryRot = Rel.GetRotation(); bCarryInit = true; }
 		CarryPos = FMath::Lerp(CarryPos, Rel.GetLocation(), A);
 		CarryRot = FQuat::Slerp(CarryRot, Rel.GetRotation(), A).GetNormalized();
-		const float Wc = Settings.SwordCarryDamp * MoveW * NotMontage * (In.bAttacking || In.bBlocking ? 0.f : 1.f);
+		const float Wc = Settings.SwordCarryDamp * MoveW * NotMontage * (In.bAttacking || In.bBlocking || In.bCasting ? 0.f : 1.f);
 		CarryW = Ease(CarryW, Wc, Dt, 6.f);
 		if (CarryW > 0.001f)
 		{
@@ -559,6 +592,64 @@ void FNagaraHeroAnimProxy::ApplyMeleeAndGuard(FCSPose<FCompactPose>& CS, const F
 			C.SetRotation(HandRot);
 			SetCS(CS, { FBoneTransform(UpperL, A), FBoneTransform(LowerL, B), FBoneTransform(HandL, C) });
 		}
+	}
+
+	// ---- Astra cast poses: hand-keyed (NagaraCastPose), reached with the same arm IK as the guard. The hero's data gives
+	// the four Astras reused placeholder clips (two light attacks, a heavy, a landing); the keyed pose plays on top of them:
+	// the clip keeps the legs and weight shift, the keys take the arms, the blade and the torso. ----
+	CastW = (Settings.bCastPoses && In.bCasting)
+		? NagaraCastPose::Weight(In.CastElapsed, In.CastTime, In.CastBlendIn, In.CastBlendOut) : 0.f;
+	DebugCastEvalTime = CastW > 0.001f ? In.CastElapsed : -1.f;
+	if (CastW > 0.001f)
+	{
+		const FNagaraCastPoseSample Pose = NagaraCastPose::Sample(NagaraCastPose::KeysFor(In.CastType), In.CastElapsed);
+		FTransform P = CS.GetComponentSpaceTransform(Pelvis);
+		P.AddToTranslation(-U * Pose.Sink * CastW);
+		SetCS(CS, { FBoneTransform(Pelvis, P) });
+		Rot(Spine1, AxisAngle(U, Pose.Twist * 0.4f * CastW) * AxisAngle(R, Pose.Pitch * 0.5f * CastW));
+		Rot(Spine3, AxisAngle(U, Pose.Twist * 0.6f * CastW) * AxisAngle(R, Pose.Pitch * 0.5f * CastW));
+		if (Neck.GetInt() != INDEX_NONE) { Rot(Neck, AxisAngle(U, -Pose.Twist * 0.5f * CastW) * AxisAngle(R, -Pose.Pitch * 0.6f * CastW)); }
+
+		const FVector Chest = CS.GetComponentSpaceTransform(Spine3).GetLocation();
+		const FVector HandGoal = Chest + F * Pose.Hand.X + R * Pose.Hand.Y + U * Pose.Hand.Z;
+		const FVector BladeDir = (F * Pose.Blade.X + R * Pose.Blade.Y + U * Pose.Blade.Z).GetSafeNormal();
+		const FCompactPoseBoneIndex BladeBone = Weapon.GetInt() != INDEX_NONE ? Weapon : HandR;
+		{
+			FTransform A = CS.GetComponentSpaceTransform(UpperR), B = CS.GetComponentSpaceTransform(LowerR), C = CS.GetComponentSpaceTransform(HandR);
+			const FQuat HandRot = C.GetRotation();
+			const FVector Goal = FMath::Lerp(C.GetLocation(), HandGoal, CastW);
+			const FVector Pole = B.GetLocation() + R * 25.f - U * 15.f;
+			AnimationCore::SolveTwoBoneIK(A, B, C, Pole, Goal, false, 1.f, 1.f);
+			C.SetRotation(HandRot);
+			SetCS(CS, { FBoneTransform(UpperR, A), FBoneTransform(LowerR, B), FBoneTransform(HandR, C) });
+			const FVector CurBlade = CS.GetComponentSpaceTransform(BladeBone).GetRotation().RotateVector(In.BladeLocal).GetSafeNormal();
+			if (!CurBlade.IsNearlyZero() && !BladeDir.IsNearlyZero())
+			{
+				const FQuat Turn = FQuat::Slerp(FQuat::Identity, FQuat::FindBetweenNormals(CurBlade, BladeDir), CastW);
+				FTransform HC = CS.GetComponentSpaceTransform(HandR);
+				HC.SetRotation(Turn * HC.GetRotation());
+				SetCS(CS, { FBoneTransform(HandR, HC) });
+			}
+		}
+		// two-handed keys: the off hand takes the hilt just below the sword hand
+		if (Pose.OffHand > 0.01f)
+		{
+			const FTransform WB = CS.GetComponentSpaceTransform(BladeBone);
+			const FVector Blade = WB.GetRotation().RotateVector(In.BladeLocal).GetSafeNormal();
+			const FVector Grip = CS.GetComponentSpaceTransform(HandR).GetLocation() - Blade * Settings.CastOffHandGrip;
+			FTransform A = CS.GetComponentSpaceTransform(UpperL), B = CS.GetComponentSpaceTransform(LowerL), C = CS.GetComponentSpaceTransform(HandL);
+			const FQuat HandRot = C.GetRotation();
+			const FVector Goal = FMath::Lerp(C.GetLocation(), Grip, CastW * Pose.OffHand);
+			const FVector Pole = B.GetLocation() - R * 25.f - U * 15.f;
+			AnimationCore::SolveTwoBoneIK(A, B, C, Pole, Goal, false, 1.f, 1.f);
+			C.SetRotation(HandRot);
+			SetCS(CS, { FBoneTransform(UpperL, A), FBoneTransform(LowerL, B), FBoneTransform(HandL, C) });
+		}
+		// what was reached, relative to the chest (for the cast clip checks)
+		const FVector HandNow = CS.GetComponentSpaceTransform(HandR).GetLocation() - CS.GetComponentSpaceTransform(Spine3).GetLocation();
+		DebugCastHand = FVector(FVector::DotProduct(HandNow, F), FVector::DotProduct(HandNow, R), FVector::DotProduct(HandNow, U));
+		const FVector BladeNow = CS.GetComponentSpaceTransform(BladeBone).GetRotation().RotateVector(In.BladeLocal).GetSafeNormal();
+		DebugCastBlade = FVector(FVector::DotProduct(BladeNow, F), FVector::DotProduct(BladeNow, R), FVector::DotProduct(BladeNow, U));
 	}
 }
 

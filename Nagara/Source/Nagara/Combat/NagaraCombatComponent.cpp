@@ -66,6 +66,11 @@ UAnimInstance* UNagaraCombatComponent::GetAnim() const
 	return (Char && Char->GetMesh()) ? Char->GetMesh()->GetAnimInstance() : nullptr;
 }
 
+float UNagaraCombatComponent::GetAstraCastElapsed() const
+{
+	return State == ENagaraCombatState::CastingAstra ? float(Now() - AstraCastStart) : -1.f;
+}
+
 double UNagaraCombatComponent::Now() const
 {
 	return GetWorld() ? GetWorld()->GetTimeSeconds() : 0.0;

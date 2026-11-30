@@ -19,10 +19,17 @@ if (-not $ff) { Write-Output "ffmpeg not found (winget package Gyan.FFmpeg)"; ex
 $rec = "-UseFixedTimeStep -FPS=30 -NagaraRecord=$Name -NagaraRecordFrom=$From -NagaraRecordTo=$To $Extra".Trim()
 & powershell -ExecutionPolicy Bypass -File "$root\Tools\run_game.ps1" -Check $Map -Flag $Flag -Extra $rec -ResX $ResX -ResY $ResY -TimeoutSec $TimeoutSec -Show "NAGARA_NONE" | Out-Null
 
-$n = (Get-ChildItem "$frames\f_*.png" -ErrorAction SilentlyContinue).Count
+$all = Get-ChildItem "$frames\f_*.png" -ErrorAction SilentlyContinue | Sort-Object Name
+$n = $all.Count
 if ($n -lt 2) { Write-Output "no frames recorded in $frames"; exit 1 }
+# a clip that takes its own stills loses that frame (one screenshot per frame), and ffmpeg stops at the first gap:
+# renumber the frames that exist so the sequence is contiguous (each lost frame is a 1/30 s jump)
+$i = 0
+foreach ($f in $all) { Rename-Item $f.FullName ("s_{0:D5}.png" -f $i); $i++ }
+$lost = 0
+if ($all.Count -gt 0) { $lost = [int]($all[-1].BaseName.Substring(2)) + 1 - $n }
 $mp4 = "$outDir\$Name.mp4"
-& $ff.FullName -y -loglevel error -framerate 30 -i "$frames\f_%05d.png" -c:v libx264 -crf 22 -pix_fmt yuv420p -movflags +faststart $mp4
+& $ff.FullName -y -loglevel error -framerate 30 -i "$frames\s_%05d.png" -c:v libx264 -crf 22 -pix_fmt yuv420p -movflags +faststart $mp4
 if (-not (Test-Path $mp4)) { Write-Output "ffmpeg failed"; exit 1 }
 Remove-Item -Recurse -Force $frames
-Write-Output ("recorded {0} frames ({1:N1} s) -> {2}" -f $n, ($n / 30.0), $mp4)
+Write-Output ("recorded {0} frames ({1:N1} s, {2} lost to the clip's own stills) -> {3}" -f $n, ($n / 30.0), $lost, $mp4)

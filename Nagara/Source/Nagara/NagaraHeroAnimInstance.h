@@ -12,6 +12,7 @@
 #include "Animation/AnimInstanceProxy.h"
 #include "BonePose.h"
 #include "NagaraFootLock.h"
+#include "NagaraAstraTypes.h"
 #include "NagaraHeroAnimInstance.generated.h"
 
 /** Game-thread inputs for the humanize layer, copied to the proxy every update */
@@ -32,6 +33,13 @@ struct FNagaraHumanizeInputs
 	bool bAttacking = false;
 	bool bBlocking = false;
 	bool bDodging = false;      // the foot lock lets go during a dodge (the body slides on purpose)
+	// Astra cast (hand-keyed poses, NagaraCastPose): which Astra, seconds in, and the spec timing
+	bool bCasting = false;
+	ENagaraAstraType CastType = ENagaraAstraType::VajraBreaker;
+	float CastElapsed = 0.f;
+	float CastTime = 1.f;
+	float CastBlendIn = 0.2f;
+	float CastBlendOut = 0.35f;
 	bool bSwordInHand = false;
 	int32 AttackIndex = 0;      // increments on every new swing (combo step or fresh attack)
 	float AttackTime = 0.f;     // seconds since the current swing started
@@ -157,6 +165,11 @@ struct FNagaraHumanizeSettings
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Melee") float AttackEaseIn = 14.f;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Melee") float AttackEaseOut = 6.f;      // recovery back to idle / locomotion
 
+	// Astra casts: hand-keyed poses (NagaraCastPose, 2026-11-30; the four Astras had no cast animation)
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Cast") bool bCastPoses = true;
+	/** where the off hand takes the hilt, below the sword hand along the grip (cm) */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Cast", meta=(Units="cm")) float CastOffHandGrip = 11.f;
+
 	// block: procedural guard fallback when no Block montage is playing (disabled while deflect/block montages own the upper body)
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Block") bool bGuardPose = true;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Block") float GuardRaiseSpeed = 14.f;
@@ -190,6 +203,10 @@ struct FNagaraHeroAnimProxy : public FAnimInstanceProxy
 	float DebugBreath = 0.f, DebugShift = 0.f;
 	// melee / block state
 	float AttackW = 0.f, BlockW = 0.f;
+	// cast pose: the layer weight, and where the sword hand and blade ended up (relative to the chest: forward, right, up)
+	float CastW = 0.f;
+	float DebugCastEvalTime = -1.f;   // the cast time this pose was evaluated at (s); the game thread reads a frame later
+	FVector DebugCastHand = FVector::ZeroVector, DebugCastBlade = FVector::ZeroVector;
 	int32 LastAttackIndex = -1;
 	float SpringYaw = 0.f, SpringVel = 0.f;
 	bool bSpringInit = false;
@@ -271,6 +288,12 @@ public:
 	UFUNCTION(BlueprintCallable, Category="Humanize") FVector4 GetMeleeDebug();
 	/** idle layer debug: X breath (-1..1), Y weight shift (cm), Z idle weight, W hand-on-sword weight */
 	UFUNCTION(BlueprintCallable, Category="Humanize") FVector4 GetIdleDebug();
+	/** cast pose debug: X the layer weight, Y/Z the sword hand height and reach from the chest (cm), W the blade up component */
+	UFUNCTION(BlueprintCallable, Category="Humanize") FVector4 GetCastPoseDebug();
+	/** the cast time (s) the last cast pose was evaluated at, -1 when no cast pose showed */
+	UFUNCTION(BlueprintCallable, Category="Humanize") float GetCastPoseEvalTime();
+	/** the sword hand relative to the chest at the last cast pose: forward, right, up (cm) */
+	UFUNCTION(BlueprintCallable, Category="Humanize") FVector GetCastHand();
 	/** foot lock debug: X/Y left/right correction (cm), Z locks so far (both feet), W locks let go because the body got too far */
 	UFUNCTION(BlueprintCallable, Category="Humanize") FVector4 GetFootLockDebug();
 	/** one foot's lock state (0 left, 1 right), for the gait clip's frame trace */

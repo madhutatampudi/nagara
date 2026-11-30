@@ -1,5 +1,33 @@
 # NAGARA â€” Change Log
 
+## 2026-11-30 (Claude Code) - Hand-keyed Astra cast poses (BUILT, CHECKED IN GAME)
+
+- **Owner:** chose hand-made cast animation (no download) on 2026-11-30.
+- **Correction:** the four Astras were not without animation, as I said earlier. The code defaults set none, but the hero's data gives them reused placeholder clips: Breaker `EW_MM_Attack_02`, Serpent `EW_MM_Attack_01`, Bastion `EW_MM_Land` (a landing clip) and Storm `EW_MM_Attack_03`.
+- **What:**
+  - `Source/Nagara/Combat/NagaraCastPose.h/.cpp` (pure rules): each Astra's cast is a few keys written by hand. A key holds the sword hand relative to the chest, the blade direction, the off hand on the grip, the hips' sink, and the chest's pitch and twist.
+  - The hero anim layer eases between the keys and reaches them with the guard's arm IK, on top of the placeholder clip: the clip keeps the legs, the keys take the arms, blade and torso. Idle life and the sword carry stand down during a cast. `-NagaraNoCastPoses` shows the placeholders alone.
+  - The four casts:
+    - **Breaker:** a two-handed overhead slam into the ground.
+    - **Serpent:** a coil to the right and a flat sweep to the left.
+    - **Bastion:** the sword planted point-down, leaning over the hilt.
+    - **Storm:** the sword raised to the sky through the hover, then plunged point-down on landing.
+  - `UNagaraCombatComponent::GetAstraCastElapsed()` added.
+- **Checks:**
+  - Unit tests `Nagara.Combat.CastPose.*` (4): easing, the layer's weight, every cast ending at its spec's CastTime with a key on its ImpactDelay, and each pose reading as intended. All seen failing against a do-nothing stub.
+  - Cast clip `-NagaraCastClip` (run with `-UseFixedTimeStep -FPS=30`): the four Astras in turn, judging the pose that was reached. CastPose 4/4; 0/4 with `-NagaraNoCastPoses`.
+  - Breaker: hilt 43 cm over the chest, then hand 26 cm low with the blade down. Serpent: coiled 37 cm right, swept to 1 cm, blade flat. Bastion and Storm: blade planted point-down. Storm's sword reaches 64 cm above the chest.
+  - The Serpent check measures the sweep instead of a forward reach: keys past about 35 cm forward are beyond the hero's arm, and the first threshold (30 cm) was my guess before that was known.
+- **Lessons:**
+  - On a real-time clock, the 0.45 s it takes to save a still skipped the Breaker's slam. My first reading (an effects-loading hitch on first use) was wrong.
+  - The pose the game thread reads was evaluated a frame earlier, so the clip judges each pose at the cast time it was evaluated at.
+- **Verified:** CombatCheck 40/40, Blueprints 0 errors and 0 warnings, editor build clean. Videos: `Saved/Review/video/casts_placeholder.mp4`, `casts_keyed.mp4`, `casts_compare.mp4`. Stills: `Saved/Screenshots/Hero/cast_*.png`.
+- **Not verified:**
+  - The owner has not watched them.
+  - The full unit suite was not rerun (the earlier run was stopped for low memory).
+  - The block was left as it is: a procedural guard plus the `EW_MM_Block_Hit` and `EW_MM_Block_Deflect` reaction clips.
+- **Recorder:** `Tools/record_clip.ps1` now renumbers frames, because a clip that takes its own stills loses those frames.
+
 ## 2026-11-30 (Claude Code) - Hero foot lock; game-only clip recorder; reference video reviewed (BUILT, CHECKED IN GAME)
 
 - **Owner:** approved the foot lock on 2026-11-30, after the play-rate fix left a slide at jog. The owner also asked for the free tools from the reference video (Clydiie, `youtube.com/watch?v=rAht11qJka0`).

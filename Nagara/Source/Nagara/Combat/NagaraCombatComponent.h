@@ -454,6 +454,8 @@ public:
 	UFUNCTION(BlueprintPure, Category="Combat|Astras") float GetEmpoweredRemaining() const;
 	/** Type of the Astra being cast right now (valid while GetState() == CastingAstra) */
 	UFUNCTION(BlueprintPure, Category="Combat|Astras") ENagaraAstraType GetCastingAstra() const { return CastingType; }
+	/** Seconds since the current Astra cast started, or -1 when not casting (drives the hand-keyed cast poses) */
+	UFUNCTION(BlueprintPure, Category="Combat|Astras") float GetAstraCastElapsed() const;
 
 	/** Spec for a type, or null */
 	const FNagaraAstraSpec* FindAstraSpec(ENagaraAstraType Type) const;
