@@ -86,3 +86,5 @@ Nagara/Content/__ExternalObjects__/Free_Magic/
 # plugins not in use: AnimGen sample content (later), MotionLLM Assistant (owner: unused, cloud credits)
 Nagara/Plugins/AnimGenExample/
 Nagara/Plugins/MotionLL5ba4c7366fe3V1/
+# NVIDIA DLSS 4.5 + Streamline Reflex UE 5.8 plugins (v8.9.0, 2026-12-01): ~3 GB with binaries/pdbs; source zip in Downloads/NVIDIA/DLSS
+Nagara/Plugins/NVIDIA/

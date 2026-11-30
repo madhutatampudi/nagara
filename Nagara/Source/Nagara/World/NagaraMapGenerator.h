@@ -40,6 +40,10 @@ struct FNagaraWorldAssets
 	UPROPERTY(EditAnywhere, Category="Look") TArray<TSoftObjectPtr<UStaticMesh>> Rocks;
 	UPROPERTY(EditAnywhere, Category="Look") TArray<TSoftObjectPtr<UStaticMesh>> FormationCliffs;
 	UPROPERTY(EditAnywhere, Category="Look") TArray<TSoftObjectPtr<UStaticMesh>> FormationBoulders;
+	/** Index 0 is the main arch (gates, vistas); empty keeps RuinArchMeshes */
+	UPROPERTY(EditAnywhere, Category="Look") TArray<TSoftObjectPtr<UStaticMesh>> RuinArches;
+	/** Index 0 whole, index 1 broken (the generator's convention); empty keeps RuinColumnMeshes */
+	UPROPERTY(EditAnywhere, Category="Look") TArray<TSoftObjectPtr<UStaticMesh>> RuinColumns;
 };
 
 UCLASS()

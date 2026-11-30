@@ -931,15 +931,17 @@ void ANagaraMapGenerator::BuildLevel()
 	TGuardValue<TArray<TObjectPtr<UStaticMesh>>> KeepTrunks(CathedralTrunkMeshes, LoadSet(Look ? Look->Trees : NoSet, CathedralTrunkMeshes));
 	TGuardValue<TArray<TObjectPtr<UStaticMesh>>> KeepPlants(UndergrowthMeshes, LoadSet(Look ? Look->Plants : NoSet, UndergrowthMeshes));
 	TGuardValue<TArray<TObjectPtr<UStaticMesh>>> KeepRocks(RockMeshes, LoadSet(Look ? Look->Rocks : NoSet, RockMeshes));
+	TGuardValue<TArray<TObjectPtr<UStaticMesh>>> KeepArches(RuinArchMeshes, LoadSet(Look ? Look->RuinArches : NoSet, RuinArchMeshes));
+	TGuardValue<TArray<TObjectPtr<UStaticMesh>>> KeepColumns(RuinColumnMeshes, LoadSet(Look ? Look->RuinColumns : NoSet, RuinColumnMeshes));
 	TGuardValue<TArray<TSoftObjectPtr<UStaticMesh>>> KeepKitCliffs(KitFormationCliffs,
 		Look && Look->FormationCliffs.Num() > 0 ? Look->FormationCliffs : KitFormationCliffs);
 	TGuardValue<TArray<TSoftObjectPtr<UStaticMesh>>> KeepKitBoulders(KitFormationBoulders,
 		Look && Look->FormationBoulders.Num() > 0 ? Look->FormationBoulders : KitFormationBoulders);
 	if (Look)
 	{
-		UE_LOG(LogNagaraMap, Display, TEXT("NAGARA_RUN world look %d (%s): %d trees, %d plants, %d rocks, %d formation cliffs, ground %s"),
+		UE_LOG(LogNagaraMap, Display, TEXT("NAGARA_RUN world look %d (%s): %d trees, %d plants, %d rocks, %d formation cliffs, arch %s, ground %s"),
 			CurrentWorld, NagaraWorlds::Look(CurrentWorld).Mood, TreeMeshes.Num(), UndergrowthMeshes.Num(), RockMeshes.Num(),
-			KitFormationCliffs.Num(), Terrain && Terrain->GroundMat ? *Terrain->GroundMat->GetName() : TEXT("none"));
+			KitFormationCliffs.Num(), RuinArchMeshes.Num() > 0 && RuinArchMeshes[0] ? *RuinArchMeshes[0]->GetName() : TEXT("none"), Terrain && Terrain->GroundMat ? *Terrain->GroundMat->GetName() : TEXT("none"));
 	}
 	// the five layouts use scanned rock only: the Blender-made stratified blocks read low-poly, with smeared tops
 	// (owner 2026-11-28). Lists are restored when the level is built, so story mode is unchanged.

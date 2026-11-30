@@ -1,5 +1,25 @@
 # NAGARA â€” Change Log
 
+## 2026-12-01 (Claude Code) - World 1 uses the Highland kit; NVIDIA DLSS and Reflex plugins installed (BUILT, CHECKED IN GAME; KIT LOOK NEEDS WORK)
+
+- **Highland kit in Unreal:**
+  - `highland_kit_import.py` imported all 9 pieces into `/Game/World/HighlandKit` (0 errors).
+  - `FNagaraWorldAssets` gains `RuinArches` and `RuinColumns`, swapped in during `BuildLevel` like the rocks; the `NAGARA_RUN world look` line now names the arch.
+  - `world_looks.py` set world 1 to the kit.
+- **Verified:**
+  - Build clean.
+  - World 1 MapCheck **19/19** with the kit (`world look 1 ... arch SM_HL_Obsidian_Arch`); 30 fps; video memory peak 2.9 GB.
+  - Trail tour shots in `Saved/Review/hlkit_w1/`, looked at: the **boulders read as grey-blue cubes with drawn-on black cracks** (boxy silhouette, a cell-network crack pattern). **Not acceptable as is.** The arch and pillars did not appear in the 9 tour stops (not seen yet).
+- **NVIDIA plugins** (owner OK 2026-12-01: "yes"):
+  - DLSS 4.5 UE 5.8 plugin v8.9.0 from developer.nvidia.com (`Downloads/NVIDIA/DLSS`). DLSS, StreamlineCore, StreamlineNGXCommon and StreamlineReflex are copied to `Nagara/Plugins/NVIDIA/`. They are git-ignored (~3 GB with debug files). Frame generation (DLSSG) is left out: it needs an RTX 40 card.
+  - Their prebuilt binaries matched the engine; the build was clean with nothing compiled.
+- **Verified in game (RTX 3050 Ti laptop):**
+  - `DlssAvailable = 1`, every DLSS quality mode supported;
+  - Reflex `lowLatencyAvailable=1`;
+  - DLSS-G disabled itself (unsupported hardware).
+  - MapCheck world 1 with the plugins: 18/19. The fail is **Layout build time 5348 ms** (limit 5000), the known machine-speed drift of C85, not the plugins. Video memory peak 2.9 GB, unchanged.
+- **Not done:** DLSS and Reflex are loaded but not switched on. They need a Settings option (queued with the menu pass). The kit's boulder look awaits the owner's call.
+
 ## 2026-12-01 (Claude Code) - Enemy factions, characters and story, abilities, items and loot (DESIGN ONLY, PROPOSED)
 
 - **Owner:**
