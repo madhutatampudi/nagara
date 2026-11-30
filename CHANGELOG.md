@@ -1,5 +1,33 @@
 # NAGARA â€” Change Log
 
+## 2026-11-30 (Claude Code) - Combat: blows draw blood (procedural, no download) (BUILT, CHECKED IN GAME; branch `combat-souls`)
+
+- **Why:** owner priority (2026-11-29): blood splashes, after finishers and hit timing. The Fab "Free Blood VFX" pack in the owner's library would need their sign-in and OK; this is made in code instead.
+- **What:**
+  - **`Combat/NagaraBloodBurst`:** one persistent, pooled effect actor per combat component, on the Astra effect base.
+    - Each blow that lands on an enemy throws red droplets (sphere instances stretched along their flight) away from the attacker. They arc up over the shoulders, because players see blows from behind the hero.
+    - A splat decal fades in where they land (after 0.28 s), stays about 8 s, then fades out. Splats are rate-limited to one per 0.12 s.
+    - Heavier blows bleed more: strength = damage / 10 (light 1, heavy 1.8, charged 2.5).
+    - Every number is an editable property.
+  - **`Tools/Python/blood_materials.py`:**
+    - `M_BloodDrop`: lit, flagged for instanced meshes.
+    - `M_BloodSplat`: a deferred decal with a world-noise ragged edge, faded by the decal lifetime.
+  - **`UNagaraCombatComponent`:** `bBloodOnHit`, `PlayBloodFX`, `GetBloodBurst`. Console `nagara.Blood 0` turns blood off.
+- **Check:** new CombatCheck stages.
+  - **`Blood`:** a light blow on a raider. It needs damage, live droplets and a splat laid. Shots: `Saved/Review/blood/NagaraCombat_Blood_{Drops,Splat}.png`.
+  - **`BloodOff`:** the same blow with `nagara.Blood 0` must lay no droplets and no splat.
+- **Verified:**
+  - Both stages were seen failing first: `Blood` before the hook, and `BloodOff` with the switch ignored.
+  - CombatCheck 39/39 in three runs on the final code: 12 droplets and 1 splat each time.
+  - Shots looked at over four rounds:
+    - the drops hid behind the enemy, so they now arc up;
+    - the drops read white: the material lacked the instanced-mesh usage flag (the game used the default material), and its shine was lowered.
+- **Not yet:**
+  - Owner look in the forest light.
+  - No blood option in the Settings screen yet, only the console variable.
+  - No blood on the hero.
+  - Splats on slopes and steps are not checked.
+
 ## 2026-11-30 (Claude Code) - Combat check: an execution while other raiders attack (CHECKED IN GAME)
 
 - **Why:** the finisher entry listed one untested case: finishing one enemy while others attack. Only a scripted swing by a passive bystander had been tested.

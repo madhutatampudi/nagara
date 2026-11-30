@@ -189,6 +189,11 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Combat|Feel")
 	bool bMeleeHitSparks = true;
 
+	/** Blows that land on an enemy draw blood (droplets and a splat from one pooled ANagaraBloodBurst; owner priority
+	 *  2026-11-29). nagara.Blood 0 also turns it off. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Combat|Feel")
+	bool bBloodOnHit = true;
+
 	// ---------------- Hit timing: the blade decides when and where a swing lands ----------------
 
 	/**
@@ -486,6 +491,8 @@ public:
 
 	/** Melee hit sparks actor (null until the first blow that needs one) */
 	class ANagaraHitSparks* GetHitSparks() const { return HitSparks.Get(); }
+	/** Blood effect actor (null until the first blow that draws blood) */
+	class ANagaraBloodBurst* GetBloodBurst() const { return BloodBurst.Get(); }
 	ENagaraHitResult GetLastHitResult() const { return LastHitResult; }
 
 	/** Short combat message for the HUD ("BLOCKED", "GUARD BROKEN"...) and when it was raised */
@@ -627,6 +634,8 @@ private:
 	void PlayReact(UAnimSequenceBase* Anim, float Rate = 1.f);
 	void SpawnFX(TSubclassOf<ANagaraAstraBurst> FXClass, const FVector& Location, float Radius);
 	void PlayMeleeHitFX(const FVector& Location, bool bBlocked);
+	/** Blood where a blow lands on an enemy (Strength: 1 for a light blow, more for heavier ones) */
+	void PlayBloodFX(const FVector& Location, const FVector& Dir, float Strength);
 
 	void OnAttackBlendingOut(UAnimMontage* Montage, bool bInterrupted, int32 Id);
 
@@ -701,6 +710,9 @@ private:
 
 	/** Melee hit sparks actor, made on the first blow that needs one */
 	TWeakObjectPtr<ANagaraHitSparks> HitSparks;
+
+	/** Blood effect actor, made on the first blow that draws blood */
+	TWeakObjectPtr<class ANagaraBloodBurst> BloodBurst;
 
 	ENagaraHitResult LastHitResult = ENagaraHitResult::Ignored;
 	FTransform RespawnTransform;

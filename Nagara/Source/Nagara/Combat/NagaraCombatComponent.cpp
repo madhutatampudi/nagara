@@ -7,6 +7,7 @@
 #include "NagaraAstraBurst.h"
 #include "NagaraAstraEffect.h"
 #include "NagaraHitSparks.h"
+#include "NagaraBloodBurst.h"
 #include "NagaraCharacter.h"
 #include "NagaraEnemy.h"
 #include "NagaraStoryTypes.h"
@@ -38,6 +39,10 @@ DEFINE_LOG_CATEGORY_STATIC(LogNagaraCombat, Log, All);
 static TAutoConsoleVariable<int32> CVarCombatDebug(
 	TEXT("nagara.Combat.Debug"), 0,
 	TEXT("1 = draw attack sweeps, Astra radius and log every hit result"));
+
+static TAutoConsoleVariable<int32> CVarBlood(
+	TEXT("nagara.Blood"), 1,
+	TEXT("1 = blows that land on an enemy draw blood (droplets and a splat); 0 = no blood"));
 
 static const FName DefaultSlotName(TEXT("DefaultSlot"));
 
@@ -1485,6 +1490,12 @@ void UNagaraCombatComponent::ApplyStepToActor(AActor* Target, UPrimitiveComponen
 	{
 		PlayMeleeHitFX(ImpactPoint.IsNearlyZero() ? Target->GetActorLocation() : ImpactPoint, bBlocked);
 	}
+	// enemies bleed, heavier blows more (light 10 damage = 1, heavy 18 = 1.8, charged 28 = 2.5)
+	if (bLanded && !bBlocked && Cast<ANagaraEnemy>(Target))
+	{
+		PlayBloodFX(ImpactPoint.IsNearlyZero() ? Target->GetActorLocation() + FVector(0.f, 0.f, 40.f) : ImpactPoint, Dir,
+			FMath::Clamp(Step.Damage / 10.f, 0.8f, 2.5f));
+	}
 }
 
 static ANagaraHitSparks* AcquireHitSparks(UWorld* World, TWeakObjectPtr<ANagaraHitSparks>& Cache, const FVector& Location)
@@ -1520,6 +1531,30 @@ void UNagaraCombatComponent::PlayMeleeHitFX(const FVector& Location, bool bBlock
 	{
 		FX->PlayHit(Location, FVector::UpVector, bBlocked);
 	}
+}
+
+void UNagaraCombatComponent::PlayBloodFX(const FVector& Location, const FVector& Dir, float Strength)
+{
+	UWorld* World = GetWorld();
+	if (!bBloodOnHit || CVarBlood.GetValueOnGameThread() == 0 || !World)
+	{
+		return;
+	}
+	// one persistent effect actor per combat component, made on the first blow that draws blood
+	ANagaraBloodBurst* FX = BloodBurst.Get();
+	if (!FX)
+	{
+		FActorSpawnParameters P;
+		P.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+		FX = World->SpawnActor<ANagaraBloodBurst>(ANagaraBloodBurst::StaticClass(), FTransform(Location), P);
+		if (!FX)
+		{
+			return;
+		}
+		FX->StartAstra(nullptr, FNagaraAstraSpec(), FVector::ForwardVector);
+		BloodBurst = FX;
+	}
+	FX->PlayBlood(Location, Dir, Strength);
 }
 
 // ------------------------------------------------------------------ defence

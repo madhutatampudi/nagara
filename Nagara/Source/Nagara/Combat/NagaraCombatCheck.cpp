@@ -7,6 +7,8 @@
 #include "NagaraAstraTypes.h"
 #include "NagaraEnemy.h"
 #include "NagaraHitSparks.h"
+#include "NagaraBloodBurst.h"
+#include "HAL/IConsoleManager.h"
 #include "NagaraPhysicsSubsystem.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
@@ -347,6 +349,72 @@ void ANagaraCombatCheck::Tick(float DeltaSeconds)
 				const float Dmg = EnemyHPBefore - E->CurrentHP;
 				Record(TEXT("MeleeSparks"), Dmg > 0.f && SparkPeak > 0,
 					FString::Printf(TEXT("enemy damage %.0f, peak live spark particles %d"), Dmg, SparkPeak));
+				EnterStage(EStage::Blood);
+			}
+		}
+		break;
+
+	case EStage::Blood: // a blow that lands on an enemy draws blood: droplets in the air, then a splat (NagaraBloodBurst);
+		// then the same blow with nagara.Blood 0 draws none. The effect's own counts, not the flag that asked for it.
+		if (Step == 0)
+		{
+			if (T < 0.5) { break; }
+			E->ResetForTest(); E->CurrentHP = 1000.f;
+			PlaceEnemyInFront(E, 160.f);
+			FacePlayerToward(E->GetActorLocation());
+			EnemyHPBefore = E->CurrentHP;
+			BloodSplatsBefore = C->GetBloodBurst() ? C->GetBloodBurst()->GetSplatCount() : 0;
+			BloodPeak = 0; BloodSeenT = -1.f; bBloodShot = false;
+			P->DoLightAttack();
+			Step = 1;
+		}
+		else if (Step == 1)
+		{
+			const ANagaraBloodBurst* B = C->GetBloodBurst();
+			const int32 Live = B ? B->GetLiveParticleCount() : 0;
+			BloodPeak = FMath::Max(BloodPeak, Live);
+			if (Live > 0 && BloodSeenT < 0.f) { BloodSeenT = float(T); }
+			if (!bBloodShot && BloodSeenT >= 0.f && T > BloodSeenT + 0.12f)
+			{
+				Screenshot(TEXT("Blood_Drops"));   // nothing else changes in this frame
+				bBloodShot = true;
+			}
+			else if ((T > 1.4 && PlayerIdle()) || T > 3.5)
+			{
+				Screenshot(TEXT("Blood_Splat"));
+				Step = 2;
+			}
+		}
+		else if (Step == 2)
+		{
+			const ANagaraBloodBurst* B = C->GetBloodBurst();
+			const int32 Splats = (B ? B->GetSplatCount() : 0) - BloodSplatsBefore;
+			const float Dmg = EnemyHPBefore - E->CurrentHP;
+			Record(TEXT("Blood"), Dmg > 0.f && BloodPeak > 0 && Splats > 0,
+				FString::Printf(TEXT("enemy damage %.0f, peak live droplets %d, splats laid %d"), Dmg, BloodPeak, Splats));
+			// the off switch: the same blow draws no blood
+			if (IConsoleVariable* V = IConsoleManager::Get().FindConsoleVariable(TEXT("nagara.Blood"))) { V->Set(0); }
+			E->ResetForTest(); E->CurrentHP = 1000.f;
+			PlaceEnemyInFront(E, 160.f);
+			FacePlayerToward(E->GetActorLocation());
+			EnemyHPBefore = E->CurrentHP;
+			BloodSplatsBefore = B ? B->GetSplatCount() : 0;
+			BloodPeak = 0;
+			BloodStepT = float(T);
+			P->DoLightAttack();
+			Step = 3;
+		}
+		else if (Step == 3)
+		{
+			const ANagaraBloodBurst* B = C->GetBloodBurst();
+			BloodPeak = FMath::Max(BloodPeak, B ? B->GetLiveParticleCount() : 0);
+			if ((T > BloodStepT + 1.2f && PlayerIdle()) || T > BloodStepT + 3.5f)
+			{
+				const int32 Splats = (B ? B->GetSplatCount() : 0) - BloodSplatsBefore;
+				const float Dmg = EnemyHPBefore - E->CurrentHP;
+				if (IConsoleVariable* V = IConsoleManager::Get().FindConsoleVariable(TEXT("nagara.Blood"))) { V->Set(1); }
+				Record(TEXT("BloodOff"), Dmg > 0.f && BloodPeak == 0 && Splats == 0,
+					FString::Printf(TEXT("nagara.Blood 0: enemy damage %.0f, live droplets %d, splats laid %d (want 0 and 0)"), Dmg, BloodPeak, Splats));
 				EnterStage(EStage::Finisher);
 			}
 		}

@@ -52,7 +52,7 @@ private:
 
 	enum class EStage : uint8
 	{
-		Warmup, LightCombo, MeleeSparks, Finisher, HeavyString, Charged, Block, PerfectBlock, GuardBreak, Dodge, PlainHit, HitReacts, Riposte, PostureFinisher, Astra, AstraSerpent, AstraBastion, AstraStorm, HitTiming, Death, AIFight, CrowdFinisher, Done
+		Warmup, LightCombo, MeleeSparks, Blood, Finisher, HeavyString, Charged, Block, PerfectBlock, GuardBreak, Dodge, PlainHit, HitReacts, Riposte, PostureFinisher, Astra, AstraSerpent, AstraBastion, AstraStorm, HitTiming, Death, AIFight, CrowdFinisher, Done
 	};
 
 	struct FRow
@@ -121,6 +121,12 @@ private:
 	int32 StaggersBefore = 0;
 	int32 HistoryBefore = 0;
 	int32 SparkPeak = 0; // most live melee spark particles seen during the MeleeSparks stage
+	// Blood stage: most live droplets seen, splats before, when droplets were first seen, the shot taken, step start
+	int32 BloodPeak = 0;
+	int32 BloodSplatsBefore = 0;
+	float BloodSeenT = -1.f;
+	bool bBloodShot = false;
+	float BloodStepT = 0.f;
 	FVector Mark = FVector::ZeroVector;
 	TArray<FVector> PropStart;
 	float ClosestFighter = 1.0e9f;
