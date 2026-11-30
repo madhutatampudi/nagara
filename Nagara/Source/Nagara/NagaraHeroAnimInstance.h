@@ -11,6 +11,7 @@
 #include "Animation/AnimInstance.h"
 #include "Animation/AnimInstanceProxy.h"
 #include "BonePose.h"
+#include "NagaraFootLock.h"
 #include "NagaraHeroAnimInstance.generated.h"
 
 /** Game-thread inputs for the humanize layer, copied to the proxy every update */
@@ -30,6 +31,7 @@ struct FNagaraHumanizeInputs
 	// combat (from the owner's UNagaraCombatComponent)
 	bool bAttacking = false;
 	bool bBlocking = false;
+	bool bDodging = false;      // the foot lock lets go during a dodge (the body slides on purpose)
 	bool bSwordInHand = false;
 	int32 AttackIndex = 0;      // increments on every new swing (combo step or fresh attack)
 	float AttackTime = 0.f;     // seconds since the current swing started
@@ -81,6 +83,24 @@ struct FNagaraHumanizeSettings
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Humanize") float CycleVariation = 0.05f;
 	/** keep the feet where the clip planted them while the pelvis shifts */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Humanize") bool bLegIK = true;
+
+	// foot lock (2026-11-30, owner OK): a foot that is down holds its spot in the world (NagaraFootLock.h), so clips whose
+	// planted feet move unevenly or at the wrong speed no longer skate. Off in the air and during dodges.
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="FootLock") bool bFootLock = true;
+	/** a foot counts as down within this height of its lowest recent height (cm) */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="FootLock", meta=(Units="cm")) float FootLockBand = 3.f;
+	/** how fast the remembered lowest height rises again when the pose changes (cm/s) */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="FootLock") float FootLockForget = 2.f;
+	/** a foot counts as down only while the clip moves it slower than this over the ground (cm/s) plus this share of the
+	 *  body's speed, so a foot still swinging forward never locks */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="FootLock", meta=(Units="cm/s")) float FootLockStillSpeed = 100.f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="FootLock") float FootLockStillSpeedPerBody = 0.3f;
+	/** how long a lifted foot takes to return to the clip (s, time constant) */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="FootLock", meta=(Units="s")) float FootLockRelease = 0.08f;
+	/** a foot let go while still on the ground keeps its correction this long at most, waiting to lift (s) */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="FootLock", meta=(Units="s")) float FootLockHoldLow = 0.35f;
+	/** the lock lets go when the body gets further than this from the locked spot (cm) */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="FootLock", meta=(Units="cm")) float FootLockMaxOffset = 18.f;
 	/** how quickly layer weights ease in/out (1/s) */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Humanize") float EaseSpeed = 5.f;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Humanize") int32 NoiseSeed = 1234;
@@ -183,6 +203,10 @@ struct FNagaraHeroAnimProxy : public FAnimInstanceProxy
 	FQuat CarryRot = FQuat::Identity;
 	bool bCarryInit = false;
 
+	// foot lock state per foot (0 left, 1 right) and the last corrections applied (cm), for logs and checks
+	FNagaraFootLockState FootLock[2];
+	float DebugFootLockL = 0.f, DebugFootLockR = 0.f;
+
 	// cloth chain state (world space)
 	struct FChain { TArray<FCompactPoseBoneIndex> Bones; TArray<FVector> Pos, Prev; bool bInit = false; };
 	TArray<FChain> Chains;
@@ -247,6 +271,10 @@ public:
 	UFUNCTION(BlueprintCallable, Category="Humanize") FVector4 GetMeleeDebug();
 	/** idle layer debug: X breath (-1..1), Y weight shift (cm), Z idle weight, W hand-on-sword weight */
 	UFUNCTION(BlueprintCallable, Category="Humanize") FVector4 GetIdleDebug();
+	/** foot lock debug: X/Y left/right correction (cm), Z locks so far (both feet), W locks let go because the body got too far */
+	UFUNCTION(BlueprintCallable, Category="Humanize") FVector4 GetFootLockDebug();
+	/** one foot's lock state (0 left, 1 right), for the gait clip's frame trace */
+	FNagaraFootLockState GetFootLockState(int32 Foot);
 	/** torso clearance debug: X/Y left/right hand distance from the torso line (cm, before the guard), Z/W guard swing (deg) */
 	UFUNCTION(BlueprintCallable, Category="Humanize") FVector4 GetArmClearanceDebug();
 

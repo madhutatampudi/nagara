@@ -105,6 +105,18 @@ Ideas that fit the world:
   - the bounty's set piece is in a chest at the sealed door.
 - **Rec:** yes. It uses what is built and makes the place a set-piece fight.
 
+## 10. Ideas from the reference video (2026-11-30, PROPOSED; all buildable in C++ for free)
+
+Every asset in the owner's reference video was paid. These are the ideas behind them, which cost nothing to build:
+
+- **Pulse flash on a kill blow:** a short black-and-white screen flash when a finisher or a heavy blow kills, to mark the moment. It is a post-process blend, and needs a reduced-motion setting.
+- **One last chance per fight:** at very low health, a single quick-time prompt (time slows, press the shown key) saves the hero once per battle. The death screen stays for the second time.
+- **Per-area light:** each place (temple, keep, forest) sets its own light and fog as the hero enters, blended over a few seconds. This builds on the world 1 light pass (`-NagaraOldLight`).
+- **Plants that move as you pass, things that break:** grass and bushes bend away from the hero and enemies; crates and pots break on a hit. Breakables partly exist (`Physics/`).
+- **A boss with phases:** teleport, a ranged wave, a leaping strike, and a second phase with a weather change and a short cut-in.
+- **Dismemberment:** a tone decision for the owner. It also needs cut meshes for every enemy, so it is the most expensive idea here.
+
+
 ---
 
 ## Pick list for the owner
@@ -117,3 +129,4 @@ Ideas that fit the world:
 6. **Echo of the fallen:** yes or no (§7).
 7. **Consumables** to add (§8).
 8. **The keep** as the first bounty arena (§9).
+9. **From the reference video** (§10): which of the pulse flash, last chance, per-area light, moving plants, boss phases.

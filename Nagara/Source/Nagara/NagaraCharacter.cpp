@@ -381,6 +381,19 @@ void ANagaraCharacter::Tick(float DeltaSeconds)
 		if (IdleShotT > 5.f) { FPlatformMisc::RequestExit(false, TEXT("NagaraIdleShot")); }
 	}
 
+	// where the animation put a foot this frame (world). 2026-11-30: GetSocketLocation here pairs this frame's movement with
+	// last frame's pose (the actor ticks after movement, before the anim update), which reads as a fake slide while the
+	// hero speeds up (one frame of motion: 6.7 cm at 202 cm/s). The hero anim layer records the evaluated position instead.
+	auto EvalFoot = [this](int32 k) -> FVector
+	{
+		if (UNagaraHeroAnimInstance* HAI = Cast<UNagaraHeroAnimInstance>(GetMesh()->GetAnimInstance()))
+		{
+			const FVector W = HAI->GetFootLockState(k).DebugEvalWorld;
+			if (!W.IsZero()) { return W; }
+		}
+		return GetMesh()->GetSocketLocation(k ? TEXT("foot_r") : TEXT("foot_l"));
+	};
+
 	// planted-foot slide (any clip mode): a foot counts as planted while it is within 2.5 cm of its recent lowest height and
 	// moving < 60 cm/s; the horizontal drift from plant start to plant end is logged (checklist: <= 2 cm)
 	if (GetMesh() && (bCmdGaitClip || bCmdSwordClip))
@@ -389,11 +402,10 @@ void ANagaraCharacter::Tick(float DeltaSeconds)
 		static FPlant Plants[2];
 		static float MaxDrift = 0.f;
 		static int32 PlantCount = 0;
-		const TCHAR* Bones[2] = { TEXT("foot_l"), TEXT("foot_r") };
 		for (int32 k = 0; k < 2; ++k)
 		{
 			FPlant& P = Plants[k];
-			const FVector X = GetMesh()->GetSocketLocation(Bones[k]);
+			const FVector X = EvalFoot(k);
 			if (!P.bInit) { P.Prev = X; P.bInit = true; }
 			P.MinZ = FMath::Min(P.MinZ + 8.f * DeltaSeconds, X.Z);   // slowly forgets, follows terrain
 			const float HSpeed = DeltaSeconds > 0.f ? FVector::Dist2D(X, P.Prev) / DeltaSeconds : 0.f;
@@ -475,10 +487,9 @@ void ANagaraCharacter::Tick(float DeltaSeconds)
 			static FVector SlipPrev[2];
 			static float SlipLowZ[2] = { BIG_NUMBER, BIG_NUMBER };
 			static bool bSlipInit = false;
-			const TCHAR* SlipBones[2] = { TEXT("foot_l"), TEXT("foot_r") };
 			for (int32 k = 0; k < 2; ++k)
 			{
-				const FVector X = GetMesh()->GetSocketLocation(SlipBones[k]);
+				const FVector X = EvalFoot(k);
 				if (!bSlipInit) { SlipPrev[k] = X; }
 				SlipLowZ[k] = FMath::Min(SlipLowZ[k] + 8.f * DeltaSeconds, X.Z);
 				if (DeltaSeconds > 0.f && X.Z - SlipLowZ[k] < 2.5f)
@@ -502,14 +513,57 @@ void ANagaraCharacter::Tick(float DeltaSeconds)
 					if (const FFloatProperty* F = CastField<FFloatProperty>(P)) { return F->GetPropertyValue_InContainer(AI); }
 					return -1.0;
 				};
-				UE_LOG(LogTemp, Display, TEXT("NAGARA_SLIP t=%.2f speed=%.0f abpSpeed=%.0f abpDir=%.0f L=%.0f(%+.0f) R=%.0f(%+.0f)"), GaitT,
+				FVector4 Lock(0, 0, 0, 0);
+				if (UNagaraHeroAnimInstance* HAI = Cast<UNagaraHeroAnimInstance>(GetMesh()->GetAnimInstance())) { Lock = HAI->GetFootLockDebug(); }
+				UE_LOG(LogTemp, Display, TEXT("NAGARA_SLIP t=%.2f speed=%.0f abpSpeed=%.0f abpDir=%.0f L=%.0f(%+.0f) R=%.0f(%+.0f) lockcm=%.1f/%.1f locks=%.0f breaks=%.0f"), GaitT,
 					GetVelocity().Size2D(), AnimVar(TEXT("GroundSpeed")), AnimVar(TEXT("Direction")),
-					SlipMin[0] < BIG_NUMBER ? SlipMin[0] : -1.f, SlipSigned[0], SlipMin[1] < BIG_NUMBER ? SlipMin[1] : -1.f, SlipSigned[1]);
+					SlipMin[0] < BIG_NUMBER ? SlipMin[0] : -1.f, SlipSigned[0], SlipMin[1] < BIG_NUMBER ? SlipMin[1] : -1.f, SlipSigned[1],
+					Lock.X, Lock.Y, Lock.Z, Lock.W);
 				SlipWin = 0.f;
 				SlipMin[0] = SlipMin[1] = BIG_NUMBER;
 			}
 		}
+		// first-step trace (2026-11-30): every frame from 1.9 to 2.6 s, the left foot's lock against where the foot really is
+		if (GaitT > 1.9f && GaitT < 2.6f)
+		{
+			if (UNagaraHeroAnimInstance* HAI = Cast<UNagaraHeroAnimInstance>(GetMesh()->GetAnimInstance()))
+			{
+				const FNagaraFootLockState L = HAI->GetFootLockState(0);
+				const FVector Foot = EvalFoot(0);
+				const FVector Thigh = GetMesh()->GetSocketLocation(TEXT("thigh_l"));
+				UE_LOG(LogTemp, Display, TEXT("NAGARA_STEP t=%.3f speed=%.0f locked=%d wait=%d offset=%.1f footToLock=%.1f evalToLock=%.1f socketVsEval=%.1f legLen=%.1f footZ=%.1f"),
+					GaitT, GetVelocity().Size2D(), L.bLocked ? 1 : 0, L.bWaitLift ? 1 : 0, L.Offset.Size(),
+					L.bLocked ? FVector::Dist2D(Foot, L.LockWorld) : -1.f, L.bLocked ? FVector::Dist2D(L.DebugEvalWorld, L.LockWorld) : -1.f,
+					FVector::Dist2D(Foot, L.DebugEvalWorld), FVector::Dist(Foot, Thigh), Foot.Z);
+			}
+		}
 		if (GaitT > 24.f) { FPlatformMisc::RequestExit(false, TEXT("NagaraGaitClip")); }
+	}
+
+	// recorder (2026-11-30): -NagaraRecord=<name> [-NagaraRecordFrom=s] [-NagaraRecordTo=s] saves every rendered game frame
+	// to Saved/Recordings/<name>/ (the game's own image, never the desktop) for Tools/record_clip.ps1 to turn into an MP4.
+	// Launch with -UseFixedTimeStep -FPS=30 so game time advances 1/30 s per saved frame (true-speed video).
+	{
+		static FString RecName;
+		static const bool bRec = FParse::Value(FCommandLine::Get(), TEXT("NagaraRecord="), RecName);
+		if (bRec)
+		{
+			static float RecT = 0.f, RecFrom = 0.f, RecTo = 1.0e9f;
+			static int32 RecFrame = 0;
+			static FString RecDir;
+			if (RecDir.IsEmpty())
+			{
+				FParse::Value(FCommandLine::Get(), TEXT("NagaraRecordFrom="), RecFrom);
+				FParse::Value(FCommandLine::Get(), TEXT("NagaraRecordTo="), RecTo);
+				RecDir = FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir() / TEXT("Recordings") / RecName);
+				IFileManager::Get().MakeDirectory(*RecDir, true);
+			}
+			RecT += DeltaSeconds;
+			if (RecT >= RecFrom && RecT <= RecTo)
+			{
+				FScreenshotRequest::RequestScreenshot(RecDir / FString::Printf(TEXT("f_%05d.png"), RecFrame++), false, false);
+			}
+		}
 	}
 
 	// idle clip (launch with -NagaraIdleClip): turn toward the camera, stand still ~11 s, three light attacks, logging the idle

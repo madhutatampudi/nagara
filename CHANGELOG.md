@@ -1,5 +1,35 @@
 # NAGARA â€” Change Log
 
+## 2026-11-30 (Claude Code) - Hero foot lock; game-only clip recorder; reference video reviewed (BUILT, CHECKED IN GAME)
+
+- **Owner:** approved the foot lock on 2026-11-30, after the play-rate fix left a slide at jog. The owner also asked for the free tools from the reference video (Clydiie, `youtube.com/watch?v=rAht11qJka0`).
+- **Foot lock** (`Source/Nagara/NagaraFootLock.h/.cpp`, pure rules; used by the hero anim layer's leg IK):
+  - While a foot is down, it holds where it landed in the world.
+  - "Down" means low (within 3 cm of its lowest recent height) **and** nearly still over the ground: under 100 cm/s plus 0.3 times the body's speed. A foot still swinging forward never locks.
+  - A lifted foot eases back to the clip (0.08 s). A foot let go while still on the ground keeps its correction for up to 0.35 s, so it is not dragged along the ground.
+  - The lock lets go at once if the body gets more than 18 cm from the spot; it then waits for the foot to lift. It is off in the air and during dodges.
+  - Settings are in `Humanize` (FootLock category). `-NagaraNoFootLock` turns it off for comparisons.
+- **Unit tests** `Nagara.Hero.FootLock.*` (5):
+  - `HoldsPlantedFoot`, `LetsGoWhenTooFar` and `OffInTheAir` were seen failing against a do-nothing stub; `OffInTheAir` also against a version that ignored "in the air".
+  - `WaitsForTouchDown` and `NoSlideOnRelease` were each written after a failure seen in game, and seen failing before the fix.
+  - `LetsGoWhenTooFar` was split into a jump case and a slow-drift case. A one-frame 60 cm jump now ends the lock through the speed rule, not the distance rule, so the drift case now tests the distance rule.
+- **Measuring fix:** the gait and sword clips' foot logs (`NAGARA_FOOT`, `NAGARA_SLIP`) now use the foot position the animation computed, not `GetSocketLocation`. The actor ticks after movement and before the animation update, so the socket pairs this frame's movement with last frame's pose. That read as a fake slide of up to one frame of motion (6.7 cm at 202 cm/s) while the hero sped up. Inside the animation, a locked foot sits 0.0 cm from its spot on every frame (trace `NAGARA_STEP`, 1.9-2.6 s).
+- **Verified in game** (world 1, seed 1234, same clip with `-NagaraNoFootLock` and without):
+  - Walk (202 cm/s): slide per plant fell from 3.97 cm average (worst 5.09; 10 of 12 over 2 cm) to 0.20 cm (worst 1.83; 0 of 12 over 2 cm). Locks that broke: 0.
+  - First step from standing: 0.00 cm.
+  - Jog (450 cm/s): slowest foot speed while down fell from 13-90 cm/s to 0-4 cm/s in 8 of 10 half-second windows. In 2 windows the right foot did not lock (71-77 cm/s).
+  - Attacks (sword clip): slide per plant fell from 0.93 cm average (worst 4.51; 2 over 2 cm) to 0.00 cm (worst 0.09; 0 over).
+  - CombatCheck 40/40; Blueprints 0 errors, 0 warnings; editor build clean. Full unit suite: stopped by the system for low memory after 74 of 132 tests: 74 passed, 0 failed (all 5 foot-lock tests). The other 58 (world and terrain) were not run on this build.
+- **Recorder (free, no install):** the stand-in for the OBS recording in the reference video.
+  - `-NagaraRecord=<name>` saves the game's own rendered frames (never the desktop). `Tools/record_clip.ps1` runs a clip at a fixed 1/30 s step and ffmpeg encodes an MP4.
+  - Videos: `Saved/Review/video/footlock_off.mp4`, `footlock_on.mp4`, and side by side `footlock_compare.mp4` (walk, then jog).
+  - `-benchmark` crashed the GPU on the second frame twice (page fault, video memory 2773 of 3027 MB). The recorder uses `-UseFixedTimeStep -FPS=30` instead.
+- **Reference video review:** every asset on his cost list is paid, about $1,796 in total (Combat Fury, the Weaponmaster anim packs, Ultra Dynamic Sky, Easy Atmos, Dissolve Any Mesh, Realistic Blood VFX, MeshBlend, sound packs, Claude/ChatGPT/Epidemic Sound subscriptions). The only free tool is OBS (recording); the recorder above covers it. His free ideas went to the brainstorm (`Docs/Design/2026-11-30-loot-and-mechanics-brainstorm.md`, section 10, PROPOSED).
+- **Not verified:**
+  - Sprint and the stop after it: the gait clip's 2.5 s sprint includes a running jump, and runs differ in timing, so the windows are not comparable. Lock-off runs also show large slips there.
+  - Strafing and walking backwards.
+  - The owner has not watched the videos. In them the camera is behind the hero in the dark clearing and grass hides the feet; a side view on open, lit ground would show more.
+
 ## 2026-11-30 (Claude Code) - Hero foot sliding: walk and jog clips placed at their real speed (APPLIED, CHECKED IN GAME; PARTLY FIXED)
 
 - **Owner:** approved the play-rate fix on 2026-11-30 (diagnosis: `Docs/Research/2026-11-30-hero-animation-diagnosis.md`).

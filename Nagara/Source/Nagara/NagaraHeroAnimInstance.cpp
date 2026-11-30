@@ -33,6 +33,17 @@ FVector4 UNagaraHeroAnimInstance::GetMeleeDebug()
 	return FVector4(P.AttackW, P.DebugFollow, P.BlockW, P.DebugSink);
 }
 
+FVector4 UNagaraHeroAnimInstance::GetFootLockDebug()
+{
+	const FNagaraHeroAnimProxy& P = GetProxyOnGameThread<FNagaraHeroAnimProxy>();
+	return FVector4(P.DebugFootLockL, P.DebugFootLockR, P.FootLock[0].Locks + P.FootLock[1].Locks, P.FootLock[0].Breaks + P.FootLock[1].Breaks);
+}
+
+FNagaraFootLockState UNagaraHeroAnimInstance::GetFootLockState(int32 Foot)
+{
+	return GetProxyOnGameThread<FNagaraHeroAnimProxy>().FootLock[FMath::Clamp(Foot, 0, 1)];
+}
+
 float UNagaraHeroAnimInstance::GetClothPush()
 {
 	return GetProxyOnGameThread<FNagaraHeroAnimProxy>().DebugClothPush;
@@ -69,6 +80,7 @@ void UNagaraHeroAnimInstance::NativeUpdateAnimation(float DeltaSeconds)
 	// combat state: a new swing starts when attacking begins or the combo step changes
 	I.bAttacking = false;
 	I.bBlocking = false;
+	I.bDodging = false;
 	if (const ANagaraCharacter* Hero = Cast<ANagaraCharacter>(Char))
 	{
 		if (const UNagaraCombatComponent* Combat = Hero->GetCombat())
@@ -76,6 +88,7 @@ void UNagaraHeroAnimInstance::NativeUpdateAnimation(float DeltaSeconds)
 			const ENagaraCombatState St = Combat->GetState();
 			I.bAttacking = St == ENagaraCombatState::Attacking;
 			I.bBlocking = St == ENagaraCombatState::Blocking;
+			I.bDodging = St == ENagaraCombatState::Dodging;
 			const FName Step = I.bAttacking ? Combat->GetCurrentStepName() : NAME_None;
 			if (I.bAttacking && (!bWasAttacking || Step != LastStepName))
 			{
@@ -108,6 +121,9 @@ void FNagaraHeroAnimProxy::PreUpdate(UAnimInstance* InAnimInstance, float DeltaS
 	{
 		In = Inst->HumanizeInputs;
 		Settings = Inst->Humanize;
+		// -NagaraNoFootLock: the foot lock off, to compare against (before/after recordings and checks)
+		static const bool bNoFootLock = FParse::Param(FCommandLine::Get(), TEXT("NagaraNoFootLock"));
+		if (bNoFootLock) { Settings.bFootLock = false; }
 	}
 	Dt = FMath::Clamp(DeltaSeconds, 0.f, 0.1f);
 }
@@ -387,8 +403,28 @@ void FNagaraHeroAnimProxy::ApplyHumanize(FPoseContext& Output)
 	// 6) melee and block layers (before the leg IK, so the feet stay planted through sink and drive)
 	ApplyMeleeAndGuard(CS, BC, F, R, U);
 
-	// 5) legs: two-bone IK back to the clip's foot positions, so the pelvis shift never slides the feet
-	if (Settings.bLegIK)
+	// 5a) foot lock: a foot that is down holds where it landed in the world (NagaraFootLock), so the leg IK below targets
+	// that spot instead of the clip's sliding foot. Off in the air and during dodges.
+	FVector TargetL = FootLPos, TargetR = FootRPos;
+	if (Settings.bFootLock)
+	{
+		FNagaraFootLockParams LP;
+		LP.Band = Settings.FootLockBand;
+		LP.Forget = Settings.FootLockForget;
+		LP.StillSpeed = Settings.FootLockStillSpeed;
+		LP.StillSpeedPerBody = Settings.FootLockStillSpeedPerBody;
+		LP.Release = Settings.FootLockRelease;
+		LP.HoldLow = Settings.FootLockHoldLow;
+		LP.MaxOffset = Settings.FootLockMaxOffset;
+		const bool bLockActive = In.bGrounded && !In.bDodging;
+		TargetL = NagaraFootLock::Update(FootLock[0], FootLPos, In.ComponentToWorld, Dt, bLockActive, LP);
+		TargetR = NagaraFootLock::Update(FootLock[1], FootRPos, In.ComponentToWorld, Dt, bLockActive, LP);
+		DebugFootLockL = FootLock[0].Offset.Size();
+		DebugFootLockR = FootLock[1].Offset.Size();
+	}
+
+	// 5) legs: two-bone IK back to the clip's foot positions (or the locked spots), so the pelvis shift never slides the feet
+	if (Settings.bLegIK || Settings.bFootLock)
 	{
 		auto Leg = [&](FCompactPoseBoneIndex Thigh, FCompactPoseBoneIndex Calf, FCompactPoseBoneIndex Foot, const FVector& Target, const FQuat& FootRot, const FVector& Knee)
 		{
@@ -398,8 +434,10 @@ void FNagaraHeroAnimProxy::ApplyHumanize(FPoseContext& Output)
 			C.SetRotation(FootRot);
 			SetCS(CS, { FBoneTransform(Thigh, A), FBoneTransform(Calf, B), FBoneTransform(Foot, C) });
 		};
-		Leg(ThighL, CalfL, FootL, FootLPos, FootLRot, KneeL);
-		Leg(ThighR, CalfR, FootR, FootRPos, FootRRot, KneeR);
+		Leg(ThighL, CalfL, FootL, TargetL, FootLRot, KneeL);
+		Leg(ThighR, CalfR, FootR, TargetR, FootRRot, KneeR);
+		FootLock[0].DebugEvalWorld = In.ComponentToWorld.TransformPosition(CS.GetComponentSpaceTransform(FootL).GetLocation());
+		FootLock[1].DebugEvalWorld = In.ComponentToWorld.TransformPosition(CS.GetComponentSpaceTransform(FootR).GetLocation());
 	}
 
 	if (Settings.bClothChains)

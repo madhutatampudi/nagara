@@ -46,3 +46,16 @@
 **Next options (need the owner):**
 1. A foot lock: while a foot is down, IK pins it where it landed and releases it smoothly as it lifts. This would go in the existing humanize layer, which already has two-bone leg IK.
 2. Cleaner source clips: GASP's locomotion (download approved 2026-11-30, waiting on the owner's Fab sign-in).
+
+## Fix 2 applied: foot lock (2026-11-30, owner OK)
+
+`Source/Nagara/NagaraFootLock` (pure rules, 5 unit tests) in the hero anim layer's leg IK. Measured with the animation's own foot position (the socket read in the actor's Tick was one frame of movement off while the hero sped up). Same clip with `-NagaraNoFootLock` and without:
+
+| Measure | Lock off | Lock on |
+|---|---|---|
+| Walk 202 cm/s: slide per plant | 3.97 cm average, worst 5.09 (10 of 12 over 2 cm) | 0.20 cm average, worst 1.83 (0 of 12 over 2 cm) |
+| First step from standing | (not comparable) | 0.00 cm |
+| Jog 450 cm/s: slowest foot speed while down | 13-90 cm/s | 0-4 cm/s in 8 of 10 windows (2 windows 71-77: the right foot did not lock) |
+| Attacks (sword clip): slide per plant | 0.93 cm average, worst 4.51 (2 over 2 cm) | 0.00 cm average, worst 0.09 |
+
+Not measured reliably: sprint and the stop after it (the gait clip's sprint includes a jump and its timing varies between runs), strafing, walking backwards. Videos: `Nagara/Saved/Review/video/footlock_compare.mp4` (lock off left, on right).
