@@ -472,10 +472,37 @@ void FNagaraHeroAnimProxy::ApplyHumanize(FPoseContext& Output)
 	{
 		FTransform A = CS.GetComponentSpaceTransform(UpperL), B = CS.GetComponentSpaceTransform(LowerL), C = CS.GetComponentSpaceTransform(HandL);
 		const FVector Grip = CS.GetComponentSpaceTransform(HandR).GetLocation() - U * 7.f - R * 2.5f + F * 2.f;
-		const FVector Goal = FMath::Lerp(C.GetLocation(), Grip, HandW);
-		const FVector Pole = B.GetLocation() - R * 25.f - F * 10.f;
+		FVector Goal = FMath::Lerp(C.GetLocation(), Grip, HandW);
+		// 2026-12-01: this IK runs after the clearance guard (4c), and its goal pulled the left hand and forearm 17.5 cm into
+		// the second hero's hip. Keep both outside the clearance ellipse: push the goal out, and the elbow bows forward
+		// (it bowed back, into the body), then re-solve while the forearm's middle is still inside.
+		const float Margin = Settings.bArmClearance ? Settings.HandOnSwordClearMargin : -1.f;
+		auto PushOut = [&](const FVector& P, bool bHand) -> FVector
+		{
+			if (Margin < 0.f) { return FVector::ZeroVector; }
+			if (bHand && FVector::DotProduct(P - TorsoA, Axis) < -Settings.ArmClearanceBelowPelvis) { return FVector::ZeroVector; }
+			const float D = Deficit(P);
+			if (D <= 0.f) { return FVector::ZeroVector; }
+			FVector Dir = Across(P).GetSafeNormal();
+			if (Dir.IsNearlyZero()) { Dir = F; }
+			return Dir * (D + Margin);
+		};
+		Goal += PushOut(Goal, true);
+		const FVector Pole = B.GetLocation() - R * 25.f + F * 15.f;
 		const FQuat HandRot = C.GetRotation();
+		const FTransform A0 = A, B0 = B, C0 = C;
 		AnimationCore::SolveTwoBoneIK(A, B, C, Pole, Goal, false, 1.f, 1.f);
+		for (int32 Pass = 0; Pass < 4; ++Pass)
+		{
+			// the deeper of the solved hand (it can fall short of the goal) and the forearm's middle
+			const FVector PushF = PushOut((B.GetLocation() + C.GetLocation()) * 0.5f, false);
+			const FVector PushH = PushOut(C.GetLocation(), true);
+			const FVector Push = PushF.SizeSquared() >= PushH.SizeSquared() ? PushF : PushH;
+			if (Push.IsNearlyZero()) { break; }
+			Goal += Push;
+			A = A0; B = B0; C = C0;
+			AnimationCore::SolveTwoBoneIK(A, B, C, Pole, Goal, false, 1.f, 1.f);
+		}
 		C.SetRotation(HandRot);
 		SetCS(CS, { FBoneTransform(UpperL, A), FBoneTransform(LowerL, B), FBoneTransform(HandL, C) });
 	}

@@ -1,5 +1,12 @@
 # NAGARA â€” Change Log
 
+## 2026-12-01 (Claude Code) - Hero: resting left hand kept out of the body (BUILT, CHECKED IN GAME)
+
+- **Problem:** when the hero stands with the sword drawn, the hand-on-sword IK (runs after the clearance guard) pulled the left hand/forearm 17.5 cm inside the second hero's hip ellipse for ~3 s.
+- **What:** `NagaraHeroAnimInstance` 4b: the hand goal is pushed out of the torso clearance ellipse, the elbow pole now bows forward (it bowed back, into the body), and up to 4 re-solves push the goal out again while the solved hand or forearm middle is still inside. New `Humanize.HandOnSwordClearMargin` (5 cm).
+- **Verified:** build clean. Hands-off idle clip on world 1 (`Lvl_ForestWorldV2 -NagaraWorld=1 -NagaraSeed=1234`): left arm during the hold **17.5 cm -> 1.9-2.7 cm** (both holds); every other moment 0.0; right arm unchanged (two 0.5 cm frames mid-swing). Front shot looked at: the left gauntlet rests on the hip outside the armour.
+- **Not verified:** the last ~2.5 cm did not move with a bigger margin (2 -> 5 cm), so the arm likely can't reach further out; left-side shot, jog and the Eternal Warrior body not run (C90).
+
 ## 2026-12-01 (Claude Code) - Hero arm clearance: ellipse torso and forearm check; world ground and map saved (BUILT, CHECKED IN GAME; ONE GAP)
 
 - **What:**

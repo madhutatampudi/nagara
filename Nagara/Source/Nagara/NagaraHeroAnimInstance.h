@@ -1,4 +1,4 @@
-// NAGARA - hero anim instance: a procedural "humanize" layer evaluated in C++ on top of the anim blueprint's graph
+﻿// NAGARA - hero anim instance: a procedural "humanize" layer evaluated in C++ on top of the anim blueprint's graph
 // (Grok Bot, 2026-11-17). EW_ABP_Unarmed is reparented to this class; its graph is untouched and runs first, then
 // FNagaraHeroAnimProxy adds, eased and driven by speed, gait phase and seeded noise:
 //   pelvis weight shift (lateral sway + bob in phase with the footfalls), with two-bone leg IK that keeps the feet
@@ -130,6 +130,9 @@ struct FNagaraHumanizeSettings
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Idle", meta=(Units="Hz")) float IdleShiftRate = 0.07f;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Idle") float HandOnSword = 0.8f;                        // left hand rests on the sword grip
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Idle", meta=(Units="s")) float HandOnSwordDelay = 1.2f; // standing time before it reaches
+	/** How far outside the torso clearance ellipse the resting left hand and its forearm are kept (cm). The hand-on-sword IK
+	 *  runs after the clearance guard, and its goal near the right hand sat 17.5 cm inside the second hero's hip (2026-12-01). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Idle", meta=(Units="cm")) float HandOnSwordClearMargin = 5.f;
 
 	// ---- cape / skirt secondary motion: the cape_c/l/r and skirt_f bone chains (already skinned to the fabric) are
 	// simulated as verlet chains in world space, pulled toward the animated pose, and pushed out of capsules on the
