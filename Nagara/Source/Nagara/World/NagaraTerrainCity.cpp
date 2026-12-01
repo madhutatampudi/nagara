@@ -51,20 +51,20 @@ namespace
 		return FMath::Sqrt(DX * DX + DY * DY);
 	}
 
-	/** cm above the market at Along: level on each terrace, a straight bank of CityTerraceBank up to each next one */
+	/** cm above the market at Along: level on each terrace, a straight bank (the terrace's Bank) up to each next one */
 	float CityProfile(const TArray<FNagaraCityTerrace>& Terraces, float Along)
 	{
 		float H = Terraces.Num() > 0 ? Terraces[0].Height : 0.f;
 		for (int32 i = 1; i < Terraces.Num(); ++i)
 		{
-			const float BankFoot = Terraces[i].Along - CityTerraceBank;
+			const float BankFoot = Terraces[i].Along - Terraces[i].Bank;
 			if (Along >= Terraces[i].Along)
 			{
 				H = Terraces[i].Height;
 			}
 			else if (Along > BankFoot)
 			{
-				H = FMath::Lerp(Terraces[i - 1].Height, Terraces[i].Height, (Along - BankFoot) / CityTerraceBank);
+				H = FMath::Lerp(Terraces[i - 1].Height, Terraces[i].Height, (Along - BankFoot) / Terraces[i].Bank);
 			}
 		}
 		return H;

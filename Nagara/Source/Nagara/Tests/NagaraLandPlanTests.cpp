@@ -1179,7 +1179,7 @@ bool FNagaraPlanCityTerracesTest::RunTest(const FString& Parameters)
 	for (int32 i = 0; i < City.Terraces.Num(); ++i)
 	{
 		const float From = City.Terraces[i].Along + EdgeMargin;
-		const float To = (i + 1 < City.Terraces.Num() ? City.Terraces[i + 1].Along - CityTerraceBank : Length) - EdgeMargin;
+		const float To = (i + 1 < City.Terraces.Num() ? City.Terraces[i + 1].Along - City.Terraces[i + 1].Bank : Length) - EdgeMargin;
 		TestTrue(FString::Printf(TEXT("terrace %d has level ground (%.0f..%.0f cm along)"), i, From, To), To > From);
 		float Worst = 0.f;
 		for (float A = From; A <= To; A += 200.f)

@@ -48,7 +48,8 @@ namespace
 	/** Planned worlds only: P lies within a planned landmark's keep-clear distance of its Spot (its FootprintRadius plus
 	 *  LandmarkKeepClearExtra), or, when bHills, inside the real footprint (Radius) of a planned knoll or hilltop
 	 *  (T.Hills, size 2: the hills are placed before the sites, not before the regions). Nothing else in a world with
-	 *  no plan. A site pad on a knoll's flank would flatten it; a region seed is kept off the landmarks' ground too. */
+	 *  no plan. A site pad on a knoll's flank would flatten it; a region seed is kept off the landmarks' ground too.
+	 *  Sites (bHills) also keep off the hill city's footprint and band. */
 	bool NearPlannedLandmark(const FNagaraTerrain& T, const FVector2D& P, bool bHills)
 	{
 		if (!T.Spec.Plan.IsSet())
@@ -61,6 +62,12 @@ namespace
 			{
 				return true;
 			}
+		}
+		// sites (bHills) also keep off the hill city's footprint and its blend band, plus a pad's reach (2026-12-01: the
+		// 200 m footprint reaches past the city landmark's keep-clear disc round the market)
+		if (bHills && NagaraTerrain::IsInsideCity(T, P, T.Spec.Plan.City.BlendBand + 1500.f))
+		{
+			return true;
 		}
 		if (bHills)
 		{

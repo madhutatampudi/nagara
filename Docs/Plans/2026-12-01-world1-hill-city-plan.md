@@ -15,10 +15,10 @@
 - About a 30 s walk at the run speed (450 cm/s) from the market edge to the temple doors: 120-150 m of street, a climb of 25-30 m.
 - Street 4-6 m wide; houses: 20-30 shells, walk-in only 2-4 m (doorways and broken corners), no full interiors.
 - Market: open, roughly level, 30-40 m across. No vendors, people, banners, fires or lit braziers anywhere in the city.
-- Wall: about 500 m around the whole city, 8-12 m where standing, towers at corners and turns, a main gate (market), a back gate (summit far side), 3-5 walkable breaches; elsewhere it blocks; its top can't be reached.
+- Wall: about 500 m (owner-approved change 2026-12-01: about 600 m) around the whole city, 8-12 m where standing, towers at corners and turns, a main gate (market), a back gate (summit far side), 3-5 walkable breaches; elsewhere it blocks; its top can't be reached.
 - Temple: 40-45 m to the tower top; boss hall clear floor about 25 x 25 m, pillars only at the edge, headroom 8 m or more; sanctum behind it with an empty pedestal (no deity); back door actor (blocking until `Open()`).
 - Enemies: random camps and encounters never spawn inside the city footprint; the city has 2-4 climb enemies (existing raider/elite) at street turns, chosen per run; 3-4 marked boss-add points in the hall, not spawned by this plan.
-- Footprint: an oriented rectangle about 150 x 110 m with a 30 m blend band. World 1 outside it and worlds 2-5 are unchanged; the spot may move up to 40 m, keeping 140 m spacing to other landmarks.
+- Footprint: an oriented rectangle about 150 x 110 m (owner-approved change 2026-12-01: about 200 x 110 m, so the temple fits whole; market moved 17 m down the axis) with a 30 m blend band. World 1 outside it and worlds 2-5 are unchanged; the spot may move up to 40 m, keeping 140 m spacing to other landmarks.
 - Budgets: video memory +150 MB at most at peak; temple main body 800k triangles at most; kit piece 60k at most; 3,000 kit instances at most; Rust texture set 2K; layout build time +300 ms at most.
 - Materials: existing roles (Stone, StoneTrim, Rock, Gold, Wood, Cloth, Ivy) plus a new Rust role; at most 6 slots per mesh.
 - Anti copy-paste: no two neighbouring houses share mesh variant and yaw; repeats vary rotation, damage and moss.

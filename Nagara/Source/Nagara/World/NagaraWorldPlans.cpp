@@ -69,17 +69,20 @@ namespace
 			Landmark(ENagaraLandmarkId::Waterfall, FVector2D(0.6822, 0.1367), FVector2D(0.6778, 0.1333), 3000.f) };
 
 		// The walled hill city (PLACEHOLDER name; Docs/Design/2026-12-01-world1-hill-city-temple-design.md). The temple
-		// (Summit) is on ridge 3's crest: the places design's (0.72, -0.16) lay 29 m north of the crest, on the far flank, so it
-		// moved south onto it. The market is 125 m down the south slope; the axis runs due north. Footprint 110 m across and
-		// 160 m long (125 m to the summit plus CityBehindSummit). Terraces: market 35 m deep, two 12 m street shelves at
-		// +8 and +16 m, the summit shelf at +26 m from 92 m on (68 m deep, for the temple's 82 m terrace with its front
-		// steps on the bank below).
+		// (Summit) is on ridge 3's crest: the places design's (0.72, -0.16) lay 29 m north of the crest, on the far flank, so
+		// it moved south onto it. The market is 125 m down the south slope; the axis runs due north. Owner-approved change
+		// 2026-12-01 (option A1): the footprint grew from 160 m to 200 m (125 m to the summit plus CityBehindSummit 75 m) so
+		// the grand temple (front stair 22 m, terrace and back steps 87 m) sits whole on the ground it was built for; its hall
+		// centre is at 142 m, 17 m past Summit. The market stays put (moving it 17 m down the axis re-routed trail seed 7 and
+		// sealed 86 walkable cells by the waterfall pool, Plan.Water).
+		// Terraces: market 0 for 33 m; a 40 m hillside (about 1:2.1) the switchback street climbs; a +18.75 m forecourt
+		// at the temple stair's toe (73-82 m); a 22 m ramp under the temple stair; the summit +26 m from 104 m on (96 m deep).
 		P.City.bSet = true;
 		P.City.Summit = FVector2D(0.72, -0.136);
 		P.City.Market = FVector2D(0.72, -0.136 + 12500.0 / PlanSizeY);
 		P.City.Width = 11000.f;
 		P.City.BlendBand = 3000.f;
-		P.City.Terraces = { { 0.f, 0.f }, { 4600.f, 800.f }, { 6900.f, 1600.f }, { 9200.f, 2600.f } };
+		P.City.Terraces = { { 0.f, 0.f }, { 7300.f, 1875.f, 4000.f }, { 10400.f, 2600.f, 2200.f } };
 		// its landmark: the trail ends at the main gate, passing 15 m outside it
 		P.Landmarks.Add(Landmark(ENagaraLandmarkId::HillCity, P.City.Market, P.City.Market + FVector2D(0.0, 1500.0 / PlanSizeY), 9000.f));
 		return P;

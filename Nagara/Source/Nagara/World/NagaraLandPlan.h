@@ -51,14 +51,20 @@ struct FNagaraPlannedWaterfall
 	float PoolRadius = 900.f;
 };
 
-/** One level of the hill city's terraced ground (Docs/Plans/2026-12-01-world1-hill-city-plan.md, Task 3) */
-struct FNagaraCityTerrace { float Along = 0.f; /** cm from the market edge, up the slope */ float Height = 0.f; /** cm above the market */ };
-
-/** cm along the city's axis of sloped bank below each terrace after the first: the ground rises from the terrace before
- *  over this length, ending at the terrace's Along, and is level from there to the next bank */
+/** cm along the city's axis of sloped bank below a terrace (its default Bank) */
 constexpr float CityTerraceBank = 1100.f;
-/** cm the city's footprint runs on past its Summit (the temple's back half and the back gate) */
-constexpr float CityBehindSummit = 3500.f;
+/** cm the city's footprint runs on past its Summit (the temple, its back steps and the back gate).
+ *  Owner-approved change 2026-12-01: 3500 -> 7500, the footprint grew from 160 m to 200 m so the temple fits whole. */
+constexpr float CityBehindSummit = 7500.f;
+
+/** One level of the hill city's terraced ground (Docs/Plans/2026-12-01-world1-hill-city-plan.md, Task 3). The ground rises
+ *  from the terrace before over Bank cm, ending at Along, and is level from there to the next bank. */
+struct FNagaraCityTerrace
+{
+	float Along = 0.f;              // cm from the market edge, up the slope
+	float Height = 0.f;             // cm above the market
+	float Bank = CityTerraceBank;   // cm of sloped bank below this terrace
+};
 
 /** The walled hill city (PLACEHOLDER name): an oriented rectangle from the market edge (Market) up the slope, past the
  *  temple (Summit) by CityBehindSummit, Width across. The ground inside is re-shaped into Terraces and blended into the

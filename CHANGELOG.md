@@ -1,5 +1,12 @@
 # NAGARA — Change Log
 
+## 2026-12-02 (Claude Code) - Hill city ground lengthened to 200 m so the grand temple sits whole (owner option A1; BUILT, UNIT-TESTED)
+
+- **Why:** task 4 found the rebuilt temple (22 m front stair + 87 m terrace and back steps) could not sit on the 68 m summit shelf without floating 3-11 m or crossing the wall line. The owner chose A1: a longer city.
+- **What:** `FNagaraCityTerrace` gained a per-terrace `Bank`. World 1 (`NagaraWorldPlans.cpp`): `CityBehindSummit` 3,500 -> 7,500 (footprint **200 m**, wall about 600 m); terraces market 0 (0-33 m), a 40 m hillside bank (about 1:2.1) to a **+18.75 m forecourt** at the temple stair's toe (73-82 m), a 22 m ramp under the stair, **summit +26 m from 104 m** (96 m deep; temple hall centre at 142 m). The market stays where it was (moving it 17 m down the axis sealed 86 walkable cells by the waterfall pool). Sites (camps etc.) now keep off the city footprint + band + 15 m (`NearPlannedLandmark`, `NagaraTerrain.cpp`): a site had landed in the new band. Design doc and plan amended with the new numbers.
+- **Verified:** build clean; `Nagara.World.Plan.*` + `Trails.*` + `Missions.*` **19/19**; `LandmarkSurvey` with 200 trail seeds: **0 fail**. Heights re-exported in game (`Lvl_ForestWorldV2 -NagaraWorld=1 -NagaraSeed=1234`): 261 x 171; along the axis 0.0 m at 0-20 m, 18.5-18.75 m at 73-80 m, 25.9 m at 104 m, 26.0 m to 198 m.
+- **Not verified:** map check not re-run since the change (C93); no screenshot of the new ground; nothing built on it yet (task 4).
+
 ## 2026-12-01 - Worn gear, legendary powers, Astra statuses and camp traits reach the fight (BUILT, UNIT-TESTED; NOT PLAYED)
 
 - **What:** Loot was rolling and saving, and the three legendary powers were words on the gear screen. They now change the fight. Worn damage, Astra damage, move speed, Astra charge, max health and potion healing apply through `UNagaraCombatComponent::RefreshWornGear`. Executioner's Oath pays on a landed execution (25% Astra, 8% heal). Breaker's Weight cuts light damage to 85% and raises heavy posture damage by 60%. Astra Weave makes an Astra free within 1 s of a perfect block, then waits 6 s. Vajra Breaker leaves an enemy Shaken (slower attacks for 3 s). Serpent's Reach leaves them Marked (+15% damage taken for 5 s).
