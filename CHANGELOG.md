@@ -6,8 +6,8 @@
   - `NagaraHeroAnimInstance`: the torso clearance treats the body as an ellipse across the pelvis-spine line (side radius widening to `ArmClearanceHipRadius` at the hips, front/back `ArmClearanceDepth`), and checks the forearm's middle as well as the hand. Fixes the second hero's hands sinking into his hip plates and forearms crossing his chest. New `GetArmFinalDebug()`.
   - The idle clip (`-NagaraIdleClip`) logs `swordInHand`, `armInL`, `armInR` and runs 21 s so the sheathe is seen.
   - Committed the rebuilt `Lvl_ForestWorldV2` and `MI_Ground_World1-5` left from the map rebuild after the kit was dropped.
-- **Verified:** build clean (up to date). Idle clip on `Lvl_ForestWorld`: armIn 0.0 through idle, walk and the three swings (one 1.5 cm frame on the right).
-- **Not verified / found:** during the sheathe the left hand is 14.3 cm inside the body for about 0.5 s (hand-on-sword IK at weight 0.5). No screenshot looked at; jog and the Eternal Warrior body not run. Logged as C90. Unit tests and Blueprint compile not run (owner rule: one check per small change).
+- **Verified:** build clean (up to date). Idle clip on the world 1 build (`Lvl_ForestWorldV2 -NagaraWorld=1 -NagaraSeed=1234`, look `clear golden valley`, `MI_Ground_World1`): armIn 0.0 on both arms for all 21 s. A first run on the old chunk map `Lvl_ForestWorld` was the wrong map and is discarded.
+- **Not verified / found:** in the V2 run the hero walked and sprinted (450-700 cm/s) for most of the clip, which the clip never asks for: live keyboard/pad input reached the game window (the PC was in use). So standing idle, the three swings and the sheathe were not seen on V2. The discarded old-map run had shown the left hand 14.3 cm inside the body for ~0.5 s during the sheathe; that is still open. No screenshot looked at; jog and the Eternal Warrior body not run. Logged as C90. Unit tests and Blueprint compile not run (owner rule: one check per small change).
 
 ## 2026-12-01 (Claude Code) - Highland kit dropped by the owner; world 1 back on its previous set (CHECKED IN GAME)
 
