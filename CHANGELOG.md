@@ -1,5 +1,10 @@
 # NAGARA â€” Change Log
 
+## 2026-12-01 (Claude Code) - Unused Fab packs and plugins kept out of git (owner option 1)
+
+- **What:** 20 content packs (incl. the dropped Highland kit), 12 plugins, the weapon-trails demo content, template-map leftovers and the graphify cache added to `.gitignore` (~30 GB; the largest: `MCPAutomd...` plugin 15 GB, Namaqualand 4.7 GB, Substance 3.2 GB). They stay on disk.
+- **Verified:** an asset-registry scan (hard + soft references, run in a commandlet) found **no** map, asset or external actor of ours using any of them; no code, config, `.uproject` or tool script names them (only `world_looks.py` names the Highland kit, behind `NAGARA_W1_KIT=new`). The scan was proven on `MI_Ground_World1` (found `Lvl_ForestWorldV2`). So nothing was committed from them; if one gets used, un-ignore it.
+
 ## 2026-12-01 (Claude Code) - Hero: resting left hand kept out of the body (BUILT, CHECKED IN GAME)
 
 - **Problem:** when the hero stands with the sword drawn, the hand-on-sword IK (runs after the clearance guard) pulled the left hand/forearm 17.5 cm inside the second hero's hip ellipse for ~3 s.

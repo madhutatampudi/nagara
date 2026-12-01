@@ -88,3 +88,55 @@ Nagara/Plugins/AnimGenExample/
 Nagara/Plugins/MotionLL5ba4c7366fe3V1/
 # NVIDIA DLSS 4.5 + Streamline Reflex UE 5.8 plugins (v8.9.0, 2026-12-01): ~3 GB with binaries/pdbs; source zip in Downloads/NVIDIA/DLSS
 Nagara/Plugins/NVIDIA/
+
+# Fab/marketplace packs and plugins not used by the game (2026-12-01, owner option 1). Asset-registry scan: no map,
+# asset, code, config or tool references them. ~30 GB. Re-download from Fab if one gets used, then un-ignore it here.
+Nagara/Content/A_Surface_Footstep/
+Nagara/Content/CT_Components/
+Nagara/Content/DynamicGrassLite/
+Nagara/Content/Dynamic_Skill_Tree_System/
+Nagara/Content/FastTravelSystem/
+Nagara/Content/Fractals/
+Nagara/Content/Free_Spells/
+Nagara/Content/InGamePhotoMode/
+Nagara/Content/KT_SplineBuilder/
+Nagara/Content/LightProfilePack/
+Nagara/Content/LowpolyRealisticRock/
+Nagara/Content/Namaqualand/
+Nagara/Content/PWL_Light_Manager/
+Nagara/Content/PlaceHighlightTool/
+Nagara/Content/RPGClassIcons/
+Nagara/Content/RealistRuins/
+Nagara/Content/ShinsojStatsAndDebugAssistant/
+Nagara/Content/SpatialAudioToolsSplinesandMetasoundBlenders/
+Nagara/Content/UniversalLockOnPackage/
+Nagara/Content/__ExternalActors__/FastTravelSystem/
+Nagara/Content/__ExternalActors__/Free_Spells/
+Nagara/Content/__ExternalActors__/SpatialAudioToolsSplinesandMetasoundBlenders/
+Nagara/Content/__ExternalActors__/UniversalLockOnPackage/
+Nagara/Content/__ExternalObjects__/FastTravelSystem/
+Nagara/Content/__ExternalObjects__/Free_Spells/
+Nagara/Content/__ExternalObjects__/SpatialAudioToolsSplinesandMetasoundBlenders/
+Nagara/Content/__ExternalObjects__/UniversalLockOnPackage/
+# leftover actors of the engine template maps (the maps themselves are gone)
+Nagara/Content/__ExternalActors__/FirstPerson/
+Nagara/Content/__ExternalActors__/ThirdPerson/
+# Highland kit: dropped by the owner 2026-12-01 (world_looks.py NAGARA_W1_KIT=new still rebuilds it from the bake)
+Nagara/Content/World/HighlandKit/
+Nagara/Plugins/Animatio1efb00dad8aeV2/
+Nagara/Plugins/BlendPosfcd58f4b654cV4/
+Nagara/Plugins/BlenderL3592fc6a14b0V2/
+Nagara/Plugins/JTWRootM296182904a74V3/
+Nagara/Plugins/MCPAutomd3f54c6f0b24V2/
+Nagara/Plugins/MetaxisAbb56e62c2cfdV19/
+Nagara/Plugins/MotiveEnb0b0adc3955eV1/
+Nagara/Plugins/NiagaraUdbf061a1752cV11/
+Nagara/Plugins/PolyHammc9a25823e80cV1/
+Nagara/Plugins/RootMoti60ad94c94bb7V1/
+Nagara/Plugins/Substancc34306f24483V29/
+Nagara/Plugins/Texturetdf45b1bf11e8V3/
+# weapon trails plugin is used (blade trails); only its demo content is not
+Nagara/Plugins/Untitleddd764f0e7d49V5/Content/Demo/
+# graphify tool cache
+Nagara/graphify-out/cache/
+Nagara/graphify-out/.graphify_python
