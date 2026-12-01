@@ -62,6 +62,12 @@ The point is the contrast: a long, eerie, empty climb with the temple always in 
 - **Street:** one main street that switchbacks up the slope (2-3 turns), with steps and ramps, 4-6 m wide so the camera and a fight fit. One or two short dead-end side lanes so it is not a corridor.
 - **Market:** an open, roughly level square at the bottom, about 30-40 m across: rows of broken stalls, a fallen awning or two, carts, a dry well or fountain.
 - **Houses:** about 20-30 house shells lining the street in 3-4 sizes, one or two storeys. **Walk-in rule (my call):** you can step into open doorways and broken corners (shallow, 2-4 m), but there are no full interiors; most doors are blocked by rubble. Reason: rooms the player can't use cost memory and build time.
+- **City wall (owner, 2026-12-01: "a big wall, broken, torn and worn down, around the whole POI"):** a massive ruined wall rings the whole city, market to summit, following the footprint's edge up and down the slope (about 500 m long). My calls:
+  - about **8-12 m tall** where it still stands, with towers or bastions at the corners and turns; long stretches are worn down to stumps, cracked, leaning or fallen outward in rubble slopes; moss and vines heavy;
+  - a ruined **main gate** at the bottom where the trail arrives, opening straight into the market;
+  - a **back gate** on the summit's far side, where the path from the temple's back entrance leaves the city;
+  - **3-5 breaches** where the wall has collapsed and you can climb in over the rubble, so it is not one forced door; elsewhere the wall blocks (collision), and its top cannot be walked;
+  - from outside the city, the broken wall line with the temple rising behind it is the view you approach.
 - **Summit:** a walled terrace around the temple with 2-4 small shrines and the temple's extensions. The back entrance opens onto the far side of the summit, with a path down.
 
 ## 6. The temple
@@ -86,6 +92,7 @@ The point is the contrast: a long, eerie, empty climb with the temple always in 
 - House shells in 3-4 sizes (whole, half-fallen, roofless), doorways, stairs and ramps, terrace and retaining walls, street paving and rubble.
 - Market: stall frames (whole, collapsed), awnings (torn cloth), carts (whole, broken), hanging scales, pots and jars, hooks and chains, a dry fountain or well.
 - Temple extensions, small shrines, statue niches, pillars.
+- City wall: straight, corner and slope-stepped sections (whole, worn to a stump, cracked, leaning, collapsed with a rubble slope), towers/bastions (whole, broken), the main gate and the back gate (ruined).
 - Every piece passes the existing `poi_check.py` rules (stair rise, headroom, door clear, collision hulls, slot names, pivot at ground level).
 
 **Materials:** the existing role materials (Stone, Rock, Gold, Wood, Cloth, Ivy), plus a new **Rust** role for the market's metal (my call: rusted iron with moss; replaces the clean Iron look in the city). At most 6 slots per mesh. Moss heavy on everything in the market.
@@ -109,7 +116,7 @@ The point is the contrast: a long, eerie, empty climb with the temple always in 
 
 ## 10. Order and gates
 
-1. Kit pieces for the market and houses; Blender renders. **Gate 1.**
+1. Kit pieces for the market, houses and city wall; Blender renders. **Gate 1.**
 2. The bigger temple with the boss hall, back entrance, extensions and shrines; renders. **Gate 2.**
 3. The city laid out on a copy of the real hill shape in Blender; renders from the market, mid-climb and the summit, and a top view. **Gate 3.**
 4. Unreal import, materials (with Rust), and a preview map walk. **Gate 4.**
@@ -124,7 +131,8 @@ The point is the contrast: a long, eerie, empty climb with the temple always in 
 - A scripted walk from the market to the temple doors takes 25-35 s at the run speed, with no stuck spots, and reaches the boss hall's floor.
 - Navmesh reaches the market, a mid-street point, the summit and the boss hall.
 - Only the city's own 2-4 climb enemies spawn inside its footprint, and no random camps (checked over several seeds).
-- Screenshots looked at: market, mid-climb, summit, inside the hall, the city from 300 m.
+- The wall blocks except at the two gates and the breaches (scripted walk along it).
+- Screenshots looked at: the wall and main gate on approach, market, mid-climb, summit, inside the hall, the city from 300 m.
 
 ## 12. Builder rules (my calls, after the builder check)
 
