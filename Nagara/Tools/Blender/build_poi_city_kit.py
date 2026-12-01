@@ -24,7 +24,11 @@ importlib.reload(poi_city_kit)
 
 
 def build():
-    poi_kit.reset_scene()
+    # only the kit's own objects are cleared, so a run that built the temple first (run_poi.ps1 -Build
+    # build_poi_temple.py,build_poi_city_kit.py) can still check it afterwards
+    for o in list(poi_kit.bpy.data.objects):
+        if o.name.startswith("SM_City_") or o.name.startswith("UCX_SM_City_"):
+            poi_kit.bpy.data.objects.remove(o, do_unlink=True)
     only = os.environ.get("NAGARA_CITY_ONLY", "")
     out = []
     for name, fn in poi_city_kit.pieces():

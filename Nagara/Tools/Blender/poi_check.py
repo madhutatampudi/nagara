@@ -28,6 +28,8 @@ KIT_PIVOT_TOL = 0.05     # m: the object origin sits at z = 0
 KIT_FOOT_RANGE = (-0.35, 0.05)   # m: the mesh's lowest point (paving and sunk rubble reach a little below the ground)
 KIT_WALL_BLOCK = 3.0     # m: a wall's collision top along its length (outside its walk gaps)
 KIT_WALKIN = (1.5, 4.0)  # m: how far a player gets in through a house doorway before collision stops them (corners: max only)
+# temple details split out of the grand temple (2026-12-01, task 2): size (X, Y, Z) ranges in metres; they need poi_footprint
+KIT_FAMILY_SIZE = {"Shrine_": ((4.0, 6.5), (4.0, 6.5), (5.0, 11.0)), "Niche_": ((0.3, 1.0), (1.8, 2.6), (3.5, 4.6))}
 MAX_SLOTS = 6
 THRESHOLD_TOL = 0.05     # m: the main door's threshold sits at z = 0
 STEP_MAX = 0.26          # m: largest height change between stair samples 0.1 m apart (steps are 0.25 m)
@@ -46,9 +48,12 @@ SPECS = {
                          max_tris=300_000, doors=((3.0, 4.5), (4.0, 6.5), 0.4), stairs=1),
     # owner 2026-11-29: one big temple the player walks through (not a dungeon door): walk lines run from the stair foot into
     # the sanctum with no step over STEP_MAX, HEADROOM clear of geometry and of collision; the halls' roofs rise to the tower
-    "SM_POI_GrandTemple": dict(size=((45, 70), (25, 48), (34, 50)), slots={"Stone", "StoneTrim", "Gold", "Door", "Ivy"},
-                               min_blocks=600, max_tris=1_500_000, stairs=2, rise=(11, 13), min_ivy=8000,
-                               rising_roofs=(3, 2.0, 26.0)),
+    # 2026-12-01 hill city plan task 2: the temple grows to 40-45 m and its hall becomes the boss arena (temple= checks below);
+    # the main body is held to 800k triangles (the shrines and niches are separate SM_City_* kit pieces)
+    "SM_POI_GrandTemple": dict(size=((80, 120), (40, 75), (50, 62)), slots={"Stone", "StoneTrim", "Gold", "Door", "Ivy"},
+                               min_blocks=600, max_tris=800_000, stairs=2, rise=(11, 13), min_ivy=8000,
+                               rising_roofs=(3, 2.0, 38.0), temple=dict(tower=(40.0, 45.0), arena=25.0, headroom=8.0,
+                                                                        level=0.10, boss_adds=4)),
     # 2026-11-30: Ivy replaces Wood (owner at gate A: moss and leafy vines on the buildings; at most 6 slots). The raiders'
     # timber lives on the separate prop meshes (barricade, rack).
     "SM_POI_RaidersKeep": dict(size=((14, 30), (24, 45), (10, 18)), slots={"Stone", "StoneTrim", "Gold", "Iron", "Door", "Ivy"},
@@ -284,7 +289,128 @@ def _check(obj, spec, name):
             fails.append(f"total stair rise {sum(rises):.2f} m outside {spec['rise']}")
         if ubm:
             ubm.free()
+    if "temple" in spec:
+        fails += _temple(obj, spec["temple"], tree, ucx)
     tbm.free()
+    return fails
+
+
+# ====================================================================== the grand temple's boss hall (2026-12-01, task 2)
+SOCKETS_JSON = "D:/AI/Game/Downloads/Blender/POI/{name}_sockets.json"
+
+
+def sockets_of(obj):
+    """{SOCKET_name: world position} for the SOCKET_* empties parented to obj (exported as Unreal static mesh sockets)."""
+    bpy.context.view_layer.update()      # parented empties: matrix_world is stale until the view layer updates
+    return {c.name: c.matrix_world.translation.copy() for c in obj.children if c.type == "EMPTY" and c.name.startswith("SOCKET_")}
+
+
+def _temple(obj, t, tree, ucx):
+    """Temple contract (plan 2026-12-01-world1-hill-city-plan.md task 2): the tower top 40-45 m above the temple floor (z of
+    SOCKET_HallCentre); a t['arena'] m square centred on SOCKET_HallCentre with a level floor (mesh and collision within
+    t['level'] m), no hull standing in it and t['headroom'] m clear above it (mesh and collision); the poi_back_walk line runs
+    from the front door through the hall past SOCKET_BackDoor (walked as a stair); t['boss_adds'] SOCKET_BossAdd_* sockets on
+    the hall floor; the sockets JSON (Task 4 reads it) matches the empties."""
+    fails = []
+    socks = sockets_of(obj)
+    hc = socks.get("SOCKET_HallCentre")
+    if hc is None:
+        return ["no SOCKET_HallCentre empty parented to the model"]
+    floor = hc.z
+    top = max((obj.matrix_world @ v.co).z for v in obj.data.vertices) - floor
+    if not _in(top, t["tower"]):
+        fails.append(f"tower top {top:.2f} m above the temple floor outside {t['tower']}")
+    utree, ubm = _bvh(ucx) if ucx else (None, None)
+    half, head, tol = t["arena"] / 2, t["headroom"], t["level"]
+    if utree is None:
+        fails.append("arena: no collision")
+    # no hull may stand in the arena box (above the floor, below the headroom)
+    for o in ucx:
+        ps = [o.matrix_world @ v.co for v in o.data.vertices]
+        lo = Vector((min(p.x for p in ps), min(p.y for p in ps), min(p.z for p in ps)))
+        hi = Vector((max(p.x for p in ps), max(p.y for p in ps), max(p.z for p in ps)))
+        if (lo.x < hc.x + half and hi.x > hc.x - half and lo.y < hc.y + half and hi.y > hc.y - half and
+                lo.z < floor + head and hi.z > floor + 0.15):
+            fails.append(f"arena: hull {o.name} stands in the {t['arena']:.0f} m square")
+            break
+    n = int(t["arena"] / 0.5)
+    worst_level, worst_head, worst_ucx = None, None, None
+    low_head, low_at = 1e9, (0.0, 0.0)
+    for i in range(n + 1):
+        for j in range(n + 1):
+            x, y = hc.x - half + i * t["arena"] / n, hc.y - half + j * t["arena"] / n
+            f = _foot(tree, Vector((x, y, floor + 1.0)))
+            fz = f.z if f is not None else -1e9
+            if abs(fz - floor) > tol:
+                if worst_level is None or abs(fz - floor) > abs(worst_level[2] - floor):
+                    worst_level = (x, y, fz)
+                continue
+            up, _, _, _ = tree.ray_cast(Vector((x, y, fz + 0.05)), Vector((0, 0, 1)), 60.0)
+            if up is not None:
+                if up.z - fz < low_head:
+                    low_head, low_at = up.z - fz, (x, y)
+            if up is not None and up.z - fz < head and (worst_head is None or up.z - fz < worst_head[2]):
+                worst_head = (x, y, up.z - fz)
+            if utree is not None:
+                uh, _, _, _ = utree.ray_cast(Vector((x, y, floor + 0.3)), Vector((0, 0, -1)), 0.3 + 2 * tol)
+                uu, _, _, _ = utree.ray_cast(Vector((x, y, floor + 0.3)), Vector((0, 0, 1)), head - 0.3)
+                if (uh is None or abs(uh.z - floor) > tol or uu is not None) and worst_ucx is None:
+                    worst_ucx = (x, y, "no collision floor" if uh is None else
+                                 (f"collision floor {uh.z - floor:+.2f} m" if abs(uh.z - floor) > tol else
+                                  f"collision {uu.z - floor:.2f} m above the floor"))
+    print(f"POI_CHECK {obj.name} INFO tower top {top:.2f} m above the floor; arena {t['arena']:.0f} m square at "
+          f"({hc.x:.1f}, {hc.y:.1f}, {floor:.2f}); lowest headroom "
+          f"{low_head:.2f} m at ({low_at[0]:.1f}, {low_at[1]:.1f}); "
+          f"tris {len(obj.data.loop_triangles)}")
+    if worst_level:
+        fails.append(f"arena: floor not level at ({worst_level[0]:.1f}, {worst_level[1]:.1f}): "
+                     f"{'no floor' if worst_level[2] < -1e8 else f'{worst_level[2] - floor:+.2f} m'} (tolerance {tol})")
+    if worst_head:
+        fails.append(f"arena: headroom {worst_head[2]:.2f} m < {head} at ({worst_head[0]:.1f}, {worst_head[1]:.1f})")
+    if worst_ucx:
+        fails.append(f"arena: {worst_ucx[2]} at ({worst_ucx[0]:.1f}, {worst_ucx[1]:.1f})")
+    adds = sorted(k for k in socks if k.startswith("SOCKET_BossAdd_"))
+    if len(adds) < t["boss_adds"]:
+        fails.append(f"{len(adds)} SOCKET_BossAdd_* sockets < {t['boss_adds']}")
+    for k in adds:
+        p = socks[k]
+        f = _foot(tree, p + Vector((0, 0, 1.0)))
+        if abs(p.x - hc.x) > half or abs(p.y - hc.y) > half or f is None or abs(f.z - p.z) > tol or abs(p.z - floor) > tol:
+            fails.append(f"{k} at ({p.x:.1f}, {p.y:.1f}, {p.z:.2f}) is not on the hall floor")
+    bd = socks.get("SOCKET_BackDoor")
+    walk = [Vector(p) for p in obj.get("poi_back_walk", [])]
+    doors = [list(d) for d in obj.get("poi_doors", [])]
+    if bd is None:
+        fails.append("no SOCKET_BackDoor")
+    elif len(walk) < 2 or not doors:
+        fails.append("no poi_back_walk line (front door to SOCKET_BackDoor) or no poi_doors")
+    else:
+        front = Vector(doors[0][:3])
+        if (walk[0] - front).length > 1.0:
+            fails.append(f"back walk starts {(walk[0] - front).length:.2f} m from the front door (max 1.0)")
+        near = min((bd - (a + (b - a) * max(0.0, min(1.0, (bd - a).dot(b - a) / max(1e-9, (b - a).length_squared)))))
+                   .length for a, b in zip(walk, walk[1:]))
+        if near > 0.5:
+            fails.append(f"back walk passes {near:.2f} m from SOCKET_BackDoor (max 0.5)")
+        for i, (a, b) in enumerate(zip(walk, walk[1:])):
+            f, _ = _stair(tree, utree, i, [a.x, a.y, a.z, b.x, b.y, b.z])
+            fails += ["back walk " + x for x in f]
+            if f:
+                break
+    path = SOCKETS_JSON.format(name=obj.name)
+    try:
+        import json
+        with open(path, encoding="utf-8") as fh:
+            data = json.load(fh)
+        for k, p in socks.items():
+            q = data.get(k)
+            if q is None or (Vector(q) - (obj.matrix_world.inverted() @ p)).length > 0.01:
+                fails.append(f"sockets JSON {path}: {k} missing or differs from the empty")
+                break
+    except (OSError, ValueError) as e:
+        fails.append(f"sockets JSON {path} unreadable: {e}")
+    if ubm:
+        ubm.free()
     return fails
 
 
@@ -381,7 +507,8 @@ def check_kit(name):
     Wall_Breach: needs a poi_walk line over the rubble; every walk line (poi_walk) and stair line (poi_stairs) on any piece is
     walked as a stair: no rise over STEP_MAX between 0.1 m samples, HEADROOM clear, a UCX surface under it.
     House_*: needs poi_walkin [[x, y, z, dx, dy, kind], ...]: from each doorway (kind 0) or broken corner (kind 1) rays at
-    0.5 and 1.2 m above it along (dx, dy) hit collision no further than KIT_WALKIN[1] (doorways also no nearer than KIT_WALKIN[0])."""
+    0.5 and 1.2 m above it along (dx, dy) hit collision no further than KIT_WALKIN[1] (doorways also no nearer than KIT_WALKIN[0]).
+    Shrine_* and Niche_* (temple details, task 2): size inside KIT_FAMILY_SIZE and a poi_footprint."""
     obj = bpy.data.objects.get(name)
     fails = []
     if obj is None or obj.type != "MESH":
@@ -447,6 +574,15 @@ def _check_kit(obj, name):
         fails += [("walk " if i < len(walks) else "stair ") + x for x in f]
     if family.startswith("House_"):
         fails += _kit_walkin(obj, utree)
+    for fam, rng in KIT_FAMILY_SIZE.items():
+        if family.startswith(fam):
+            pts = [obj.matrix_world @ v.co for v in me.vertices]
+            for axis, label in ((0, "X"), (1, "Y"), (2, "Z")):
+                size = max(p[axis] for p in pts) - min(p[axis] for p in pts)
+                if not _in(size, rng[axis]):
+                    fails.append(f"{label} size {size:.2f} m outside {rng[axis]}")
+            if len(list(obj.get("poi_footprint", []))) != 2:
+                fails.append("no poi_footprint metadata")
     ubm.free()
     tbm.free()
     return fails

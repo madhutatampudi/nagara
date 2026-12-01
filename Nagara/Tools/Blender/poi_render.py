@@ -141,6 +141,8 @@ def render_views(name, out_dir):
     spots = [(d[0], d[1], d[2], d[4], d[5]) for d in doors] + ([(mouth[0], mouth[1], mouth[2], mouth[4], mouth[5])] if mouth else [])
     for x, y, z, h, depth in spots:
         _figure((x - 2.2, y + 0.9, z))
+    for p in obj.get("poi_preview_figures", []):       # extra 1.8 m figures for scale (e.g. in the temple's boss hall)
+        _figure(tuple(p))
 
     cam_data = bpy.data.cameras.get("POIR_Cam") or bpy.data.cameras.new("POIR_Cam")
     cam_data.lens = 32

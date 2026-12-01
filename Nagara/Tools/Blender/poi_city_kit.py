@@ -20,7 +20,7 @@ import math
 import bmesh
 from mathutils import Matrix, Vector
 
-from poi_kit import GAP, Model, moss_pad, paving, pillar, platform, rubble, stairs, vine, wall, gate_arch
+from poi_kit import GAP, Model, moss_pad, paving, pillar, platform, rubble, stairs, vine, wall, gate_arch, shikhara, phamsana
 from poi_fort import bastion, merlons
 
 WALL_T = 2.4
@@ -1031,6 +1031,78 @@ def street_paving(name, variant):
     return m
 
 
+# ====================================================================== temple details (2026-12-01, plan task 2)
+# Split out of the grand temple's main body so the game draws them cheaply; placed at the temple's SOCKET_Shrine_* and
+# SOCKET_Niche_* sockets (Downloads/Blender/POI/SM_POI_GrandTemple_sockets.json). No deity anywhere: pedestals and niches
+# stay EMPTY (owner rule).
+def shrine(name, variant):
+    """A small terrace shrine, 4.8 m square: stepped plinth, a cella whose open doorway shows an EMPTY lotus pedestal, then
+    A: a curved tower (shikhara) with a small amalaka and pot; B: a stepped roof (phamsana); C: the tower broken to a stump,
+    its stones fallen beside it. Front (doorway) faces -X; pivot at the plinth's foot centre."""
+    m = Model(name, seed={"A": 601, "B": 607, "C": 613}[variant])
+    m.block((0.0, 0.0, 0.2), (4.8, 4.8, 0.4), 0.0, "Stone", chips=2)
+    m.block((0.0, 0.0, 0.55), (4.3, 4.3, 0.3), 0.0, "StoneTrim", chips=1)
+    m.block((-2.6, 0.0, 0.17), (0.45, 1.5, 0.34), 0.0, "Stone", chips=1)          # a step up to the plinth
+    m.hull_box((0.0, 0.0, 0.35), (4.8, 4.8, 0.7))
+    z0, H, hw, T = 0.7, 3.0, 1.6, 0.45
+    door = lambda u, z: abs(u - hw) < 0.57 and z < z0 + 1.92
+    c = dict(missing=0.0, hull=False, vines=0.6, vine_len=(0.6, 2.0), moss=0.5)
+    wall(m, (-hw + T / 2, -hw), (-hw + T / 2, hw), z0, H, T, holes=[door], **c)
+    wall(m, (hw - T / 2, -hw), (hw - T / 2, hw), z0, H, T, **c)
+    for sd in (-1, 1):
+        wall(m, (-hw + T, sd * (hw - T / 2)), (hw - T, sd * (hw - T / 2)), z0, H, T, **c)
+    m.hull_box((0.0, 0.0, z0 + H / 2), (2 * hw, 2 * hw, H))
+    m.lathe((0.15, 0.0, z0), [(0.42, 0.0), (0.42, 0.12), (0.3, 0.2), (0.25, 0.42), (0.36, 0.52), (0.0, 0.54)], 20, "StoneTrim")
+    zt = z0 + H
+    m.block((0.0, 0.0, zt + 0.15), (3.7, 3.7, 0.3), 0.0, "StoneTrim", chips=1)
+    if variant == "A":
+        top = zt + 0.3 + 4.2
+        shikhara(m, (0.0, 0.0, zt + 0.3), 1.45, 4.2, 9, finial=False, hull=True, bhumi=3)
+        r = 1.45 * 0.42
+        m.lathe((0.0, 0.0, top), [(r * 0.6, 0.0), (r, 0.12), (r * 1.05, 0.25), (r, 0.38), (r * 0.5, 0.48)], 24, "StoneTrim",
+                flute=(16, -0.03))
+        m.lathe((0.0, 0.0, top + 0.48), [(0.12, 0.0), (0.2, 0.15), (0.16, 0.32), (0.06, 0.45), (0.0, 0.75)], 12, "StoneTrim")
+        m.prism((0.0, 0.0, top + 0.6), 12, 0.09, 0.09, 0.04, "Gold", smooth=True)
+    elif variant == "B":
+        phamsana(m, (0.0, 0.0), 1.8, 1.8, zt + 0.3, 4, tier_h=0.45, step=0.3)
+    else:
+        shikhara(m, (0.0, 0.0, zt + 0.3), 1.45, 1.6, 4, finial=False, hull=True)
+        heap(m, 0.4, 2.6, 2.45, 3.2, 0.6, z=0.0, hull=False)
+        rubble(m, (2.65, -2.5), 0.5, 5, 0.0, size=(0.2, 0.5))
+    for k in range(4):
+        moss_on(m, m.rng.uniform(-2.0, 2.0), m.rng.choice((-2.0, 2.0)), 0.7, 0.8, 0.5)
+    hang_vine(m, hw + 0.05, -0.8, zt + 0.2, 2.4, (1.0, 0.0, 0.0))
+    m.meta["poi_footprint"] = [5.3, 4.8]
+    return m
+
+
+def niche(name, variant):
+    """A statue niche for the temple walls, EMPTY (no deity, no figure): two pilasters, a lintel with a crown, a sill; A: a lotus
+    disc on its back panel; B: a small empty pedestal on the sill under a taller crown. Pivot: the bottom centre of its back plane,
+    which sits on the wall face; the front faces -X (the socket's yaw turns it outward)."""
+    m = Model(name, seed={"A": 701, "B": 709}[variant])
+    o = Vector((0.0, 0.0, 1.65))
+    m.slab([(-1.0, -1.4), (1.0, -1.4), (1.0, 1.3), (-1.0, 1.3)], 0.25, o, 0.0, "Stone", d0=0.0)           # back panel
+    for sd in (-1, 1):
+        m.slab([(sd * 0.75, -1.4), (sd * 1.0, -1.4), (sd * 1.0, 1.3), (sd * 0.75, 1.3)], 0.45, o, 0.0, "StoneTrim", d0=-0.2)
+    m.slab([(-1.1, 1.3), (1.1, 1.3), (1.1, 1.62), (-1.1, 1.62)], 0.5, o, 0.0, "StoneTrim", d0=-0.25)
+    crown = 2.3 if variant == "A" else 2.6
+    m.slab([(-0.9, 1.62), (0.9, 1.62), (0.0, crown)], 0.35, o, 0.0, "StoneTrim", d0=-0.15)
+    m.slab([(-1.1, -1.4), (1.1, -1.4), (1.1, -1.65), (-1.1, -1.65)], 0.5, o, 0.0, "StoneTrim", d0=-0.25)
+    if variant == "A":
+        ring = [(math.cos(i * math.pi / 8) * 0.5 * (1.0 if i % 2 == 0 else 0.68), 0.1 + math.sin(i * math.pi / 8) * 0.5 *
+                 (1.0 if i % 2 == 0 else 0.68)) for i in range(16)]
+        m.slab(ring, 0.12, o, 0.0, "StoneTrim", d0=-0.08)
+    else:
+        m.lathe((-0.05, 0.0, 0.25), [(0.26, 0.0), (0.26, 0.08), (0.18, 0.13), (0.15, 0.26), (0.24, 0.32), (0.0, 0.34)], 16,
+                "StoneTrim")
+    moss_on(m, -0.12, 0.45, 0.25, 0.45, 0.22)
+    hang_vine(m, -0.27, -0.95 if variant == "A" else 0.95, 1.65 + 1.55, 1.6, (-1.0, 0.0, 0.0))
+    m.hull_box((0.0, 0.0, (1.65 + crown) / 2), (0.5, 2.2, 1.65 + crown))
+    m.meta["poi_footprint"] = [0.5, 2.2]
+    return m
+
+
 # ====================================================================== registry
 def pieces():
     """(name, builder) for every kit piece, in lineup order."""
@@ -1059,6 +1131,10 @@ def pieces():
     for v in ("A", "B"):
         out.append((f"SM_City_Wall_Tower_{v}", lambda n, v=v: wall_tower(n, v)))
     out += [("SM_City_Gate_Main_A", gate_main), ("SM_City_Gate_Back_A", gate_back)]
+    for v in ("A", "B", "C"):
+        out.append((f"SM_City_Shrine_{v}", lambda n, v=v: shrine(n, v)))
+    for v in ("A", "B"):
+        out.append((f"SM_City_Niche_{v}", lambda n, v=v: niche(n, v)))
     return out
 
 

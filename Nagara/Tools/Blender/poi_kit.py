@@ -411,13 +411,32 @@ def paint_masks(obj, seed=7):
     attr.data.foreach_set("color", cols)
 
 
+def add_sockets(obj, sockets):
+    """Unreal static mesh sockets: one SOCKET_<name> empty per {name: ((x, y, z), yaw)} (model space, metres), parented to obj
+    so export_poi writes them into the FBX. Returns {name: [x, y, z]} for the sockets JSON."""
+    for o in list(bpy.data.objects):
+        if o.type == "EMPTY" and o.name in sockets:
+            bpy.data.objects.remove(o, do_unlink=True)
+    out = {}
+    for name, (pos, yaw) in sockets.items():
+        e = bpy.data.objects.new(name, None)
+        e.empty_display_type = "ARROWS"
+        e.empty_display_size = 1.0
+        bpy.context.scene.collection.objects.link(e)
+        e.parent = obj
+        e.location = pos
+        e.rotation_euler = (0.0, 0.0, yaw)
+        out[name] = [round(float(c), 4) for c in pos]
+    return out
+
+
 def export_poi(obj, out_dir=EXPORT_DIR):
     os.makedirs(out_dir, exist_ok=True)
     for o in bpy.data.objects:
         o.select_set(False)
     obj.select_set(True)
     for o in bpy.data.objects:
-        if o.name.startswith(f"UCX_{obj.name}_"):
+        if o.name.startswith(f"UCX_{obj.name}_") or (o.parent == obj and o.type == "EMPTY" and o.name.startswith("SOCKET_")):
             o.select_set(True)
     bpy.context.view_layer.objects.active = obj
     path = os.path.join(out_dir, obj.name + ".fbx")
@@ -692,8 +711,9 @@ def paving(m, mn, mx, z_top, thick=0.28, size=(0.8, 1.35), slot="Stone", missing
         x += lx
 
 
-def platform(m, mn, mx, z_bottom, z_top, slot="Stone", keep=(), face=True, vines=0.0, vine_ok=None):
-    """A raised terrace: a solid core, block facing on all four sides and paving on top; one collision box."""
+def platform(m, mn, mx, z_bottom, z_top, slot="Stone", keep=(), face=True, vines=0.0, vine_ok=None, pave=(0.8, 1.35)):
+    """A raised terrace: a solid core, block facing on all four sides and paving on top (slabs pave[0]..pave[1] m); one
+    collision box."""
     core_mn = (mn[0] + 0.45, mn[1] + 0.45)
     core_mx = (mx[0] - 0.45, mx[1] - 0.45)
     m.block(((core_mn[0] + core_mx[0]) / 2, (core_mn[1] + core_mx[1]) / 2, (z_bottom + z_top - 0.28) / 2),
@@ -705,7 +725,7 @@ def platform(m, mn, mx, z_bottom, z_top, slot="Stone", keep=(), face=True, vines
         for i in range(4):
             wall(m, corners[i], corners[(i + 1) % 4], z_bottom, h, 0.5, slot, hull=False, core=False, missing=0.0,
                  vines=vines, vine_len=(0.6, 1.6), vine_side=-1, vine_ok=vine_ok)
-    paving(m, mn, mx, z_top, slot=slot, keep=keep)
+    paving(m, mn, mx, z_top, size=pave, slot=slot, keep=keep)
     m.hull_box(((mn[0] + mx[0]) / 2, (mn[1] + mx[1]) / 2, (z_bottom + z_top) / 2), (mx[0] - mn[0], mx[1] - mn[1], z_top - z_bottom))
 
 
@@ -1220,14 +1240,16 @@ def phamsana(m, centre, hx, hy, z0, tiers, tier_h=0.6, step=0.5, slot="Stone", t
     return z + 1.05
 
 
-def band_ring(m, rect, z0, h, proj, slot="Stone", chamfer=0.04, depth=0.7, seg=(1.0, 1.7)):
+def band_ring(m, rect, z0, h, proj, slot="Stone", chamfer=0.04, depth=0.7, seg=(1.0, 1.7), skip=()):
     """One horizontal moulding band round a rectangle (x0, x1, y0, y1): separate long stones standing proj metres proud of
-    the rectangle's faces, h tall, z0 at the bottom."""
+    the rectangle's faces, h tall, z0 at the bottom. skip: edges left bare (0: the x0 face, 1: x1, 2: y0, 3: y1)."""
     x0, x1, y0, y1 = rect
     w = proj + depth
     edges = [((x0, y0 - proj), (x0, y1 + proj), (-1, 0)), ((x1, y0 - proj), (x1, y1 + proj), (1, 0)),
              ((x0, y0), (x1, y0), (0, -1)), ((x0, y1), (x1, y1), (0, 1))]
-    for (ax, ay), (bx, by), (nx, ny) in edges:
+    for e, ((ax, ay), (bx, by), (nx, ny)) in enumerate(edges):
+        if e in skip:
+            continue
         a, b = Vector((ax, ay)), Vector((bx, by))
         length = (b - a).length
         d = (b - a) / length
@@ -1248,7 +1270,7 @@ PLINTH_BANDS = ((0.14, 0.42, 0.12, "Stone"), (0.24, 0.32, 0.16, "Stone"), (0.12,
                 (0.10, 0.06, 0.02, "Stone"), (0.16, 0.48, 0.06, "StoneTrim"), (0.24, 0.16, 0.03, "Stone"))
 
 
-def moulded_plinth(m, rects, z_bottom, z_top, keep=()):
+def moulded_plinth(m, rects, z_bottom, z_top, keep=(), pave=(0.8, 1.35)):
     """The moulded plinth the temple stands on: for each rectangle a solid core, the six moulding bands, and paving on top."""
     h = z_top - z_bottom
     for rect in rects:
@@ -1260,7 +1282,7 @@ def moulded_plinth(m, rects, z_bottom, z_top, keep=()):
             bh = share * h
             band_ring(m, rect, z, bh, proj, slot, chamfer)
             z += bh
-        paving(m, (x0, y0), (x1, y1), z_top + 0.0, slot="Stone", keep=keep)
+        paving(m, (x0, y0), (x1, y1), z_top + 0.0, size=pave, slot="Stone", keep=keep)
         m.hull_box(((x0 + x1) / 2, (y0 + y1) / 2, (z_bottom + z_top) / 2), (x1 - x0 + 0.6, y1 - y0 + 0.6, h))
 
 

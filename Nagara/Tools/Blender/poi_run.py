@@ -29,7 +29,8 @@ def _args():
         if key == "out":
             opts["out"] = a
         elif key in opts:
-            opts[key].append(a)
+            # powershell -File passes "a,b" as one string: split it (2026-12-01)
+            opts[key] += [x for x in a.split(",") if x]
     return opts
 
 
