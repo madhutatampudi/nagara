@@ -1,5 +1,18 @@
 # NAGARA â€” Change Log
 
+## 2026-12-01 (Claude Code) - Highland kit dropped by the owner; world 1 back on its previous set (CHECKED IN GAME)
+
+- **Owner:** "Drop the kit", after the in-game shots showed the boulders as cracked cubes.
+- **What:**
+  - `world_looks.py` now defaults to the previous scanned set (`NAGARA_W1_KIT=new` still rebuilds the kit for comparison);
+  - the map was rebuilt.
+  - The C++ `RuinArches`/`RuinColumns` fields stay; they are generic and empty for every world now.
+- **Verified:** MapCheck world 1 shows `arch SM_Kit_Arch` (the old set). 17/19 passed. The two fails:
+  - Layout build time 5152 ms against the 5000 limit (C85 drift);
+  - VideoMem in loop 2: peak 2884 MB, unchanged from earlier runs, but the budget was lower and it went 264 MB over.
+
+  The PC was in use during this run (other apps take video memory), which matches C85's machine-load pattern. Rerun with apps closed is owed (C85).
+
 ## 2026-12-01 (Claude Code) - World 1 uses the Highland kit; NVIDIA DLSS and Reflex plugins installed (BUILT, CHECKED IN GAME; KIT LOOK NEEDS WORK)
 
 - **Highland kit in Unreal:**

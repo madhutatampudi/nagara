@@ -14,6 +14,8 @@ hornbeams mixed with island trees (the trees of the owner's 2026-11-26 reference
 
 Run headless (build complete, no editor open):  run_game.ps1 -Script world_looks.py
 """
+import os
+
 import unreal
 
 assets = unreal.get_editor_subsystem(unreal.EditorAssetSubsystem)
@@ -28,6 +30,11 @@ FAB = "/Game/World/Fab/Models"
 ED = "/Game/ElectricDreams/Meshes"
 KIT = "/Game/World/Kit/Models"
 PH = "/Game/World/Models"
+HL = "/Game/World/HighlandKit/Meshes"
+# 2026-11-30: an own Highland kit (Tools/Blender/build_highland_kit.py) for world 1's rocks, cliffs, arches and columns.
+# 2026-12-01 the owner dropped it after in-game shots (boulders read as cracked cubes): off by default; NAGARA_W1_KIT=new
+# rebuilds it for comparison only.
+W1_KIT = os.environ.get("NAGARA_W1_KIT", "old") == "new"
 
 
 def log(msg):
@@ -138,6 +145,14 @@ def build_ground(world, spec):
     return mi
 
 
+if W1_KIT:
+    LOOKS[1].update(
+        rocks=[f"{HL}/SM_HL_Boulder_Small", f"{HL}/SM_HL_Boulder_Wedge", f"{HL}/SM_HL_Boulder_Large", f"{KIT}/SM_Kit_Rock_02"],
+        cliffs=[f"{HL}/SM_HL_Cliff_Tall"],
+        boulders=[f"{HL}/SM_HL_Boulder_Large", f"{HL}/SM_HL_Boulder_Wedge"],
+        arches=[f"{HL}/SM_HL_Obsidian_Arch"],
+        columns=[f"{HL}/SM_HL_Pillar", f"{HL}/SM_HL_Pillar_Broken"])   # index 0 whole, 1 broken (the generator's convention)
+
 world_assets = []
 for world in sorted(LOOKS):
     spec = LOOKS[world]
@@ -148,8 +163,12 @@ for world in sorted(LOOKS):
     wa.set_editor_property("rocks", load_list(spec["rocks"], "rocks", world))
     wa.set_editor_property("formation_cliffs", load_list(spec["cliffs"], "formation cliffs", world))
     wa.set_editor_property("formation_boulders", load_list(spec["boulders"], "formation boulders", world))
+    if spec.get("arches"):
+        wa.set_editor_property("ruin_arches", load_list(spec["arches"], "ruin arches", world))
+        wa.set_editor_property("ruin_columns", load_list(spec["columns"], "ruin columns", world))
     world_assets.append(wa)
-    log(f"world {world}: {len(spec['trees'])} trees, {len(spec['plants'])} plants, {len(spec['rocks'])} rocks")
+    log(f"world {world}: {len(spec['trees'])} trees, {len(spec['plants'])} plants, {len(spec['rocks'])} rocks, "
+        f"{len(spec.get('arches', []))} own arches")
 
 if not levels.load_level(MAP):
     raise RuntimeError("could not load " + MAP)
