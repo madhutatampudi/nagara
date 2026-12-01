@@ -187,6 +187,9 @@ struct FNagaraHit
 	UPROPERTY(BlueprintReadWrite, Category="Hit") bool bGuardBreak = false;
 	/** A finisher's killing blow on a target that was open to it: the target applies its own finisher damage */
 	UPROPERTY(BlueprintReadWrite, Category="Hit") bool bFinisher = false;
+	/** A short status the blow leaves on the target. None, Shaken (slower), Marked (+15% damage taken). */
+	UPROPERTY(BlueprintReadWrite, Category="Hit") uint8 AppliedStatus = 0;
+	UPROPERTY(BlueprintReadWrite, Category="Hit") float StatusSeconds = 0.f;
 	/** Who delivered it (for facing checks, perfect-block stagger and kill credit) */
 	UPROPERTY(BlueprintReadWrite, Category="Hit") TObjectPtr<AActor> Instigator = nullptr;
 	/** World location the hit came from (usually the attacker's position) */

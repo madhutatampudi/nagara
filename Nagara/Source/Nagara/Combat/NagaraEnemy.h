@@ -276,6 +276,12 @@ private:
 	float SavedMaxWalkSpeed = 0.f;
 	float TimeInReach = 0.f;
 	float NextAttackDelay = 1.2f;
+	/** Shaken (Astra Breaker): attacks come slower until this time */
+	double ShakenUntil = 0.0;
+	/** Marked (Serpent's Reach): takes extra damage until this time */
+	double MarkedUntil = 0.0;
+	bool bShakenSlow = false;
+	float UnshakenAttackDelay = 1.2f;
 	float AttackStuckTime = 0.f;
 	float StateTraceTime = 0.f;
 

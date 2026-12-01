@@ -21,6 +21,7 @@
 #include "NagaraRunSubsystem.h"
 #include "NagaraPlayerController.h"
 #include "NagaraStorySubsystem.h"
+#include "NagaraTraits.h"
 #include "NagaraStoryCheck.h"
 #include "NagaraStoryTrigger.h"
 #include "NagaraPerfGoal.h"
@@ -5893,7 +5894,7 @@ void ANagaraMapGenerator::BuildStoryAct1Route()
 			Torvan->Kind = ENagaraInteractKind::OfferBoon;
 			Torvan->PromptLabel = NSLOCTEXT("NagaraStory", "TorvanPrompt", "Speak to Torvan (Learn Technique)");
 			Torvan->SpeakerName = NSLOCTEXT("NagaraStory", "TorvanName", "TORVAN (PLACEHOLDER)");
-			Torvan->DialogueLine = NSLOCTEXT("NagaraStory", "TorvanLine", "Keep your shield timed and your stance light. Raiders watch the old stone bridge east.");
+			Torvan->DialogueLine = FText::FromString(NagaraTraits::Line(TEXT("Torvan")));
 			Torvan->FollowupObjective = NSLOCTEXT("NagaraStory", "AfterTorvanObj", "Cross the stone bridge to the east");
 			Torvan->SurvivorToReunite = TEXT("Torvan");
 			Torvan->FlagToMark = TEXT("MetTorvan");
@@ -6176,7 +6177,7 @@ void ANagaraMapGenerator::BuildStoryAct1Route()
 			Maren->Kind = ENagaraInteractKind::Talk;
 			Maren->PromptLabel = NSLOCTEXT("NagaraStory", "MarenPrompt", "Speak to Maren");
 			Maren->SpeakerName = NSLOCTEXT("NagaraStory", "MarenName", "MAREN (PLACEHOLDER)");
-			Maren->DialogueLine = NSLOCTEXT("NagaraStory", "MarenLine", "Old traps and a fallen shrine guardian block the woods east. Take the arch when you're ready.");
+			Maren->DialogueLine = FText::FromString(NagaraTraits::Line(TEXT("Maren")));
 			Maren->SurvivorToReunite = TEXT("Maren");
 			Maren->FlagToMark = TEXT("MetMaren");
 			Maren->bReusable = true;

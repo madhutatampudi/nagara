@@ -181,7 +181,11 @@ void ANagaraInteractable::Interact(ANagaraCharacter* Hero)
 	if (Story)
 	{
 		if (!FlagToMark.IsNone()) { Story->MarkFlag(FlagToMark); }
-		if (!SurvivorToReunite.IsNone()) { Story->ReuniteSurvivor(SurvivorToReunite); }
+		if (!SurvivorToReunite.IsNone())
+		{
+			Story->ReuniteSurvivor(SurvivorToReunite);
+			if (Combat) { Combat->RefreshWornGear(); }
+		}
 	}
 	if (Route)
 	{

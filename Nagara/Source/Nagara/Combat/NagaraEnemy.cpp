@@ -203,6 +203,17 @@ void ANagaraEnemy::Tick(float DeltaSeconds)
 	{
 		EndGuard();
 	}
+	if (Now < ShakenUntil && !bShakenSlow)
+	{
+		UnshakenAttackDelay = NextAttackDelay;
+		NextAttackDelay *= 1.43f;
+		bShakenSlow = true;
+	}
+	else if (bShakenSlow && Now >= ShakenUntil)
+	{
+		NextAttackDelay = UnshakenAttackDelay;
+		bShakenSlow = false;
+	}
 	// the template shows every life bar all the time, through walls: only show it for enemies that are
 	// awake (or already hurt) and close to the player
 	APawn* PlayerPawn = nullptr;
@@ -489,6 +500,18 @@ ENagaraHitResult ANagaraEnemy::ReceiveCombatHit(const FNagaraHit& Hit)
 
 	ENagaraHitResult Result = ENagaraHitResult::Hit;
 	float Damage = Hit.Damage;
+	if (GetWorld()->GetTimeSeconds() < MarkedUntil)
+	{
+		Damage *= 1.15f;
+	}
+	if (Hit.AppliedStatus == 1 && Hit.StatusSeconds > 0.f)
+	{
+		ShakenUntil = FMath::Max(ShakenUntil, GetWorld()->GetTimeSeconds() + Hit.StatusSeconds);
+	}
+	else if (Hit.AppliedStatus == 2 && Hit.StatusSeconds > 0.f)
+	{
+		MarkedUntil = FMath::Max(MarkedUntil, GetWorld()->GetTimeSeconds() + Hit.StatusSeconds);
+	}
 	bool bStagger = false;
 	bool bOpenFinisher = false;
 	float PostureGain = Hit.PoiseDamage;

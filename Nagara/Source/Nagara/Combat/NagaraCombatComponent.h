@@ -7,6 +7,7 @@
 #include "NagaraCombatTypes.h"
 #include "NagaraAstraTypes.h"
 #include "NagaraItems.h"
+#include "NagaraLoot.h"
 #include "WeaponTrailLiteTypes.h"
 #include "NagaraCombatComponent.generated.h"
 
@@ -620,6 +621,9 @@ public:
 	float GetHerbRemaining() const;
 	float GetRationRemaining() const;
 
+	/** Reads worn gear and reunited camp traits into the fight. Scripted checks skip this so a save cannot change their numbers. */
+	void RefreshWornGear();
+
 	/** Applies a picked Specialist Boon by Id (scales stacks up to MaxRank) */
 	void ApplyBoon(FName BoonId);
 	int32 GetBoonRank(FName BoonId) const;
@@ -639,6 +643,9 @@ public:
 
 	/** Scales movement speed outside attacks and blocks */
 	UPROPERTY(BlueprintReadWrite, Category="Combat|Run") float SpeedMultiplier = 1.f;
+
+	/** Worn gear and camp traits, multiplied on top of SpeedMultiplier. 1 until RefreshWornGear. */
+	float GearMoveScale = 1.f;
 
 	/** Scales incoming Astra energy gain */
 	UPROPERTY(BlueprintReadWrite, Category="Combat|Run") float AstraEnergyGainMultiplier = 1.f;
@@ -758,6 +765,14 @@ private:
 	double LastDodgeEndTime = -100.0;
 	double LastDodgeCounterTime = -100.0;
 	double LastPerfectBlockTime = -100.0;
+	double LastWeaveFreeTime = -100.0;
+	float GearDamageScale = 1.f;
+	float GearAstraDamageScale = 1.f;
+	float GearAstraGain = 1.f;
+	float TraitHeavyPoise = 1.f;
+	float TraitPotionScale = 1.f;
+	float AppliedGearHP = 0.f;
+	NagaraLoot::FNagaraWornPowers WornPowers;
 	double LastHurtTime = -100.0;
 	/** Quick-slot items: when the Herb Pouch's speed and the Ration's healing end, and the last use */
 	double HerbEndTime = -1.0;

@@ -1,4 +1,14 @@
-# NAGARA â€” Change Log
+# NAGARA — Change Log
+
+## 2026-12-01 - Worn gear, legendary powers, Astra statuses and camp traits reach the fight (BUILT, UNIT-TESTED; NOT PLAYED)
+
+- **What:** Loot was rolling and saving, and the three legendary powers were words on the gear screen. They now change the fight. Worn damage, Astra damage, move speed, Astra charge, max health and potion healing apply through `UNagaraCombatComponent::RefreshWornGear`. Executioner's Oath pays on a landed execution (25% Astra, 8% heal). Breaker's Weight cuts light damage to 85% and raises heavy posture damage by 60%. Astra Weave makes an Astra free within 1 s of a perfect block, then waits 6 s. Vajra Breaker leaves an enemy Shaken (slower attacks for 3 s). Serpent's Reach leaves them Marked (+15% damage taken for 5 s).
+- **Makers (PLACEHOLDER):** each piece records who made it. A cache is kingdom craft, a boss is kingdom or Rootborn, a camp fight leans Salt Company, Ash Vow or Tollkeeper. Rootborn pieces never roll Astra affixes. The gear screen shows the maker and one story line. Names are not lore.
+- **Traits (PROPOSED):** Torvan, Maren, Ysa and Haddu each have one habit and one line (`World/NagaraTraits.h`). Torvan and Maren say theirs on the story route. Once reunited, Maren adds 15% potion healing and Torvan adds 10% heavy posture. Ysa and Haddu are not placed in the route yet.
+- **Story:** no approved canon changed. The cause of the fall, the loop, and the hero's identity stay open. The spoken lines are proposals recorded in `Narrative/2026-12-01-characters-and-story-PROPOSED.md` section 7.
+- **Checks:** scripted Combat, Map, Story and Run checks skip the gear refresh so a profile save cannot move their numbers.
+- **Verified:** `Nagara.Loot` 13/13, including `Rules.Fight` and `Rules.Traits`. Build succeeded.
+- **Not verified:** none of this has been played. A worn piece changing a real hit, the Shaken and Marked tells, and Torvan's and Maren's new lines are owed (C94). Scripted checks were not re-run.
 
 ## 2026-12-01 (Claude Code) - Hill city in world 1's plan: terraced ground and the height export (plan task 3; BUILT, UNIT-TESTED)
 

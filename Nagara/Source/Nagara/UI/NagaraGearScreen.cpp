@@ -479,6 +479,11 @@ void UNagaraGearScreen::ShowDetail(int32 RowIndex)
 		for (const FNagaraAffixRoll& R : I.Main) { Add(FText::FromString(NagaraLoot::FormatAffix(R.Affix, R.Value)), NagaraUI::GoldBright()); }
 		for (const FNagaraAffixRoll& R : I.Affixes) { Add(FText::FromString(NagaraLoot::FormatAffix(R.Affix, R.Value)), NagaraUI::Parchment()); }
 		if (I.Legendary != ENagaraLegendary::None) { Add(FText::FromString(NagaraLoot::LegendaryText(I.Legendary)), NagaraLoot::TierColour(I.Tier)); }
+		Add(FText::FromString(NagaraLoot::MakerName(I.Maker)), NagaraUI::Muted());
+		if (const FString LineText = NagaraLoot::StoryLine(I); !LineText.IsEmpty())
+		{
+			Add(FText::FromString(LineText), NagaraUI::Parchment());
+		}
 		if (I.Tier == ENagaraGearTier::Set && I.SetId >= 0)
 		{
 			// set names are PLACEHOLDER (Docs/Decisions.md): the bonuses come with loot task 6
@@ -552,6 +557,13 @@ bool UNagaraGearScreen::EquipBagItem(int32 BagIndex)
 	SaveProfile();
 	Notice = FText::GetEmpty();
 	Refresh();
+	if (APawn* Pawn = GetOwningPlayerPawn())
+	{
+		if (ANagaraCharacter* Hero = Cast<ANagaraCharacter>(Pawn))
+		{
+			if (UNagaraCombatComponent* Combat = Hero->GetCombat()) { Combat->RefreshWornGear(); }
+		}
+	}
 	return true;
 }
 
@@ -593,6 +605,13 @@ bool UNagaraGearScreen::KeepDeathPick(int32 PickIndex)
 	UE_LOG(LogNagaraGear, Display, TEXT("NAGARA_LOOT kept on death: %s (id %d); stash %d, bag %d"), *NagaraLoot::ItemName(Kept), Kept.Id,
 		Profile->Stash.Num(), Profile->Bag.Num());
 	CloseScreen();
+	if (APawn* Pawn = GetOwningPlayerPawn())
+	{
+		if (ANagaraCharacter* Hero = Cast<ANagaraCharacter>(Pawn))
+		{
+			if (UNagaraCombatComponent* Combat = Hero->GetCombat()) { Combat->RefreshWornGear(); }
+		}
+	}
 	return true;
 }
 

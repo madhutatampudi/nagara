@@ -16,6 +16,10 @@
 #include "NagaraCharacter.h"
 #include "NagaraEnemy.h"
 #include "NagaraStoryTypes.h"
+#include "NagaraStorySubsystem.h"
+#include "NagaraTraits.h"
+#include "NagaraProfileSave.h"
+#include "Misc/CommandLine.h"
 #include "NagaraPhysicsInterfaces.h"
 #include "CombatDamageable.h"
 #include "AnimNotify_DoAttackTrace.h"
@@ -176,6 +180,7 @@ void UNagaraCombatComponent::BeginPlay()
 	{
 		UE_LOG(LogNagaraCombat, Warning, TEXT("%s has no ComboData; attacks are disabled"), *GetNameSafe(GetOwner()));
 	}
+	RefreshWornGear();
 }
 
 // ------------------------------------------------------------------ state
@@ -237,7 +242,7 @@ float UNagaraCombatComponent::GetMoveSpeedScale() const
 	case ENagaraCombatState::Staggered:
 	case ENagaraCombatState::CastingAstra:
 	case ENagaraCombatState::Dead: return 0.f;
-	default: return SpeedMultiplier * EnvironmentSpeedScale * (HerbEndTime > Now() ? 1.f + ItemTuning.HerbSpeedBonus : 1.f);
+	default: return SpeedMultiplier * GearMoveScale * EnvironmentSpeedScale * (HerbEndTime > Now() ? 1.f + ItemTuning.HerbSpeedBonus : 1.f);
 	}
 }
 
@@ -259,7 +264,7 @@ NagaraItems::EBlock UNagaraCombatComponent::UseItem(ENagaraItem Item, int32 Held
 	switch (Item)
 	{
 	case ENagaraItem::HealthPotion:
-		Heal(MaxHP * ItemTuning.PotionHealShare);
+		Heal(MaxHP * ItemTuning.PotionHealShare * TraitPotionScale);
 		SetFeedback(TEXT("HEALTH POTION"), FLinearColor(0.9f, 0.25f, 0.2f));
 		break;
 	case ENagaraItem::AstraElixir:
@@ -398,6 +403,53 @@ int32 UNagaraCombatComponent::GetBoonRank(FName BoonId) const
 {
 	const int32* Found = ActiveBoonRanks.Find(BoonId);
 	return Found ? *Found : 0;
+}
+
+void UNagaraCombatComponent::RefreshWornGear()
+{
+	// scripted checks measure the unarmed hero; a profile save on this machine must not change those numbers
+	const TCHAR* Cmd = FCommandLine::Get();
+	if (FParse::Param(Cmd, TEXT("NagaraCombatCheck")) || FParse::Param(Cmd, TEXT("NagaraMapCheck"))
+		|| FParse::Param(Cmd, TEXT("NagaraStoryCheck")) || FParse::Param(Cmd, TEXT("NagaraRunCheck")))
+	{
+		return;
+	}
+	UGameInstance* GI = GetWorld() ? GetWorld()->GetGameInstance() : nullptr;
+	const UNagaraProfileSave* Profile = nullptr;
+	if (GI)
+	{
+		if (const UNagaraProfileSubsystem* Profiles = GI->GetSubsystem<UNagaraProfileSubsystem>())
+		{
+			Profile = Profiles->GetProfile();
+		}
+	}
+	const FNagaraLootTuning Tune;
+	const TArray<FNagaraGearItem> Worn = Profile ? NagaraProfile::WornList(*Profile) : TArray<FNagaraGearItem>();
+	const FNagaraGearStats Stats = NagaraLoot::SumStats(Worn, Tune);
+	WornPowers = NagaraLoot::PowersOf(Worn);
+	GearDamageScale = NagaraLoot::OutgoingDamageScale(Stats);
+	GearAstraDamageScale = NagaraLoot::AstraDamageScale(Stats);
+
+	NagaraTraits::FMods Traits;
+	if (GI)
+	{
+		if (const UNagaraStorySubsystem* Story = GI->GetSubsystem<UNagaraStorySubsystem>())
+		{
+			Traits = NagaraTraits::ModsFor(Story->GetReunitedSurvivors());
+		}
+	}
+	GearMoveScale = (1.f + Stats.Get(ENagaraAffix::MoveSpeed) / 100.f) * Traits.Move;
+	GearAstraGain = (1.f + Stats.Get(ENagaraAffix::AstraCharge) / 100.f) * Traits.AstraGain;
+	TraitHeavyPoise = Traits.HeavyPoise;
+	TraitPotionScale = (1.f + Stats.Get(ENagaraAffix::PotionHealing) / 100.f) * Traits.PotionHeal;
+
+	const float WantHP = BaseMaxHP * (Stats.Get(ENagaraAffix::MaxHealth) / 100.f);
+	const float Delta = WantHP - AppliedGearHP;
+	AppliedGearHP = WantHP;
+	if (!FMath::IsNearlyZero(Delta))
+	{
+		AddMaxHP(Delta, true);
+	}
 }
 
 void UNagaraCombatComponent::ApplyBoon(FName BoonId)
@@ -1392,8 +1444,8 @@ void UNagaraCombatComponent::LandFinisherBlow()
 	AActor* Owner = GetOwner();
 
 	FNagaraHit Hit;
-	Hit.Damage = Step.Damage * DamageMultiplier * GetEmpowerScale();
-	Hit.PoiseDamage = Step.PoiseDamage;
+	Hit.Damage = Step.Damage * DamageMultiplier * GetEmpowerScale() * GearDamageScale;
+	Hit.PoiseDamage = Step.PoiseDamage * NagaraLoot::HeavyPoiseScale(WornPowers) * TraitHeavyPoise;
 	Hit.Knockback = Step.Knockback;
 	Hit.bFinisher = true;
 	Hit.Instigator = Owner;
@@ -1402,6 +1454,9 @@ void UNagaraCombatComponent::LandFinisherBlow()
 	CT->ReceiveCombatHit(Hit);
 
 	HitStop(Target, FinisherHitStop);
+	const NagaraLoot::FNagaraOathPay Oath = NagaraLoot::ExecutionPay(WornPowers, MaxAstraEnergy, MaxHP);
+	if (Oath.Astra > 0.f) { AddAstraEnergy(Oath.Astra); }
+	if (Oath.Heal > 0.f) { Heal(Oath.Heal); }
 	AddAstraEnergy(AstraEnergyPerPerfectBlock);
 	PlayMeleeHitFX(Hit.ImpactPoint, false);
 	if (ANagaraCharacter* Hero = Cast<ANagaraCharacter>(Owner))
@@ -1564,8 +1619,12 @@ void UNagaraCombatComponent::ApplyStepToActor(AActor* Target, UPrimitiveComponen
 		if (CT->IsCombatAlive())
 		{
 			FNagaraHit Hit;
-			Hit.Damage = Step.Damage * DamageMultiplier * GetEmpowerScale();
+			Hit.Damage = Step.Damage * DamageMultiplier * GetEmpowerScale() * GearDamageScale;
 			Hit.PoiseDamage = Step.PoiseDamage;
+			const bool bLight = Step.Name == TEXT("Light1") || Step.Name == TEXT("Light2") || Step.Name == TEXT("Light3");
+			const bool bHeavy = Step.Name == TEXT("Heavy") || Step.Name == TEXT("Cleave") || Step.Name == TEXT("Earthshaker") || Step.Name == TEXT("ChargedHeavy");
+			if (bLight) { Hit.Damage *= NagaraLoot::LightDamageScale(WornPowers); }
+			if (bHeavy) { Hit.PoiseDamage *= NagaraLoot::HeavyPoiseScale(WornPowers) * TraitHeavyPoise; }
 
 			if (const int32 VultureRank = GetBoonRank(TEXT("VultureEdge")); VultureRank > 0)
 			{
@@ -2346,7 +2405,7 @@ float UNagaraCombatComponent::GetEmpowerScale() const
 
 void UNagaraCombatComponent::AddAstraEnergy(float Amount)
 {
-	const float Scaled = Amount > 0.f ? Amount * AstraEnergyGainMultiplier : Amount;
+	const float Scaled = Amount > 0.f ? Amount * AstraEnergyGainMultiplier * GearAstraGain : Amount;
 	AstraEnergy = NagaraAstra::AddEnergy(AstraEnergy, Scaled, MaxAstraEnergy);
 }
 
@@ -2385,14 +2444,23 @@ bool UNagaraCombatComponent::CastAstra(ENagaraAstraType Type)
 		return false;
 	}
 	SelectAstra(Type);
-	if (!NagaraAstra::CanCast(AstraEnergy, Spec->EnergyCost, Now(), AstraSlotReadyTime[Index]))
+	const bool bWeaveFree = NagaraLoot::AstraWeaveIsFree(WornPowers, Now(), LastPerfectBlockTime, LastWeaveFreeTime);
+	if (!bWeaveFree && !NagaraAstra::CanCast(AstraEnergy, Spec->EnergyCost, Now(), AstraSlotReadyTime[Index]))
 	{
 		const float CD = GetAstraSlotCooldown(Type);
 		SetFeedback(CD > 0.f ? FString::Printf(TEXT("%s  %.1fs"), AstraDisplayName(Type), CD)
 			: FString::Printf(TEXT("%s NEEDS %.0f ENERGY"), AstraDisplayName(Type), Spec->EnergyCost), FLinearColor(0.7f, 0.75f, 0.7f));
 		return false;
 	}
-	AstraEnergy -= Spec->EnergyCost;
+	if (bWeaveFree)
+	{
+		LastWeaveFreeTime = Now();
+		SetFeedback(TEXT("ASTRA WEAVE"), FLinearColor(0.85f, 0.95f, 0.55f));
+	}
+	else
+	{
+		AstraEnergy -= Spec->EnergyCost;
+	}
 	AstraSlotReadyTime[Index] = Now() + Spec->Cooldown * FMath::Max(AstraCooldownMultiplier, 0.25f);
 	if (const int32 SurgeRank = GetBoonRank(TEXT("AstraSurge")); SurgeRank > 0)
 	{
@@ -2621,7 +2689,8 @@ bool UNagaraCombatComponent::ApplyAstraHit(AActor* Target, UPrimitiveComponent* 
 	{
 		Push = Owner->GetActorForwardVector().GetSafeNormal2D();
 	}
-	const float Damage = BaseDamage * NagaraAstra::LevelDamageScale(Spec.Level) * DamageMultiplier * GetEmpowerScale();
+	const float Damage = BaseDamage * NagaraAstra::LevelDamageScale(Spec.Level) * DamageMultiplier * GetEmpowerScale()
+		* GearDamageScale * GearAstraDamageScale;
 	bool bFighter = false;
 
 	if (INagaraCombatTarget* CT = Cast<INagaraCombatTarget>(Target))
@@ -2634,6 +2703,8 @@ bool UNagaraCombatComponent::ApplyAstraHit(AActor* Target, UPrimitiveComponent* 
 			Hit.Knockback = Spec.Knockback * ForceScale;
 			Hit.Launch = Spec.Launch * ForceScale;
 			Hit.bGuardBreak = Spec.bGuardBreak;
+			if (Spec.Type == ENagaraAstraType::VajraBreaker) { Hit.AppliedStatus = 1; Hit.StatusSeconds = 3.f; }
+			else if (Spec.Type == ENagaraAstraType::SerpentsReach) { Hit.AppliedStatus = 2; Hit.StatusSeconds = 5.f; }
 			Hit.Instigator = Owner;
 			// targets knock back away from Origin, so placing it behind the target along Push steers the knockback
 			Hit.Origin = Target->GetActorLocation() - Push * 100.f;

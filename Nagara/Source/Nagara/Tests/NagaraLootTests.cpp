@@ -3,6 +3,7 @@
 
 #include "Misc/AutomationTest.h"
 #include "NagaraLoot.h"
+#include "NagaraTraits.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -239,6 +240,81 @@ bool FNagaraLootWordsTest::RunTest(const FString&)
 	FNagaraGearItem H;
 	H.Id = 8; H.Slot = ENagaraGearSlot::Helm; H.Tier = ENagaraGearTier::Rare;
 	TestEqual(TEXT("plain name"), NagaraLoot::ItemName(H), FString(TEXT("RARE HELM")));
+	H.Maker = ENagaraGearMaker::Kingdom;
+	TestEqual(TEXT("kingdom line"), NagaraLoot::StoryLine(H), FString(TEXT("Made for a levy that was never called.")));
+	H.Maker = ENagaraGearMaker::Rootborn;
+	TestEqual(TEXT("rootborn has no maker's words"), NagaraLoot::StoryLine(H), FString(TEXT("Grown, not made.")));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FNagaraLootFightTest, "Nagara.Loot.Rules.Fight", NagaraLootTestFlags)
+bool FNagaraLootFightTest::RunTest(const FString&)
+{
+	FNagaraGearItem Oath;
+	Oath.Id = 1;
+	Oath.Legendary = ENagaraLegendary::ExecutionersOath;
+	FNagaraGearItem Weight;
+	Weight.Id = 2;
+	Weight.Legendary = ENagaraLegendary::BreakersWeight;
+	const NagaraLoot::FNagaraWornPowers Powers = NagaraLoot::PowersOf({ Oath, Weight, FNagaraGearItem() });
+	TestTrue(TEXT("oath is worn"), Powers.bExecutionersOath);
+	TestTrue(TEXT("weight is worn"), Powers.bBreakersWeight);
+	TestFalse(TEXT("weave is not worn"), Powers.bAstraWeave);
+	const NagaraLoot::FNagaraOathPay Pay = NagaraLoot::ExecutionPay(Powers, 100.f, 200.f);
+	TestTrue(TEXT("an execution refills a quarter of Astra"), FMath::IsNearlyEqual(Pay.Astra, 25.f));
+	TestTrue(TEXT("and heals 8 percent"), FMath::IsNearlyEqual(Pay.Heal, 16.f));
+	TestTrue(TEXT("lights are lighter"), FMath::IsNearlyEqual(NagaraLoot::LightDamageScale(Powers), 0.85f));
+	TestTrue(TEXT("heavies hit posture harder"), FMath::IsNearlyEqual(NagaraLoot::HeavyPoiseScale(Powers), 1.60f));
+	FNagaraGearItem Weave;
+	Weave.Id = 3;
+	Weave.Legendary = ENagaraLegendary::AstraWeave;
+	const NagaraLoot::FNagaraWornPowers WeavePowers = NagaraLoot::PowersOf({ Weave });
+	TestTrue(TEXT("weave is free just after a perfect block"), NagaraLoot::AstraWeaveIsFree(WeavePowers, 10.0, 9.5, -100.0));
+	TestFalse(TEXT("weave waits 6 seconds"), NagaraLoot::AstraWeaveIsFree(WeavePowers, 10.0, 9.5, 6.0));
+
+	FNagaraGearStats Stats;
+	Stats.Values.Init(0.f, NagaraLoot::AffixCountAll);
+	Stats.Values[int32(ENagaraAffix::Damage)] = 50.f;
+	Stats.Values[int32(ENagaraAffix::AstraDamage)] = 20.f;
+	TestTrue(TEXT("damage affix scales outgoing blows"), FMath::IsNearlyEqual(NagaraLoot::OutgoingDamageScale(Stats), 1.5f));
+	TestTrue(TEXT("Astra damage affix scales Astras"), FMath::IsNearlyEqual(NagaraLoot::AstraDamageScale(Stats), 1.2f));
+
+	const FNagaraLootTuning T;
+	FRandomStream Rng(3);
+	int32 NextId = 1;
+	bool bRootbornClean = true;
+	int32 RootbornSeen = 0;
+	for (int32 i = 0; i < 40; ++i)
+	{
+		const FNagaraGearItem Item = NagaraLoot::RollItem(ENagaraGearTier::Rare, 3, 0u, NextId, Rng, T, ENagaraDropSource::Boss);
+		if (Item.Maker != ENagaraGearMaker::Rootborn && Item.Maker != ENagaraGearMaker::Kingdom) { bRootbornClean = false; }
+		if (Item.Maker == ENagaraGearMaker::Rootborn)
+		{
+			++RootbornSeen;
+			for (const FNagaraAffixRoll& R : Item.Affixes)
+			{
+				if (NagaraLoot::PathOf(R.Affix) == ENagaraAffixPath::AstraWeaver) { bRootbornClean = false; }
+			}
+		}
+	}
+	TestTrue(TEXT("a boss drop is kingdom or rootborn, and rootborn carries no Astra affix"), bRootbornClean);
+	TestTrue(TEXT("the sample saw at least one rootborn piece"), RootbornSeen > 0);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FNagaraTraitTest, "Nagara.Loot.Rules.Traits", NagaraLootTestFlags)
+bool FNagaraTraitTest::RunTest(const FString&)
+{
+	TestTrue(TEXT("Torvan has a line"), NagaraTraits::Line(TEXT("Torvan")).Contains(TEXT("levy")));
+	TestTrue(TEXT("Maren has a line"), NagaraTraits::Line(TEXT("Maren")).Contains(TEXT("courtyard")));
+	TestTrue(TEXT("an unknown person has no trait line"), NagaraTraits::Line(TEXT("Nobody")).IsEmpty());
+	TSet<FName> Home;
+	Home.Add(TEXT("Maren"));
+	Home.Add(TEXT("Torvan"));
+	const NagaraTraits::FMods M = NagaraTraits::ModsFor(Home);
+	TestTrue(TEXT("Maren mends"), FMath::IsNearlyEqual(M.PotionHeal, 1.15f));
+	TestTrue(TEXT("Torvan steadies a heavy"), FMath::IsNearlyEqual(M.HeavyPoise, 1.10f));
+	TestTrue(TEXT("Ysa is not home yet"), FMath::IsNearlyEqual(M.Move, 1.f));
 	return true;
 }
 

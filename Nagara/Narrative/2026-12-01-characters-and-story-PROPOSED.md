@@ -244,3 +244,16 @@ Each round is one message: options, a recommendation, the owner picks, and the S
 7. **Later:** names (Sanskrit-root pass), the Great Tree's fate, the final sacrifice.
 
 Between rounds, without needing a decision: chapter-by-chapter mission design, barks and dialogue samples (written to the humanised-dialogue rules), environmental storytelling lists per world, and item stories (`Docs/Design/2026-12-01-items-and-loot-PROPOSED.md`; abilities in `2026-12-01-abilities-vfx-animation-PROPOSED.md`).
+
+## 7. Traits now spoken in camp (PROPOSED, not canon)
+
+These are habits, not answers. They do not say who the hero is, why time returns, or what felled the kingdom. The lines are in `NagaraTraits.h` and are what Torvan and Maren say in the story route. The bonus applies only after that person stays reunited.
+
+| Who | Habit | What they say, in short | Bonus once reunited |
+|---|---|---|---|
+| Torvan | He was never called for the levy, and he still teaches the timing | Hold the guard until you feel the blow | Heavies do +10% posture damage |
+| Maren | She can close a cut and cannot rebuild a courtyard | The woods east still have the old traps | Potions heal +15% |
+| Ysa | She reads ground, not people | Wet stone lies | +8% move speed (not placed in the route yet) |
+| Haddu | He keeps the count and will not read it aloud | Bring a tool with a maker's line | +10% Astra energy gained (not placed yet) |
+
+Loot now carries a maker's line on the gear screen (kingdom, Salt Company, Ash Vow, Tollkeeper, Rootborn). Those names are still PLACEHOLDER. Rootborn pieces say "Grown, not made." and do not roll Astra affixes, because whether the forest is a source of Astra stays OPEN.

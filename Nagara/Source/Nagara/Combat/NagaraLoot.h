@@ -32,6 +32,11 @@ enum class ENagaraAffixPath : uint8 { Guardian, AstraWeaver, Duelist, Count UMET
 UENUM(BlueprintType)
 enum class ENagaraLegendary : uint8 { None, ExecutionersOath, BreakersWeight, AstraWeave, Count UMETA(Hidden) };
 
+/** Who made a piece (PLACEHOLDER names, proposed 2026-12-01). The maker leans the affixes and gives the gear screen one line.
+ *  Rootborn pieces never roll Astra affixes: whether the forest is a source of Astra is still OPEN. */
+UENUM(BlueprintType)
+enum class ENagaraGearMaker : uint8 { Kingdom, SaltCompany, AshVow, Tollkeeper, Rootborn, Count UMETA(Hidden) };
+
 UENUM(BlueprintType)
 enum class ENagaraDropSource : uint8 { Normal, Elite, Bounty, Cache, Boss };
 
@@ -56,6 +61,8 @@ struct FNagaraGearItem
 	UPROPERTY(SaveGame, BlueprintReadOnly, Category="Loot") TArray<FNagaraAffixRoll> Main;
 	UPROPERTY(SaveGame, BlueprintReadOnly, Category="Loot") TArray<FNagaraAffixRoll> Affixes;
 	UPROPERTY(SaveGame, BlueprintReadOnly, Category="Loot") ENagaraLegendary Legendary = ENagaraLegendary::None;
+	/** PLACEHOLDER maker. Defaults to Kingdom so an older save still reads. */
+	UPROPERTY(SaveGame, BlueprintReadOnly, Category="Loot") ENagaraGearMaker Maker = ENagaraGearMaker::Kingdom;
 	/** Set pieces: which set (0, 1) and which piece (0..3); -1 for none */
 	UPROPERTY(SaveGame, BlueprintReadOnly, Category="Loot") int32 SetId = -1;
 	UPROPERTY(SaveGame, BlueprintReadOnly, Category="Loot") int32 SetPiece = -1;
@@ -113,9 +120,30 @@ namespace NagaraLoot
 	/** Bad-luck protection: a piece of the incomplete set with the most pieces owned, never one already owned.
 	 *  OwnedMask holds 4 bits per set (bit Piece of set S at S * 4 + Piece). Returns false when every set is complete. */
 	NAGARA_API bool PickSetPiece(uint32 OwnedMask, FRandomStream& Rng, int32& OutSet, int32& OutPiece);
-	/** One item of a given tier (Set: a piece picked with PickSetPiece) */
+	/** One item of a given tier (Set: a piece picked with PickSetPiece). Source chooses the maker. */
 	NAGARA_API FNagaraGearItem RollItem(ENagaraGearTier Tier, int32 ItemLevel, uint32 OwnedSetMask, int32& NextId, FRandomStream& Rng,
-		const FNagaraLootTuning& T);
+		const FNagaraLootTuning& T, ENagaraDropSource Source = ENagaraDropSource::Normal);
+	/** Which powers the worn list actually carries (a power works once, however many copies are worn) */
+	struct FNagaraWornPowers
+	{
+		bool bExecutionersOath = false;
+		bool bBreakersWeight = false;
+		bool bAstraWeave = false;
+	};
+	NAGARA_API FNagaraWornPowers PowersOf(const TArray<FNagaraGearItem>& Worn);
+	/** 1 + worn damage percent, after the cap inside SumStats */
+	NAGARA_API float OutgoingDamageScale(const FNagaraGearStats& Stats);
+	/** 1 + worn Astra damage percent */
+	NAGARA_API float AstraDamageScale(const FNagaraGearStats& Stats);
+	/** Breaker's Weight: lights deal this share of their damage (1 when the power is off) */
+	NAGARA_API float LightDamageScale(const FNagaraWornPowers& Powers);
+	/** Breaker's Weight: heavies deal this much extra posture (1 when the power is off) */
+	NAGARA_API float HeavyPoiseScale(const FNagaraWornPowers& Powers);
+	/** Executioner's Oath on a landed execution. Astra is a share of max Astra, Heal a share of max health. */
+	struct FNagaraOathPay { float Astra = 0.f; float Heal = 0.f; };
+	NAGARA_API FNagaraOathPay ExecutionPay(const FNagaraWornPowers& Powers, float MaxAstra, float MaxHealth);
+	/** Astra Weave: free when the perfect block was within 1 s and the 6 s cooldown has elapsed */
+	NAGARA_API bool AstraWeaveIsFree(const FNagaraWornPowers& Powers, double Now, double LastPerfectBlockTime, double LastFreeWeaveTime);
 	/** Everything a source drops when it dies or opens (normal 12% one piece; elite 1-2; bounty one set piece + one elite roll;
 	 *  cache one elite roll; boss 3 pieces with at least one Rare or better) */
 	NAGARA_API TArray<FNagaraGearItem> RollDrops(ENagaraDropSource Source, int32 ItemLevel, uint32 OwnedSetMask, int32& NextId,
@@ -132,6 +160,10 @@ namespace NagaraLoot
 	NAGARA_API const TCHAR* SlotName(ENagaraGearSlot Slot);
 	NAGARA_API const TCHAR* LegendaryName(ENagaraLegendary Legendary);
 	NAGARA_API const TCHAR* LegendaryText(ENagaraLegendary Legendary);
+	/** PLACEHOLDER. "KINGDOM", "SALT COMPANY", ... */
+	NAGARA_API const TCHAR* MakerName(ENagaraGearMaker Maker);
+	/** One sentence for the gear screen. PLACEHOLDER. Rootborn pieces have no words. */
+	NAGARA_API FString StoryLine(const FNagaraGearItem& Item);
 	/** "RARE HELM", "LEGENDARY WEAPON - EXECUTIONER'S OATH" */
 	NAGARA_API FString ItemName(const FNagaraGearItem& Item);
 	/** One stat as the player reads it: "+6.2% DAMAGE", "+4 POISE", "+18 MS PERFECT BLOCK WINDOW", "-5.1% DODGE COST"

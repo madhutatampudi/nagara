@@ -184,13 +184,48 @@ bool NagaraLoot::PickSetPiece(uint32 OwnedMask, FRandomStream& Rng, int32& OutSe
 	return true;
 }
 
+namespace
+{
+	ENagaraGearMaker LootPickMaker(ENagaraDropSource Source, FRandomStream& Rng)
+	{
+		// caches and the kingdom's own stores lean to kingdom craft; a camp fight leans to the raiders
+		switch (Source)
+		{
+		case ENagaraDropSource::Cache: return ENagaraGearMaker::Kingdom;
+		case ENagaraDropSource::Boss: return Rng.FRand() < 0.6f ? ENagaraGearMaker::Kingdom : ENagaraGearMaker::Rootborn;
+		case ENagaraDropSource::Bounty: return ENagaraGearMaker::Kingdom;
+		default:
+		{
+			const float R = Rng.FRand();
+			if (R < 0.40f) { return ENagaraGearMaker::SaltCompany; }
+			if (R < 0.65f) { return ENagaraGearMaker::AshVow; }
+			if (R < 0.85f) { return ENagaraGearMaker::Tollkeeper; }
+			return ENagaraGearMaker::Kingdom;
+		}
+		}
+	}
+
+	ENagaraAffixPath LootMakerPath(ENagaraGearMaker Maker, FRandomStream& Rng)
+	{
+		switch (Maker)
+		{
+		case ENagaraGearMaker::Kingdom:
+		case ENagaraGearMaker::Rootborn: return ENagaraAffixPath::Guardian;
+		case ENagaraGearMaker::SaltCompany:
+		case ENagaraGearMaker::AshVow: return ENagaraAffixPath::Duelist;
+		default: return ENagaraAffixPath(Rng.RandRange(0, int32(ENagaraAffixPath::Count) - 1));
+		}
+	}
+}
+
 FNagaraGearItem NagaraLoot::RollItem(ENagaraGearTier Tier, int32 ItemLevel, uint32 OwnedSetMask, int32& NextId, FRandomStream& Rng,
-	const FNagaraLootTuning& T)
+	const FNagaraLootTuning& T, ENagaraDropSource Source)
 {
 	FNagaraGearItem I;
 	I.Id = NextId++;
 	I.Tier = Tier;
 	I.ItemLevel = FMath::Max(ItemLevel, 1);
+	I.Maker = LootPickMaker(Source, Rng);
 	const float S = LootScale(I.ItemLevel, T);
 	if (Tier == ENagaraGearTier::Set)
 	{
@@ -224,19 +259,24 @@ FNagaraGearItem NagaraLoot::RollItem(ENagaraGearTier Tier, int32 ItemLevel, uint
 	}
 	}
 	const int32 N = AffixCount(Tier, Rng);
+	TArray<ENagaraAffix> Anywhere = LootAll();
+	if (I.Maker == ENagaraGearMaker::Rootborn)
+	{
+		Anywhere.RemoveAll([](ENagaraAffix A) { return NagaraLoot::PathOf(A) == ENagaraAffixPath::AstraWeaver; });
+	}
 	if (Tier == ENagaraGearTier::Set)
 	{
 		LootPick(I.Affixes, LootOfPath(SetPath(I.SetId)), N, I.ItemLevel, Rng, T);
 	}
 	else if (Tier == ENagaraGearTier::Rare)
 	{
-		// a Rare leans to one path: two affixes from it, the rest from anywhere
-		LootPick(I.Affixes, LootOfPath(ENagaraAffixPath(Rng.RandRange(0, int32(ENagaraAffixPath::Count) - 1))), 2, I.ItemLevel, Rng, T);
-		LootPick(I.Affixes, LootAll(), N - 2, I.ItemLevel, Rng, T);
+		// a Rare leans to its maker's path: two affixes from it, the rest from anywhere
+		LootPick(I.Affixes, LootOfPath(LootMakerPath(I.Maker, Rng)), 2, I.ItemLevel, Rng, T);
+		LootPick(I.Affixes, Anywhere, N - 2, I.ItemLevel, Rng, T);
 	}
 	else
 	{
-		LootPick(I.Affixes, LootAll(), N, I.ItemLevel, Rng, T);
+		LootPick(I.Affixes, Anywhere, N, I.ItemLevel, Rng, T);
 	}
 	if (Tier == ENagaraGearTier::Legendary)
 	{
@@ -252,7 +292,7 @@ TArray<FNagaraGearItem> NagaraLoot::RollDrops(ENagaraDropSource Source, int32 It
 	uint32 Mask = OwnedSetMask;
 	auto Add = [&](ENagaraGearTier Tier)
 	{
-		FNagaraGearItem I = RollItem(Tier, ItemLevel, Mask, NextId, Rng, T);
+		FNagaraGearItem I = RollItem(Tier, ItemLevel, Mask, NextId, Rng, T, Source);
 		if (I.Tier == ENagaraGearTier::Set && I.SetId >= 0)
 		{
 			Mask |= 1u << (I.SetId * PiecesPerSet + I.SetPiece);
@@ -381,6 +421,83 @@ const TCHAR* NagaraLoot::LegendaryText(ENagaraLegendary Legendary)
 	case ENagaraLegendary::BreakersWeight: return TEXT("Heavy attacks deal 60% more posture damage; light attacks 15% less damage.");
 	case ENagaraLegendary::AstraWeave: return TEXT("An Astra within 1 s of a perfect block costs nothing (6 s cooldown).");
 	default: return TEXT("");
+	}
+}
+
+NagaraLoot::FNagaraWornPowers NagaraLoot::PowersOf(const TArray<FNagaraGearItem>& Worn)
+{
+	FNagaraWornPowers P;
+	for (const FNagaraGearItem& I : Worn)
+	{
+		if (!I.IsValid()) { continue; }
+		P.bExecutionersOath |= I.Legendary == ENagaraLegendary::ExecutionersOath;
+		P.bBreakersWeight |= I.Legendary == ENagaraLegendary::BreakersWeight;
+		P.bAstraWeave |= I.Legendary == ENagaraLegendary::AstraWeave;
+	}
+	return P;
+}
+
+float NagaraLoot::OutgoingDamageScale(const FNagaraGearStats& Stats)
+{
+	return 1.f + Stats.Get(ENagaraAffix::Damage) / 100.f;
+}
+
+float NagaraLoot::AstraDamageScale(const FNagaraGearStats& Stats)
+{
+	return 1.f + Stats.Get(ENagaraAffix::AstraDamage) / 100.f;
+}
+
+float NagaraLoot::LightDamageScale(const FNagaraWornPowers& Powers)
+{
+	return Powers.bBreakersWeight ? 0.85f : 1.f;
+}
+
+float NagaraLoot::HeavyPoiseScale(const FNagaraWornPowers& Powers)
+{
+	return Powers.bBreakersWeight ? 1.60f : 1.f;
+}
+
+NagaraLoot::FNagaraOathPay NagaraLoot::ExecutionPay(const FNagaraWornPowers& Powers, float MaxAstra, float MaxHealth)
+{
+	FNagaraOathPay Pay;
+	if (Powers.bExecutionersOath)
+	{
+		Pay.Astra = 0.25f * FMath::Max(MaxAstra, 0.f);
+		Pay.Heal = 0.08f * FMath::Max(MaxHealth, 0.f);
+	}
+	return Pay;
+}
+
+bool NagaraLoot::AstraWeaveIsFree(const FNagaraWornPowers& Powers, double Now, double LastPerfectBlockTime, double LastFreeWeaveTime)
+{
+	return Powers.bAstraWeave && (Now - LastPerfectBlockTime) <= 1.0 && (Now - LastFreeWeaveTime) >= 6.0;
+}
+
+const TCHAR* NagaraLoot::MakerName(ENagaraGearMaker Maker)
+{
+	switch (Maker)
+	{
+	case ENagaraGearMaker::SaltCompany: return TEXT("SALT COMPANY");
+	case ENagaraGearMaker::AshVow: return TEXT("ASH VOW");
+	case ENagaraGearMaker::Tollkeeper: return TEXT("TOLLKEEPER");
+	case ENagaraGearMaker::Rootborn: return TEXT("ROOTBORN");
+	default: return TEXT("KINGDOM");
+	}
+}
+
+FString NagaraLoot::StoryLine(const FNagaraGearItem& Item)
+{
+	// PLACEHOLDER lines. They name a maker's habit, not a solved mystery.
+	if (!Item.IsValid() || Item.Maker == ENagaraGearMaker::Rootborn)
+	{
+		return Item.IsValid() && Item.Maker == ENagaraGearMaker::Rootborn ? FString(TEXT("Grown, not made.")) : FString();
+	}
+	switch (Item.Maker)
+	{
+	case ENagaraGearMaker::SaltCompany: return TEXT("Paid for in timber. The tally is still open.");
+	case ENagaraGearMaker::AshVow: return TEXT("A name on the roll. Someone crossed it out.");
+	case ENagaraGearMaker::Tollkeeper: return TEXT("Passage, paid. The payer was never counted.");
+	default: return TEXT("Made for a levy that was never called.");
 	}
 }
 
