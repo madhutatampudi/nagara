@@ -30,8 +30,9 @@ PREVIEW = {
     "Cloth": dict(color=(0.42, 0.05, 0.04), rough=0.9),
     "Mist": dict(color=(0.30, 0.78, 0.74), rough=1.0, emit=2.5, alpha=0.3),
     "Ivy": dict(color=(0.045, 0.095, 0.022), rough=0.6),
+    "Rust": dict(color=(0.20, 0.075, 0.03), rough=0.92, metal=0.25),   # hill city market metal (2026-12-01): brown-orange, rough
 }
-MOSSY = {"Stone", "StoneTrim", "Rock"}
+MOSSY = {"Stone", "StoneTrim", "Rock", "Rust"}   # Rust: rusted iron with moss (hill city design)
 
 
 def preview_material(slot):

@@ -19,7 +19,15 @@ import bpy
 from mathutils import Vector
 from mathutils.bvhtree import BVHTree
 
-ROLE_SLOTS = {"Stone", "StoneTrim", "Gold", "Rock", "Wood", "Iron", "Cloth", "Door", "Mist", "Ivy"}   # Ivy: owner 2026-11-29
+ROLE_SLOTS = {"Stone", "StoneTrim", "Gold", "Rock", "Wood", "Iron", "Cloth", "Door", "Mist", "Ivy", "Rust"}   # Ivy: owner 2026-11-29
+# hill city kit (2026-12-01, plan 2026-12-01-world1-hill-city-plan.md task 1): the design's role list plus Rust (rusted market
+# metal replaces the clean Iron look in the city). No Iron, Door or Mist in the city.
+KIT_SLOTS = {"Stone", "StoneTrim", "Rock", "Gold", "Wood", "Cloth", "Ivy", "Rust"}
+KIT_MAX_TRIS = 60_000
+KIT_PIVOT_TOL = 0.05     # m: the object origin sits at z = 0
+KIT_FOOT_RANGE = (-0.35, 0.05)   # m: the mesh's lowest point (paving and sunk rubble reach a little below the ground)
+KIT_WALL_BLOCK = 3.0     # m: a wall's collision top along its length (outside its walk gaps)
+KIT_WALKIN = (1.5, 4.0)  # m: how far a player gets in through a house doorway before collision stops them (corners: max only)
 MAX_SLOTS = 6
 THRESHOLD_TOL = 0.05     # m: the main door's threshold sits at z = 0
 STEP_MAX = 0.26          # m: largest height change between stair samples 0.1 m apart (steps are 0.25 m)
@@ -107,6 +115,24 @@ def _convex(o):
 
 
 def check(name):
+    """Check one model, or every mesh matching a wildcard (PowerShell passes `SM_City_*` through unexpanded). Hill city kit
+    pieces (SM_City_*) use the kit rules (check_kit); the rest use SPECS."""
+    if any(ch in name for ch in "*?["):
+        import fnmatch
+        names = sorted(o.name for o in bpy.data.objects
+                       if o.type == "MESH" and not o.name.startswith("UCX_") and fnmatch.fnmatchcase(o.name, name))
+        if not names:
+            print(f"POI_CHECK {name} FAIL no model matches")
+            return ["no model matches"]
+        fails, bad = [], 0
+        for n in names:
+            f = check(n)
+            bad += bool(f)
+            fails += f
+        print(f"POI_CHECK_SUMMARY {name} models={len(names)} pass={len(names) - bad} fail={bad}")
+        return fails
+    if name.startswith("SM_City_"):
+        return check_kit(name)
     fails = []
     spec = SPECS.get(name)
     obj = bpy.data.objects.get(name)
@@ -342,3 +368,133 @@ def _stair(tree, utree, i, s):
             first = hit.z
         last = hit.z
     return fails, last - first
+
+
+# ====================================================================== hill city kit (2026-12-01)
+def check_kit(name):
+    """Kit rules for a hill city piece SM_City_<Family>_<Variant> (plan 2026-12-01-world1-hill-city-plan.md, task 1). Fails on:
+    more than KIT_MAX_TRIS triangles; more than MAX_SLOTS slots or a slot outside KIT_SLOTS; no Ivy (moss is heavy on every
+    piece); no POI_Mask moss; an origin off z = 0 +- KIT_PIVOT_TOL or a lowest point outside KIT_FOOT_RANGE (the pivot is at
+    ground level: the piece neither floats nor sinks); no UCX_ hull or a hull that is not convex.
+    Wall_* and Gate_*: along the wall (poi_wall_x, default 0; it runs along Y) the highest collision top every 0.5 m is at least
+    KIT_WALL_BLOCK, except inside poi_gaps [[y0, y1], ...], which only breaches and gates may have.
+    Wall_Breach: needs a poi_walk line over the rubble; every walk line (poi_walk) and stair line (poi_stairs) on any piece is
+    walked as a stair: no rise over STEP_MAX between 0.1 m samples, HEADROOM clear, a UCX surface under it.
+    House_*: needs poi_walkin [[x, y, z, dx, dy, kind], ...]: from each doorway (kind 0) or broken corner (kind 1) rays at
+    0.5 and 1.2 m above it along (dx, dy) hit collision no further than KIT_WALKIN[1] (doorways also no nearer than KIT_WALKIN[0])."""
+    obj = bpy.data.objects.get(name)
+    fails = []
+    if obj is None or obj.type != "MESH":
+        fails.append("object missing")
+    else:
+        fails = _check_kit(obj, name)
+    for f in fails:
+        print(f"POI_CHECK {name} FAIL {f}")
+    if not fails:
+        print(f"POI_CHECK {name} PASS")
+    return fails
+
+
+def _check_kit(obj, name):
+    fails = []
+    me = obj.data
+    family = name[len("SM_City_"):]
+    me.calc_loop_triangles()
+    tris = len(me.loop_triangles)
+    if tris > KIT_MAX_TRIS:
+        fails.append(f"{tris} triangles > {KIT_MAX_TRIS}")
+    slots = [s.material.name if s.material else "" for s in obj.material_slots]
+    if len(slots) > MAX_SLOTS:
+        fails.append(f"{len(slots)} material slots > {MAX_SLOTS}")
+    bad = [s for s in slots if s not in KIT_SLOTS]
+    if bad:
+        fails.append(f"slots not allowed: {bad} (kit: {sorted(KIT_SLOTS)})")
+    if "Ivy" not in slots:
+        fails.append("no Ivy (moss and vines are heavy on every city piece)")
+    attr = me.color_attributes.get(MASK)
+    if attr is None:
+        fails.append(f"no {MASK} colour attribute")
+    elif not any(c.color[0] > 0.5 for c in attr.data):
+        fails.append(f"{MASK} has no moss (R > 0.5) anywhere")
+
+    if abs(obj.location.z) > KIT_PIVOT_TOL:
+        fails.append(f"pivot z {obj.location.z:.3f} not at 0 +- {KIT_PIVOT_TOL}")
+    zs = [(obj.matrix_world @ v.co).z for v in me.vertices]
+    low = min(zs) if zs else 0.0
+    if not _in(low, KIT_FOOT_RANGE):
+        fails.append(f"lowest point z {low:.3f} outside {KIT_FOOT_RANGE}: the pivot is not at ground level")
+
+    ucx = [o for o in bpy.data.objects if o.name.startswith(f"UCX_{name}_") and o.type == "MESH"]
+    if not ucx:
+        fails.append("no UCX collision hulls")
+        return fails
+    for o in ucx:
+        if not _convex(o):
+            fails.append(f"{o.name} is not convex")
+    utree, ubm = _bvh(ucx)
+    tree, tbm = _bvh([obj])
+
+    gaps = [list(g) for g in obj.get("poi_gaps", [])]
+    if gaps and not (family.startswith("Wall_Breach") or family.startswith("Gate_")):
+        fails.append("poi_gaps on a piece that must block all along (only breaches and gates have gaps)")
+    if family.startswith("Wall_") or family.startswith("Gate_"):
+        fails += _kit_wall_block(obj, utree, gaps)
+    walks = [list(s) for s in obj.get("poi_walk", [])]
+    if family.startswith("Wall_Breach") and not walks:
+        fails.append("no poi_walk line over the breach rubble")
+    for i, s in enumerate(walks + [list(s) for s in obj.get("poi_stairs", [])]):
+        f, _ = _stair(tree, utree, i, s)
+        fails += [("walk " if i < len(walks) else "stair ") + x for x in f]
+    if family.startswith("House_"):
+        fails += _kit_walkin(obj, utree)
+    ubm.free()
+    tbm.free()
+    return fails
+
+
+def _kit_wall_block(obj, utree, gaps):
+    fails = []
+    pts = [obj.matrix_world @ v.co for v in obj.data.vertices]
+    span = list(obj.get("poi_wall_span", [min(p.y for p in pts) + 0.5, max(p.y for p in pts) - 0.5]))
+    wx = float(obj.get("poi_wall_x", 0.0))
+    y = span[0]
+    worst = None
+    while y <= span[1] + 1e-6:
+        if not any(g[0] <= y <= g[1] for g in gaps):
+            top = -1e9
+            for dx in (-0.8, -0.4, 0.0, 0.4, 0.8):
+                hit, _, _, _ = utree.ray_cast(Vector((wx + dx, y, 80.0)), Vector((0, 0, -1)), 200.0)
+                if hit is not None:
+                    top = max(top, hit.z)
+            if top < KIT_WALL_BLOCK and (worst is None or top < worst[1]):
+                worst = (y, top)
+        y += 0.5
+    if worst is not None:
+        fails.append(f"wall collision top {worst[1]:.2f} m < {KIT_WALL_BLOCK} at y {worst[0]:.1f} (it must block)")
+    if sum(g[1] - g[0] for g in gaps) > 9.0:
+        fails.append("walk gaps wider than 9 m in total")
+    return fails
+
+
+def _kit_walkin(obj, utree):
+    fails = []
+    entries = [list(e) for e in obj.get("poi_walkin", [])]
+    if not entries:
+        return ["no poi_walkin metadata (doorways)"]
+    if not any(int(e[5]) == 0 for e in entries):
+        fails.append("no doorway walk-in (kind 0)")
+    for i, (x, y, z, dx, dy, kind) in enumerate(entries):
+        d = Vector((dx, dy, 0.0)).normalized()
+        side = Vector((-d.y, d.x, 0.0))
+        for v in (0.5, 1.2):
+            for lat in (-0.3, 0.0, 0.3):
+                o = Vector((x, y, z + v)) + side * lat
+                hit, _, _, dist = utree.ray_cast(o, d, 30.0)
+                dist = 30.0 if hit is None else dist
+                if dist > KIT_WALKIN[1]:
+                    fails.append(f"walk-in {i}: {dist:.2f} m deep > {KIT_WALKIN[1]} at height {v} (no full interiors)")
+                    return fails
+                if int(kind) == 0 and dist < KIT_WALKIN[0]:
+                    fails.append(f"walk-in {i}: doorway blocked {dist:.2f} m in < {KIT_WALKIN[0]} at height {v}")
+                    return fails
+    return fails

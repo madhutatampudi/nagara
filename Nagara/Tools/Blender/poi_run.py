@@ -3,6 +3,7 @@
     blender.exe -b --factory-startup --python-exit-code 1 --python poi_run.py -- [--build build_poi_x.py] [--check SM_POI_X ...]
                 [--render SM_POI_X ...] [--out <dir>]
 
+--kit SM_City_X ... checks hill city kit pieces with poi_check.check_kit (also what --check does for SM_City_* names).
 --build runs a build script (it resets the scene, builds and exports); --check measures models against poi_check.SPECS;
 --render writes preview renders with poi_render. Exits with code 1 when any check fails, so callers can tell.
 Use Tools/Blender/run_poi.ps1 rather than calling this by hand.
@@ -19,7 +20,7 @@ if HERE not in sys.path:
 
 def _args():
     argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
-    opts = {"build": [], "check": [], "render": [], "out": "D:/AI/Game/Nagara/Saved/Review/poi"}
+    opts = {"build": [], "check": [], "kit": [], "render": [], "out": "D:/AI/Game/Nagara/Saved/Review/poi"}
     key = None
     for a in argv:
         if a.startswith("--"):
@@ -44,6 +45,12 @@ def main():
         importlib.reload(poi_check)
         for name in opts["check"]:
             failed |= bool(poi_check.check(name))
+    if opts["kit"]:
+        # hill city kit rules (poi_check.check_kit); SM_City_* names given to --check get them too. Wildcards allowed.
+        import poi_check
+        importlib.reload(poi_check)
+        for name in opts["kit"]:
+            failed |= bool(poi_check.check(name) if any(c in name for c in "*?[") else poi_check.check_kit(name))
     if opts["render"]:
         import poi_render
         importlib.reload(poi_render)
