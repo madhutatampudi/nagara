@@ -124,6 +124,12 @@ bool FNagaraPlanOthersUnchangedTest::RunTest(const FString& Parameters)
 		Actual[World - 2] = LandChecksum(BuildLand(World));
 	}
 	Actual[4] = LandChecksum(NagaraTerrain::Generate(1, 1));
+	// the hill city is world 1's alone: worlds 2-5 and story mode carry none, and their land is pinned above
+	for (int32 World = 2; World <= 5; ++World)
+	{
+		TestFalse(FString::Printf(TEXT("world %d has no city"), World), NagaraWorlds::WorldSpec(World).Plan.City.bSet);
+	}
+	TestFalse(TEXT("story mode has no city"), FNagaraTerrainSpec().Plan.City.bSet);
 
 	for (int32 i = 0; i < 5; ++i)
 	{
@@ -150,7 +156,7 @@ bool FNagaraPlanWorld1DataTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("world 1's plan is sound"), NagaraTerrain::ValidatePlan(Plan, Spec), FString());
 	TestTrue(TEXT("outline has 12-20 points"), Plan.Outline.Num() >= 12 && Plan.Outline.Num() <= 20);
 
-	for (const ENagaraLandmarkId Id : { ENagaraLandmarkId::Waterfall, ENagaraLandmarkId::Watchtower, ENagaraLandmarkId::StoneCircle })
+	for (const ENagaraLandmarkId Id : { ENagaraLandmarkId::Waterfall, ENagaraLandmarkId::Watchtower, ENagaraLandmarkId::StoneCircle, ENagaraLandmarkId::HillCity })
 	{
 		int32 Found = 0;
 		for (const FNagaraPlannedLandmark& L : Plan.Landmarks)
@@ -160,14 +166,17 @@ bool FNagaraPlanWorld1DataTest::RunTest(const FString& Parameters)
 		TestEqual(FString::Printf(TEXT("exactly one landmark with id %d"), int32(Id)), Found, 1);
 	}
 
-	// landmarks at least 400 m apart
+	// the first three landmarks at least 400 m apart; the hill city keeps 140 m from each (its approved spacing, hill city
+	// design section 12, 2026-12-01: it stands between the tower and the waterfall)
 	const FVector2D Scale(Spec.SizeX, Spec.SizeY);
 	for (int32 a = 0; a < Plan.Landmarks.Num(); ++a)
 	{
 		for (int32 b = a + 1; b < Plan.Landmarks.Num(); ++b)
 		{
 			const float D = FVector2D::Distance(Plan.Landmarks[a].Spot * Scale, Plan.Landmarks[b].Spot * Scale);
-			TestTrue(FString::Printf(TEXT("landmarks %d and %d are at least 400 m apart (%.0f cm)"), a, b, D), D >= 40000.f);
+			const bool bCity = Plan.Landmarks[a].Id == ENagaraLandmarkId::HillCity || Plan.Landmarks[b].Id == ENagaraLandmarkId::HillCity;
+			const float Need = bCity ? 14000.f : 40000.f;   // cm
+			TestTrue(FString::Printf(TEXT("landmarks %d and %d are at least %.0f m apart (%.0f cm)"), a, b, Need / 100.f, D), D >= Need);
 		}
 	}
 
@@ -1082,6 +1091,32 @@ bool FNagaraPlanLandmarkTrailsTest::RunTest(const FString& Parameters)
 				}
 			}
 		}
+		// hill city: a trail ends within 10 m of the market (the main gate)
+		{
+			const FVector2D CityMarket = NagaraTerrain::PlanToLocal(T, Plan.City.Market);
+			float NearestEnd = BIG_NUMBER;
+			for (const FNagaraTrail& Tr : T.Trails)
+			{
+				NearestEnd = Tr.Points.Num() > 0 ? FMath::Min(NearestEnd, float(FVector2D::Distance(Tr.Points.Last(), CityMarket))) : NearestEnd;
+			}
+			if (!Plan.City.bSet || NearestEnd > 1000.f)
+			{
+				Problems.Add(FString::Printf(TEXT("no trail ends within 10 m of the city market (city set %d, nearest end %.0f cm)"), int32(Plan.City.bSet), NearestEnd));
+			}
+			// no trail runs through the city (its wall closes it); only a trail's last point may touch the market edge
+			int32 Through = 0;
+			for (const FNagaraTrail& Tr : T.Trails)
+			{
+				for (int32 k = 0; k + 1 < Tr.Points.Num(); ++k)
+				{
+					Through += NagaraTerrain::IsInsideCity(T, Tr.Points[k]) ? 1 : 0;
+				}
+			}
+			if (Through > 0)
+			{
+				Problems.Add(FString::Printf(TEXT("%d trail points inside the city footprint"), Through));
+			}
+		}
 		const FString Missions = NagaraMissions::Validate(T, NagaraMissions::AssignSites(T, Seed));
 		if (!Missions.IsEmpty())
 		{
@@ -1096,6 +1131,134 @@ bool FNagaraPlanLandmarkTrailsTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("trail seeds failing"), Failed.Num(), 0);
 	AddInfo(FString::Printf(TEXT("waterfall Approach: deepest water over 50 trail seeds %.1f cm"), DeepestWaterfallApproach));
 	TestEqual(TEXT("the waterfall's Approach is dry (cm of water, worst over 50 trail seeds)"), DeepestWaterfallApproach, 0.f);
+	return true;
+}
+
+// Hill city Task 3 (Docs/Plans/2026-12-01-world1-hill-city-plan.md): world 1's city ground at terrain seed 1 is terraced
+// inside its footprint, blended over the band, and untouched beyond it.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FNagaraPlanCityTerracesTest, "Nagara.World.Plan.CityTerraces", NagaraLandPlanTestFlags)
+bool FNagaraPlanCityTerracesTest::RunTest(const FString& Parameters)
+{
+	const FNagaraWorldLayout& W = NagaraWorlds::Get(1);
+	FNagaraTerrainSpec Spec = NagaraWorlds::WorldSpec(1);
+	Spec.Trails.Seed = 7;
+	const FNagaraPlannedCity& City = Spec.Plan.City;
+	TestEqual(TEXT("world 1 uses terrain seed 1"), W.TerrainSeed, 1);
+	if (!TestTrue(TEXT("world 1's plan has a city with at least 2 terraces"), City.bSet && City.Terraces.Num() >= 2))
+	{
+		return true;
+	}
+	const FNagaraTerrain T = NagaraTerrain::Generate(W.TerrainSeed, W.TerrainLevel, Spec);
+	// The build to compare with: the same plan with the city's terracing off. The brief named City.bSet = false, but the
+	// trails keep off a set city (its footprint plus band), so bSet = false also moves trails, and their grading, all over
+	// world 1. bNoCityTerraces keeps everything but the terrace pass, which is what "the terraces touch nothing beyond the
+	// band" needs.
+	FNagaraTerrainSpec BareSpec = Spec;
+	BareSpec.bNoCityTerraces = true;
+	const FNagaraTerrain N = NagaraTerrain::Generate(W.TerrainSeed, W.TerrainLevel, BareSpec);
+
+	const FVector2D Market = NagaraTerrain::PlanToLocal(T, City.Market), Summit = NagaraTerrain::PlanToLocal(T, City.Summit);
+	const FVector2D Axis = (Summit - Market).GetSafeNormal(), Across(-Axis.Y, Axis.X);
+	const float Length = NagaraTerrain::CityLength(T);
+	const auto At = [&](float Along, float Side) { return Market + Axis * Along + Across * Side; };
+	const float MarketH = NagaraTerrain::SampleHeight(T, Market);
+
+	// survey of the natural ground (the build without the city) along the axis, every 10 m
+	FString Survey;
+	for (float A = 0.f; A <= Length + 1.f; A += 1000.f)
+	{
+		Survey += FString::Printf(TEXT(" %.0f"), NagaraTerrain::SampleHeight(N, At(A, 0.f)) - NagaraTerrain::SampleHeight(N, Market));
+	}
+	AddInfo(FString::Printf(TEXT("CitySurvey natural rise from the market every 10 m up the axis (cm):%s"), *Survey));
+	AddInfo(FString::Printf(TEXT("CitySurvey natural summit minus market %.0f cm; terraced %.0f cm; footprint %.0f x %.0f cm"),
+		NagaraTerrain::SampleHeight(N, Summit) - NagaraTerrain::SampleHeight(N, Market), NagaraTerrain::SampleHeight(T, Summit) - MarketH, Length, City.Width));
+
+	// each terrace is level (within 30 cm of its height) away from its edges
+	constexpr float EdgeMargin = 400.f;   // cm kept from a terrace's edges (two height cells, for the bilinear sample)
+	constexpr float LevelTolerance = 30.f; // cm
+	for (int32 i = 0; i < City.Terraces.Num(); ++i)
+	{
+		const float From = City.Terraces[i].Along + EdgeMargin;
+		const float To = (i + 1 < City.Terraces.Num() ? City.Terraces[i + 1].Along - CityTerraceBank : Length) - EdgeMargin;
+		TestTrue(FString::Printf(TEXT("terrace %d has level ground (%.0f..%.0f cm along)"), i, From, To), To > From);
+		float Worst = 0.f;
+		for (float A = From; A <= To; A += 200.f)
+		{
+			for (float S = -City.Width * 0.5f + EdgeMargin; S <= City.Width * 0.5f - EdgeMargin; S += 200.f)
+			{
+				Worst = FMath::Max(Worst, FMath::Abs(NagaraTerrain::SampleHeight(T, At(A, S)) - MarketH - City.Terraces[i].Height));
+			}
+		}
+		TestTrue(FString::Printf(TEXT("terrace %d is level within %.0f cm of +%.0f cm (worst %.1f)"), i, LevelTolerance, City.Terraces[i].Height, Worst), Worst <= LevelTolerance);
+	}
+
+	// summit minus market 25-30 m
+	const float Rise = NagaraTerrain::SampleHeight(T, Summit) - MarketH;
+	TestTrue(FString::Printf(TEXT("summit minus market is 2500-3000 cm (%.0f)"), Rise), Rise >= 2500.f && Rise <= 3000.f);
+
+	// the market's level ground runs 30-40 m up the axis from the gate
+	float MarketAcross = 0.f;
+	while (MarketAcross < Length && FMath::Abs(NagaraTerrain::SampleHeight(T, At(MarketAcross + 100.f, 0.f)) - MarketH) <= LevelTolerance)
+	{
+		MarketAcross += 100.f;
+	}
+	TestTrue(FString::Printf(TEXT("the market terrace is 3000-4000 cm across (%.0f)"), MarketAcross), MarketAcross >= 3000.f && MarketAcross <= 4000.f);
+
+	// every footprint sample is inside the outline and dry; no site stands in the footprint or its band
+	int32 InFootprint = 0, Outside = 0, Wet = 0, Changed = 0, ChangedBeyond = 0;
+	for (int32 Y = 0; Y < T.NumY; ++Y)
+	{
+		for (int32 X = 0; X < T.NumX; ++X)
+		{
+			const FVector2D P = T.SampleLocal(X, Y);
+			const int32 I = T.Index(X, Y);
+			if (NagaraTerrain::IsInsideCity(T, P))
+			{
+				++InFootprint;
+				Outside += T.EdgeDistance[I] > 0.f ? 0 : 1;
+				Wet += NagaraTerrain::SampleWaterDepth(T, P) > 0.f ? 1 : 0;
+			}
+			if (T.Height[I] != N.Height[I])
+			{
+				++Changed;
+				ChangedBeyond += NagaraTerrain::IsInsideCity(T, P, City.BlendBand) ? 0 : 1;
+			}
+		}
+	}
+	AddInfo(FString::Printf(TEXT("CityTerraces: %d footprint samples, %d samples changed by the terraces"), InFootprint, Changed));
+	TestTrue(TEXT("the footprint has samples"), InFootprint > 1000);
+	TestTrue(TEXT("the terraces change the ground (the comparison build left it natural)"), Changed > 0);
+	TestEqual(TEXT("footprint samples outside the outline"), Outside, 0);
+	TestEqual(TEXT("footprint samples in water"), Wet, 0);
+	// beyond the footprint plus the blend band the heights equal the build without the city, exactly
+	TestEqual(TEXT("samples changed beyond the footprint plus the blend band"), ChangedBeyond, 0);
+	for (int32 s = 0; s < T.Sites.Num(); ++s)
+	{
+		TestFalse(FString::Printf(TEXT("site %d is outside the city and its band"), s), NagaraTerrain::IsInsideCity(T, T.Sites[s].Local, City.BlendBand));
+	}
+
+	// the city's landmark: Spot at the market, 140 m or more from every other landmark
+	const FNagaraLandPlan& Plan = NagaraWorlds::LandPlan(1);
+	int32 CityLandmark = INDEX_NONE;
+	for (int32 L = 0; L < Plan.Landmarks.Num(); ++L)
+	{
+		CityLandmark = Plan.Landmarks[L].Id == ENagaraLandmarkId::HillCity ? L : CityLandmark;
+	}
+	if (TestTrue(TEXT("the plan has a HillCity landmark"), CityLandmark != INDEX_NONE))
+	{
+		const FNagaraPlannedLandmark& C = Plan.Landmarks[CityLandmark];
+		TestTrue(TEXT("the city landmark's Spot is the market"), C.Spot.Equals(City.Market, 1e-6));
+		for (int32 L = 0; L < Plan.Landmarks.Num(); ++L)
+		{
+			const float D = FVector2D::Distance(NagaraTerrain::PlanToLocal(T, Plan.Landmarks[L].Spot), Market);
+			TestTrue(FString::Printf(TEXT("landmark %d is 14000 cm or more from the city (%.0f)"), L, D), L == CityLandmark || D >= 14000.f);
+		}
+	}
+
+	// the frame: origin at the market's ground, +X up the axis
+	const FTransform Frame = NagaraTerrain::CityLocalFrame(T);
+	TestTrue(TEXT("the city frame's origin is the market at ground height"), Frame.GetLocation().Equals(FVector(Market, MarketH), 1.f));
+	TestTrue(TEXT("the city frame's +X points to the summit"), Frame.GetUnitAxis(EAxis::X).Equals(FVector(Axis, 0.f), 1e-3));
 	return true;
 }
 

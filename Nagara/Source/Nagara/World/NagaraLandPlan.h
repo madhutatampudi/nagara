@@ -9,7 +9,7 @@
 enum class ENagaraLandformKind : uint8 { Ridge, Knoll, Hilltop, Hollow };
 
 /** PLACEHOLDER names */
-enum class ENagaraLandmarkId : uint8 { Waterfall, Watchtower, StoneCircle };
+enum class ENagaraLandmarkId : uint8 { Waterfall, Watchtower, StoneCircle, HillCity };
 
 struct FNagaraPlannedLandform
 {
@@ -51,6 +51,28 @@ struct FNagaraPlannedWaterfall
 	float PoolRadius = 900.f;
 };
 
+/** One level of the hill city's terraced ground (Docs/Plans/2026-12-01-world1-hill-city-plan.md, Task 3) */
+struct FNagaraCityTerrace { float Along = 0.f; /** cm from the market edge, up the slope */ float Height = 0.f; /** cm above the market */ };
+
+/** cm along the city's axis of sloped bank below each terrace after the first: the ground rises from the terrace before
+ *  over this length, ending at the terrace's Along, and is level from there to the next bank */
+constexpr float CityTerraceBank = 1100.f;
+/** cm the city's footprint runs on past its Summit (the temple's back half and the back gate) */
+constexpr float CityBehindSummit = 3500.f;
+
+/** The walled hill city (PLACEHOLDER name): an oriented rectangle from the market edge (Market) up the slope, past the
+ *  temple (Summit) by CityBehindSummit, Width across. The ground inside is re-shaped into Terraces and blended into the
+ *  land round it over BlendBand. bSet = false: no city, the land is untouched. */
+struct FNagaraPlannedCity
+{
+	bool bSet = false;
+	FVector2D Market = FVector2D::ZeroVector;   // fractions: centre of the main gate (the trail end)
+	FVector2D Summit = FVector2D::ZeroVector;   // fractions: temple centre; Market->Summit is the long axis
+	float Width = 11000.f;                      // cm across the slope
+	float BlendBand = 3000.f;                   // cm
+	TArray<FNagaraCityTerrace> Terraces;        // ascending Along; the last one is the summit
+};
+
 struct FNagaraLandPlan
 {
 	/** Fractions (of SizeX, SizeY), closed polygon, 12-20 points, counter-clockwise */
@@ -64,6 +86,8 @@ struct FNagaraLandPlan
 	FNagaraPlannedWaterfall Waterfall;
 	TArray<FNagaraPlannedLandform> Landforms;
 	TArray<FNagaraPlannedLandmark> Landmarks;
+	/** The hill city (world 1 only); its ground is shaped last, after erosion and the trails */
+	FNagaraPlannedCity City;
 	/** Small bumps per 100 ha, only where the bump noise allows */
 	float BumpsPer100Ha = 26.f;
 	/** cm */

@@ -6,6 +6,9 @@
 
 namespace
 {
+	/** cm: the map's width (FNagaraTerrainSpec::SizeY), for turning metres into Y fractions */
+	constexpr double PlanSizeY = 120000.0;
+
 	FNagaraPlannedLandform Landform(ENagaraLandformKind Kind, TArray<FVector2D> Line, float Height, float Radius,
 		float FlatTop = 0.f, FVector2D Steep = FVector2D::ZeroVector)
 	{
@@ -64,6 +67,21 @@ namespace
 			Landmark(ENagaraLandmarkId::Watchtower, FVector2D(0.435, -0.207), FVector2D(0.429, -0.223), 4000.f),
 			Landmark(ENagaraLandmarkId::StoneCircle, FVector2D(0.27, 0.185), FVector2D(0.27, 0.1625), 3500.f),
 			Landmark(ENagaraLandmarkId::Waterfall, FVector2D(0.6822, 0.1367), FVector2D(0.6778, 0.1333), 3000.f) };
+
+		// The walled hill city (PLACEHOLDER name; Docs/Design/2026-12-01-world1-hill-city-temple-design.md). The temple
+		// (Summit) is on ridge 3's crest: the places design's (0.72, -0.16) lay 29 m north of the crest, on the far flank, so it
+		// moved south onto it. The market is 125 m down the south slope; the axis runs due north. Footprint 110 m across and
+		// 160 m long (125 m to the summit plus CityBehindSummit). Terraces: market 35 m deep, two 12 m street shelves at
+		// +8 and +16 m, the summit shelf at +26 m from 92 m on (68 m deep, for the temple's 82 m terrace with its front
+		// steps on the bank below).
+		P.City.bSet = true;
+		P.City.Summit = FVector2D(0.72, -0.136);
+		P.City.Market = FVector2D(0.72, -0.136 + 12500.0 / PlanSizeY);
+		P.City.Width = 11000.f;
+		P.City.BlendBand = 3000.f;
+		P.City.Terraces = { { 0.f, 0.f }, { 4600.f, 800.f }, { 6900.f, 1600.f }, { 9200.f, 2600.f } };
+		// its landmark: the trail ends at the main gate, passing 15 m outside it
+		P.Landmarks.Add(Landmark(ENagaraLandmarkId::HillCity, P.City.Market, P.City.Market + FVector2D(0.0, 1500.0 / PlanSizeY), 9000.f));
 		return P;
 	}
 }

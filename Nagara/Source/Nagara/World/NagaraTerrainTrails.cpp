@@ -67,7 +67,9 @@ namespace
 			const bool bAtEnds = FVector2D::DistSquared(P, StartP) < EndPadSq || FVector2D::DistSquared(P, GoalP) < EndPadSq;
 			const bool bInside = bAtEnds ? T.IsPlayable(P) : NagaraTerrain::SampleEdgeDistance(T, P) >= S.EdgeClear;
 			// inside the walking limits by a margin (the start and goal pads are flat and dry anyway)
-			G.Open[I] = Depth <= T.Spec.WadeDepth - S.WadeMargin && Slope < Limit - S.SlopeMarginDeg && bInside ? 1 : 0;
+			// and off the planned hill city: its terraces reshape that ground after the trails are graded
+			G.Open[I] = Depth <= T.Spec.WadeDepth - S.WadeMargin && Slope < Limit - S.SlopeMarginDeg && bInside
+				&& !NagaraTerrain::IsCityTrailKeepOut(T, P) ? 1 : 0;
 			// smooth noise makes the cheapest way curve; slope and wading are avoided where there is another way
 			const float Wander = 0.5f * (1.f + FMath::PerlinNoise2D(P / FMath::Max(S.WanderScale, 1.f) + NoiseOffset));
 			G.Cost[I] = 1.f + S.WanderCost * Wander + S.SlopeCost * FMath::Square(Slope / Limit) + (Depth > 0.f ? S.WadeCost : 0.f);

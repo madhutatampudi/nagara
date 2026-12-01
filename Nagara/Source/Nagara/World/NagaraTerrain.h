@@ -195,6 +195,9 @@ struct FNagaraTerrainSpec
 	// ---- erosion (handmade-pieces design, section 4): rain carves gullies after the hills, before the water
 	/** Test only: no erosion, so a test can measure what erosion adds and run Erode on the world itself */
 	bool bNoErosion = false;
+	/** Test only: the plan's hill city is kept (trails still keep off it) but its ground is left natural, so a test can
+	 *  measure what the terraces change */
+	bool bNoCityTerraces = false;
 	/** Raindrops run over the playable land, each down the slope for up to 64 steps, carrying soil off and dropping it.
 	 *  The plan's starting value was 120000; at that count 2-3 of seeds 1-5 (level 1) stayed under the Gullies test's
 	 *  1.5 times, so it was raised. Generation with erosion: about 2.8 s at level 1 and up to about 3.6 s at level 8. */
@@ -504,6 +507,26 @@ namespace NagaraTerrain
 	 *  past 40 degrees. Protected samples neither give nor take; the land beyond the outline is never touched (its bank
 	 *  must stay steeper than the hero can climb). Uses only Rng: the same Rng state gives the same result. */
 	NAGARA_API void Erode(FNagaraTerrain& T, FRandomStream& Rng, const TArray<uint8>& Protect);
+
+	// ---- the hill city's terraced ground (NagaraTerrainCity.cpp), the last height pass of Generate
+	/** Re-shapes the ground inside T.Spec.Plan.City's footprint into its terraces (heights above the natural ground at the
+	 *  market) and blends it into the land over the city's BlendBand. Nothing beyond the band changes; nothing at all
+	 *  when the plan has no city (City.bSet false). */
+	NAGARA_API void ApplyCityTerraces(FNagaraTerrain& T);
+	/** Whether Local lies within Margin (cm) of the city's footprint rectangle; false when there is no city */
+	NAGARA_API bool IsInsideCity(const FNagaraTerrain& T, const FVector2D& Local, float Margin = 0.f);
+	/** The city's frame in terrain local space: origin the market (gate centre) at ground height; +X toward the summit */
+	NAGARA_API FTransform CityLocalFrame(const FNagaraTerrain& T);
+	/** Whether the trail planner keeps off Local: within the city's footprint plus its blend band (the terraces reshape
+	 *  that ground after the trails are graded, and the wall closes it), except the apron before the main gate, where the
+	 *  city's own trail comes in. False when there is no city. */
+	NAGARA_API bool IsCityTrailKeepOut(const FNagaraTerrain& T, const FVector2D& Local);
+	/** cm from the market edge to the footprint's far (uphill) end */
+	NAGARA_API float CityLength(const FNagaraTerrain& T);
+	/** The ground heights of the footprint plus the blend band in the city frame, 100 cm cells, as the JSON Task 4's layout
+	 *  reads: {"cell_cm","origin" (world cm: the frame's origin plus WorldOffset),"yaw_deg","w","h","z" (cm above the
+	 *  origin, row by row: y from -(Width/2+Band), x from -Band)}. Empty when there is no city. */
+	NAGARA_API FString CityHeightsJson(const FNagaraTerrain& T, const FVector& WorldOffset);
 
 	/** What a point of the land is to the player */
 	enum class EGround : uint8 { Walk, Wall, Water };

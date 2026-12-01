@@ -1518,6 +1518,8 @@ FNagaraTerrain NagaraTerrain::Generate(int32 Seed, int32 Level, const FNagaraTer
 	{
 		FillTrapPockets(T);
 	}
+	// the planned hill city's terraces: the last height pass, so beyond its blend band the land is exactly as without it
+	NagaraTerrain::ApplyCityTerraces(T);
 	return T;
 }
 
