@@ -1,6 +1,6 @@
 # World 1: the abandoned hill city and the great temple (design)
 
-**Date:** 2026-12-01 · **Status:** DRAFT for the owner's approval (builder check done). Names are PLACEHOLDER.
+**Date:** 2026-12-01 · **Status:** APPROVED by the owner 2026-12-01 (builder check done). Names are PLACEHOLDER.
 **Replaces:** the Grand Temple part of `2026-11-29-world1-dungeon-places-design.md` (place 5). The other places in that doc (Keep, caves, watchtower) are unchanged.
 **Owner's words (gate A, 2026-12-01):** "add more details to the temple and make it more big and have back entrance and have some extensions and small buildings ... I want multiple buildings and more massive"; "like a big city and settlement ... temple should be on top of the mountain and there should be market down the hill; the market should be broken down, rusted and moss spreading on them"; "there are no vendors, it should be empty"; "it should feel abandoned and there should be no one near the temple, and inside there should be a big boss fight"; "30 sec walk at normal walking speed"; approach B.
 
