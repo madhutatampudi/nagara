@@ -68,6 +68,12 @@ FVector2D UNagaraHeroAnimInstance::GetArmInsideDebug()
 	return FVector2D(P.DebugArmInsideL, P.DebugArmInsideR);
 }
 
+FVector2D UNagaraHeroAnimInstance::GetArmFinalDebug()
+{
+	const FNagaraHeroAnimProxy& P = GetProxyOnGameThread<FNagaraHeroAnimProxy>();
+	return FVector2D(P.DebugArmFinalL, P.DebugArmFinalR);
+}
+
 float UNagaraHeroAnimInstance::GetClothPush()
 {
 	return GetProxyOnGameThread<FNagaraHeroAnimProxy>().DebugClothPush;
@@ -364,28 +370,37 @@ void FNagaraHeroAnimProxy::ApplyHumanize(FPoseContext& Output)
 	// 4c) torso clearance: a hand closer than ArmClearanceRadius to the pelvis->spine_03 line (measured across the torso)
 	// is inside the armour/cloak, so the upper arm swings away from the body at the shoulder until it clears. Runs before
 	// the sword carry and hand-on-sword IK, so their goals start from a hand that is already outside the body.
+	const FVector TorsoA = CS.GetComponentSpaceTransform(Pelvis).GetLocation();
+	const FVector TorsoB = CS.GetComponentSpaceTransform(Spine3).GetLocation();
+	const FVector Axis = (TorsoB - TorsoA).GetSafeNormal();
+	auto Across = [&](const FVector& P) { const FVector D = P - TorsoA; return D - Axis * FVector::DotProduct(D, Axis); };
+	// 2026-11-30: the body is an ellipse across the torso line (side radius ArmClearanceRadius, front/back radius
+	// ArmClearanceDepth, per body), and the forearm's middle is checked as well as the hand: the second hero's hands sank
+	// into his flared hip plates when walking and his forearms crossed into his chest when jogging
+	auto Deficit = [&](const FVector& P)
 	{
-		const FVector TorsoA = CS.GetComponentSpaceTransform(Pelvis).GetLocation();
-		const FVector TorsoB = CS.GetComponentSpaceTransform(Spine3).GetLocation();
-		const FVector Axis = (TorsoB - TorsoA).GetSafeNormal();
+		const FVector D = Across(P);
+		const float X = FVector::DotProduct(D, R), Y = FVector::DotProduct(D, F);
+		// side radius by height: ArmClearanceHipRadius at and below the pelvis, easing to ArmClearanceRadius halfway up the spine
+		const float Up = FVector::DotProduct(P - TorsoA, Axis);
+		const float Half = FMath::Max(0.5f * float(FVector::Dist(TorsoA, TorsoB)), 1.f);
+		const float W = FMath::Max(FMath::Lerp(Settings.ArmClearanceHipRadius, Settings.ArmClearanceRadius, FMath::SmoothStep(0.f, 1.f, Up / Half)), 1.f);
+		const float Dp = FMath::Max(Settings.ArmClearanceDepth, 1.f);
+		const float N = FMath::Sqrt(FMath::Square(X / W) + FMath::Square(Y / Dp));
+		const float Len = D.Size();
+		return N < 1.f ? (Len / FMath::Max(N, 0.01f)) - Len : 0.f;   // how far inside the ellipse, along this direction (cm)
+	};
+	// how far an arm's hand or forearm is inside the body in the pose as it stands now (cm; the hand only above BelowPelvis)
+	auto ArmInside = [&](FCompactPoseBoneIndex Lower, FCompactPoseBoneIndex Hand) -> float
+	{
+		if (Lower.GetInt() == INDEX_NONE || Hand.GetInt() == INDEX_NONE) { return 0.f; }
+		const FVector Hp = CS.GetComponentSpaceTransform(Hand).GetLocation();
+		const FVector Fm = (CS.GetComponentSpaceTransform(Lower).GetLocation() + Hp) * 0.5f;
+		const bool bLowEnough = FVector::DotProduct(Hp - TorsoA, Axis) < -Settings.ArmClearanceBelowPelvis;
+		return FMath::Max(bLowEnough ? 0.f : Deficit(Hp), Settings.bArmClearanceForearm ? Deficit(Fm) : 0.f);
+	};
+	{
 		const float Wclr = (Settings.bArmClearance && !In.bBlocking) ? NotMontage : 0.f;
-		auto Across = [&](const FVector& P) { const FVector D = P - TorsoA; return D - Axis * FVector::DotProduct(D, Axis); };
-		// 2026-11-30: the body is an ellipse across the torso line (side radius ArmClearanceRadius, front/back radius
-		// ArmClearanceDepth, per body), and the forearm's middle is checked as well as the hand: the second hero's hands sank
-		// into his flared hip plates when walking and his forearms crossed into his chest when jogging
-		auto Deficit = [&](const FVector& P)
-		{
-			const FVector D = Across(P);
-			const float X = FVector::DotProduct(D, R), Y = FVector::DotProduct(D, F);
-			// side radius by height: ArmClearanceHipRadius at and below the pelvis, easing to ArmClearanceRadius halfway up the spine
-			const float Up = FVector::DotProduct(P - TorsoA, Axis);
-			const float Half = FMath::Max(0.5f * float(FVector::Dist(TorsoA, TorsoB)), 1.f);
-			const float W = FMath::Max(FMath::Lerp(Settings.ArmClearanceHipRadius, Settings.ArmClearanceRadius, FMath::SmoothStep(0.f, 1.f, Up / Half)), 1.f);
-			const float Dp = FMath::Max(Settings.ArmClearanceDepth, 1.f);
-			const float N = FMath::Sqrt(FMath::Square(X / W) + FMath::Square(Y / Dp));
-			const float Len = D.Size();
-			return N < 1.f ? (Len / FMath::Max(N, 0.01f)) - Len : 0.f;   // how far inside the ellipse, along this direction (cm)
-		};
 		auto Clear = [&](FCompactPoseBoneIndex Upper, FCompactPoseBoneIndex Lower, FCompactPoseBoneIndex Hand, float& EasedDeg, float& DebugDist, float& DebugInside)
 		{
 			if (Hand.GetInt() == INDEX_NONE) { EasedDeg = 0.f; return; }
@@ -464,6 +479,9 @@ void FNagaraHeroAnimProxy::ApplyHumanize(FPoseContext& Output)
 		C.SetRotation(HandRot);
 		SetCS(CS, { FBoneTransform(UpperL, A), FBoneTransform(LowerL, B), FBoneTransform(HandL, C) });
 	}
+	// the arms as they finally stand (after the guard, the carry and the hand on the sword), for checks
+	DebugArmFinalL = ArmInside(LowerL, HandL);
+	DebugArmFinalR = ArmInside(LowerR, HandR);
 
 	// 6) melee and block layers (before the leg IK, so the feet stay planted through sink and drive)
 	ApplyMeleeAndGuard(CS, BC, F, R, U);

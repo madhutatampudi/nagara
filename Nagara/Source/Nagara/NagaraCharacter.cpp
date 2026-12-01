@@ -712,7 +712,7 @@ void ANagaraCharacter::Tick(float DeltaSeconds)
 	}
 
 	// idle clip (launch with -NagaraIdleClip): turn toward the camera, stand still ~11 s, three light attacks, logging the idle
-	// layer every half second, quit after 16 s. For recordings and QA.
+	// layer every half second, quit after 21 s. For recordings and QA.
 	static float IdleT = 0.f;
 	static float IdleLog = 0.f;
 	if (bCmdIdleClip && GetMesh())
@@ -731,11 +731,14 @@ void ANagaraCharacter::Tick(float DeltaSeconds)
 		{
 			IdleLog = 0.f;
 			FVector4 D(0, 0, 0, 0);
-			if (UNagaraHeroAnimInstance* HAI = Cast<UNagaraHeroAnimInstance>(GetMesh()->GetAnimInstance())) { D = HAI->GetIdleDebug(); }
-			UE_LOG(LogTemp, Display, TEXT("NAGARA_IDLE t=%.2f speed=%.0f breath=%.2f shift=%.2f idleW=%.2f handW=%.2f"),
-				IdleT, GetVelocity().Size2D(), D.X, D.Y, D.Z, D.W);
+			FVector2D Fin(0, 0);
+			if (UNagaraHeroAnimInstance* HAI = Cast<UNagaraHeroAnimInstance>(GetMesh()->GetAnimInstance())) { D = HAI->GetIdleDebug(); Fin = HAI->GetArmFinalDebug(); }
+			// armInL/R: how far each hand or forearm is inside the body in the final arm pose (cm, 0 = clear)
+			UE_LOG(LogTemp, Display, TEXT("NAGARA_IDLE t=%.2f speed=%.0f breath=%.2f shift=%.2f idleW=%.2f handW=%.2f swordInHand=%d armInL=%.1f armInR=%.1f"),
+				IdleT, GetVelocity().Size2D(), D.X, D.Y, D.Z, D.W, bSwordInHand ? 1 : 0, Fin.X, Fin.Y);
 		}
-		if (IdleT > 16.f) { FPlatformMisc::RequestExit(false, TEXT("NagaraIdleClip")); }
+		// 2026-11-30: runs on past the sheathe (4.5 s after the last swing) so the idle with the sword in hand is seen too
+		if (IdleT > 21.f) { FPlatformMisc::RequestExit(false, TEXT("NagaraIdleClip")); }
 	}
 
 	// sword clip (launch with -NagaraSwordClip): fixed front camera, light x3, tapped heavy, held block, light x3 again

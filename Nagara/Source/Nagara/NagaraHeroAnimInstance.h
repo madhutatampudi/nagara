@@ -227,6 +227,7 @@ struct FNagaraHeroAnimProxy : public FAnimInstanceProxy
 	// torso clearance: eased extra swing per arm (deg) and the hands' distance from the torso line before it (cm)
 	float ClearDegL = 0.f, ClearDegR = 0.f, DebugHandDistL = 0.f, DebugHandDistR = 0.f;
 	float DebugArmInsideL = 0.f, DebugArmInsideR = 0.f;   // how far the hand or forearm was inside the body ellipse (cm, before the guard)
+	float DebugArmFinalL = 0.f, DebugArmFinalR = 0.f;     // the same after every arm step (guard, carry, hand on sword)
 	// sword carry damping while moving (smoothed hand pose relative to the chest)
 	FVector CarryPos = FVector::ZeroVector;
 	FQuat CarryRot = FQuat::Identity;
@@ -316,6 +317,8 @@ public:
 	UFUNCTION(BlueprintCallable, Category="Humanize") FVector4 GetArmClearanceDebug();
 	/** how far each arm (hand or forearm) was inside the body ellipse before the guard (cm): X left, Y right */
 	FVector2D GetArmInsideDebug();
+	/** how far each arm's hand or forearm is inside the body in the final arm pose (cm; 0 = clear) */
+	FVector2D GetArmFinalDebug();
 
 	/** latest layer values (sway cm, counter-yaw deg, arm spread deg, gait phase 0..1) for logs/tests */
 	UFUNCTION(BlueprintPure, Category="Humanize")
