@@ -3354,22 +3354,33 @@ void ANagaraMapGenerator::AddPlantCluster(const FVector& P, FRandomStream& Rng, 
 	{
 		return;
 	}
-	// world 1: ferns in the shade (denser there), grass and flowers in the light (the canopy is the trees' density on the ground)
+	// world 1 (round 7): a fern carpet in the shade, grass tufts in the light. Shade takes only the true ferns (a broad-leaf plant read as lettuce),
+	// fewer but larger and overlapping plants (area grows with the square of the size, instances cost video memory); sun takes grass and a few flowers
 	bool bShadeFerns = false;
+	float FernSize = 1.f;
 	if (CurrentWorld == 1 && Terrain && Terrain->HasCanopy())
 	{
 		const float Shade = Terrain->CanopyAt(Terrain->ToLocal(P));
 		bShadeFerns = Rng.FRand() < FMath::Clamp((Shade - 0.1f) / 0.5f, 0.f, 1.f) * 0.85f;
-		for (int32 Try = 0; Try < 8 && Mesh->GetName().Contains(TEXT("Fern")) != bShadeFerns; ++Try)
+		TArray<UStaticMesh*> Pool;
+		for (const TObjectPtr<UStaticMesh>& M : UndergrowthMeshes)
 		{
-			Mesh = PickMesh(UndergrowthMeshes, Rng);
+			const FString N = M ? M->GetName() : FString();
+			const bool bTrueFern = N.Contains(TEXT("BeechFern")) || N.Contains(TEXT("LadyFern"));
+			const bool bTuft = N.Contains(TEXT("WildGrass")) || N.Contains(TEXT("GrassClump")) || N.Contains(TEXT("Poppy"));
+			if (M && (bShadeFerns ? bTrueFern : bTuft)) { Pool.Add(M); }
 		}
-		if (bShadeFerns && Mesh->GetName().Contains(TEXT("Fern"))) { Count = Count * 3 / 2; }
-	}
-	// round 6 (the targets have dense ground cover): world 1 plants a quarter more per clump, and they stop drawing at 32 m (below)
-	if (CurrentWorld == 1)
-	{
-		Count = Count * 5 / 4;   // first try x1.5 added 59% instances: build 6.8 s, video memory +256 MB
+		if (Pool.Num() > 0) { Mesh = Pool[Rng.RandRange(0, Pool.Num() - 1)]; }
+		if (bShadeFerns && Pool.Num() > 0)
+		{
+			Count = FMath::Max(3, Count * 5 / 6);   // round 6 had x1.875: ferns are drawn bigger now (FernSize) and overlap
+			Radius *= 0.7f;
+			FernSize = 1.5f;
+		}
+		else if (Pool.Num() > 0)
+		{
+			Count = FMath::Max(2, Count * 3 / 4);
+		}
 	}
 	const FString MeshName = Mesh->GetName();
 	const bool bCarpetGrass = MeshName.Contains(TEXT("GrassClump")) || MeshName.Contains(TEXT("WildGrass")) || MeshName.Contains(TEXT("KikuyuGrass"));
@@ -3394,8 +3405,8 @@ void ANagaraMapGenerator::AddPlantCluster(const FVector& P, FRandomStream& Rng, 
 		// Rich lush 32-48 cm grasses & visible 32-48 cm blooms sweeping valleys while keeping shrubs compact
 		const float TargetH = bFlower ? Rng.FRandRange(32.f, 48.f)
 			: (bCarpetGrass ? Rng.FRandRange(32.f, 48.f)
-			: (bFern ? Rng.FRandRange(38.f, 56.f) : Rng.FRandRange(56.f, 86.f)));
-		const float Scale = FMath::Clamp(TargetH / FMath::Max(Tall, 8.f), 0.30f, 1.95f) * ClampSmall;
+			: (bFern ? Rng.FRandRange(38.f, 56.f) * FernSize * Rng.FRandRange(0.8f, 1.25f) : Rng.FRandRange(56.f, 86.f)));
+		const float Scale = FMath::Clamp(TargetH / FMath::Max(Tall, 8.f), 0.30f, CurrentWorld == 1 ? 2.6f : 1.95f) * ClampSmall;
 		// each plant rests on the ground under it, not at the clump centre's height (2026-11-28: plants floated on slopes)
 		FVector At = P + FVector(FMath::Cos(Angle) * Dist, FMath::Sin(Angle) * Dist, -3.f);
 		if (bSnap)
