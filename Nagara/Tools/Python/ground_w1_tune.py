@@ -55,6 +55,10 @@ PHASE6 = {**PHASE5, "CanopyLow": -0.25, "CanopyHigh": 0.25, "HeightBlend": 0.8}
 # under the trees (the canopy mask, CanopyStrength 1 keeps only 15% noise in the clearings, so grass is what is left in the light)
 PHASE6_TEX = {"B": "ac_forest_floor"}
 PHASE6["B_Tint"] = (0.52, 0.50, 0.40)   # try 1 (1.0, 0.98, 0.92) read as pale beige in the low sun
+# round 6.6 (beyond the main gate the sunlit earth read as bright orange sand: layer E, gravel_on_soil, is warm brown and the low sun warms it more):
+# E is ambientCG Gravel015, a grey gravel, with a neutral tint. Trails and camps share the layer: grey gravel paths
+PHASE6_TEX["E"] = "ac_gravel"
+PHASE6["E_Tint"] = (0.48, 0.50, 0.54)   # try 1 (0.78) and 2 (0.60): the sunlit gravel past the gate still read pale tan, so darker and a little cool
 PHASE4_TEX = {"B": "forest_floor", "E": "trampled_forest_path", "W": "moist_fallen_leaves"}
 
 
