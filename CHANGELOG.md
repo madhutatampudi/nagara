@@ -1,5 +1,10 @@
 # NAGARA — Change Log
 
+## 2026-12-07 (Claude Code) - Texture pass phase 5c: moss on upward faces and in the joints of the temple, stair and city stone (BUILT, MAP CHECK RUN, LOOKED AT)
+- **What:** `M_POIStone` gets `MossTop` (moss on upward-facing surfaces) and `MossJoint` (moss where the texture AO is low), both default 0; `MI_POI_Stone` and `MI_POI_StoneTrim` (the temple's roles) and the city stone/trim/rock instances use 0.3 / 0.5; rust and wood none. In `City_TargetTemple` the stair tops and wall tops are now mossy green and the treads still read as steps.
+- **Stone master instruction count (pixel / vertex / samplers / expressions):** before the texture pass 419 / 153 / 2 / 99; after phase 1 (macro, crevice, edge, damp base, lichen) 465 / 153 / 3 / 156 (+46); the moss terms add about 10 more (not re-read). The ground master `M_NagaraGroundV2` read 453 / 153 / 2 / 136 before phase 5 (the canopy term adds a few Custom-node instructions; see 5b). Read with `material_stats.py` in a rendering editor.
+- **Verified:** map check seed 1234: City stages pass; shots `Saved/Review/city_tex/after5`.
+
 ## 2026-12-07 (Claude Code) - Texture pass phase 5a: the unused Eternal Warrior textures stream (BUILT, MAP CHECK RUN)
 - **Finding (corrects the "847 MB of non-streaming textures" reading):** `NAGARA_MEM`'s "fixed 847 MB" is not asset textures. A world 1 `ListTextures` (`-NagaraMapCheck -NagaraWorld=1 -NagaraMemReport`) lists 354 textures, 448 MB in memory, of which only **98 MB do not stream**, and 61 MB of those are the Eternal Warrior's 4K body and sword maps (usage count 0: the hero is the Emerald Thorn Sovereign), plus the engine's 16 MB sky cubemap and 4 MB blue noise. The rest of "fixed" is render targets, G-buffer, shadow, Lumen and Nanite buffers.
 - **What:** `tex_stream_unused.py` clears `NeverStream` on the nine `/Game/Characters/EternalWarrior/Textures` (reversible: `NAGARA_TEX_STREAM=old`). HUD textures (UI group, under 1 MB) and engine textures untouched; no project setting.

@@ -304,6 +304,9 @@ def stone_master(tex):
     breakup = g.mul(g.sub(g.mask(mbase, "XYZ Texture", "g"), None, const_b=0.3), g.scalar("MossBreakup", 0.8))
     s1 = g.add(g.mul(vm["R"], g.scalar("MossAmount", 1.0)), breakup)
     s1 = g.add(s1, g.mul(vm["G"], g.scalar("BaseMoss", 0.0)))                 # moss creeps up from the foot of a wall (damp base)
+    # phase 5: moss on upward faces (treads, wall tops, ledges) and in the joints (low texture AO); default 0
+    s1 = g.add(s1, g.mul(up, g.scalar("MossTop", 0.0)))
+    s1 = g.add(s1, g.mul(g.sub(g.scalar("One", 1.0), g.mask(arm, "XYZ Texture", "r")), g.scalar("MossJoint", 0.0)))
     alpha = g.sat(g.mul(g.sub(s1, g.scalar("MossThreshold", 0.45)), g.scalar("MossSharpness", 4.0)))
     # contact shadow from POI_Mask A (0 at the foot of a step or wall course): the shadow line under each step
     lift = g.sat(g.mul(vm["vc"], g.scalar("CavitySpread", 2.5), a_out="A"))     # dark over the lowest 40% of the face
@@ -400,10 +403,11 @@ def build_materials():
     moss = {"MaskGamma": 2.2, "MossThreshold": 0.5, "MossBrightness": 0.85}
     moss_tint = {"MossTint": (0.22, 0.42, 0.16)}
     # round 3: finer tile (the 2.6 m tile showed rock strata across 25 cm steps), greyer
-    instance("MI_POI_Stone", stone, scalars={"TileSize": 160.0, "Desaturation": 0.92, "Brightness": 0.75, "PieceVar": 0.5, **moss},
+    moss_p5 = {"MossTop": 0.3, "MossJoint": 0.5}      # phase 5: the temple and stair read mossier (owner targets); steps stay readable
+    instance("MI_POI_Stone", stone, scalars={"TileSize": 160.0, "Desaturation": 0.92, "Brightness": 0.75, "PieceVar": 0.5, **moss, **moss_p5},
              vectors={"Tint": (0.62, 0.66, 0.72), **moss_tint})
     trim = tex["seaside_rock"]
-    instance("MI_POI_StoneTrim", stone, scalars={"TileSize": 160.0, "Desaturation": 0.3, "Brightness": 0.9, "PieceVar": 0.3, **moss},
+    instance("MI_POI_StoneTrim", stone, scalars={"TileSize": 160.0, "Desaturation": 0.3, "Brightness": 0.9, "PieceVar": 0.3, **moss, **moss_p5},
              vectors={"Tint": (0.8, 0.8, 0.8), **moss_tint},
              textures={"BaseTex": trim["D"], "ARMTex": trim["ARM"], "NormalTex": trim["N"]})
     # round 4: WearGain 3 left nearly all of it in grime (the wear texture is dark), so brass read olive-black
@@ -427,7 +431,7 @@ def build_materials():
     # round 2: at 0.30/0.03/0.02 with 0.5 light through, the sunlit banner read pale orange: darker, less light through
     instance("MI_POI_Cloth", ivy, scalars={"MaskGamma": 2.2, "Translucency": 0.15, "Roughness": 0.85, "Specular": 0.2},
              vectors={"LeafColor": (0.085, 0.006, 0.006)})   # round 3: 0.16 still read bright orange in sun: deep crimson
-    city_materials(stone, ivy, moss, moss_tint)
+    city_materials(stone, ivy, {**moss, **moss_p5}, moss_tint)
     try:     # instruction count of the stone master (texture pass plan: before / after)
         st = mel.get_statistics(stone)
         log(f"POI_STATS M_POIStone ps={st.num_pixel_shader_instructions} vs={st.num_vertex_shader_instructions} "
@@ -466,7 +470,7 @@ def city_materials(stone, ivy, moss, moss_tint):
              vectors={"Tint": (0.7, 0.6, 0.5), **moss_tint})
     instance("MI_City_Rust", stone, folder=f, textures=tx("rust_coarse_01"),
              scalars={**pass_all, "TileSize": 120.0, "Desaturation": 0.0, "Brightness": 0.85, "PieceVar": 0.35, "RoughnessAdd": 0.1,
-                      "TopLighten": 0.1, **moss},
+                      "TopLighten": 0.1, **moss, "MossTop": 0.0, "MossJoint": 0.0},
              vectors={"Tint": (1.0, 0.82, 0.7), **moss_tint})
     # faded cloth (C91: the raiders' crimson means enemies; the city's awnings are old, sun-bleached ochre)
     instance("MI_City_Cloth", ivy, folder=f, scalars={"MaskGamma": 2.2, "Translucency": 0.2, "Roughness": 0.9, "Specular": 0.15},
