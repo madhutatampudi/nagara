@@ -3366,12 +3366,17 @@ void ANagaraMapGenerator::AddPlantCluster(const FVector& P, FRandomStream& Rng, 
 		}
 		if (bShadeFerns && Mesh->GetName().Contains(TEXT("Fern"))) { Count = Count * 3 / 2; }
 	}
+	// round 6 (the targets have dense ground cover): world 1 plants a quarter more per clump, and they stop drawing at 32 m (below)
+	if (CurrentWorld == 1)
+	{
+		Count = Count * 5 / 4;   // first try x1.5 added 59% instances: build 6.8 s, video memory +256 MB
+	}
 	const FString MeshName = Mesh->GetName();
 	const bool bCarpetGrass = MeshName.Contains(TEXT("GrassClump")) || MeshName.Contains(TEXT("WildGrass")) || MeshName.Contains(TEXT("KikuyuGrass"));
 	const bool bFlower = MeshName.Contains(TEXT("Poppy")) || MeshName.Contains(TEXT("Lupin")) || MeshName.Contains(TEXT("YellowArchangel")) || MeshName.Contains(TEXT("RedLachenalia"));
 	const bool bFern = MeshName.Contains(TEXT("Fern"));
 	// world 1's ferns (texture pass phase 4) fade out by 32 m; other plants keep the old distances
-	const float CullDist = (bFern && CurrentWorld == 1) ? FMath::Min(UndergrowthCullDistance, 3200.f)
+	const float CullDist = (CurrentWorld == 1 && (bFern || bCarpetGrass || bFlower)) ? FMath::Min(UndergrowthCullDistance, 3200.f)
 		: (bCarpetGrass || bFlower) ? FMath::Max(UndergrowthCullDistance * 0.78f, 5200.f) : UndergrowthCullDistance;
 	const float Tall = float(Mesh->GetBoundingBox().GetSize().Z);
 	if (Tall > 110.f)
