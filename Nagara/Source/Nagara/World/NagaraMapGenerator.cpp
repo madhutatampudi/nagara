@@ -6059,6 +6059,57 @@ void ANagaraMapGenerator::BuildHillCity()
 				}
 			}
 		}
+		// round 7: the main gate gets its own dressing (the ring walk above leaves the arch bare): at the inner and outer faces,
+		// ferns, mossy boulders and a vine curtain on each side of the opening, never within 2 m of the street
+		int32 GateFerns = 0, GateRocks = 0, GateVines = 0;
+		for (const FNagaraCityPiece& Piece : Pieces->Pieces)
+		{
+			UStaticMesh* Mesh = Piece.Mesh.Get();
+			if (!Mesh || Mesh->GetName() != TEXT("SM_City_Gate_Main_A")) { continue; }
+			const FBox Box = Mesh->GetBoundingBox();
+			FBox InCityBox(ForceInit);
+			for (int32 i = 0; i < 8; ++i)
+			{
+				InCityBox += Piece.Local.TransformPosition(FVector((i & 1) ? Box.Max.X : Box.Min.X, (i & 2) ? Box.Max.Y : Box.Min.Y, (i & 4) ? Box.Max.Z : Box.Min.Z));
+			}
+			const float FaceX[2] = { float(InCityBox.Min.X), float(InCityBox.Max.X) };   // outer, inner (the street climbs along +X)
+			const float WallTop = FMath::Min(float(InCityBox.Max.Z), 900.f);
+			for (int32 Face = 0; Face < 2; ++Face)
+			{
+				const float Out = Face == 0 ? -1.f : 1.f;
+				for (int32 Side = -1; Side <= 1; Side += 2)
+				{
+					const float SideF = float(Side);
+					for (int32 k = 0; k < 12; ++k)
+					{
+						const float Y = SideF * Rng.FRandRange(300.f, FMath::Max(float(InCityBox.Max.Y) * 0.9f, 700.f));
+						const FVector CityPos(FaceX[Face] + Out * Rng.FRandRange(60.f, 320.f), Y, 0.f);
+						if (DistToStreet(FVector2D(CityPos)) < 200.f) { continue; }
+						const FVector Ground = GroundAt(k >= 10 ? FVector(FaceX[Face] + Out * 120.f, Y, 0.f) : CityPos);
+						if (k < 7 && UndergrowthMeshes.Num() > 0) { AddPlantCluster(Ground, Rng, Rng.RandRange(5, 7), 130.f); ++GateFerns; }
+						else if (k < 10 && RockMeshes.Num() > 0)
+						{
+							UStaticMesh* Rock = PickMesh(RockMeshes, Rng);
+							const float Big = FMath::Max(float(Rock->GetBoundingBox().GetSize().GetMax()), 1.f);
+							AddModelScaled(Rock, Ground - FVector(0.f, 0.f, 15.f), FRotator(0.f, Rng.FRandRange(0.f, 360.f), 0.f), Rng.FRandRange(150.f, 260.f) / Big, true, 6500.f);
+							++GateRocks;
+						}
+						else if (HangingVineMeshes.Num() > 0)
+						{
+							UStaticMesh* Vine = PickMesh(HangingVineMeshes, Rng);
+							const FBox VB = Vine->GetBoundingBox();
+							const float K = FMath::Min(WallTop * 0.8f, 700.f) / FMath::Max(float(VB.GetSize().Z), 1.f);
+							const FVector Outward = CityWorld.TransformVector(FVector(Out, 0.f, 0.f));
+							const FVector OnWall = Ground - Outward * 100.f + FVector(0.f, 0.f, WallTop - 40.f);
+							const FRotator Rot(0.f, FMath::RadiansToDegrees(FMath::Atan2(Outward.Y, Outward.X)) + 90.f, 0.f);
+							AddShape(Vine, nullptr, FTransform(Rot, OnWall, FVector(K)), false, true, true, 6500.f);
+							++GateVines;
+						}
+					}
+				}
+			}
+		}
+		UE_LOG(LogNagaraMap, Display, TEXT("NAGARA_CITY gate dressing: %d plant clusters, %d boulders, %d vine curtains"), GateFerns, GateRocks, GateVines);
 		UE_LOG(LogNagaraMap, Display, TEXT("NAGARA_CITY dressing: %d plant clusters, %d boulders, %d roots, %d vine curtains; forest kept %d instances (trees %.0f%%, plants %.0f%%)"),
 			Ferns, Rocks, Roots, Vines, NumInstances, CityForestKeepTrees * 100.f, CityForestKeepPlants * 100.f);
 	}
