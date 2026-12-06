@@ -275,6 +275,11 @@ public:
 	/** Built in Blender (Tools/Blender/build_grand_temple.py): stands at the goal, its doors toward the start.
 	 *  "Grand Temple" is a placeholder label from the asset sheet, not lore. */
 	UPROPERTY(EditAnywhere, Category="Models") TObjectPtr<UStaticMesh> GrandTempleMesh;
+	/** Hill city: the share of the forest's trees and of its plants and stones that stay inside the footprint (off the pieces, street, market and court) */
+	UPROPERTY(EditAnywhere, Category="Models", meta=(ClampMin=0, ClampMax=1)) float CityForestKeepTrees = 0.3f;
+	UPROPERTY(EditAnywhere, Category="Models", meta=(ClampMin=0, ClampMax=1)) float CityForestKeepPlants = 0.5f;
+	/** cm round every city piece's footprint kept free of the returned forest */
+	UPROPERTY(EditAnywhere, Category="Models", meta=(Units="cm")) float CityKeepOutMargin = 250.f;
 	/** World 1's hand-laid hill city (Tools/Python/poi_city_import.py), placed by BuildHillCity when the plan has a city */
 	UPROPERTY(EditAnywhere, Category="Models") TSoftObjectPtr<class UNagaraCityLayout> CityLayout;
 	/** Built in Blender (Tools/Blender/build_sacred_tree.py): a blossom tree on a stone terrace, at the start and in

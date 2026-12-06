@@ -3103,6 +3103,23 @@ void ANagaraMapGenerator::TickCheck(float DeltaSeconds)
 		if (CheckStep == 0) // to the main gate, once the navmesh has settled
 		{
 			bCityEnemiesSpawned = true;   // the walk is timed: the climb enemies are checked on their own in step 4
+			// first the owner's target framing (2026-12-07): the main gate seen from the street outside it, 6.5 m back
+			const FVector Uphill = (CityStreet[1] - CityStreet[0]).GetSafeNormal2D();
+			FVector Back = CityStreet[0] - Uphill * 650.f;
+			Back.Z = Terrain->GroundZAt(Back);
+			CheckTeleport(Back + FVector(0.f, 0.f, FeetUp));
+			if (PC) { PC->SetControlRotation(FRotator(-6.f, Uphill.Rotation().Yaw, 0.f)); }
+			CheckStep = 30; CheckStageTime = Now;
+			return;
+		}
+		if (CheckStep == 30 && T > 1.5)
+		{
+			Shot(TEXT("City_TargetGate"));
+			CheckStep = 31; CheckStageTime = Now;
+			return;
+		}
+		if (CheckStep == 31 && T > 0.5)
+		{
 			CheckTeleport(CityStreet[0] + FVector(0.f, 0.f, FeetUp));
 			if (PC) { PC->SetControlRotation(FRotator(-8.f, (CityStreet[1] - CityStreet[0]).Rotation().Yaw, 0.f)); }
 			CheckStep = 1; CheckStageTime = Now;
@@ -3136,6 +3153,7 @@ void ANagaraMapGenerator::TickCheck(float DeltaSeconds)
 			const FVector To = (CityStreet[CheckIndex] - Here).GetSafeNormal2D();
 			if (CheckIndex == CityStreet.Num() / 2 && !(CheckFrames & 1)) { CheckFrames |= 1; Shot(TEXT("City_Midclimb")); }
 			if (CheckIndex == CityStreet.Num() - 4 && !(CheckFrames & 2)) { CheckFrames |= 2; Shot(TEXT("City_Summit")); }
+			if (CheckIndex == 19 && !(CheckFrames & 4)) { CheckFrames |= 4; Shot(TEXT("City_TargetTemple")); }   // the temple seen from below its stair
 			P->AddMovementInput(To, 1.f);
 			P->SetActorRotation(FRotator(0.f, To.Rotation().Yaw, 0.f));
 			return;
@@ -5772,11 +5790,69 @@ void ANagaraMapGenerator::BuildHillCity()
 	CityWorldFrame = CityWorld;
 	CityWallRect = FBox2D(ForceInit);
 	CityEntries.Reset();
-	// the forest scatter stops at the city's footprint (the terraces are not forest ground)
+		// the forest scatter is thinned inside the city's footprint, not cleared (owner targets 2026-12-07: ruins reclaimed by the
+	// forest). Trees and plants stay off the pieces' footprints, the street, the market square and the temple court; of the rest a
+	// share stays (a hash of the 1 m cell, so a tree and its unseen trunk post stay or go together).
+	struct FCityKeepOut { FTransform Local; FBox Box; };
+	TArray<FCityKeepOut> KeepOuts;
+	for (const FNagaraCityPiece& Piece : Pieces->Pieces)
+	{
+		if (UStaticMesh* Mesh = Piece.Mesh.LoadSynchronous())
+		{
+			KeepOuts.Add({ Piece.Local, Mesh->GetBoundingBox().ExpandBy(FVector(CityKeepOutMargin, CityKeepOutMargin, 100000.f)) });
+		}
+	}
+	TArray<FVector2D> StreetLocal2D;
+	{
+		TMap<int32, FVector2D> Pts;
+		for (const FNagaraCityPiece& Piece : Pieces->Pieces)
+		{
+			const FString Tag = Piece.Tag.ToString();
+			if (!Piece.Mesh.ToSoftObjectPath().IsValid() && Tag.StartsWith(TEXT("street_")))
+			{
+				Pts.Add(FCString::Atoi(*Tag.Mid(7)), FVector2D(Piece.Local.GetLocation()));
+			}
+		}
+		Pts.KeySort(TLess<int32>());
+		for (const TPair<int32, FVector2D>& P : Pts) { StreetLocal2D.Add(P.Value); }
+	}
+	auto DistToStreet = [&](const FVector2D& P)
+	{
+		float Best = BIG_NUMBER;
+		for (int32 i = 0; i + 1 < StreetLocal2D.Num(); ++i)
+		{
+			const FVector2D A = StreetLocal2D[i], AB = StreetLocal2D[i + 1] - A;
+			const float Len2 = FVector2D::DotProduct(AB, AB);
+			const float U = Len2 > KINDA_SMALL_NUMBER ? FMath::Clamp(FVector2D::DotProduct(P - A, AB) / Len2, 0.f, 1.f) : 0.f;
+			Best = FMath::Min(Best, FVector2D::Distance(P, A + AB * U));
+		}
+		return Best;
+	};
+	// true where nothing may grow or be dressed: footprints, street, market square, temple court (city frame)
+	auto CityKeepClear = [&](const FVector& CityPos, float StreetClear)
+	{
+		if (DistToStreet(FVector2D(CityPos)) < StreetClear) { return true; }
+		if (CityPos.X > 300.f && CityPos.X < 2500.f && FMath::Abs(CityPos.Y) < 2500.f) { return true; }
+		if (CityPos.X > 9100.f && CityPos.X < 10700.f && FMath::Abs(CityPos.Y) < 1700.f) { return true; }
+		for (const FCityKeepOut& K : KeepOuts)
+		{
+			if (K.Box.IsInside(K.Local.InverseTransformPosition(CityPos))) { return true; }
+		}
+		return false;
+	};
 	int32 Cleared = 0;
 	for (FBatch& B : Batches)
 	{
-		Cleared += B.Instances.RemoveAll([&](const FTransform& X) { return NagaraTerrain::IsInsideCity(T, Terrain->ToLocal(X.GetLocation()), 300.f); });
+		const bool bTreeBatch = B.Mesh == CylinderMesh || TreeMeshes.Contains(B.Mesh);
+		const float Keep = bTreeBatch ? CityForestKeepTrees : CityForestKeepPlants;
+		Cleared += B.Instances.RemoveAll([&](const FTransform& X)
+		{
+			if (!NagaraTerrain::IsInsideCity(T, Terrain->ToLocal(X.GetLocation()), 300.f)) { return false; }
+			const FVector At = X.GetLocation();
+			const uint32 H = HashCombine(GetTypeHash(FMath::FloorToInt(At.X / 100.f)), GetTypeHash(FMath::FloorToInt(At.Y / 100.f)));
+			if (float(H & 0xFFFF) / 65535.f >= Keep) { return true; }
+			return CityKeepClear(CityWorld.InverseTransformPosition(At), 250.f);
+		});
 	}
 	NumInstances -= Cleared;
 
@@ -5840,6 +5916,80 @@ void ANagaraMapGenerator::BuildHillCity()
 		Strip(CityStreet, 300.f, 235);
 		Strip({ InCity(500.f, 0.f), InCity(2300.f, 0.f) }, 2300.f, 215);       // market square (stalls span y +-2400)
 		Strip({ InCity(9300.f, 0.f), InCity(10500.f, 0.f) }, 1500.f, 215);     // temple court
+	}
+	// dressing (plan phase 2, 2026-12-07): ferns and weeds, mossy boulders, roots and hanging vines at the foot of the walls,
+	// houses, shrines and the temple, off the street (2 m) and the market and court. Already imported meshes, no collision.
+	{
+		FRandomStream Rng(Layout.Seed * 131 + 977);
+		int32 Ferns = 0, Rocks = 0, Roots = 0, Vines = 0;
+		auto GroundAt = [&](const FVector& CityPos)
+		{
+			FVector W = CityWorld.TransformPosition(CityPos);
+			W.Z = Terrain->GroundZAt(W);
+			return W;
+		};
+		for (const FNagaraCityPiece& Piece : Pieces->Pieces)
+		{
+			UStaticMesh* Mesh = Piece.Mesh.Get();
+			if (!Mesh) { continue; }
+			const FString Name = Mesh->GetName();
+			const bool bWall = Name.StartsWith(TEXT("SM_City_Wall_")) || Name.StartsWith(TEXT("SM_City_Gate_")) || Name.StartsWith(TEXT("SM_City_TerraceWall_"));
+			const bool bBuilt = Name.StartsWith(TEXT("SM_City_House_")) || Name.StartsWith(TEXT("SM_City_Shrine_")) || Name.StartsWith(TEXT("SM_City_Niche_")) || Name.StartsWith(TEXT("SM_POI_GrandTemple"));
+			if (!bWall && !bBuilt) { continue; }
+			const FBox Box = Mesh->GetBoundingBox();
+			const FVector Size = Box.GetSize();
+			const FVector2D Lo(Box.Min.X - 120.f, Box.Min.Y - 120.f), Hi(Box.Max.X + 120.f, Box.Max.Y + 120.f);
+			// the walk round the footprint, 120 cm outside it, in mesh space
+			TArray<FVector2D> Ring = { Lo, FVector2D(Hi.X, Lo.Y), Hi, FVector2D(Lo.X, Hi.Y), Lo };
+			for (int32 e = 0; e + 1 < Ring.Num(); ++e)
+			{
+				const FVector2D A = Ring[e], B = Ring[e + 1];
+				const float Len = FVector2D::Distance(A, B);
+				const bool bLongSide = Len > 600.f;
+				for (float D = Rng.FRandRange(0.f, 250.f); D < Len; D += Rng.FRandRange(300.f, 600.f))
+				{
+					const FVector2D P2 = FMath::Lerp(A, B, D / Len);
+					const FVector CityPos = Piece.Local.TransformPosition(FVector(P2.X, P2.Y, 0.f));
+					const FVector Outward = Piece.Local.TransformVector(FVector((B - A).Y, -(B - A).X, 0.f)).GetSafeNormal2D();
+					if (DistToStreet(FVector2D(CityPos)) < 200.f) { continue; }
+					if (CityPos.X > 300.f && CityPos.X < 2500.f && FMath::Abs(CityPos.Y) < 2500.f) { continue; }
+					if (CityPos.X > 9100.f && CityPos.X < 10700.f && FMath::Abs(CityPos.Y) < 1700.f) { continue; }
+					const FVector Ground = GroundAt(CityPos);
+					const float Roll = Rng.FRand();
+					if (Roll < 0.55f && UndergrowthMeshes.Num() > 0)
+					{
+						AddPlantCluster(Ground, Rng, Rng.RandRange(3, 6), 110.f);
+						++Ferns;
+					}
+					else if (Roll < 0.70f && RockMeshes.Num() > 0)
+					{
+						UStaticMesh* Rock = PickMesh(RockMeshes, Rng);
+						const float Big = FMath::Max(float(Rock->GetBoundingBox().GetSize().GetMax()), 1.f);
+						AddModelScaled(Rock, Ground - FVector(0.f, 0.f, 12.f), FRotator(0.f, Rng.FRandRange(0.f, 360.f), 0.f), Rng.FRandRange(60.f, 150.f) / Big, true, 5500.f);
+						++Rocks;
+					}
+					else if (Roll < 0.78f && RootMeshes.Num() > 0)
+					{
+						AddModelScaled(PickMesh(RootMeshes, Rng), Ground - FVector(0.f, 0.f, 15.f), FRotator(0.f, Rng.FRandRange(0.f, 360.f), 0.f), Rng.FRandRange(1.2f, 2.0f), true, 5500.f);
+						++Roots;
+					}
+					else if (Roll < 0.90f && bLongSide && Size.Z > 300.f && HangingVineMeshes.Num() > 0)
+					{
+						// a vine curtain on the wall face: top-pivoted mesh hung from near the wall top, scaled to the wall height
+						UStaticMesh* Vine = PickMesh(HangingVineMeshes, Rng);
+						const FBox VB = Vine->GetBoundingBox();
+						const float Hang = FMath::Min(Size.Z * 0.8f, 700.f);
+						const float K = Hang / FMath::Max(float(VB.GetSize().Z), 1.f);
+						const FVector OnWall = Ground - Outward * 100.f + FVector(0.f, 0.f, FMath::Min(Size.Z, 900.f) - 40.f);
+						const FRotator Rot(0.f, FMath::RadiansToDegrees(FMath::Atan2(Outward.Y, Outward.X)) + 90.f, 0.f);
+						AddShape(Vine, nullptr, FTransform(Rot, OnWall, FVector(K)), false, true, true, 5500.f);
+						++Vines;
+					}
+				}
+			}
+		}
+		UE_LOG(LogNagaraMap, Display, TEXT("NAGARA_CITY dressing: %d plant clusters, %d boulders, %d roots, %d vine curtains; forest kept %d instances (trees %.0f%%, plants %.0f%%)"),
+			Ferns, Rocks, Roots, Vines, NumInstances, CityForestKeepTrees * 100.f, CityForestKeepPlants * 100.f);
 	}
 	CityHallCentre = FVector::ZeroVector;
 	for (const FVector& A : Adds)
