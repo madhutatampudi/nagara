@@ -23,6 +23,7 @@ islands), so they cannot tile on a wall. The Poly Haven sets are seamless tiles;
 Landmark textures are 4K (owner, 2026-11-28): only these POI textures are set to 4096; no project setting changes.
 """
 import os
+import subprocess
 import unreal
 
 assets = unreal.get_editor_subsystem(unreal.EditorAssetSubsystem)
@@ -95,6 +96,47 @@ def import_texture(set_name, kind, city=False):
     tex.set_editor_property("max_texture_size", 2048 if city else 4096)
     assets.save_loaded_asset(tex, False)
     return tex
+
+
+AC = "D:/AI/Game/Downloads/ambientCG"
+AC_PACKED = "D:/AI/Game/Downloads/ambientCG_packed/ac_moss_poi"
+
+
+def ac_moss_textures():
+    """Round 6 (2026-12-07): ambientCG Ground037 (moss with bare soil gaps, CC0) as the stone master's moss: Color and NormalDX as they are,
+    ARM packed here (R = ambient occlusion, G = roughness, B = AO again, the master reads R and G). 2K, into the city texture folder."""
+    os.makedirs(AC_PACKED, exist_ok=True)
+    src = f"{AC}/Ground037/Ground037_2K-JPG_"
+    arm = f"{AC_PACKED}/ac_moss_ARM.png"
+    if not os.path.exists(arm):
+        cmd = ["ffmpeg", "-v", "error", "-y", "-i", src + "Roughness.jpg", "-i", src + "AmbientOcclusion.jpg", "-i", src + "AmbientOcclusion.jpg",
+               "-filter_complex", "[0:v]setsar=1,format=gray[ro];[1:v]setsar=1,format=gray[ao];[2:v]setsar=1,format=gray[ao2];[ro][ao][ao2]mergeplanes=0x001020:gbrp,format=rgb24", "-frames:v", "1", arm]
+        done = subprocess.run(cmd, capture_output=True, text=True)
+        if done.returncode != 0 or not os.path.exists(arm):
+            raise RuntimeError("ffmpeg failed for ac_moss ARM: " + done.stderr[-300:])
+    out = {}
+    for kind, file in (("D", src + "Color.jpg"), ("N", src + "NormalDX.jpg"), ("ARM", arm)):
+        folder = f"{CITY}/Textures/ac_moss"
+        name = f"T_ac_moss_{kind}"
+        path = f"{folder}/{name}"
+        if not assets.does_asset_exist(path):
+            task = unreal.AssetImportTask()
+            task.set_editor_property("filename", file)
+            task.set_editor_property("destination_path", folder)
+            task.set_editor_property("destination_name", name)
+            task.set_editor_property("automated", True)
+            task.set_editor_property("replace_existing", True)
+            task.set_editor_property("save", False)
+            tools.import_asset_tasks([task])
+        tex = assets.load_asset(path)
+        if not tex:
+            raise RuntimeError("texture import failed: " + path)
+        tex.set_editor_property("compression_settings", {"D": TC.TC_DEFAULT, "N": TC.TC_NORMALMAP, "ARM": TC.TC_MASKS}[kind])
+        tex.set_editor_property("srgb", kind == "D")
+        tex.set_editor_property("max_texture_size", 2048)
+        assets.save_loaded_asset(tex, False)
+        out[kind] = tex
+    return out
 
 
 # ------------------------------------------------------------------ material graph helpers
@@ -295,19 +337,26 @@ def stone_master(tex):
     lichen = g.sat(g.mul(g.sub(g.mul(m2, g.scalar("LichenAmount", 0.0), a_out="B"), g.scalar("LichenCut", 0.55)), up))
     col = g.lerp(col, g.vec3("LichenTint", (0.34, 0.38, 0.29)), g.sat(g.mul(lichen, g.scalar("LichenSharp", 6.0))))
     # moss
-    m = tex["mossy_rock"]
+    m = tex["ac_moss"]
     mtile = g.tile3("MossTile", 150.0)
     mbase = g.world_aligned(WAT, g.texobj("MossBaseTex", m["D"], SAMP.SAMPLERTYPE_COLOR), mtile, wp)
     marm = g.world_aligned(WAT, g.texobj("MossARMTex", m["ARM"], SAMP.SAMPLERTYPE_MASKS), mtile, wp)
     mnrm = g.world_aligned(WAN, g.texobj("MossNormalTex", m["N"], SAMP.SAMPLERTYPE_NORMAL), mtile, wp)
     mcol = g.mul(g.mul(g.mask(mbase, "XYZ Texture", "rgb"), g.vec3("MossTint", (0.42, 0.62, 0.3))), g.scalar("MossBrightness", 1.0))
-    breakup = g.mul(g.sub(g.mask(mbase, "XYZ Texture", "g"), None, const_b=0.3), g.scalar("MossBreakup", 0.8))
+    # round 6: the moss texture decides where moss grows (Ground037 is moss with bare soil gaps: green minus red is high on the moss),
+    # so the edge is the texture's own, not a smooth ramp
+    breakup = g.mul(g.sub(g.sub(g.mask(mbase, "XYZ Texture", "g"), g.mask(mbase, "XYZ Texture", "r")), None, const_b=0.06), g.scalar("MossBreakup", 4.0))
     s1 = g.add(g.mul(vm["R"], g.scalar("MossAmount", 1.0)), breakup)
-    s1 = g.add(s1, g.mul(vm["G"], g.scalar("BaseMoss", 0.0)))                 # moss creeps up from the foot of a wall (damp base)
+    # patches: the medium macro noise (about 1 m features) lets the damp-base and upward-face moss grow only in some places
+    patch = g.sat(g.mul(g.sub(g.mul(m2, g.scalar("One", 1.0), a_out="B"), g.scalar("MossPatchCut", 0.3)), g.scalar("MossPatchSharp", 3.0)))
+    patchy = g.lerp(None, None, patch, const_a=0.35, const_b=1.0)
+    s1 = g.add(s1, g.mul(g.mul(vm["G"], g.scalar("BaseMoss", 0.0)), patchy))  # moss creeps up from the foot of a wall (damp base)
     # phase 5: moss on upward faces (treads, wall tops, ledges) and in the joints (low texture AO); default 0
-    s1 = g.add(s1, g.mul(up, g.scalar("MossTop", 0.0)))
-    s1 = g.add(s1, g.mul(g.sub(g.scalar("One", 1.0), g.mask(arm, "XYZ Texture", "r")), g.scalar("MossJoint", 0.0)))
-    alpha = g.sat(g.mul(g.sub(s1, g.scalar("MossThreshold", 0.45)), g.scalar("MossSharpness", 4.0)))
+    s1 = g.add(s1, g.mul(g.mul(up, g.scalar("MossTop", 0.0)), patch))
+    s1 = g.add(s1, g.mul(g.sub(g.scalar("One2", 1.0), g.mask(arm, "XYZ Texture", "r")), g.scalar("MossJoint", 0.0)))
+    # a flat tread top (texture AO near 1) needs more moss evidence than a joint (AO low): stone shows through on the tops
+    top_penalty = g.mul(g.mul(up, g.mask(arm, "XYZ Texture", "r")), g.scalar("MossTopPenalty", 0.0))
+    alpha = g.sat(g.mul(g.sub(g.sub(s1, g.scalar("MossThreshold", 0.45)), top_penalty), g.scalar("MossSharpness", 4.0)))
     # contact shadow from POI_Mask A (0 at the foot of a step or wall course): the shadow line under each step
     lift = g.sat(g.mul(vm["vc"], g.scalar("CavitySpread", 2.5), a_out="A"))     # dark over the lowest 40% of the face
     cavity = g.lerp(g.scalar("CavityDark", 0.35), None, lift, const_b=1.0)
@@ -395,15 +444,16 @@ def instance(name, master, scalars=None, vectors=None, textures=None, folder=MAT
 
 def build_materials():
     tex = {s: {k: import_texture(s, k) for k in ("D", "N", "ARM")} for s in SETS}
+    tex["ac_moss"] = ac_moss_textures()
     log(f"POI textures ready: {len(tex) * 3} (4K)")
     stone, metal, ivy = stone_master(tex), metal_master(tex), ivy_master(tex)
     # tunables live here, tuned by eye in the Unreal preview shots (2026-11-29 round 1: moss a lime carpet, stone brown).
     # MaskGamma 2.2: the mask arrives sRGB-encoded (Blender's FBX default), which made every moss value too high.
     # The moss tint brings the texture to the Blender preview moss (about 0.05, 0.10, 0.03 linear).
     moss = {"MaskGamma": 2.2, "MossThreshold": 0.5, "MossBrightness": 0.85}
-    moss_tint = {"MossTint": (0.22, 0.42, 0.16)}
+    moss_tint = {"MossTint": (0.4, 0.56, 0.3)}      # round 6: ac_moss (Ground037) is a saturated green, so the tint is lighter than the old grey moss
     # round 3: finer tile (the 2.6 m tile showed rock strata across 25 cm steps), greyer
-    moss_p5 = {"MossTop": 0.3, "MossJoint": 0.5}      # phase 5: the temple and stair read mossier (owner targets); steps stay readable
+    moss_p5 = {"MossTop": 0.5, "MossJoint": 0.6, "MossTopPenalty": 0.35}      # phase 5: the temple and stair read mossier (owner targets); steps stay readable
     instance("MI_POI_Stone", stone, scalars={"TileSize": 160.0, "Desaturation": 0.92, "Brightness": 0.75, "PieceVar": 0.5, **moss, **moss_p5},
              vectors={"Tint": (0.62, 0.66, 0.72), **moss_tint})
     trim = tex["seaside_rock"]
@@ -454,7 +504,7 @@ def city_materials(stone, ivy, moss, moss_tint):
     pass_all = {"MacroTint": 0.45, "MacroRough": 0.2, "CreviceDark": 0.8}
     pass_stone = {**pass_all, "EdgeWear": 0.25, "EdgeRough": 0.15, "BaseDamp": 1.0, "DampDark": 0.5, "BaseMoss": 0.7, "LichenAmount": 1.0}
     moss = {**moss, "MossBrightness": 1.0}
-    moss_tint = {"MossTint": (0.26, 0.5, 0.17)}
+    moss_tint = {"MossTint": (0.44, 0.6, 0.34)}
     instance("MI_City_Stone", stone, folder=f, textures=tx("mossy_stone_wall"),
              scalars={**pass_stone, "TileSize": 220.0, "Desaturation": 0.85, "Brightness": 0.55, "PieceVar": 0.6, **moss},
              vectors={"Tint": (0.6, 0.62, 0.64), **moss_tint})
