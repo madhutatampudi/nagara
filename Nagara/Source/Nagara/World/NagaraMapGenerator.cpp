@@ -94,6 +94,9 @@ namespace
 	TArray<FCheckRamp> GRamps;
 }
 
+/** How far a tree's shade reaches over the ground (cm): the forest-floor layer and the shade ferns follow it. Round 6: 800 left forest floor only in pockets at the trunks (debug tint shot), while the canopy above covers the ground between */
+static constexpr float CanopyReachCm = 1300.f;
+
 /** Where screenshots go: -NagaraShotDir=<folder>, else Saved/Screenshots */
 static FString ShotPath(const FString& Name)
 {
@@ -1010,7 +1013,7 @@ void ANagaraMapGenerator::BuildLevel()
 					for (const FTransform& X : B.Instances) { TreeSpots.Add(X.GetLocation()); }
 				}
 			}
-			Terrain->SetCanopy(TreeSpots, 800.f);
+			Terrain->SetCanopy(TreeSpots, CanopyReachCm);
 			UE_LOG(LogNagaraMap, Display, TEXT("NAGARA_CANOPY %d trees carried to the ground (vertex alpha)"), TreeSpots.Num());
 		}
 	}
@@ -4378,7 +4381,7 @@ void ANagaraMapGenerator::ScatterForestV2()
 				for (const FTransform& X : B.Instances) { TreeSpots.Add(X.GetLocation()); }
 			}
 		}
-		Terrain->SetCanopy(TreeSpots, 800.f);
+		Terrain->SetCanopy(TreeSpots, CanopyReachCm);
 	}
 
 	// Keep Beat 2 Stone Bridge stone deck free of encroaching grass/plants across all scatter passes

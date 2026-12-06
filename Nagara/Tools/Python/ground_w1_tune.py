@@ -46,7 +46,16 @@ PHASE4 = {**NEW, "CanopyStrength": 0.0, "B_Threshold": 0.58, "B_Softness": 0.18,
 # and forest floor (layer B) under the tree canopy at 60-80% (the terrain vertex alpha carries tree density; the noise stays a secondary breakup)
 PHASE5 = {**PHASE4, "B_Threshold": 0.50, "A_Tint": (0.56, 0.70, 0.34), "E_Tint": (0.46, 0.49, 0.53), "CanopyStrength": 1.0, "CanopyLow": 0.06, "CanopyHigh": 0.42}
 PHASE5_TEX_E = "gravel_on_soil"
+# round 6 (2026-12-07, controller review: Loop1_middle still a lawn under the trees; debug tint shot showed forest floor only in
+# pockets at the trunks): the canopy now reaches 13 m from each tree (C++ CanopyReachCm), so the mask can saturate sooner (High 0.42 -> 0.30)
+# and edges follow the height maps a little harder
+PHASE6 = {**PHASE5, "CanopyLow": 0.04, "CanopyHigh": 0.30, "HeightBlend": 0.8}
 PHASE4_TEX = {"B": "forest_floor", "E": "trampled_forest_path", "W": "moist_fallen_leaves"}
+
+
+# diagnostic (round 6): on top of PHASE5 each layer is tinted a pure colour so a shot shows where it lands: B (forest floor) red,
+# E (earth) blue, W (wet) green; grass A stays as is. Restore with NAGARA_GROUND_W1=new
+DEBUG = {**PHASE6, "B_Tint": (6.0, 0.0, 0.0), "E_Tint": (0.0, 0.0, 6.0), "W_Tint": (0.0, 6.0, 0.0)}
 
 
 def log(m):
@@ -65,9 +74,9 @@ for v in VECTORS:
 log("GROUND_W1 current " + " ".join(f"{k}={v}" for k, v in cur.items()))
 mode = os.environ.get("NAGARA_GROUND_W1", "new")
 if mode != "dump":
-    vals = {"orig": OLD, "pre4": PRE4, "old": PRE4, "pre5": PHASE4, "new": PHASE5}[mode]
+    vals = {"orig": OLD, "pre4": PRE4, "old": PRE4, "pre5": PHASE4, "p5": PHASE5, "new": PHASE6, "debug": DEBUG}[mode]
     texs = PRE4_TEX if mode in ("orig", "pre4", "old") else PHASE4_TEX
-    if mode == "new":
+    if mode in ("new", "debug", "p5"):
         texs = {**texs, "E": PHASE5_TEX_E}
     for layer, name in texs.items():
         for kind in ("DH", "NRA"):
