@@ -49,7 +49,12 @@ PHASE5_TEX_E = "gravel_on_soil"
 # round 6 (2026-12-07, controller review: Loop1_middle still a lawn under the trees; debug tint shot showed forest floor only in
 # pockets at the trunks): the canopy now reaches 13 m from each tree (C++ CanopyReachCm), so the mask can saturate sooner (High 0.42 -> 0.30)
 # and edges follow the height maps a little harder
-PHASE6 = {**PHASE5, "CanopyLow": 0.04, "CanopyHigh": 0.30, "HeightBlend": 0.8}
+# try 3: CanopyLow below 0 lets a clearing keep a mottled share of forest floor (smoothstep(-0.25, 0.25, 0) = 0.5), so Loop1_middle is not lawn where the trees are 13 m+ away
+PHASE6 = {**PHASE5, "CanopyLow": -0.25, "CanopyHigh": 0.25, "HeightBlend": 0.8}
+# round 6.3: layer B is ambientCG Ground038 (forest floor with leaves and sticks, imported by ambientcg_ground_import.py): the dominant base
+# under the trees (the canopy mask, CanopyStrength 1 keeps only 15% noise in the clearings, so grass is what is left in the light)
+PHASE6_TEX = {"B": "ac_forest_floor"}
+PHASE6["B_Tint"] = (0.52, 0.50, 0.40)   # try 1 (1.0, 0.98, 0.92) read as pale beige in the low sun
 PHASE4_TEX = {"B": "forest_floor", "E": "trampled_forest_path", "W": "moist_fallen_leaves"}
 
 
@@ -78,6 +83,8 @@ if mode != "dump":
     texs = PRE4_TEX if mode in ("orig", "pre4", "old") else PHASE4_TEX
     if mode in ("new", "debug", "p5"):
         texs = {**texs, "E": PHASE5_TEX_E}
+    if mode in ("new", "debug"):
+        texs = {**texs, **PHASE6_TEX}
     for layer, name in texs.items():
         for kind in ("DH", "NRA"):
             t = assets.load_asset(f"{GROUND_TEX}/{name}/T_{name}_{kind}")
