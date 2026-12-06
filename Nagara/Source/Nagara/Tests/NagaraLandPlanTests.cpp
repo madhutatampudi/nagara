@@ -5,6 +5,7 @@
 #include "Misc/Crc.h"
 #include "HAL/PlatformMisc.h"
 #include "HAL/PlatformTime.h"
+#include "NagaraCityLayout.h"
 #include "NagaraMissionSites.h"
 #include "NagaraTerrain.h"
 #include "NagaraWorlds.h"
@@ -1259,6 +1260,33 @@ bool FNagaraPlanCityTerracesTest::RunTest(const FString& Parameters)
 	const FTransform Frame = NagaraTerrain::CityLocalFrame(T);
 	TestTrue(TEXT("the city frame's origin is the market at ground height"), Frame.GetLocation().Equals(FVector(Market, MarketH), 1.f));
 	TestTrue(TEXT("the city frame's +X points to the summit"), Frame.GetUnitAxis(EAxis::X).Equals(FVector(Axis, 0.f), 1e-3));
+	return true;
+}
+
+// The hill city's spawn rules: over trail seeds 1-20 no site (camps, encounters and traps stand on sites) lies within
+// 1000 cm of the city's footprint, and the climb picker returns 2-4 distinct points of the candidates, the same every time.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FNagaraPlanCitySpawnsTest, "Nagara.World.Plan.CitySpawns", NagaraLandPlanTestFlags)
+bool FNagaraPlanCitySpawnsTest::RunTest(const FString& Parameters)
+{
+	const FNagaraWorldLayout& W = NagaraWorlds::Get(1);
+	for (int32 Seed = 1; Seed <= 20; ++Seed)
+	{
+		FNagaraTerrainSpec Spec = NagaraWorlds::WorldSpec(1);
+		Spec.Trails.Seed = Seed;
+		const FNagaraTerrain T = NagaraTerrain::Generate(W.TerrainSeed, W.TerrainLevel, Spec);
+		for (int32 s = 0; s < T.Sites.Num(); ++s)
+		{
+			TestFalse(FString::Printf(TEXT("seed %d: site %d is 1000 cm or more from the city"), Seed, s), NagaraTerrain::IsInsideCity(T, T.Sites[s].Local, 1000.f));
+		}
+		const TArray<int32> Pick = NagaraCity::PickClimbSpawns(7, Seed);
+		TestTrue(FString::Printf(TEXT("seed %d: %d climb spawns (want 2-4)"), Seed, Pick.Num()), Pick.Num() >= 2 && Pick.Num() <= 4);
+		TSet<int32> Distinct(Pick);
+		TestEqual(FString::Printf(TEXT("seed %d: the climb spawns are distinct"), Seed), Distinct.Num(), Pick.Num());
+		for (int32 i : Pick) { TestTrue(TEXT("a climb spawn is a candidate"), i >= 0 && i < 7); }
+		TestTrue(FString::Printf(TEXT("seed %d: the picker is deterministic"), Seed), Pick == NagaraCity::PickClimbSpawns(7, Seed));
+	}
+	TestEqual(TEXT("no candidates, no spawns"), NagaraCity::PickClimbSpawns(0, 1).Num(), 0);
+	TestEqual(TEXT("one candidate, one spawn"), NagaraCity::PickClimbSpawns(1, 1).Num(), 1);
 	return true;
 }
 

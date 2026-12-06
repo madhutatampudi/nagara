@@ -26,6 +26,8 @@
 #include "NagaraStoryTrigger.h"
 #include "NagaraPerfGoal.h"
 #include "NagaraTerrainActor.h"
+#include "NagaraCityLayout.h"
+#include "NagaraTempleDoor.h"
 #include "ContentStreaming.h"
 #include "DynamicRHI.h"
 #include "RHIStats.h"
@@ -113,6 +115,7 @@ ANagaraMapGenerator::ANagaraMapGenerator()
 	CubeMesh = Cube.Object;
 	CylinderMesh = Cylinder.Object;
 	SphereMesh = Sphere.Object;
+	CityLayout = TSoftObjectPtr<UNagaraCityLayout>(FSoftObjectPath(TEXT("/Game/World/City/DA_World1City.DA_World1City")));
 
 	// the rock-formation kit (fab_import_kit.py); soft paths, loaded only when a closed layout is built
 	auto Kit = [](const TCHAR* Name) { return TSoftObjectPtr<UStaticMesh>(FSoftObjectPath(FString::Printf(TEXT("/Game/World/Kit/Models/%s.%s"), Name, Name))); };
@@ -995,6 +998,7 @@ void ANagaraMapGenerator::BuildLevel()
 		{
 			BuildRimFormationsV2();
 		}
+		BuildHillCity();
 	}
 	else
 	{
@@ -3027,7 +3031,7 @@ void ANagaraMapGenerator::TickCheck(float DeltaSeconds)
 			const FNagaraTerrain& TV = Terrain->GetTerrain();
 			if (CheckStep == 0)
 			{
-				if (TV.Crossings.Num() == 0) { CheckRecord(TEXT("Ford"), true, TEXT("this level has no river")); Next(7); return; }
+				if (TV.Crossings.Num() == 0) { CheckRecord(TEXT("Ford"), true, TEXT("this level has no river")); Next(20); return; }
 				// wade where the water is properly wading depth: some fords on narrow streams are nearly dry, which is
 				// fine to walk but tests nothing. Search the rivers' courses, fords first, for 15-55 cm of water.
 				FVector2D Wade = TV.Crossings[0];
@@ -3062,7 +3066,7 @@ void ANagaraMapGenerator::TickCheck(float DeltaSeconds)
 				CheckRecord(TEXT("Ford"), Combat->EnvironmentSpeedScale < 1.f && Depth > 10.f && Depth <= TV.Spec.WadeDepth && FMath::Abs(Feet) < 60.f,
 					FString::Printf(TEXT("standing in %.0f cm of water, feet %.0f cm from the bed, speed x%.2f"), Depth, Feet, Combat->EnvironmentSpeedScale));
 				Shot(FString::Printf(TEXT("Loop%d_Ford"), Run->GetLoop()));
-				Next(7);
+				Next(20);
 			}
 			return;
 		}
@@ -3083,6 +3087,150 @@ void ANagaraMapGenerator::TickCheck(float DeltaSeconds)
 			CheckRecord(TEXT("Ford"), Combat->EnvironmentSpeedScale < 1.f && Depth > 10.f && Depth < 60.f,
 				FString::Printf(TEXT("standing %.0f cm below the bank, speed x%.2f"), Depth, Combat->EnvironmentSpeedScale));
 			Shot(FString::Printf(TEXT("Loop%d_Ford"), Run->GetLoop()));
+			Next(7);
+		}
+		return;
+	}
+
+	case 20: // the hill city: walk the street from the main gate to the temple, then try every 2 m of the wall from outside
+	{
+		if (!IsWorldV2() || CityStreet.Num() < 2)
+		{
+			CheckRecord(TEXT("City"), true, TEXT("this level has no hill city"));
+			Next(7);
+			return;
+		}
+		if (CheckStep == 0) // to the main gate, once the navmesh has settled
+		{
+			bCityEnemiesSpawned = true;   // the walk is timed: the climb enemies are checked on their own in step 4
+			CheckTeleport(CityStreet[0] + FVector(0.f, 0.f, FeetUp));
+			if (PC) { PC->SetControlRotation(FRotator(-8.f, (CityStreet[1] - CityStreet[0]).Rotation().Yaw, 0.f)); }
+			CheckStep = 1; CheckStageTime = Now;
+			return;
+		}
+		if (CheckStep == 1 && T > 0.6 && (!Nav || !Nav->IsNavigationBuildInProgress() || T > 40.0))
+		{
+			Shot(TEXT("City_Gate"));
+			CheckIndex = 1; CheckValue = 0.f; CheckMark = P->GetActorLocation(); CheckFrames = 0;
+			CheckClock = Now;   // last time the hero was 50 cm or more from CheckMark
+			CheckStep = 2; CheckStageTime = Now;
+			return;
+		}
+		if (CheckStep == 2) // walk the centreline at full input
+		{
+			const FVector Here = P->GetActorLocation();
+			if (FVector::Dist2D(Here, CheckMark) > 50.f) { CheckMark = Here; CheckClock = Now; }
+			CheckValue = FMath::Max(CheckValue, float(Now - CheckClock));
+			while (CheckIndex < CityStreet.Num() - 1 && FVector::Dist2D(Here, CityStreet[CheckIndex]) < 200.f) { ++CheckIndex; }
+			const bool bThere = CheckIndex >= CityStreet.Num() - 1 && FVector::Dist2D(Here, CityStreet.Last()) < 400.f;
+			if (bThere || T > 70.0)
+			{
+				const bool bOnTime = T >= 25.0 && T <= 35.0;
+				CheckRecord(TEXT("City"), bThere && bOnTime && CheckValue <= 2.f,
+					FString::Printf(TEXT("%s the temple door end of the street (%.0f m of %d points) in %.1f s (want 25-35), worst stall %.1f s (limit 2)"),
+						bThere ? TEXT("reached") : TEXT("did NOT reach"), FVector::Dist2D(CityStreet[0], Here) / 100.f, CityStreet.Num(), T, CheckValue));
+				Shot(TEXT("City_TempleDoor"));
+				CheckStep = 3; CheckStageTime = Now;
+				return;
+			}
+			const FVector To = (CityStreet[CheckIndex] - Here).GetSafeNormal2D();
+			if (CheckIndex == CityStreet.Num() / 2 && !(CheckFrames & 1)) { CheckFrames |= 1; Shot(TEXT("City_Midclimb")); }
+			if (CheckIndex == CityStreet.Num() - 4 && !(CheckFrames & 2)) { CheckFrames |= 2; Shot(TEXT("City_Summit")); }
+			P->AddMovementInput(To, 1.f);
+			P->SetActorRotation(FRotator(0.f, To.Rotation().Yaw, 0.f));
+			return;
+		}
+		if (CheckStep == 3 && T > 1.0 && (!Nav || !Nav->IsNavigationBuildInProgress() || T > 40.0)) // the hall centre, on the navmesh
+		{
+			FNavLocation A, B;
+			bool bOk = false;
+			if (Nav && Nav->ProjectPointToNavigation(P->GetActorLocation(), A, FVector(300.f, 300.f, 300.f)) && Nav->ProjectPointToNavigation(CityHallCentre, B, FVector(300.f, 300.f, 500.f)))
+			{
+				UNavigationPath* Path = UNavigationSystemV1::FindPathToLocationSynchronously(World, A.Location, B.Location, P);
+				bOk = Path && Path->IsValid() && !Path->IsPartial();
+			}
+			CheckRecord(TEXT("CityHall"), bOk, FString::Printf(TEXT("the hall centre is %s from the temple door end of the street by navmesh (hall centre %s)"), bOk ? TEXT("reachable") : TEXT("NOT reachable"), *CityHallCentre.ToCompactString()));
+			CheckStep = 4; CheckStageTime = Now;
+			return;
+		}
+		if (CheckStep == 4) // the climb enemies: 2-4 awake raiders, then removed so they do not meet the wall walk
+		{
+			bCityEnemiesSpawned = false;
+			UpdateCityEnemies(CityStreet[0], true);
+			int32 Alive = 0;
+			for (const TWeakObjectPtr<AActor>& E : CityEnemies) { Alive += E.IsValid() ? 1 : 0; }
+			for (const TWeakObjectPtr<AActor>& E : CityEnemies) { if (E.IsValid()) { E->Destroy(); } }
+			CheckRecord(TEXT("CityEnemies"), Alive >= 2 && Alive <= 4, FString::Printf(TEXT("%d climb enemies spawned (want 2-4) from %d candidates"), Alive, CityClimbSpawns.Num()));
+			CheckStep = 5; CheckStageTime = Now;
+			return;
+		}
+		if (CheckStep == 5) // the wall: a ray in from outside every 2 m of its 600 m; open only at the gates and breaches
+		{
+			TArray<FVector> Open;
+			int32 Samples = 0;
+			const FBox2D R = CityWallRect;
+			const FVector2D Size = R.GetSize();
+			const float Perimeter = 2.f * (Size.X + Size.Y);
+			for (float D = 0.f; D < Perimeter; D += 200.f)
+			{
+				FVector2D On, Out;
+				if (D < Size.X) { On = FVector2D(R.Min.X + D, R.Min.Y); Out = FVector2D(0.f, -1.f); }
+				else if (D < Size.X + Size.Y) { On = FVector2D(R.Max.X, R.Min.Y + D - Size.X); Out = FVector2D(1.f, 0.f); }
+				else if (D < 2.f * Size.X + Size.Y) { On = FVector2D(R.Max.X - (D - Size.X - Size.Y), R.Max.Y); Out = FVector2D(0.f, 1.f); }
+				else { On = FVector2D(R.Min.X, R.Max.Y - (D - 2.f * Size.X - Size.Y)); Out = FVector2D(-1.f, 0.f); }
+				const FVector Outside = CityWorldFrame.TransformPosition(FVector(On + Out * 600.f, 0.f));
+				const FVector Inside = CityWorldFrame.TransformPosition(FVector(On - Out * 400.f, 0.f));
+				const float Z = FMath::Max(Terrain->GroundZAt(Outside), Terrain->GroundZAt(Inside)) + 130.f;
+				++Samples;
+				FCollisionQueryParams Q(SCENE_QUERY_STAT(CityWall), false);
+				// a hero-wide sphere (capsule radius 34 cm): a gap narrower than the hero is no way in
+				if (!World->SweepTestByChannel(FVector(Outside.X, Outside.Y, Z), FVector(Inside.X, Inside.Y, Z), FQuat::Identity, ECC_WorldStatic, FCollisionShape::MakeSphere(35.f), Q))
+				{
+					Open.Add(CityWorldFrame.TransformPosition(FVector(On, 0.f)));
+				}
+			}
+			int32 Stray = 0;
+			FString Where;
+			for (const FVector& O : Open)
+			{
+				bool bAllowed = false;
+				for (const FVector& E : CityEntries) { bAllowed |= FVector::Dist2D(O, E) < 800.f; }
+				if (!bAllowed) { ++Stray; Where += FString::Printf(TEXT("[open at city x %.0f y %.0f] "), CityWorldFrame.InverseTransformPosition(O).X, CityWorldFrame.InverseTransformPosition(O).Y); }
+			}
+			CheckRecord(TEXT("CityWall"), Stray == 0 && Open.Num() > 0, FString::Printf(TEXT("%d sphere sweeps in from outside, %d open, %d of them away from a gate or breach (of %d). %s"), Samples, Open.Num(), Stray, CityEntries.Num(), *Where.Left(600)));
+			Shot(TEXT("City_Wall"));
+			CheckStep = 6; CheckStageTime = Now;
+			return;
+		}
+		if (CheckStep == 6) // inside the hall, facing the front doors
+		{
+			CheckTeleport(CityHallCentre + FVector(0.f, 0.f, FeetUp));
+			if (PC) { PC->SetControlRotation(FRotator(-5.f, (CityStreet.Last() - CityHallCentre).Rotation().Yaw + 180.f, 0.f)); }
+			CheckStep = 7; CheckStageTime = Now;
+			return;
+		}
+		if (CheckStep == 7 && T > 9.0)   // the eye adapts to the dark hall
+		{
+			Shot(TEXT("City_Hall"));   // the frame is taken after this tick: move on only after the next
+			CheckStep = 8; CheckStageTime = Now;
+			return;
+		}
+		if (CheckStep == 8 && T > 1.0) // the city from 300 m down the axis and 50 m up
+		{
+			const FVector Axis = CityWorldFrame.GetUnitAxis(EAxis::X);
+			CheckTeleport(CityStreet[0] - Axis * 30000.f + FVector(0.f, 0.f, FeetUp + 5000.f));
+			if (PC) { PC->SetControlRotation(FRotator(-10.f, Axis.Rotation().Yaw, 0.f)); }
+			CheckStep = 10; CheckStageTime = Now;
+			return;
+		}
+		if (CheckStep == 10 && T > 1.2)
+		{
+			Shot(TEXT("City_From300m"));
+			CheckStep = 9; CheckStageTime = Now;
+			return;
+		}
+		if (CheckStep == 9 && T > 1.5)
+		{
 			Next(7);
 		}
 		return;
@@ -5603,9 +5751,123 @@ void ANagaraMapGenerator::ApplyAtmosphere(const FVector& At)
 		Mix(&FNagaraBiomeProfile::SkyBlue), Mix(&FNagaraBiomeProfile::SkyHaze));
 }
 
+void ANagaraMapGenerator::BuildHillCity()
+{
+	CityStreet.Reset();
+	CityClimbSpawns.Reset();
+	bCityEnemiesSpawned = false;
+	const FNagaraTerrain& T = Terrain->GetTerrain();
+	// -NagaraNoCity builds world 1 without the city (to measure what it costs)
+	if (!T.Spec.Plan.City.bSet || FParse::Param(FCommandLine::Get(), TEXT("NagaraNoCity")))
+	{
+		return;
+	}
+	UNagaraCityLayout* Pieces = CityLayout.LoadSynchronous();
+	if (!Pieces || Pieces->Pieces.Num() == 0)
+	{
+		UE_LOG(LogNagaraMap, Warning, TEXT("NAGARA_CITY no layout asset: the hill city is not built"));
+		return;
+	}
+	const FTransform CityWorld = NagaraTerrain::CityLocalFrame(T) * FTransform(Terrain->ToWorld(FVector2D::ZeroVector, 0.f));
+	CityWorldFrame = CityWorld;
+	CityWallRect = FBox2D(ForceInit);
+	CityEntries.Reset();
+	// the forest scatter stops at the city's footprint (the terraces are not forest ground)
+	int32 Cleared = 0;
+	for (FBatch& B : Batches)
+	{
+		Cleared += B.Instances.RemoveAll([&](const FTransform& X) { return NagaraTerrain::IsInsideCity(T, Terrain->ToLocal(X.GetLocation()), 300.f); });
+	}
+	NumInstances -= Cleared;
+
+	TMap<int32, FVector> Street;
+	TArray<FVector> Adds;
+	int32 Placed = 0;
+	for (const FNagaraCityPiece& Piece : Pieces->Pieces)
+	{
+		const FTransform W = Piece.Local * CityWorld;
+		const FString Tag = Piece.Tag.ToString();
+		if (UStaticMesh* Mesh = Piece.Mesh.LoadSynchronous())
+		{
+			AddShape(Mesh, nullptr, W, true);
+			++Placed;
+			const FString Name = Mesh->GetName();
+			if (Name.StartsWith(TEXT("SM_City_Wall_")) || Name.StartsWith(TEXT("SM_City_Gate_")))
+			{
+				CityWallRect += FVector2D(Piece.Local.GetLocation());
+				if (Name.StartsWith(TEXT("SM_City_Gate_")) || Name.StartsWith(TEXT("SM_City_Wall_Breach")))
+				{
+					CityEntries.Add(W.GetLocation());
+				}
+			}
+		}
+		else if (Tag.StartsWith(TEXT("street_")))
+		{
+			Street.Add(FCString::Atoi(*Tag.Mid(7)), W.GetLocation());
+		}
+		else if (Tag == TEXT("climb_spawn"))
+		{
+			CityClimbSpawns.Add(W.GetLocation());
+		}
+		else if (Tag == TEXT("boss_add"))
+		{
+			Adds.Add(W.GetLocation());
+		}
+		else if (Tag == TEXT("door_back"))
+		{
+			// a 4 m x 6 m opening in the hall's back wall; the slab fills its 2 m depth
+			TempleDoor = GetWorld()->SpawnActor<ANagaraTempleDoor>(ANagaraTempleDoor::StaticClass(), W.GetLocation(), W.Rotator());
+			if (TempleDoor)
+			{
+				TempleDoor->Setup(CubeMesh, RuinMat, FVector(200.f, 400.f, 600.f));
+			}
+		}
+	}
+	Street.KeySort(TLess<int32>());
+	for (const TPair<int32, FVector>& P : Street)
+	{
+		CityStreet.Add(P.Value);
+	}
+	CityHallCentre = FVector::ZeroVector;
+	for (const FVector& A : Adds)
+	{
+		CityHallCentre += A / FMath::Max(Adds.Num(), 1);
+	}
+	// mood: no fire in the city; a soft cool fill so the hall floor reads (the world's own height fog does the mist: the Namaqualand fog-card material lacks the instancing flag)
+	AddLight(CityHallCentre + FVector(0.f, 0.f, 500.f), 15000.f, FLinearColor(0.75f, 0.85f, 1.f), 3500.f);
+	UE_LOG(LogNagaraMap, Display, TEXT("NAGARA_CITY built: %d pieces, %d street points, %d climb spawn candidates, %d forest instances cleared, door %s"),
+		Placed, CityStreet.Num(), CityClimbSpawns.Num(), Cleared, TempleDoor ? TEXT("yes") : TEXT("NO"));
+}
+
+void ANagaraMapGenerator::UpdateCityEnemies(const FVector& PlayerLocation, bool bForce)
+{
+	if (bCityEnemiesSpawned || CityStreet.Num() == 0 || FVector::DistSquared2D(CityStreet[0], PlayerLocation) > FMath::Square(10000.f) && !bForce)
+	{
+		return;
+	}
+	bCityEnemiesSpawned = true;
+	CityEnemies.Reset();
+	const TArray<int32> Picks = NagaraCity::PickClimbSpawns(CityClimbSpawns.Num(), Layout.Seed);
+	for (int32 k = 0; k < Picks.Num(); ++k)
+	{
+		FSpawnSpec Spec;
+		Spec.Kind = ESpawn::Enemy;
+		Spec.Location = CityClimbSpawns[Picks[k]];
+		Spec.Yaw = 180.f;
+		Spec.Param = FMath::Max(Layout.Level, 1);
+		Spec.bFlag = k == Picks.Num() - 1 && Picks.Num() > 2;   // the last of three or four is the elite
+		if (ANagaraEnemy* E = Cast<ANagaraEnemy>(SpawnSpec(0, Spec)))
+		{
+			E->SetPassive(false);   // the climb enemies are awake
+			CityEnemies.Add(E);
+		}
+	}
+}
+
 void ANagaraMapGenerator::UpdateStreamingV2(const FVector& PlayerLocation)
 {
 	Terrain->UpdateAround(PlayerLocation);
+	UpdateCityEnemies(PlayerLocation);
 	ApplyAtmosphere(PlayerLocation);
 	// the ground within 60 m is now known to the map
 	{

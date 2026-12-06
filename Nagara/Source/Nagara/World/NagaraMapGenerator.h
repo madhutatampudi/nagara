@@ -275,6 +275,8 @@ public:
 	/** Built in Blender (Tools/Blender/build_grand_temple.py): stands at the goal, its doors toward the start.
 	 *  "Grand Temple" is a placeholder label from the asset sheet, not lore. */
 	UPROPERTY(EditAnywhere, Category="Models") TObjectPtr<UStaticMesh> GrandTempleMesh;
+	/** World 1's hand-laid hill city (Tools/Python/poi_city_import.py), placed by BuildHillCity when the plan has a city */
+	UPROPERTY(EditAnywhere, Category="Models") TSoftObjectPtr<class UNagaraCityLayout> CityLayout;
 	/** Built in Blender (Tools/Blender/build_sacred_tree.py): a blossom tree on a stone terrace, at the start and in
 	 *  a few clearings. "Sacred Tree" is a placeholder label from the asset sheet, not lore. */
 	UPROPERTY(EditAnywhere, Category="Models") TObjectPtr<UStaticMesh> SacredTreeMesh;
@@ -558,6 +560,22 @@ private:
 	void TickCheck(float DeltaSeconds);
 	void CheckRecord(const FString& Name, bool bPass, const FString& Detail);
 	void CheckTeleport(const FVector& Location);
+	// ---- the hill city (PLACEHOLDER names), built in world 1 when its plan has a city
+	void BuildHillCity();
+	/** Spawns the climb enemies once the hero comes within 100 m of the market */
+	void UpdateCityEnemies(const FVector& PlayerLocation, bool bForce = false);
+	/** The street centreline, market first (world cm); the hall centre; the main gate; the back door */
+	TArray<FVector> CityStreet;
+	FVector CityHallCentre = FVector::ZeroVector;
+	TArray<FVector> CityClimbSpawns;
+	TArray<TWeakObjectPtr<AActor>> CityEnemies;
+	/** City frame in world space; the wall pieces' extent in that frame; where the wall may be entered (gates, breaches) */
+	FTransform CityWorldFrame;
+	FBox2D CityWallRect = FBox2D(ForceInit);
+	TArray<FVector> CityEntries;
+	bool bCityEnemiesSpawned = false;
+	UPROPERTY() TObjectPtr<class ANagaraTempleDoor> TempleDoor;
+
 	/** Camp check: walk far away so the camp unloads (the Remember stage) */
 	void CheckCampGoFar(float FeetUp);
 	int32 CountLiveActors() const;

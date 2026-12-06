@@ -226,9 +226,9 @@ class Graph:
         m.set_editor_property("two_sided", two_sided)
         if foliage:
             m.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_TWO_SIDED_FOLIAGE)
-        for flag in ("used_with_nanite", "used_with_static_lighting"):
+        for flag in ("used_with_nanite", "used_with_static_lighting", "used_with_instanced_static_meshes"):
             try:
-                m.set_editor_property(flag, flag == "used_with_nanite")
+                m.set_editor_property(flag, flag != "used_with_static_lighting")   # the generator places the city as instances
             except Exception:
                 pass
         mel.layout_material_expressions(m)
