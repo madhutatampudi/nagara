@@ -1,18 +1,23 @@
 @echo off
-rem NAGARA - double-click to play.
-rem Uses the packaged game (Build\Windows\Nagara.exe) when it exists; otherwise runs the project through Unreal
-rem without the editor window (needs the engine at D:\UE\UE_5.8). Both start at the title menu.
+rem NAGARA - double-click to play from the title menu, always on the newest code.
+rem 1) Builds the game code (fast when nothing changed) so the newest changes are in.
+rem 2) Starts the project through Unreal without the editor window.
+rem There is no packaged build any more (old ones were deleted 2026-12-07 because they ran stale code).
+rem Close the Unreal editor and any running game first, or the build fails.
+rem To skip the build:  "Play Nagara.bat" nobuild
+setlocal
+set "UE=D:\UE\UE_5.8\Engine"
+set "PROJ=%~dp0Nagara\Nagara.uproject"
 
-set "EXE=%~dp0Build\Windows\Nagara.exe"
-if exist "%EXE%" (
-    start "" "%EXE%"
-    exit /b
+if /i not "%~1"=="nobuild" (
+    echo Building NagaraEditor ^(close the editor and any game if this fails^)...
+    call "%UE%\Build\BatchFiles\Build.bat" NagaraEditor Win64 Development -Project="%PROJ%" -WaitMutex
+    if errorlevel 1 (
+        echo.
+        echo BUILD FAILED - the newest code changes are NOT in the game. Close Unreal and the game, then try again.
+        pause
+        exit /b 1
+    )
 )
 
-set "UE=D:\UE\UE_5.8\Engine\Binaries\Win64\UnrealEditor.exe"
-if not exist "%UE%" (
-    echo Unreal Engine not found at %UE%
-    pause
-    exit /b 1
-)
-start "" "%UE%" "%~dp0Nagara\Nagara.uproject" -game -windowed -resx=1920 -resy=1080
+start "" "%UE%\Binaries\Win64\UnrealEditor.exe" "%PROJ%" -game -windowed -resx=1920 -resy=1080

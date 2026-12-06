@@ -1,7 +1,7 @@
 # NAGARA - map scripts, navmesh bakes and scripted checks, with the output trimmed to what matters.
 #   -Script phase5_world_map.py                     run an editor Python script headless
-#   -Nav /Game/Maps/Lvl_ForestWorld [-Dynamic]      bake a map's navmesh (full editor, quits by itself)
-#   -Check /Game/Maps/Lvl_ForestWorld -Flag NagaraMapCheck [-Extra "-NagaraSeed=7"] [-Show "regex"]
+#   -Nav /Game/Maps/Lvl_ForestWorldV2 [-Dynamic]      bake a map's navmesh (full editor, quits by itself)
+#   -Check /Game/Maps/Lvl_ForestWorldV2 -Flag NagaraMapCheck [-Extra "-NagaraSeed=7"] [-Show "regex"]
 param([string]$Script = "", [string]$Nav = "", [switch]$Dynamic, [string]$Check = "", [string]$Flag = "", [string]$Extra = "",
       [string]$Show = "NAGARA_CHECK", [int]$TimeoutSec = 480, [int]$ResX = 1280, [int]$ResY = 720)
 
