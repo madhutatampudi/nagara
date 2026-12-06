@@ -1,5 +1,12 @@
 # NAGARA — Change Log
 
+## 2026-12-06 (Claude Code) - Hill city laid out by hand on the real ground (task 4; CHECKS PASS, BLENDER RENDERS ONLY)
+
+- **What:** `Tools/Blender/city_layout_data.py` (the hand layout, Unreal city frame, metres; all names PLACEHOLDER) and `build_poi_city_layout.py` (loads `world1_city_heights.json` as ground, instances the kit and the temple, snaps each piece to the ground, writes `Downloads/Blender/POI/world1_city_layout.json`: 167 entries, 132 kit/temple instances plus street, climb_spawn, boss_add and door_back markers). Market at the main gate, a switchback street with 2 stair-flight turns onto the forecourt and the temple's own stair, 2 dead-end lanes, 26 houses, a ~610 m wall with 11 towers, 2 gates and 4 breaches, the temple on the summit (origin x 118, z 30.75: its first tread is one step above the forecourt) with shrines and niches from its sockets.
+- **Checks:** `poi_check.check_city` (`run_poi.ps1 -Build build_poi_city_layout.py -City`): street length, steps, 1:3 ground ramps, 1.5 m clearance and 4 m width, `wall_closed`, houses 20-30 with no same mesh+yaw neighbours, instances <= 3,000, every kit piece used, 6-8 climb spawns at turns, 4 boss adds in the hall. RED on the empty layout (8 FAILs), now **PASS**: street 149.7 m, steepest ground stretch 1:3.07, 26 houses, 132 instances, 2 gates + 4 breaches the only openings, 7 spawns, 4 adds. Two check refinements: a gate's vault overhead no longer counts as wall (hull normals tell inside from overhead); the street's side rays pass through walkable faces (a stair's tread ramp met diagonally at its toe; all 6 such hits were within 1.5 m of a toe, none on a cheek).
+- **Renders:** `Saved/Review/poi/city_layout/` market, mid-climb, summit, top, from 300 m, outside the back wall (Blender preview materials).
+- **Not verified:** nothing in Unreal yet (tasks 5-6). The street is 149.7 m, about 33 s at 450 cm/s: inside the 25-35 s window but near its top. Wall rubble outside the back wall can float up to ~0.5 m where the ground falls away past the wall (walls snap on their core strip so they keep blocking).
+
 ## 2026-12-02 (Claude Code) - Hill city ground lengthened to 200 m so the grand temple sits whole (owner option A1; BUILT, UNIT-TESTED)
 
 - **Why:** task 4 found the rebuilt temple (22 m front stair + 87 m terrace and back steps) could not sit on the 68 m summit shelf without floating 3-11 m or crossing the wall line. The owner chose A1: a longer city.

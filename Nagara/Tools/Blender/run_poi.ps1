@@ -1,5 +1,6 @@
 # NAGARA - run the POI model scripts in headless Blender (no window). Owner asked for headless runs, 2026-11-29.
 #   run_poi.ps1 -Build build_poi_temple.py -Check SM_POI_GrandTemple -Render SM_POI_GrandTemple
+#   run_poi.ps1 -Build build_poi_city_layout.py -City    (hill city layout on the real ground: poi_check.check_city)
 #   run_poi.ps1 -Build build_poi_city_kit.py -Check SM_City_*      (hill city kit: kit rules, wildcard; or -Kit <names>)
 # Prints the POI_* lines; the full Blender log goes to Saved/Review/poi/logs/<stamp>.log. Exit code 1 when a check fails.
 param(
@@ -7,6 +8,7 @@ param(
     [string[]]$Check = @(),
     [string[]]$Kit = @(),
     [string[]]$Render = @(),
+    [switch]$City,
     [string]$Out = "D:/AI/Game/Nagara/Saved/Review/poi",
     [string]$Blender = "D:\AI\Blender\blender.exe"
 )
@@ -18,6 +20,7 @@ $argsList = @("-b", "--factory-startup", "--python-exit-code", "1", "--python", 
 if ($Build.Count) { $argsList += "--build"; $argsList += $Build }
 if ($Check.Count) { $argsList += "--check"; $argsList += $Check }
 if ($Kit.Count) { $argsList += "--kit"; $argsList += $Kit }
+if ($City) { $argsList += "--city" }
 if ($Render.Count) { $argsList += "--render"; $argsList += $Render }
 $argsList += @("--out", $Out)
 & $Blender @argsList *> $log

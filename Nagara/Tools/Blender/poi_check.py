@@ -16,7 +16,7 @@ import math
 
 import bmesh
 import bpy
-from mathutils import Vector
+from mathutils import Matrix, Vector
 from mathutils.bvhtree import BVHTree
 
 ROLE_SLOTS = {"Stone", "StoneTrim", "Gold", "Rock", "Wood", "Iron", "Cloth", "Door", "Mist", "Ivy", "Rust"}   # Ivy: owner 2026-11-29
@@ -633,4 +633,303 @@ def _kit_walkin(obj, utree):
                 if int(kind) == 0 and dist < KIT_WALKIN[0]:
                     fails.append(f"walk-in {i}: doorway blocked {dist:.2f} m in < {KIT_WALKIN[0]} at height {v}")
                     return fails
+    return fails
+
+
+# ====================================================================== the hill city layout (2026-12-01, task 4)
+CITY_LAYOUT = "D:/AI/Game/Downloads/Blender/POI/world1_city_layout.json"
+CITY_STREET_LEN = (12000.0, 15000.0)   # cm, market gate to the temple doors
+CITY_STREET_CLEAR = 1.5                # m: no blocking hull this close to the centreline
+CITY_STREET_WIDTH = 4.0                # m free across the street
+CITY_GRADE = 1.0 / 3.0                 # street ramps on the ground: 1:3 at most (over 2 m)
+CITY_HOUSES = (20, 30)
+CITY_NEIGHBOUR = 16.0                  # m between house centres that count as neighbours
+CITY_YAW_SAME = 15.0                   # deg
+CITY_MAX_INSTANCES = 3000
+CITY_SPAWNS = (6, 8)
+CITY_TURN = 30.0                       # deg: a street vertex whose heading changes this much is a turn
+CITY_SPAWN_NEAR = 5.0                  # m from a turn
+CITY_OPENING = 1.0                     # m: wall openings at least this wide count
+CITY_BREACHES = (3, 5)
+CITY_WALL = (1.5, 198.5, 53.5)         # wall line (Unreal city frame, m): x front, x back, |y| sides (city_layout_data)
+
+
+def check_city(path=CITY_LAYOUT):
+    """The hill city layout (plan 2026-12-01-world1-hill-city-plan.md task 4), on the scene build_poi_city_layout.py made.
+    Reads the layout JSON (Unreal city frame, cm; Blender y = -Unreal y) and the scene: CITY_Ground, the CI_* instances
+    (custom props city_mesh, city_tag) and the kit hulls in the CITY_Src collection. Fails on:
+      street: the street_<i> centreline not 12,000-15,000 cm long; a rise over STEP_MAX between 0.1 m samples of its walking
+      surface; a 2 m stretch on the bare ground steeper than 1:3; a blocking hull within 1.5 m of it or under 4 m free across
+      it (rays at 0.5 and 1.2 m above the surface);
+      wall_closed: along the wall line a stretch at least 1 m wide where the collision stands under KIT_WALL_BLOCK above the
+      ground, other than the 2 gates and 3-5 breaches (each gate and breach must open);
+      houses: not 20-30, or two neighbours (centres within 16 m) with the same mesh and yaw within 15 deg;
+      more than 3,000 instances; a kit piece (Downloads/Blender/POI/SM_City_*.fbx) never used;
+      climb_spawn: not 6-8, or one more than 5 m from a street turn, or not on walkable ground (no hull over it, slope < 45);
+      boss_add: not 4, or one outside the temple hall's 25 m square or off its floor; not exactly one temple and one door_back."""
+    import glob
+    import json
+    import os
+    fails = []
+    try:
+        with open(path, encoding="utf-8") as fh:
+            entries = json.load(fh)
+    except (OSError, ValueError) as e:
+        entries = []
+        fails.append(f"layout {path} unreadable: {e}")
+    ground = bpy.data.objects.get("CITY_Ground")
+    insts = [o for o in bpy.data.objects if "city_mesh" in o]
+    if ground is None:
+        fails.append("no CITY_Ground in the scene (run build_poi_city_layout.py first)")
+
+    def at(e):      # an entry's position in Blender metres
+        x, y, z = e["loc_cm"]
+        return Vector((x / 100.0, -y / 100.0, z / 100.0))
+
+    # ---- counts and use
+    meshes = [e for e in entries if e["mesh"]]
+    if len(meshes) > CITY_MAX_INSTANCES:
+        fails.append(f"{len(meshes)} instances > {CITY_MAX_INSTANCES}")
+    kit = {os.path.splitext(os.path.basename(p))[0] for p in glob.glob("D:/AI/Game/Downloads/Blender/POI/SM_City_*.fbx")}
+    unused = sorted(kit - {e["mesh"] for e in meshes})
+    if unused:
+        fails.append(f"{len(unused)} kit pieces never used: {unused[:6]}{' ...' if len(unused) > 6 else ''}")
+    temples = [e for e in entries if e["tag"] == "temple"]
+    doors = [e for e in entries if e["tag"] == "door_back"]
+    if len(temples) != 1 or len(doors) != 1:
+        fails.append(f"{len(temples)} temple and {len(doors)} door_back entries (need 1 each)")
+
+    # ---- houses
+    houses = [e for e in meshes if e["mesh"].startswith("SM_City_House_")]
+    if not _in(len(houses), CITY_HOUSES):
+        fails.append(f"{len(houses)} houses outside {CITY_HOUSES}")
+    for i, a in enumerate(houses):
+        for b in houses[i + 1:]:
+            d = (at(a) - at(b)).xy.length
+            dyaw = abs((a["yaw"] - b["yaw"] + 180.0) % 360.0 - 180.0)
+            if d <= CITY_NEIGHBOUR and a["mesh"] == b["mesh"] and dyaw <= CITY_YAW_SAME:
+                fails.append(f"neighbour houses {a['mesh']} {d:.1f} m apart with yaws {a['yaw']:.0f}/{b['yaw']:.0f}")
+
+    # ---- geometry: walking surface (ground, street pieces, gates, temple) and collision (every instance's hulls)
+    src = bpy.data.collections.get("CITY_Src")
+    src_objs = list(src.objects) if src else []
+    hulls = []
+    for o in insts:
+        base = next((s for s in src_objs if s.type == "MESH" and s.name.split(".")[0] == o["city_mesh"]), None)
+        if base is None:
+            continue
+        inv = base.matrix_world.inverted()
+        for h in src_objs:
+            if h.type == "MESH" and h.name.startswith(f"UCX_{o['city_mesh']}_"):
+                hulls.append((h, o.matrix_world @ inv @ h.matrix_world))
+    htree = _bvh_mats(hulls) if hulls else None
+    walk = ([(ground, ground.matrix_world)] if ground else []) + [
+        (o, o.matrix_world) for o in insts if o["city_mesh"] == "SM_POI_GrandTemple" or
+        o["city_mesh"].startswith(("SM_City_StreetStair", "SM_City_StreetRamp", "SM_City_Paving", "SM_City_Gate_"))]
+    wtree = _bvh_mats(walk) if walk else None
+    gtree = _bvh_mats([(ground, ground.matrix_world)]) if ground else None
+
+    # ---- the street
+    street = sorted((e for e in entries if e["tag"].startswith("street_")), key=lambda e: int(e["tag"][7:]))
+    pts = [at(e) for e in street]
+    length = sum((b - a).xy.length for a, b in zip(pts, pts[1:])) * 100.0
+    if not _in(length, CITY_STREET_LEN):
+        fails.append(f"street centreline {length:.0f} cm outside {CITY_STREET_LEN}")
+    if len(pts) >= 2 and wtree is not None:
+        fails += _city_street(pts, wtree, gtree, htree)
+
+    # ---- the wall
+    fails += _city_wall(meshes, gtree, htree, at)
+
+    # ---- climb spawns
+    spawns = [e for e in entries if e["tag"] == "climb_spawn"]
+    if not _in(len(spawns), CITY_SPAWNS):
+        fails.append(f"{len(spawns)} climb_spawn points outside {CITY_SPAWNS}")
+    turns = []
+    for a, b, c in zip(pts, pts[1:], pts[2:]):
+        d1, d2 = (b - a).xy, (c - b).xy
+        if d1.length > 1e-6 and d2.length > 1e-6 and math.degrees(d1.angle(d2)) >= CITY_TURN:
+            turns.append(b)
+    for e in spawns:
+        p = at(e)
+        near = min(((p - t).xy.length for t in turns), default=1e9)
+        if near > CITY_SPAWN_NEAR:
+            fails.append(f"climb_spawn at ({p.x:.1f}, {-p.y:.1f}) is {near:.1f} m from a street turn (max {CITY_SPAWN_NEAR})")
+            continue
+        if wtree is not None:
+            hit, n, _, _ = wtree.ray_cast(p + Vector((0, 0, 2.0)), Vector((0, 0, -1)), 6.0)
+            over = htree.ray_cast(p + Vector((0, 0, 0.3)), Vector((0, 0, 1)), 2.0)[0] if htree else None
+            if hit is None or abs(hit.z - p.z) > 0.5 or abs(n.z) < 0.7 or over is not None:
+                fails.append(f"climb_spawn at ({p.x:.1f}, {-p.y:.1f}) is not on walkable ground")
+
+    # ---- boss adds in the hall
+    adds = [e for e in entries if e["tag"] == "boss_add"]
+    if len(adds) != 4:
+        fails.append(f"{len(adds)} boss_add points (need 4)")
+    if temples:
+        t = temples[0]
+        try:
+            with open(SOCKETS_JSON.format(name="SM_POI_GrandTemple"), encoding="utf-8") as fh:
+                hc = json.load(fh)["SOCKET_HallCentre"]
+        except (OSError, ValueError, KeyError) as e:
+            hc = None
+            fails.append(f"temple sockets JSON unreadable: {e}")
+        if hc is not None:
+            rot = Matrix.Rotation(math.radians(-t["yaw"]), 4, "Z")      # Unreal yaw -> Blender
+            centre = at(t) + rot @ Vector(hc)
+            for e in adds:
+                local = rot.inverted() @ (at(e) - centre)
+                if abs(local.x) > 12.5 or abs(local.y) > 12.5 or abs(local.z) > 0.2:
+                    fails.append(f"boss_add {local.x:+.1f}, {local.y:+.1f}, {local.z:+.2f} m from the hall centre is not in the hall")
+    for f in fails:
+        print(f"POI_CHECK CITY FAIL {f}")
+    print(f"POI_CHECK CITY INFO entries {len(entries)}, instances {len(meshes)}, houses {len(houses)}, street {length:.0f} cm, "
+          f"spawns {len(spawns)}, boss adds {len(adds)}")
+    if not fails:
+        print("POI_CHECK CITY PASS")
+    return fails
+
+
+def _bvh_mats(items):
+    """One BVH over (mesh object, world matrix) pairs."""
+    bm = bmesh.new()
+    for o, mat in items:
+        tmp = bmesh.new()
+        tmp.from_mesh(o.data)
+        tmp.transform(mat)
+        m = bpy.data.meshes.new("_poi_city_tmp")
+        tmp.to_mesh(m)
+        tmp.free()
+        bm.from_mesh(m)
+        bpy.data.meshes.remove(m)
+    tree = BVHTree.FromBMesh(bm)
+    bm.free()
+    return tree
+
+
+def _city_street(pts, wtree, gtree, htree):
+    """Walk the centreline every 0.1 m on its surface (as _stair: the highest surface under a foot, searched from the last
+    height + 1.5 m); every 0.5 m look sideways for hulls."""
+    fails = []
+    samples = []
+    for a, b in zip(pts, pts[1:]):
+        n = max(1, int((b - a).xy.length / STAIR_SAMPLE))
+        samples += [a.lerp(b, k / n) for k in range(n)]
+    samples.append(pts[-1])
+    last, zs, on_ground = None, [], []
+    worst_rise, worst_clear, worst_width = None, None, None
+    for k, p in enumerate(samples):
+        start = Vector((p.x, p.y, (last if last is not None else p.z) + 1.5))
+        f = _foot(wtree, start)
+        if f is None:
+            fails.append(f"street: no surface at ({p.x:.1f}, {-p.y:.1f})")
+            return fails
+        if last is not None and abs(f.z - last) > STEP_MAX and (worst_rise is None or abs(f.z - last) > worst_rise[0]):
+            worst_rise = (abs(f.z - last), p)
+        g = _foot(gtree, start) if gtree else None
+        zs.append(f.z)
+        on_ground.append(g is not None and abs(g.z - f.z) < 0.02)
+        last = f.z
+        if htree is not None and k % 5 == 0 and k + 1 < len(samples):
+            d = (samples[k + 1] - p).xy.normalized()
+            side = Vector((-d.y, d.x, 0.0))
+            free = []
+            for sgn in (1, -1):
+                dist = 3.0
+                for v in (0.5, 1.2):
+                    o, gone = Vector((p.x, p.y, f.z + v)), 0.0
+                    for _ in range(4):      # pass through walkable faces (n.z >= 0.7): a stair's tread ramp met at its toe
+                        hit, hn, _, hd = htree.ray_cast(o, side * sgn, 3.0 - gone)
+                        if hit is None or hn.z < 0.7:
+                            break
+                        gone += hd + 0.01
+                        o = hit + side * sgn * 0.01
+                    if hit is not None:
+                        dist = min(dist, gone + hd)
+                free.append(dist)
+            if min(free) < CITY_STREET_CLEAR and (worst_clear is None or min(free) < worst_clear[0]):
+                worst_clear = (min(free), p)
+            if sum(free) < CITY_STREET_WIDTH and (worst_width is None or sum(free) < worst_width[0]):
+                worst_width = (sum(free), p)
+    if worst_rise:
+        fails.append(f"street: step of {worst_rise[0]:.2f} m (max {STEP_MAX}) at ({worst_rise[1].x:.1f}, {-worst_rise[1].y:.1f})")
+    if worst_clear:
+        fails.append(f"street: a blocking hull {worst_clear[0]:.2f} m from the centreline (min {CITY_STREET_CLEAR}) at "
+                     f"({worst_clear[1].x:.1f}, {-worst_clear[1].y:.1f})")
+    if worst_width:
+        fails.append(f"street: {worst_width[0]:.2f} m free across (min {CITY_STREET_WIDTH}) at "
+                     f"({worst_width[1].x:.1f}, {-worst_width[1].y:.1f})")
+    w = int(round(2.0 / STAIR_SAMPLE))
+    worst, wp = 0.0, None
+    for k in range(len(zs) - w):
+        if all(on_ground[k:k + w + 1]) and abs(zs[k + w] - zs[k]) / 2.0 > worst:
+            worst, wp = abs(zs[k + w] - zs[k]) / 2.0, samples[k]
+    if worst > CITY_GRADE + 0.01:
+        fails.append(f"street: a ground ramp of 1:{1 / worst:.2f}, steeper than 1:3, from ({wp.x:.1f}, {-wp.y:.1f})")
+    print(f"POI_CHECK CITY INFO street {len(samples)} samples, steepest ground stretch 1:{(1 / worst) if worst else 99:.2f}")
+    return fails
+
+
+def _city_wall(meshes, gtree, htree, at):
+    """Walk the wall line every 0.5 m: where the highest collision across the wall band stands under KIT_WALL_BLOCK above
+    the ground, the wall is open. Openings at least CITY_OPENING wide must each lie on a gate or a breach."""
+    if gtree is None or htree is None:
+        return ["wall_closed: no ground or no collision"]
+    fails = []
+    x0, x1, yw = CITY_WALL
+    corners = [(x0, -yw), (x0, yw), (x1, yw), (x1, -yw), (x0, -yw)]
+    openings = []
+    for (ax, ay), (bx, by) in zip(corners, corners[1:]):
+        a, b = Vector((ax, -ay, 0.0)), Vector((bx, -by, 0.0))       # Blender frame
+        d = (b - a).normalized()
+        perp = Vector((-d.y, d.x, 0.0))
+        run = []
+        for k in range(int((b - a).length / 0.5) + 1):
+            p = a + d * (k * 0.5)
+            g = gtree.ray_cast(Vector((p.x, p.y, 300.0)), Vector((0, 0, -1)), 600.0)[0]
+            gz = g.z if g is not None else 0.0
+            top, low = -1e9, False
+            for off in (-1.5, -1.0, -0.5, 0.0, 0.5, 1.0, 1.5):
+                q = p + perp * off
+                hit = htree.ray_cast(Vector((q.x, q.y, gz + 60.0)), Vector((0, 0, -1)), 120.0)[0]
+                if hit is not None:
+                    top = max(top, hit.z)
+                # a walker is blocked here when this point is inside a hull (the first face above is a top face) or a hull's
+                # underside is within head height (a gate's vault overhead is not); hull normals face out
+                up, un, _, ud = htree.ray_cast(Vector((q.x, q.y, gz + 0.35)), Vector((0, 0, 1)), 120.0)
+                low |= up is not None and (un.z > 0.0 or ud < HEADROOM)
+            if top - gz < KIT_WALL_BLOCK or not low:
+                run.append(p)
+            elif run:
+                openings.append(run)
+                run = []
+        if run:
+            openings.append(run)
+    keepers = [e for e in meshes if e["mesh"].startswith(("SM_City_Gate_", "SM_City_Wall_Breach_"))]
+    used = [0] * len(keepers)
+    for run in openings:
+        width = (run[-1] - run[0]).length + 0.5
+        if width < CITY_OPENING:
+            continue
+        mid = (run[0] + run[-1]) / 2
+        near = [((at(e) - mid).xy.length, i) for i, e in enumerate(keepers)]
+        dist, i = min(near, default=(1e9, -1))
+        if i < 0 or dist > (11.5 if "Gate_Main" in keepers[i]["mesh"] else 5.5):
+            fails.append(f"wall_closed: a {width:.1f} m opening at ({mid.x:.1f}, {-mid.y:.1f}) is not a gate or a breach")
+            continue
+        used[i] += 1
+    gates = breaches = 0
+    for e, u in zip(keepers, used):
+        if u == 0:
+            p = at(e)
+            fails.append(f"wall_closed: {e['mesh']} at ({p.x:.1f}, {-p.y:.1f}) does not open the wall")
+        elif "Gate_" in e["mesh"]:
+            gates += 1
+        else:
+            breaches += 1
+    if gates != 2:
+        fails.append(f"wall_closed: {gates} open gates (need 2)")
+    if not _in(breaches, CITY_BREACHES):
+        fails.append(f"wall_closed: {breaches} open breaches outside {CITY_BREACHES}")
+    print(f"POI_CHECK CITY INFO wall: {len(openings)} open stretches, {gates} gates, {breaches} breaches")
     return fails
