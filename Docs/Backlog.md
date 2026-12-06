@@ -5,7 +5,7 @@ Ideas the owner wants kept for later. Not scheduled; each needs the owner's go-a
 ## Forma for hard-edged pieces (owner, 2026-12-07)
 - **What:** Forma (https://github.com/wrong-nebula/forma, GPL-3.0, local, free): code-driven modeling (CSG, bevel, sweep) with an MCP server, GLB/OBJ/.blend export, UVs + basic PBR values. No textures, no FBX, no Unreal plugin yet; first release 2 Dec 2026.
 - **Use:** quick hard-edged pieces (arches, door frames, gold trim, pillars) and maybe the Meshy-replacement step once it matures. Not a replacement for the Blender kit scripts (vertex masks, sockets).
-- **Status:** a side-by-side test (obsidian arch with gold trim vs the Blender kit gate) was approved 2026-12-07; see GAME_NOTES for the result.
+- **Status:** tested 2026-12-07 (renders `D:/AI/_Claude-Code/tools/forma/arch_test/compare_front.png`, `compare_34.png`). Arch at kit-gate size in 2 rounds (0.55 s build, 7 s with UV unwrap), 10.5k tris, clean bevels/voussoirs/stepped piers, separate obsidian/gold materials in the GLB. Weak: ornament (scrolls are tubes, no carved relief), gold band placed on the soffit, many small UV charts, no vertex-colour masks, reads new rather than ruined. Verdict: blockout tool for clean hard pieces only; awaiting owner decision.
 
 ## Placeholder voice lines with text-to-speech (owner, 2026-12-07)
 - **What:** generate scratch voice-over on the PC from written lines (barks, narrator, boss lines) to test timing and feel before real voice actors. Baked to ordinary audio files, so no runtime cost.
