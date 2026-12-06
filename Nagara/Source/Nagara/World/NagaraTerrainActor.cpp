@@ -210,6 +210,56 @@ void ANagaraTerrain::PaintRouteDirtMask(const TArray<FVector2D>& Route, float Ha
 	}
 }
 
+void ANagaraTerrain::SetCanopy(const TArray<FVector>& TreeWorldPositions, float Radius)
+{
+	if (!bBuilt || Radius <= 0.f)
+	{
+		return;
+	}
+	const FNagaraTerrain& T = Terrain;
+	TArray<float> Density;
+	Density.SetNumZeroed(T.NumX * T.NumY);
+	const float C = T.Spec.CellSize;
+	const int32 Reach = FMath::CeilToInt(Radius / C);
+	for (const FVector& World : TreeWorldPositions)
+	{
+		const FVector2D L = ToLocal(World);
+		const int32 CX = FMath::RoundToInt(L.X / C), CY = FMath::RoundToInt((L.Y + T.SizeY * 0.5f) / C);
+		for (int32 Y = FMath::Max(CY - Reach, 0); Y <= FMath::Min(CY + Reach, T.NumY - 1); ++Y)
+		{
+			for (int32 X = FMath::Max(CX - Reach, 0); X <= FMath::Min(CX + Reach, T.NumX - 1); ++X)
+			{
+				const float D = FVector2D::Distance(T.SampleLocal(X, Y), L) / Radius;
+				if (D < 1.f)
+				{
+					Density[T.Index(X, Y)] += 1.3f * FMath::Pow(1.f - D, 1.2f);   // round 1 (0.45, power 1.5) was too thin for world 1's sparse trees: no forest floor showed
+				}
+			}
+		}
+	}
+	CanopyMask.SetNumUninitialized(Density.Num());
+	for (int32 I = 0; I < Density.Num(); ++I)
+	{
+		CanopyMask[I] = uint8(255.f * FMath::Clamp(Density[I], 0.f, 1.f));
+	}
+	for (FTile& Tile : Tiles)
+	{
+		if (Tile.Step > 0) { Tile.Step = -1; }   // UpdateAround redraws it (nearest first, a couple per update) with the new vertex alpha
+	}
+}
+
+float ANagaraTerrain::CanopyAt(const FVector2D& Local) const
+{
+	const FNagaraTerrain& T = Terrain;
+	if (CanopyMask.Num() != T.NumX * T.NumY)
+	{
+		return 0.f;
+	}
+	const int32 X = FMath::Clamp(FMath::RoundToInt(Local.X / T.Spec.CellSize), 0, T.NumX - 1);
+	const int32 Y = FMath::Clamp(FMath::RoundToInt((Local.Y + T.SizeY * 0.5f) / T.Spec.CellSize), 0, T.NumY - 1);
+	return CanopyMask[T.Index(X, Y)] / 255.f;
+}
+
 void ANagaraTerrain::PaintDirtAfterBuild(const TArray<FVector2D>& Route, float HalfW, float BlendW, uint8 Peak)
 {
 	if (!bBuilt || Route.Num() < 2)
@@ -251,6 +301,7 @@ void ANagaraTerrain::PrepareMasks()
 {
 	const FNagaraTerrain& T = Terrain;
 	const int32 Num = T.NumX * T.NumY;
+	CanopyMask.Reset();
 	RockMask.SetNumZeroed(Num);
 	DirtMask.SetNumZeroed(Num);
 	WetMask.SetNumZeroed(Num);
@@ -451,7 +502,8 @@ void ANagaraTerrain::BuildTileGround(int32 TX, int32 TY, int32 Step)
 		const float DX = (T.Height[T.Index(FMath::Min(X + 1, T.NumX - 1), Y)] - T.Height[T.Index(FMath::Max(X - 1, 0), Y)]) / (2.f * C);
 		const float DY = (T.Height[T.Index(X, FMath::Min(Y + 1, T.NumY - 1))] - T.Height[T.Index(X, FMath::Max(Y - 1, 0))]) / (2.f * C);
 		const FVector3f N = FVector3f(-DX, -DY, 1.f).GetSafeNormal();
-		const FVector4f Color(RockMask[I] / 255.f, DirtMask[I] / 255.f, WetMask[I] / 255.f, (T.Height[I] - MinHeight) / (MaxHeight - MinHeight));
+		const float AlphaVal = CanopyMask.Num() == RockMask.Num() ? CanopyMask[I] / 255.f : (T.Height[I] - MinHeight) / (MaxHeight - MinHeight);
+		const FVector4f Color(RockMask[I] / 255.f, DirtMask[I] / 255.f, WetMask[I] / 255.f, AlphaVal);
 		return AddVert(Mesh, FVector3d(L.X, L.Y, T.Height[I] - Drop), N, Color);
 	};
 	const int32 NX = Xs.Num(), NY = Ys.Num();

@@ -43,7 +43,7 @@ def fresh_master_material():
     """Recreate M_NagaraGroundV2 cleanly without stale CachedExpressionData texture refs."""
     if assets.does_asset_exist(PATH):
         fallback = assets.load_asset("/Engine/EngineMaterials/WorldGridMaterial")
-        for b in ("Highland", "Wetlands", "Riverlands", "Deepwood"):
+        for b in ("Highland", "Wetlands", "Riverlands", "Deepwood", "World1", "World2", "World3", "World4", "World5"):
             mi_p = f"{MAT_DIR}/MI_Ground_{b}"
             if assets.does_asset_exist(mi_p):
                 mi_obj = assets.load_asset(mi_p)
@@ -293,13 +293,17 @@ macro_tile1, macro_tile2 = scalar("MacroTile1", 6000.0, G_M), scalar("MacroTile2
 macro_low = colour("MacroTintLow", (0.68, 0.78, 0.66), G_M)
 macro_high = colour("MacroTintHigh", (0.88, 0.94, 0.82), G_M)
 shade_low, shade_high = scalar("ShadeLow", 0.72, G_M), scalar("ShadeHigh", 0.98, G_M)
+# phase 5 (2026-12-07): forest floor under the canopy. The terrain's vertex alpha carries tree density (ANagaraTerrain::SetCanopy, world 1);
+# CanopyStrength 0 (the default) keeps the noise-only placement of every other world.
+canopy_strength = scalar("CanopyStrength", 0.0, G_B)
+canopy_low, canopy_high = scalar("CanopyLow", 0.12, G_B), scalar("CanopyHigh", 0.55, G_B)
 
 # ------------------------------------------------------------------ inputs (5.1)
 wp = node(unreal.MaterialExpressionWorldPosition)
 xy = mask(wp, "rg")
 nv = node(unreal.MaterialExpressionVertexNormalWS)
 vc = node(unreal.MaterialExpressionVertexColor)
-vc_r, vc_g, vc_b = (vc, "R"), (vc, "G"), (vc, "B")
+vc_r, vc_g, vc_b, vc_a = (vc, "R"), (vc, "G"), (vc, "B"), (vc, "A")
 cam = node(unreal.MaterialExpressionCameraPositionWS)
 dist = custom("Dist", OUT.CMOT_FLOAT1, "return distance(P, C);", [("P", wp), ("C", cam)])
 zero = const(0.0)
@@ -333,8 +337,11 @@ m1 = macro_sample(div(xy, macro_tile1))
 m2 = macro_sample(div(xy_rot, macro_tile2))
 jit = custom("Jit", OUT.CMOT_FLOAT1, "return (M1.a - 0.5) * 0.15;", [("M1", (m1, "RGBA"))])
 wb0_raw = custom("GroundBMask", OUT.CMOT_FLOAT1,
-                 "return saturate((M2.r + (M1.r - 0.5) * 0.3 - Th) / max(So, 0.01) + 0.5);",
-                 [("M1", (m1, "RGBA")), ("M2", (m2, "RGBA")), ("Th", b_threshold), ("So", b_softness)])
+                 "float n = saturate((M2.r + (M1.r - 0.5) * 0.3 - Th) / max(So, 0.01) + 0.5);"
+                 "float c = smoothstep(CLo, CHi, Ca);"
+                 "return saturate(lerp(n, c * 0.85 + n * 0.15, CS));",
+                 [("M1", (m1, "RGBA")), ("M2", (m2, "RGBA")), ("Th", b_threshold), ("So", b_softness),
+                  ("Ca", vc_a), ("CS", canopy_strength), ("CLo", canopy_low), ("CHi", canopy_high)])
 wb0 = switch("UseGroundB", wb0_raw, zero, G_Q)
 colour_var = lerp(macro_low, macro_high, (m2, "G"))
 shade = lerp(shade_low, shade_high, (m1, "B"))
@@ -441,6 +448,15 @@ BIOMES = {
                      R_Tile=540, E_Tile=270, W_Tile=310, W_Darken=0.66, W_Roughness=0.12, W_SheenStrength=0.82,
                      A_Tint=(0.52, 0.80, 0.38), B_Tint=(0.56, 0.68, 0.42), E_Tint=(0.74, 0.64, 0.50), R_Tint=(0.60, 0.64, 0.60), W_Tint=(0.56, 0.60, 0.54)),
 }
+
+for w in range(1, 6):      # world instances were parked on the grid material while the master was rebuilt
+    wp_ = f"{MAT_DIR}/MI_Ground_World{w}"
+    if assets.does_asset_exist(wp_):
+        wmi = assets.load_asset(wp_)
+        mel.set_material_instance_parent(wmi, m)
+        mel.update_material_instance(wmi)
+        assets.save_loaded_asset(wmi, False)
+        log(f"MI_Ground_World{w} re-parented (re-run world_looks.py and ground_w1_tune.py to restore its look)")
 
 for biome, spec in BIOMES.items():
     name = "MI_Ground_" + biome

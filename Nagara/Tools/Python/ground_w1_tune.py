@@ -17,7 +17,7 @@ assets = unreal.get_editor_subsystem(unreal.EditorAssetSubsystem)
 mel = unreal.MaterialEditingLibrary
 MI = "/Game/World/Materials/MI_Ground_World1"
 SCALARS = ("B_Threshold", "B_Softness", "NormalStrength", "HeightBlend", "MacroTile1", "MacroTile2", "ShadeLow", "ShadeHigh",
-           "A_Tile", "B_Tile", "E_Tile", "W_Tile")
+           "A_Tile", "B_Tile", "E_Tile", "W_Tile", "CanopyStrength", "CanopyLow", "CanopyHigh")
 VECTORS = ("A_Tint", "B_Tint", "E_Tint", "W_Tint", "MacroTintLow", "MacroTintHigh")
 GROUND_TEX = "/Game/World/Fab/Textures/Ground"
 
@@ -32,15 +32,20 @@ NEW = {"B_Threshold": 0.30, "B_Softness": 0.12, "NormalStrength": 1.5, "ShadeLow
        "MacroTintHigh": (0.98, 0.96, 0.78)}
 
 # phase 4 (2026-12-07): state before it = the NEW above plus these (dump run 2026-12-07); PHASE4 is the forest floor recipe
-PRE4 = {**NEW, "E_Tile": 300.0, "W_Tile": 350.0, "MacroTile2": 23000.0, "E_Tint": (0.74, 0.64, 0.48), "W_Tint": (0.66, 0.64, 0.58)}
+PRE4 = {**NEW, "CanopyStrength": 0.0, "E_Tile": 300.0, "W_Tile": 350.0, "MacroTile2": 23000.0, "E_Tint": (0.74, 0.64, 0.48), "W_Tint": (0.66, 0.64, 0.58)}
 PRE4_TEX = {"B": "uncut_grass", "E": "trampled_forest_path", "W": "gravel_on_soil"}
 # lush grass in the light, forest floor as layer B with a bigger share (threshold 0.30 -> 0.20), crisp edges, the worn forest path
 # for trails and camps, wet leaves by the water, two macro scales (4000 / 14000 cm) that never line up with the layer tiles
-PHASE4 = {**NEW, "B_Threshold": 0.58, "B_Softness": 0.18, "B_Tile": 240.0, "E_Tile": 300.0, "W_Tile": 330.0, "MacroTile2": 14000.0,
+PHASE4 = {**NEW, "CanopyStrength": 0.0, "B_Threshold": 0.58, "B_Softness": 0.18, "B_Tile": 240.0, "E_Tile": 300.0, "W_Tile": 330.0, "MacroTile2": 14000.0,
           "A_Tint": (0.52, 0.82, 0.30), "B_Tint": (1.0, 0.98, 0.82), "E_Tint": (0.74, 0.64, 0.48), "W_Tint": (0.80, 0.74, 0.60)}
 # round 1 (shots 2026-12-07): the first values (threshold 0.20, warm tints) turned the meadow into dark red-brown dirt; the forest_path
 # set is orange-red and would not tint out, so the earth layer keeps trampled_forest_path. Round 2: B share back to the old patches' 0.30,
 # lighter B tint, so the forest floor reads as litter between grass, not as bare soil
+# phase 5 (2026-12-07, controller review: the street and gate floor read as orange sand): the earth layer (trails, camps, the city's
+# street, market and court) becomes gravel_on_soil, a grey-brown soil with visible stones, tinted toward desaturated brown
+# and forest floor (layer B) under the tree canopy at 60-80% (the terrain vertex alpha carries tree density; the noise stays a secondary breakup)
+PHASE5 = {**PHASE4, "B_Threshold": 0.50, "A_Tint": (0.56, 0.70, 0.34), "E_Tint": (0.46, 0.49, 0.53), "CanopyStrength": 1.0, "CanopyLow": 0.06, "CanopyHigh": 0.42}
+PHASE5_TEX_E = "gravel_on_soil"
 PHASE4_TEX = {"B": "forest_floor", "E": "trampled_forest_path", "W": "moist_fallen_leaves"}
 
 
@@ -60,8 +65,10 @@ for v in VECTORS:
 log("GROUND_W1 current " + " ".join(f"{k}={v}" for k, v in cur.items()))
 mode = os.environ.get("NAGARA_GROUND_W1", "new")
 if mode != "dump":
-    vals = {"orig": OLD, "pre4": PRE4, "old": PRE4, "new": PHASE4}[mode]
+    vals = {"orig": OLD, "pre4": PRE4, "old": PRE4, "pre5": PHASE4, "new": PHASE5}[mode]
     texs = PRE4_TEX if mode in ("orig", "pre4", "old") else PHASE4_TEX
+    if mode == "new":
+        texs = {**texs, "E": PHASE5_TEX_E}
     for layer, name in texs.items():
         for kind in ("DH", "NRA"):
             t = assets.load_asset(f"{GROUND_TEX}/{name}/T_{name}_{kind}")

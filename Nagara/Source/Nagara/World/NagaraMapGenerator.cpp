@@ -999,6 +999,20 @@ void ANagaraMapGenerator::BuildLevel()
 			BuildRimFormationsV2();
 		}
 		BuildHillCity();
+		if (CurrentWorld == 1)
+		{
+			// the ground under the trees becomes forest floor (texture pass phase 5): canopy density from the trees that stayed
+			TArray<FVector> TreeSpots;
+			for (const FBatch& B : Batches)
+			{
+				if (B.Mesh && TreeMeshes.Contains(B.Mesh))
+				{
+					for (const FTransform& X : B.Instances) { TreeSpots.Add(X.GetLocation()); }
+				}
+			}
+			Terrain->SetCanopy(TreeSpots, 800.f);
+			UE_LOG(LogNagaraMap, Display, TEXT("NAGARA_CANOPY %d trees carried to the ground (vertex alpha)"), TreeSpots.Num());
+		}
 	}
 	else
 	{
@@ -2255,6 +2269,16 @@ void ANagaraMapGenerator::TickCheck(float DeltaSeconds)
 	}
 	const float FeetUp = P->GetSimpleCollisionHalfHeight() + 10.f;
 
+	// -NagaraViewMode=<name>: every shot of the run in that view mode (shadercomplexity, requiredtextureresolution ...), set once
+	static bool bViewModeSet = false;
+	FString ViewMode;
+	if (!bViewModeSet && FParse::Value(FCommandLine::Get(), TEXT("-NagaraViewMode="), ViewMode))
+	{
+		bViewModeSet = true;
+		GEngine->Exec(World, *(FString(TEXT("viewmode ")) + ViewMode));
+		UE_LOG(LogNagaraMap, Display, TEXT("NAGARA_CHECK view mode %s"), *ViewMode);
+	}
+
 	switch (CheckStage)
 	{
 	case 0: // wait for the navmesh to settle around the new level
@@ -3327,12 +3351,24 @@ void ANagaraMapGenerator::AddPlantCluster(const FVector& P, FRandomStream& Rng, 
 	{
 		return;
 	}
+	// world 1: ferns in the shade (denser there), grass and flowers in the light (the canopy is the trees' density on the ground)
+	bool bShadeFerns = false;
+	if (CurrentWorld == 1 && Terrain && Terrain->HasCanopy())
+	{
+		const float Shade = Terrain->CanopyAt(Terrain->ToLocal(P));
+		bShadeFerns = Rng.FRand() < FMath::Clamp((Shade - 0.1f) / 0.5f, 0.f, 1.f) * 0.85f;
+		for (int32 Try = 0; Try < 8 && Mesh->GetName().Contains(TEXT("Fern")) != bShadeFerns; ++Try)
+		{
+			Mesh = PickMesh(UndergrowthMeshes, Rng);
+		}
+		if (bShadeFerns && Mesh->GetName().Contains(TEXT("Fern"))) { Count = Count * 3 / 2; }
+	}
 	const FString MeshName = Mesh->GetName();
 	const bool bCarpetGrass = MeshName.Contains(TEXT("GrassClump")) || MeshName.Contains(TEXT("WildGrass")) || MeshName.Contains(TEXT("KikuyuGrass"));
 	const bool bFlower = MeshName.Contains(TEXT("Poppy")) || MeshName.Contains(TEXT("Lupin")) || MeshName.Contains(TEXT("YellowArchangel")) || MeshName.Contains(TEXT("RedLachenalia"));
 	const bool bFern = MeshName.Contains(TEXT("Fern"));
-	// world 1's ferns (texture pass phase 4) fade out by 40 m; other plants keep the old distances
-	const float CullDist = (bFern && CurrentWorld == 1) ? FMath::Min(UndergrowthCullDistance, 4000.f)
+	// world 1's ferns (texture pass phase 4) fade out by 32 m; other plants keep the old distances
+	const float CullDist = (bFern && CurrentWorld == 1) ? FMath::Min(UndergrowthCullDistance, 3200.f)
 		: (bCarpetGrass || bFlower) ? FMath::Max(UndergrowthCullDistance * 0.78f, 5200.f) : UndergrowthCullDistance;
 	const float Tall = float(Mesh->GetBoundingBox().GetSize().Z);
 	if (Tall > 110.f)
@@ -4329,6 +4365,20 @@ void ANagaraMapGenerator::ScatterForestV2()
 				++Trees;
 			}
 		}
+	}
+
+	// world 1 (texture pass phase 5): the tree canopy goes to the ground now, so the undergrowth below can follow the shade
+	if (CurrentWorld == 1)
+	{
+		TArray<FVector> TreeSpots;
+		for (const FBatch& B : Batches)
+		{
+			if (B.Mesh && TreeMeshes.Contains(B.Mesh))
+			{
+				for (const FTransform& X : B.Instances) { TreeSpots.Add(X.GetLocation()); }
+			}
+		}
+		Terrain->SetCanopy(TreeSpots, 800.f);
 	}
 
 	// Keep Beat 2 Stone Bridge stone deck free of encroaching grass/plants across all scatter passes
@@ -5998,6 +6048,8 @@ void ANagaraMapGenerator::BuildHillCity()
 	{
 		CityHallCentre += A / FMath::Max(Adds.Num(), 1);
 	}
+	// a soft fill inside the main gate so the shadowed entrance reads (shot_score: TargetGate p50 brightness 0.05, crushed blacks 0.21)
+	AddLight(CityWorld.TransformPosition(FVector(250.f, 0.f, 420.f)), 9000.f, FLinearColor(1.f, 0.9f, 0.78f), 1800.f);
 	// mood: no fire in the city; a soft cool fill so the hall floor reads (the world's own height fog does the mist: the Namaqualand fog-card material lacks the instancing flag)
 	AddLight(CityHallCentre + FVector(0.f, 0.f, 500.f), 70000.f, FLinearColor(0.75f, 0.85f, 1.f), 4200.f);   // 2026-12-07: 15000 left the walls and pillars black
 	UE_LOG(LogNagaraMap, Display, TEXT("NAGARA_CITY built: %d pieces, %d street points, %d climb spawn candidates, %d forest instances cleared, door %s"),

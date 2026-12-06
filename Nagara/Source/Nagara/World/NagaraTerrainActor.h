@@ -72,6 +72,12 @@ public:
 	float WaterDepthAt(const FVector& World) const;
 	/** Interpolated terrain layer masks (0..1) at World */
 	void SampleSurfaceMasks(const FVector& World, float& OutRock, float& OutDirt, float& OutWet) const;
+	/** Tree canopy density (0..1 from tree positions in world space) into the ground's vertex alpha, for the layer that puts forest floor under
+	 *  trees (world 1). Tiles already drawn are rebuilt a few per update as the hero moves (UpdateAround), nearest first. */
+	void SetCanopy(const TArray<FVector>& TreeWorldPositions, float Radius);
+	bool HasCanopy() const { return CanopyMask.Num() > 0; }
+	/** Canopy density 0..1 at a terrain-local point (nearest sample); 0 when no canopy was set */
+	float CanopyAt(const FVector2D& Local) const;
 	/** Paints a packed-earth strip into the dirt mask after Build (the hill city's street, market and court) and redraws the tiles it touches */
 	void PaintDirtAfterBuild(const TArray<FVector2D>& Route, float HalfW, float BlendW, uint8 Peak);
 	/** World location of a site's pad centre */
@@ -118,6 +124,8 @@ private:
 	TArray<uint8> RockMask;
 	TArray<uint8> DirtMask;
 	TArray<uint8> WetMask;
+	/** Canopy density per height sample (empty = none): vertex alpha when present, else the normalised height */
+	TArray<uint8> CanopyMask;
 	TArray<float> WaterLevel;   // surface carried a little past the shore, so the water mesh tucks under the banks
 	float MinHeight = 0.f;
 	float MaxHeight = 1.f;
