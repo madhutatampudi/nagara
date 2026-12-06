@@ -1,5 +1,14 @@
 # NAGARA — Change Log
 
+## 2026-12-07 (Claude Code) - Texture pass round 7: damp leafy forest floor, fern carpet, instance budget (video-memory warning gone), gate dressing (BUILT, MAP CHECKED x3, TARGETS PARTLY MISSED)
+
+- **Task 1 floor:** `Tools/Python/ambientcg_damp_floor_bake.py` (plain Python) bakes layer B `ac_damp_floor` from Ground038 + ScatteredLeaves009 leaf patches + Ground037 moss in hollows (tileable noise masks, height-blended), darker and damper. It replaces layer B's texture pair: no master change, no new sample pair, shader instruction count unchanged (459 ps). Imported by `ambientcg_ground_import.py`; `ground_w1_tune.py` PHASE7 (B_Tint, B_Tile 170, NormalStrength 2.2); `NAGARA_GROUND_W1=p6` restores round 6.
+- **Task 2 ferns (`AddPlantCluster`, world 1):** shade takes only BeechFern/LadyFern (the broad-leaf plants are out), drawn 1.5x larger with random 0.8-1.25 size, clump radius x0.7 so they overlap, count x5/6 (was x1.875); sun takes WildGrass/GrassClump/Poppy only, count x3/4. No dither fade (not implemented; plants end at 32 m).
+- **Task 3 video memory:** bigger-but-fewer plants cut instances 966k -> 500k. Peak 3,140 -> 2,943-2,972 MB, engine over-budget 0 on all stages (seed 1234 and 42 checked VideoMem PASS; seed 7 over budget 0). Layout build 4.7-4.9 s (seed 7 once 6.9 s).
+- **Task 4 gate:** 12 spots per side and face at the main gate (ferns, mossy boulders, vine curtains, none within 2 m of the street): about 27 clusters, 12 boulders, 8 curtains.
+- **Verified:** build clean, `Nagara.World.Plan` 12/12, map check seeds 1234, 7, 42 (`-NagaraWorld=1`), Perf 30 fps, street walk worst stall 0.3-0.4 s. Shots in `Saved/Review/ground_w1/after7` and `city_tex/after7`.
+- **Not met:** Loop1_middle lawn 0.238 (target <0.20; was 0.276) and detail_ground 0.236 (>0.30); the fern carpet is still sparse in that frame; gate dressing is barely in the TargetGate framing; no fade.
+
 ## 2026-12-07 (Claude Code) - Texture pass round 6: forest floor under the trees, ambientCG 2K sets, patchy stone moss, grey gravel, denser ground cover (BUILT, MAP CHECKED x3, TARGETS PARTLY MISSED)
 
 - **Why Loop1_middle was a lawn (task 1):** a debug tint (layer B painted red, `NAGARA_GROUND_W1=debug`) showed the canopy mask did reach the material; it was too small. `SetCanopy` radius 8 m -> 13 m (`CanopyReachCm`), CanopyLow -0.25 / CanopyHigh 0.25 (a clearing keeps a mottled share), HeightBlend 0.8.
