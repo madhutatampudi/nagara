@@ -3331,7 +3331,9 @@ void ANagaraMapGenerator::AddPlantCluster(const FVector& P, FRandomStream& Rng, 
 	const bool bCarpetGrass = MeshName.Contains(TEXT("GrassClump")) || MeshName.Contains(TEXT("WildGrass")) || MeshName.Contains(TEXT("KikuyuGrass"));
 	const bool bFlower = MeshName.Contains(TEXT("Poppy")) || MeshName.Contains(TEXT("Lupin")) || MeshName.Contains(TEXT("YellowArchangel")) || MeshName.Contains(TEXT("RedLachenalia"));
 	const bool bFern = MeshName.Contains(TEXT("Fern"));
-	const float CullDist = (bCarpetGrass || bFlower) ? FMath::Max(UndergrowthCullDistance * 0.78f, 5200.f) : UndergrowthCullDistance;
+	// world 1's ferns (texture pass phase 4) fade out by 40 m; other plants keep the old distances
+	const float CullDist = (bFern && CurrentWorld == 1) ? FMath::Min(UndergrowthCullDistance, 4000.f)
+		: (bCarpetGrass || bFlower) ? FMath::Max(UndergrowthCullDistance * 0.78f, 5200.f) : UndergrowthCullDistance;
 	const float Tall = float(Mesh->GetBoundingBox().GetSize().Z);
 	if (Tall > 110.f)
 	{

@@ -4,6 +4,10 @@ World 1's ground read as one flat, uniform green carpet: its two layers are near
 with near-identical tints. This sets a few parameters on MI_Ground_World1 only (no master change, no other world):
 the second layer becomes sun-dried golden grass in clear patches, the large-scale variation is stronger, and the relief
 reads. Reversible: env NAGARA_GROUND_W1=old writes back the values logged in OLD below (taken from the instance first).
+
+Phase 4 of the hill city texture pass (2026-12-07, plan 2026-12-07-hill-city-texture-pass-plan.md): the forest floor. Layer B becomes forest_floor (soil,
+leaf litter, twigs) with a bigger share than the dry-grass patches had, the wet layer
+moist_fallen_leaves, two macro scales that never line up. NAGARA_GROUND_W1=pre4 restores the state before phase 4 (the NEW values of the pass above).
 Run headless: Tools/run_game.ps1 -Script ground_w1_tune.py      (env NAGARA_GROUND_W1=dump only logs the current values)
 """
 import os
@@ -13,8 +17,9 @@ assets = unreal.get_editor_subsystem(unreal.EditorAssetSubsystem)
 mel = unreal.MaterialEditingLibrary
 MI = "/Game/World/Materials/MI_Ground_World1"
 SCALARS = ("B_Threshold", "B_Softness", "NormalStrength", "HeightBlend", "MacroTile1", "MacroTile2", "ShadeLow", "ShadeHigh",
-           "A_Tile", "B_Tile")
-VECTORS = ("A_Tint", "B_Tint", "MacroTintLow", "MacroTintHigh")
+           "A_Tile", "B_Tile", "E_Tile", "W_Tile")
+VECTORS = ("A_Tint", "B_Tint", "E_Tint", "W_Tint", "MacroTintLow", "MacroTintHigh")
+GROUND_TEX = "/Game/World/Fab/Textures/Ground"
 
 # values before this pass (from the dump run, 2026-11-30); "old" restores them
 OLD = {"B_Threshold": 0.40, "B_Softness": 0.34, "NormalStrength": 1.0, "ShadeLow": 0.72, "ShadeHigh": 0.98, "A_Tile": 180.0, "MacroTile1": 6000.0,
@@ -25,6 +30,18 @@ OLD = {"B_Threshold": 0.40, "B_Softness": 0.34, "NormalStrength": 1.0, "ShadeLow
 NEW = {"B_Threshold": 0.30, "B_Softness": 0.12, "NormalStrength": 1.5, "ShadeLow": 0.50, "ShadeHigh": 1.05, "A_Tile": 160.0, "MacroTile1": 4000.0,
        "B_Tile": 260.0, "A_Tint": (0.56, 0.78, 0.36), "B_Tint": (0.86, 0.74, 0.40), "MacroTintLow": (0.58, 0.70, 0.50),
        "MacroTintHigh": (0.98, 0.96, 0.78)}
+
+# phase 4 (2026-12-07): state before it = the NEW above plus these (dump run 2026-12-07); PHASE4 is the forest floor recipe
+PRE4 = {**NEW, "E_Tile": 300.0, "W_Tile": 350.0, "MacroTile2": 23000.0, "E_Tint": (0.74, 0.64, 0.48), "W_Tint": (0.66, 0.64, 0.58)}
+PRE4_TEX = {"B": "uncut_grass", "E": "trampled_forest_path", "W": "gravel_on_soil"}
+# lush grass in the light, forest floor as layer B with a bigger share (threshold 0.30 -> 0.20), crisp edges, the worn forest path
+# for trails and camps, wet leaves by the water, two macro scales (4000 / 14000 cm) that never line up with the layer tiles
+PHASE4 = {**NEW, "B_Threshold": 0.58, "B_Softness": 0.18, "B_Tile": 240.0, "E_Tile": 300.0, "W_Tile": 330.0, "MacroTile2": 14000.0,
+          "A_Tint": (0.52, 0.82, 0.30), "B_Tint": (1.0, 0.98, 0.82), "E_Tint": (0.74, 0.64, 0.48), "W_Tint": (0.80, 0.74, 0.60)}
+# round 1 (shots 2026-12-07): the first values (threshold 0.20, warm tints) turned the meadow into dark red-brown dirt; the forest_path
+# set is orange-red and would not tint out, so the earth layer keeps trampled_forest_path. Round 2: B share back to the old patches' 0.30,
+# lighter B tint, so the forest floor reads as litter between grass, not as bare soil
+PHASE4_TEX = {"B": "forest_floor", "E": "trampled_forest_path", "W": "moist_fallen_leaves"}
 
 
 def log(m):
@@ -43,7 +60,14 @@ for v in VECTORS:
 log("GROUND_W1 current " + " ".join(f"{k}={v}" for k, v in cur.items()))
 mode = os.environ.get("NAGARA_GROUND_W1", "new")
 if mode != "dump":
-    vals = OLD if mode == "old" else NEW
+    vals = {"orig": OLD, "pre4": PRE4, "old": PRE4, "new": PHASE4}[mode]
+    texs = PRE4_TEX if mode in ("orig", "pre4", "old") else PHASE4_TEX
+    for layer, name in texs.items():
+        for kind in ("DH", "NRA"):
+            t = assets.load_asset(f"{GROUND_TEX}/{name}/T_{name}_{kind}")
+            if not t:
+                raise RuntimeError(f"missing {name} {kind}")
+            mel.set_material_instance_texture_parameter_value(mi, f"{layer}_{kind}", t)
     for k, v in vals.items():
         if isinstance(v, tuple):
             mel.set_material_instance_vector_parameter_value(mi, k, unreal.LinearColor(v[0], v[1], v[2], 1.0))

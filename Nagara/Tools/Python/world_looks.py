@@ -54,7 +54,9 @@ LOOKS = {
         plants=[f"{FAB}/Grass/SM_Fab_WildGrass_A", f"{FAB}/Grass/SM_Fab_WildGrass_B", f"{FAB}/Grass/SM_Fab_WildGrass_C",
                 f"{FAB}/Grass/SM_Fab_GrassClump_A", f"{FAB}/Grass/SM_Fab_GrassClump_B",
                 f"{FAB}/Flowers/SM_Fab_BlueLupin_A", f"{FAB}/Flowers/SM_Fab_BlueLupin_B",
-                f"{FAB}/Flowers/SM_Fab_FieldPoppy_A", f"{FAB}/Flowers/SM_Fab_FieldPoppy_B", f"{ED}/Plants/SM_ED_YellowArchangel_01"],
+                f"{FAB}/Flowers/SM_Fab_FieldPoppy_A", f"{FAB}/Flowers/SM_Fab_FieldPoppy_B", f"{ED}/Plants/SM_ED_YellowArchangel_01",
+                # texture pass phase 4 (2026-12-07): ferns, so the forest floor reads as a forest floor, not a lawn of grass tufts
+                f"{FAB}/Ferns/SM_Fab_BeechFern_A", f"{FAB}/Ferns/SM_Fab_BeechFern_B", f"{FAB}/Ferns/SM_Fab_LadyFern_A", f"{ED}/Plants/SM_ED_Fern_01", f"{ED}/Plants/SM_ED_SilverLadyFern_01"],
         rocks=[f"{FAB}/Rocks/SM_Fab_Boulder_Icelandic", f"{KIT}/SM_Kit_Rock_02", f"{KIT}/SM_Kit_Rock_03", ph("boulder_01", "boulder_01_2k")],
         cliffs=[f"{KIT}/SM_Kit_Cliff_Sharp"],
         boulders=[f"{FAB}/Rocks/SM_Fab_Boulder_Icelandic", f"{KIT}/SM_Kit_Rock_04"]),
