@@ -59,6 +59,10 @@ PHASE6["B_Tint"] = (0.52, 0.50, 0.40)   # try 1 (1.0, 0.98, 0.92) read as pale b
 # E is ambientCG Gravel015, a grey gravel, with a neutral tint. Trails and camps share the layer: grey gravel paths
 PHASE6_TEX["E"] = "ac_gravel"
 PHASE6["E_Tint"] = (0.48, 0.50, 0.54)   # try 1 (0.78) and 2 (0.60): the sunlit gravel past the gate still read pale tan, so darker and a little cool
+# round 7.1 (controller review: the forest floor read dry, dusty and bare): layer B is ac_damp_floor, baked by ambientcg_damp_floor_bake.py from
+# Ground038 + ScatteredLeaves009 leaf patches + Ground037 moss in hollows, darkened and damper; NAGARA_GROUND_W1=p6 restores round 6
+PHASE7 = {**PHASE6, "B_Tint": (0.96, 0.86, 0.74), "B_Tile": 170.0, "NormalStrength": 2.2}
+PHASE7_TEX = {"B": "ac_damp_floor"}
 PHASE4_TEX = {"B": "forest_floor", "E": "trampled_forest_path", "W": "moist_fallen_leaves"}
 
 
@@ -83,12 +87,14 @@ for v in VECTORS:
 log("GROUND_W1 current " + " ".join(f"{k}={v}" for k, v in cur.items()))
 mode = os.environ.get("NAGARA_GROUND_W1", "new")
 if mode != "dump":
-    vals = {"orig": OLD, "pre4": PRE4, "old": PRE4, "pre5": PHASE4, "p5": PHASE5, "new": PHASE6, "debug": DEBUG}[mode]
+    vals = {"orig": OLD, "pre4": PRE4, "old": PRE4, "pre5": PHASE4, "p5": PHASE5, "p6": PHASE6, "new": PHASE7, "debug": DEBUG}[mode]
     texs = PRE4_TEX if mode in ("orig", "pre4", "old") else PHASE4_TEX
     if mode in ("new", "debug", "p5"):
         texs = {**texs, "E": PHASE5_TEX_E}
-    if mode in ("new", "debug"):
+    if mode in ("new", "debug", "p6"):
         texs = {**texs, **PHASE6_TEX}
+    if mode == "new":
+        texs = {**texs, **PHASE7_TEX}
     for layer, name in texs.items():
         for kind in ("DH", "NRA"):
             t = assets.load_asset(f"{GROUND_TEX}/{name}/T_{name}_{kind}")

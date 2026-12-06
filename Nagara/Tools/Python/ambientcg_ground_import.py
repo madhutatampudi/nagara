@@ -90,8 +90,14 @@ def settle(tex, compression, srgb):
     assets.save_loaded_asset(tex, False)
 
 
-for name, ac_id in SETS.items():
-    dh_file, nra_file = pack(name, ac_id)
+BAKED = {"ac_damp_floor": "ambientcg_damp_floor_bake.py"}   # round 7: composed by that plain-Python script, already in DH / NRA format
+for name, ac_id in list(SETS.items()) + [(b, None) for b in BAKED]:
+    if ac_id is None:
+        dh_file, nra_file = f"{PACKED}/{name}/{name}_DH.png", f"{PACKED}/{name}/{name}_NRA.png"
+        if not os.path.exists(dh_file):
+            raise RuntimeError(f"run Tools/Python/{BAKED[name]} first")
+    else:
+        dh_file, nra_file = pack(name, ac_id)
     folder = f"{DEST}/{name}"
     dh = import_file(dh_file, folder, f"T_{name}_DH")
     settle(dh, TC.TC_DEFAULT, True)
