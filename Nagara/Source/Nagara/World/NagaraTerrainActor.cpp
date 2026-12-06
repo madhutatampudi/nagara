@@ -167,6 +167,86 @@ UDynamicMeshComponent* ANagaraTerrain::MakeComponent(const FString& Name, UMater
 	return Comp;
 }
 
+void ANagaraTerrain::PaintRouteDirtMask(const TArray<FVector2D>& Route, float HalfW, float BlendW, uint8 Peak)
+{
+	const FNagaraTerrain& T = Terrain;
+	if (Route.Num() < 2 || HalfW <= 0.f)
+	{
+		return;
+	}
+	const float PathReach = HalfW + FMath::Max(BlendW, 200.f);
+	FVector2D Lo(BIG_NUMBER, BIG_NUMBER), Hi(-BIG_NUMBER, -BIG_NUMBER);
+	for (const FVector2D& Pt : Route)
+	{
+		Lo.X = FMath::Min(Lo.X, Pt.X); Lo.Y = FMath::Min(Lo.Y, Pt.Y);
+		Hi.X = FMath::Max(Hi.X, Pt.X); Hi.Y = FMath::Max(Hi.Y, Pt.Y);
+	}
+	const int32 X0 = FMath::Clamp(FMath::FloorToInt((Lo.X - PathReach) / T.Spec.CellSize), 0, T.NumX - 1);
+	const int32 X1 = FMath::Clamp(FMath::CeilToInt((Hi.X + PathReach) / T.Spec.CellSize), 0, T.NumX - 1);
+	const int32 Y0 = FMath::Clamp(FMath::FloorToInt((Lo.Y - PathReach + T.SizeY * 0.5f) / T.Spec.CellSize), 0, T.NumY - 1);
+	const int32 Y1 = FMath::Clamp(FMath::CeilToInt((Hi.Y + PathReach + T.SizeY * 0.5f) / T.Spec.CellSize), 0, T.NumY - 1);
+	for (int32 Y = Y0; Y <= Y1; ++Y)
+	{
+		for (int32 X = X0; X <= X1; ++X)
+		{
+			const FVector2D P = T.SampleLocal(X, Y);
+			float Best = BIG_NUMBER;
+			for (int32 i = 0; i + 1 < Route.Num(); ++i)
+			{
+				const FVector2D A = Route[i], B = Route[i + 1];
+				const FVector2D AB = B - A;
+				const float Len2 = FVector2D::DotProduct(AB, AB);
+				const float U = Len2 > KINDA_SMALL_NUMBER ? FMath::Clamp(FVector2D::DotProduct(P - A, AB) / Len2, 0.f, 1.f) : 0.f;
+				Best = FMath::Min(Best, FVector2D::Distance(P, A + AB * U));
+			}
+			if (Best <= PathReach)
+			{
+				const uint8 W = Best <= HalfW
+					? Peak
+					: uint8(Peak * (1.f - TileSmooth01((Best - HalfW) / FMath::Max(BlendW, 1.f))));
+				DirtMask[T.Index(X, Y)] = FMath::Max(DirtMask[T.Index(X, Y)], W);
+			}
+		}
+	}
+}
+
+void ANagaraTerrain::PaintDirtAfterBuild(const TArray<FVector2D>& Route, float HalfW, float BlendW, uint8 Peak)
+{
+	if (!bBuilt || Route.Num() < 2)
+	{
+		return;
+	}
+	PaintRouteDirtMask(Route, HalfW, BlendW, Peak);
+	// tiles already drawn pick the new mask up (their collision is untouched; the shape is the same)
+	FVector2D Lo(BIG_NUMBER, BIG_NUMBER), Hi(-BIG_NUMBER, -BIG_NUMBER);
+	for (const FVector2D& Pt : Route)
+	{
+		Lo.X = FMath::Min(Lo.X, Pt.X); Lo.Y = FMath::Min(Lo.Y, Pt.Y);
+		Hi.X = FMath::Max(Hi.X, Pt.X); Hi.Y = FMath::Max(Hi.Y, Pt.Y);
+	}
+	const float Reach = HalfW + FMath::Max(BlendW, 200.f);
+	const float Span = CellsPerTile * Terrain.Spec.CellSize;
+	const int32 TX0 = FMath::Clamp(FMath::FloorToInt((Lo.X - Reach) / Span), 0, TilesX - 1);
+	const int32 TX1 = FMath::Clamp(FMath::FloorToInt((Hi.X + Reach) / Span), 0, TilesX - 1);
+	const int32 TY0 = FMath::Clamp(FMath::FloorToInt((Lo.Y - Reach + Terrain.SizeY * 0.5f) / Span), 0, TilesY - 1);
+	const int32 TY1 = FMath::Clamp(FMath::FloorToInt((Hi.Y + Reach + Terrain.SizeY * 0.5f) / Span), 0, TilesY - 1);
+	for (int32 TY = TY0; TY <= TY1; ++TY)
+	{
+		for (int32 TX = TX0; TX <= TX1; ++TX)
+		{
+			const int32 Step = Tiles[TY * TilesX + TX].Step;
+			if (Step > 0)
+			{
+				BuildTileGround(TX, TY, Step);
+				if (Tiles[TY * TilesX + TX].bCollision)
+				{
+					SetTileCollision(TX, TY, true);
+				}
+			}
+		}
+	}
+}
+
 void ANagaraTerrain::PrepareMasks()
 {
 	const FNagaraTerrain& T = Terrain;
@@ -259,47 +339,7 @@ void ANagaraTerrain::PrepareMasks()
 			}
 		}
 	}
-	auto PaintRouteDirt = [&](const TArray<FVector2D>& Route, float HalfW, float BlendW)
-	{
-		if (Route.Num() < 2 || HalfW <= 0.f)
-		{
-			return;
-		}
-		const float PathReach = HalfW + FMath::Max(BlendW, 200.f);
-		FVector2D Lo(BIG_NUMBER, BIG_NUMBER), Hi(-BIG_NUMBER, -BIG_NUMBER);
-		for (const FVector2D& Pt : Route)
-		{
-			Lo.X = FMath::Min(Lo.X, Pt.X); Lo.Y = FMath::Min(Lo.Y, Pt.Y);
-			Hi.X = FMath::Max(Hi.X, Pt.X); Hi.Y = FMath::Max(Hi.Y, Pt.Y);
-		}
-		const int32 X0 = FMath::Clamp(FMath::FloorToInt((Lo.X - PathReach) / T.Spec.CellSize), 0, T.NumX - 1);
-		const int32 X1 = FMath::Clamp(FMath::CeilToInt((Hi.X + PathReach) / T.Spec.CellSize), 0, T.NumX - 1);
-		const int32 Y0 = FMath::Clamp(FMath::FloorToInt((Lo.Y - PathReach + T.SizeY * 0.5f) / T.Spec.CellSize), 0, T.NumY - 1);
-		const int32 Y1 = FMath::Clamp(FMath::CeilToInt((Hi.Y + PathReach + T.SizeY * 0.5f) / T.Spec.CellSize), 0, T.NumY - 1);
-		for (int32 Y = Y0; Y <= Y1; ++Y)
-		{
-			for (int32 X = X0; X <= X1; ++X)
-			{
-				const FVector2D P = T.SampleLocal(X, Y);
-				float Best = BIG_NUMBER;
-				for (int32 i = 0; i + 1 < Route.Num(); ++i)
-				{
-					const FVector2D A = Route[i], B = Route[i + 1];
-					const FVector2D AB = B - A;
-					const float Len2 = FVector2D::DotProduct(AB, AB);
-					const float U = Len2 > KINDA_SMALL_NUMBER ? FMath::Clamp(FVector2D::DotProduct(P - A, AB) / Len2, 0.f, 1.f) : 0.f;
-					Best = FMath::Min(Best, FVector2D::Distance(P, A + AB * U));
-				}
-				if (Best <= PathReach)
-				{
-					const uint8 W = Best <= HalfW
-						? 255
-						: uint8(255.f * (1.f - TileSmooth01((Best - HalfW) / FMath::Max(BlendW, 1.f))));
-					DirtMask[T.Index(X, Y)] = FMath::Max(DirtMask[T.Index(X, Y)], W);
-				}
-			}
-		}
-	};
+	auto PaintRouteDirt = [&](const TArray<FVector2D>& Route, float HalfW, float BlendW) { PaintRouteDirtMask(Route, HalfW, BlendW, 255); };
 
 	// keep trodden dirt narrow so emerald grass & wildflowers surround the trail & clearings naturally
 	PaintRouteDirt(T.CarvedRoute, T.CarvedHalfWidth * 0.34f, 130.f);

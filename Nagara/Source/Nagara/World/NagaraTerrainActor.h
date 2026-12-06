@@ -72,6 +72,8 @@ public:
 	float WaterDepthAt(const FVector& World) const;
 	/** Interpolated terrain layer masks (0..1) at World */
 	void SampleSurfaceMasks(const FVector& World, float& OutRock, float& OutDirt, float& OutWet) const;
+	/** Paints a packed-earth strip into the dirt mask after Build (the hill city's street, market and court) and redraws the tiles it touches */
+	void PaintDirtAfterBuild(const TArray<FVector2D>& Route, float HalfW, float BlendW, uint8 Peak);
 	/** World location of a site's pad centre */
 	FVector SiteLocation(int32 Site) const;
 
@@ -99,6 +101,7 @@ private:
 	void BuildTileBlocker(int32 TX, int32 TY);
 	void SetTileCollision(int32 TX, int32 TY, bool bOn);
 	void PrepareMasks();
+	void PaintRouteDirtMask(const TArray<FVector2D>& Route, float HalfW, float BlendW, uint8 Peak);
 	UDynamicMeshComponent* MakeComponent(const FString& Name, UMaterialInterface* Material, bool bVisible);
 
 	// ---- -NagaraTerrainCheck on the test map

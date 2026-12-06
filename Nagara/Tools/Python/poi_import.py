@@ -263,6 +263,37 @@ def stone_master(tex):
     col = g.mul(col, g.add(g.mul(up, g.scalar("TopLighten", 0.35)), None, const_b=1.0))
     dirt = g.sat(g.mul(vm["G"], g.scalar("DirtAmount", 0.7)))
     col = g.mul(col, g.lerp(None, g.vec3("DirtTint", (0.55, 0.47, 0.38)), dirt, const_a=1.0))
+    # hill city texture pass (2026-12-07): all of these default to 0 (the POI instances are unchanged); MI_City_* turn them on.
+    # macro breakup: the ground's T_GroundMacro noise in world space at two scales, so a 2K tile stops repeating along a wall
+    macro = unreal.load_asset("/Game/World/Textures/Ground/T_GroundMacro")
+    wxy = g.mask(wp, "", "rg")
+
+    def macro_sample(name, scale):
+        ts = g.e(unreal.MaterialExpressionTextureSample)
+        ts.set_editor_property("texture", macro)
+        ts.set_editor_property("sampler_type", SAMP.SAMPLERTYPE_LINEAR_COLOR)
+        g.link(g.mul(wxy, g.scalar(name, scale)), "", ts, ("Coordinates", "UVs"))
+        return ts
+    m1, m2 = macro_sample("MacroScale1", 0.00022), macro_sample("MacroScale2", 0.0012)
+    mvar = g.sub(g.add(m1, m2, a_out="R", b_out="G"), None, const_b=1.0)      # about -0.5..0.5
+    col = g.mul(col, g.add(g.mul(mvar, g.scalar("MacroTint", 0.0)), None, const_b=1.0))
+    # crevice darkening: the texture's AO into the colour as well as the AO output, so joints and cracks go dark
+    col = g.mul(col, g.lerp(None, g.mask(arm, "XYZ Texture", "r"), g.scalar("CreviceDark", 0.0), const_a=1.0))
+    # edge wear: the normal turns fast at block edges (screen-space change of the vertex normal): lighter and smoother, subtle
+    ddx, ddy = g.e(unreal.MaterialExpressionDDX), g.e(unreal.MaterialExpressionDDY)
+    g.link(vn, "", ddx, "")
+    g.link(vn, "", ddy, "")
+    edge_sq = g.add(g.op(unreal.MaterialExpressionDotProduct, ddx, ddx), g.op(unreal.MaterialExpressionDotProduct, ddy, ddy))
+    sq = g.e(unreal.MaterialExpressionSquareRoot)
+    g.link(edge_sq, "", sq, "")
+    edge = g.sat(g.mul(sq, g.scalar("EdgeGain", 6.0)))
+    col = g.mul(col, g.add(g.mul(edge, g.scalar("EdgeWear", 0.0)), None, const_b=1.0))
+    # grounded base: POI_Mask G (dirt, 0 at 1.5 m above the foot of a wall, gate or step) also darkens the stone damp
+    base = g.sat(g.mul(vm["G"], g.scalar("BaseDamp", 0.0)))
+    col = g.mul(col, g.lerp(None, g.scalar("DampDark", 0.55), base, const_a=1.0))
+    # sparse lichen on tops and ledges: a pale grey-green patch where the medium macro noise is high
+    lichen = g.sat(g.mul(g.sub(g.mul(m2, g.scalar("LichenAmount", 0.0), a_out="B"), g.scalar("LichenCut", 0.55)), up))
+    col = g.lerp(col, g.vec3("LichenTint", (0.34, 0.38, 0.29)), g.sat(g.mul(lichen, g.scalar("LichenSharp", 6.0))))
     # moss
     m = tex["mossy_rock"]
     mtile = g.tile3("MossTile", 150.0)
@@ -272,12 +303,15 @@ def stone_master(tex):
     mcol = g.mul(g.mul(g.mask(mbase, "XYZ Texture", "rgb"), g.vec3("MossTint", (0.42, 0.62, 0.3))), g.scalar("MossBrightness", 1.0))
     breakup = g.mul(g.sub(g.mask(mbase, "XYZ Texture", "g"), None, const_b=0.3), g.scalar("MossBreakup", 0.8))
     s1 = g.add(g.mul(vm["R"], g.scalar("MossAmount", 1.0)), breakup)
+    s1 = g.add(s1, g.mul(vm["G"], g.scalar("BaseMoss", 0.0)))                 # moss creeps up from the foot of a wall (damp base)
     alpha = g.sat(g.mul(g.sub(s1, g.scalar("MossThreshold", 0.45)), g.scalar("MossSharpness", 4.0)))
     # contact shadow from POI_Mask A (0 at the foot of a step or wall course): the shadow line under each step
     lift = g.sat(g.mul(vm["vc"], g.scalar("CavitySpread", 2.5), a_out="A"))     # dark over the lowest 40% of the face
     cavity = g.lerp(g.scalar("CavityDark", 0.35), None, lift, const_b=1.0)
     mel.connect_material_property(g.mul(g.lerp(col, mcol, alpha), cavity), "", unreal.MaterialProperty.MP_BASE_COLOR)
     rough = g.lerp(g.mask(arm, "XYZ Texture", "g"), g.mask(marm, "XYZ Texture", "g"), alpha)
+    rough = g.add(rough, g.mul(mvar, g.scalar("MacroRough", 0.0)))
+    rough = g.sub(rough, g.mul(edge, g.scalar("EdgeRough", 0.0)))
     mel.connect_material_property(g.add(rough, g.scalar("RoughnessAdd", 0.05)), "", unreal.MaterialProperty.MP_ROUGHNESS)
     # the texture's crevices are deep for 25 cm steps: AOStrength and NormalStrength calm them (tops calmer still)
     stone_ao = g.lerp(None, g.mask(arm, "XYZ Texture", "r"), g.scalar("AOStrength", 0.5), const_a=1.0)
@@ -394,6 +428,12 @@ def build_materials():
     instance("MI_POI_Cloth", ivy, scalars={"MaskGamma": 2.2, "Translucency": 0.15, "Roughness": 0.85, "Specular": 0.2},
              vectors={"LeafColor": (0.085, 0.006, 0.006)})   # round 3: 0.16 still read bright orange in sun: deep crimson
     city_materials(stone, ivy, moss, moss_tint)
+    try:     # instruction count of the stone master (texture pass plan: before / after)
+        st = mel.get_statistics(stone)
+        log(f"POI_STATS M_POIStone ps={st.num_pixel_shader_instructions} vs={st.num_vertex_shader_instructions} "
+            f"samplers={st.num_samplers}")
+    except Exception as err:
+        log(f"POI_STATS unavailable ({err})")
 
 
 def city_materials(stone, ivy, moss, moss_tint):
@@ -405,21 +445,27 @@ def city_materials(stone, ivy, moss, moss_tint):
 
     def tx(s):
         return {"BaseTex": t[s]["D"], "ARMTex": t[s]["ARM"], "NormalTex": t[s]["N"]}
+    # texture pass 2026-12-07 (plan phase 1): macro breakup, crevice, edge wear, damp moss base, lichen; richer green moss
+    # (owner targets: moss reads green, blocks stay readable). Wood and rust only get the macro and crevice terms.
+    pass_all = {"MacroTint": 0.45, "MacroRough": 0.2, "CreviceDark": 0.8}
+    pass_stone = {**pass_all, "EdgeWear": 0.25, "EdgeRough": 0.15, "BaseDamp": 1.0, "DampDark": 0.5, "BaseMoss": 0.7, "LichenAmount": 1.0}
+    moss = {**moss, "MossBrightness": 1.0}
+    moss_tint = {"MossTint": (0.26, 0.5, 0.17)}
     instance("MI_City_Stone", stone, folder=f, textures=tx("mossy_stone_wall"),
-             scalars={"TileSize": 220.0, "Desaturation": 0.85, "Brightness": 0.55, "PieceVar": 0.6, **moss},
+             scalars={**pass_stone, "TileSize": 220.0, "Desaturation": 0.85, "Brightness": 0.55, "PieceVar": 0.6, **moss},
              vectors={"Tint": (0.6, 0.62, 0.64), **moss_tint})
     instance("MI_City_StoneTrim", stone, folder=f, textures=tx("plastered_wall_02"),
-             scalars={"TileSize": 260.0, "Desaturation": 0.55, "Brightness": 0.8, "PieceVar": 0.35, **moss},
+             scalars={**pass_stone, "TileSize": 260.0, "Desaturation": 0.55, "Brightness": 0.8, "PieceVar": 0.35, **moss},
              vectors={"Tint": (0.86, 0.8, 0.7), **moss_tint})
     instance("MI_City_Rock", stone, folder=f, textures=tx("dark_rock_02"),
-             scalars={"TileSize": 300.0, "Desaturation": 0.7, "Brightness": 0.6, "PieceVar": 0.4, **moss},
+             scalars={**pass_stone, "TileSize": 300.0, "Desaturation": 0.7, "Brightness": 0.6, "PieceVar": 0.4, **moss},
              vectors={"Tint": (0.6, 0.6, 0.6), **moss_tint})
     instance("MI_City_Wood", stone, folder=f, textures=tx("planks_brown_10"),
-             scalars={"TileSize": 140.0, "Desaturation": 0.45, "Brightness": 0.55, "PieceVar": 0.3, "MaskGamma": 2.2,
+             scalars={**pass_all, "TileSize": 140.0, "Desaturation": 0.45, "Brightness": 0.55, "PieceVar": 0.3, "MaskGamma": 2.2,
                       "MossAmount": 0.6, "MossThreshold": 0.55, "NormalStrength": 0.8},
              vectors={"Tint": (0.7, 0.6, 0.5), **moss_tint})
     instance("MI_City_Rust", stone, folder=f, textures=tx("rust_coarse_01"),
-             scalars={"TileSize": 120.0, "Desaturation": 0.0, "Brightness": 0.85, "PieceVar": 0.35, "RoughnessAdd": 0.1,
+             scalars={**pass_all, "TileSize": 120.0, "Desaturation": 0.0, "Brightness": 0.85, "PieceVar": 0.35, "RoughnessAdd": 0.1,
                       "TopLighten": 0.1, **moss},
              vectors={"Tint": (1.0, 0.82, 0.7), **moss_tint})
     # faded cloth (C91: the raiders' crimson means enemies; the city's awnings are old, sun-bleached ochre)

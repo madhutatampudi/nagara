@@ -5828,13 +5828,26 @@ void ANagaraMapGenerator::BuildHillCity()
 	{
 		CityStreet.Add(P.Value);
 	}
+	// packed earth instead of lawn: the street, the market square and the temple court (soft edges 1.5 m, plan 2026-12-07)
+	{
+		auto Strip = [&](const TArray<FVector>& WorldPts, float HalfW, uint8 Peak)
+		{
+			TArray<FVector2D> Local;
+			for (const FVector& P : WorldPts) { Local.Add(Terrain->ToLocal(P)); }
+			Terrain->PaintDirtAfterBuild(Local, HalfW, 150.f, Peak);
+		};
+		auto InCity = [&](float X, float Y) { return CityWorld.TransformPosition(FVector(X, Y, 0.f)); };
+		Strip(CityStreet, 300.f, 235);
+		Strip({ InCity(500.f, 0.f), InCity(2300.f, 0.f) }, 2300.f, 215);       // market square (stalls span y +-2400)
+		Strip({ InCity(9300.f, 0.f), InCity(10500.f, 0.f) }, 1500.f, 215);     // temple court
+	}
 	CityHallCentre = FVector::ZeroVector;
 	for (const FVector& A : Adds)
 	{
 		CityHallCentre += A / FMath::Max(Adds.Num(), 1);
 	}
 	// mood: no fire in the city; a soft cool fill so the hall floor reads (the world's own height fog does the mist: the Namaqualand fog-card material lacks the instancing flag)
-	AddLight(CityHallCentre + FVector(0.f, 0.f, 500.f), 15000.f, FLinearColor(0.75f, 0.85f, 1.f), 3500.f);
+	AddLight(CityHallCentre + FVector(0.f, 0.f, 500.f), 70000.f, FLinearColor(0.75f, 0.85f, 1.f), 4200.f);   // 2026-12-07: 15000 left the walls and pillars black
 	UE_LOG(LogNagaraMap, Display, TEXT("NAGARA_CITY built: %d pieces, %d street points, %d climb spawn candidates, %d forest instances cleared, door %s"),
 		Placed, CityStreet.Num(), CityClimbSpawns.Num(), Cleared, TempleDoor ? TEXT("yes") : TEXT("NO"));
 }
