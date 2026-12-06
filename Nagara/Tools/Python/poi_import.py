@@ -5,6 +5,10 @@ Writes  /Game/World/POI/<Name>/<Name>                 the static mesh (Nanite on
         /Game/World/POI/Textures/<set>/T_<set>_D|N|ARM 4K tiling textures (Poly Haven CC0, already on disk)
         /Game/World/POI/Materials/M_POIStone, M_POIMetal, M_POIIvy and one MI_POI_<Role> per slot role
 
+Hill city (plan 2026-12-01-world1-hill-city-plan.md task 5): SM_City_* go to /Game/World/City/<Name>/<Name> with the city
+role instances MI_City_<Role> (2K CC0 sets from Downloads/PolyHaven/HillCity_2k copied into /Game/World/City/Textures; Rust
+is the new role: rusted iron, world-projected, moss from POI_Mask like the stone); Gold and Ivy reuse MI_POI_*.
+
 Run headless, editor closed (PowerShell):
   Tools/run_game.ps1 -Script poi_import.py
 Env: POI_ONLY=SM_POI_GrandTemple,SM_POI_Proof limits the meshes; POI_SKIP_MATS=1 keeps the materials as they are;
@@ -32,6 +36,8 @@ PH = "D:/AI/Game/Downloads/PolyHaven"
 ROOT = "/Game/World/POI"
 TEX = ROOT + "/Textures"
 MAT = ROOT + "/Materials"
+CITY = "/Game/World/City"
+CITY_PH = PH + "/HillCity_2k"
 
 WAT = unreal.load_asset("/Engine/Functions/Engine_MaterialFunctions01/Texturing/WorldAlignedTexture")
 WAN = unreal.load_asset("/Engine/Functions/Engine_MaterialFunctions01/Texturing/WorldAlignedNormal")
@@ -52,12 +58,16 @@ def fail(msg):
 
 
 # ------------------------------------------------------------------ textures
-def import_texture(set_name, kind):
-    src = {"D": f"{PH}/{set_name}/{set_name}_diff_4k.jpg",
-           "N": f"{PH}/{set_name}/{set_name}_nor_dx_4k.png",
-           "ARM": f"{PH}/{set_name}/{set_name}_arm_4k.png"}[kind]
+def import_texture(set_name, kind, city=False):
+    if city:      # hill city: 2K jpg sets (owner 2026-12-01: 2K, inside the +150 MB video budget)
+        src = {"D": f"{CITY_PH}/{set_name}/{set_name}_diff_2k.jpg", "N": f"{CITY_PH}/{set_name}/{set_name}_nor_dx_2k.jpg",
+               "ARM": f"{CITY_PH}/{set_name}/{set_name}_arm_2k.jpg"}[kind]
+    else:
+        src = {"D": f"{PH}/{set_name}/{set_name}_diff_4k.jpg",
+               "N": f"{PH}/{set_name}/{set_name}_nor_dx_4k.png",
+               "ARM": f"{PH}/{set_name}/{set_name}_arm_4k.png"}[kind]
     name = f"T_{set_name}_{kind}"
-    folder = f"{TEX}/{set_name}"
+    folder = f"{CITY}/Textures/{set_name}" if city else f"{TEX}/{set_name}"
     path = f"{folder}/{name}"
     if not assets.does_asset_exist(path):
         if not os.path.exists(src):
@@ -82,7 +92,7 @@ def import_texture(set_name, kind):
     else:
         tex.set_editor_property("compression_settings", TC.TC_DEFAULT)
         tex.set_editor_property("srgb", True)
-    tex.set_editor_property("max_texture_size", 4096)
+    tex.set_editor_property("max_texture_size", 2048 if city else 4096)
     assets.save_loaded_asset(tex, False)
     return tex
 
@@ -94,8 +104,7 @@ class Graph:
         if assets.does_asset_exist(path):
             # recreate cleanly (stale expression data crashes 5.8 on edit, see GAME_NOTES 2026-11-26); park instances first
             grid = assets.load_asset("/Engine/EngineMaterials/WorldGridMaterial")
-            for mi_name in ROLE_MI.values():
-                mp = f"{MAT}/{mi_name}"
+            for mp in [f"{MAT}/{n}" for n in ROLE_MI.values()] + [f"{CITY}/Materials/{n}" for n in CITY_MI.values()]:
                 if assets.does_asset_exist(mp):
                     mi = assets.load_asset(mp)
                     if mi.get_editor_property("parent") and mi.get_editor_property("parent").get_name() == name:
@@ -323,10 +332,16 @@ ROLE_MI = {"Stone": "MI_POI_Stone", "StoneTrim": "MI_POI_StoneTrim", "Gold": "MI
            "Ivy": "MI_POI_Ivy", "Iron": "MI_POI_Iron", "Wood": "MI_POI_Wood", "Cloth": "MI_POI_Cloth"}
 
 
-def instance(name, master, scalars=None, vectors=None, textures=None):
-    path = f"{MAT}/{name}"
+# hill city roles (2026-12-01): MI_City_<Role> under /Game/World/City/Materials; Gold and Ivy are the POI ones
+CITY_MI = {"Stone": "MI_City_Stone", "StoneTrim": "MI_City_StoneTrim", "Rock": "MI_City_Rock", "Wood": "MI_City_Wood",
+           "Cloth": "MI_City_Cloth", "Rust": "MI_City_Rust"}
+CITY_SETS = ("mossy_stone_wall", "plastered_wall_02", "dark_rock_02", "planks_brown_10", "rust_coarse_01")
+
+
+def instance(name, master, scalars=None, vectors=None, textures=None, folder=MAT):
+    path = f"{folder}/{name}"
     mi = assets.load_asset(path) if assets.does_asset_exist(path) else \
-        tools.create_asset(name, MAT, unreal.MaterialInstanceConstant, unreal.MaterialInstanceConstantFactoryNew())
+        tools.create_asset(name, folder, unreal.MaterialInstanceConstant, unreal.MaterialInstanceConstantFactoryNew())
     mel.set_material_instance_parent(mi, master)
     mel.clear_all_material_instance_parameters(mi)
     for k, v in (scalars or {}).items():
@@ -378,12 +393,48 @@ def build_materials():
     # round 2: at 0.30/0.03/0.02 with 0.5 light through, the sunlit banner read pale orange: darker, less light through
     instance("MI_POI_Cloth", ivy, scalars={"MaskGamma": 2.2, "Translucency": 0.15, "Roughness": 0.85, "Specular": 0.2},
              vectors={"LeafColor": (0.085, 0.006, 0.006)})   # round 3: 0.16 still read bright orange in sun: deep crimson
+    city_materials(stone, ivy, moss, moss_tint)
 
 
-def role_materials():
+def city_materials(stone, ivy, moss, moss_tint):
+    """Hill city looks (owner 2026-12-01: Indian ruin, weathered grey to near-black stone, sun-faded plaster; 2K CC0 sets).
+    Rust: rusted iron through the stone master (world-projected, per-piece tone, moss from POI_Mask R), rust-brown."""
+    t = {s: {k: import_texture(s, k, city=True) for k in ("D", "N", "ARM")} for s in CITY_SETS}
+    log(f"city textures ready: {len(t) * 3} (2K)")
+    f = f"{CITY}/Materials"
+
+    def tx(s):
+        return {"BaseTex": t[s]["D"], "ARMTex": t[s]["ARM"], "NormalTex": t[s]["N"]}
+    instance("MI_City_Stone", stone, folder=f, textures=tx("mossy_stone_wall"),
+             scalars={"TileSize": 220.0, "Desaturation": 0.85, "Brightness": 0.55, "PieceVar": 0.6, **moss},
+             vectors={"Tint": (0.6, 0.62, 0.64), **moss_tint})
+    instance("MI_City_StoneTrim", stone, folder=f, textures=tx("plastered_wall_02"),
+             scalars={"TileSize": 260.0, "Desaturation": 0.55, "Brightness": 0.8, "PieceVar": 0.35, **moss},
+             vectors={"Tint": (0.86, 0.8, 0.7), **moss_tint})
+    instance("MI_City_Rock", stone, folder=f, textures=tx("dark_rock_02"),
+             scalars={"TileSize": 300.0, "Desaturation": 0.7, "Brightness": 0.6, "PieceVar": 0.4, **moss},
+             vectors={"Tint": (0.6, 0.6, 0.6), **moss_tint})
+    instance("MI_City_Wood", stone, folder=f, textures=tx("planks_brown_10"),
+             scalars={"TileSize": 140.0, "Desaturation": 0.45, "Brightness": 0.55, "PieceVar": 0.3, "MaskGamma": 2.2,
+                      "MossAmount": 0.6, "MossThreshold": 0.55, "NormalStrength": 0.8},
+             vectors={"Tint": (0.7, 0.6, 0.5), **moss_tint})
+    instance("MI_City_Rust", stone, folder=f, textures=tx("rust_coarse_01"),
+             scalars={"TileSize": 120.0, "Desaturation": 0.0, "Brightness": 0.85, "PieceVar": 0.35, "RoughnessAdd": 0.1,
+                      "TopLighten": 0.1, **moss},
+             vectors={"Tint": (1.0, 0.82, 0.7), **moss_tint})
+    # faded cloth (C91: the raiders' crimson means enemies; the city's awnings are old, sun-bleached ochre)
+    instance("MI_City_Cloth", ivy, folder=f, scalars={"MaskGamma": 2.2, "Translucency": 0.2, "Roughness": 0.9, "Specular": 0.15},
+             vectors={"LeafColor": (0.16, 0.11, 0.06)})
+
+
+def role_materials(city=False):
     out = {}
     for role, name in ROLE_MI.items():
         mi = assets.load_asset(f"{MAT}/{name}")
+        if mi:
+            out[role] = mi
+    for role, name in (CITY_MI.items() if city else ()):
+        mi = assets.load_asset(f"{CITY}/Materials/{name}")
         if mi:
             out[role] = mi
     return out
@@ -391,7 +442,7 @@ def role_materials():
 
 # ------------------------------------------------------------------ meshes
 def import_mesh(fbx, name):
-    dest = f"{ROOT}/{name}"
+    dest = f"{CITY if name.startswith('SM_City_') else ROOT}/{name}"
     opt = unreal.FbxImportUI()
     opt.set_editor_property("import_mesh", True)
     opt.set_editor_property("import_materials", False)
@@ -472,10 +523,11 @@ if not WAT or not WAN:
 if os.environ.get("POI_SKIP_MATS") != "1":
     build_materials()
 mats = role_materials()
+city_mats = role_materials(city=True)
 only = [s for s in os.environ.get("POI_ONLY", "").split(",") if s]
 names = only or sorted(f[:-4] for f in os.listdir(FBX_DIR) if f.lower().endswith(".fbx"))
 if os.environ.get("POI_SKIP_MESHES") == "1":     # material tuning only
     names = []
 for n in names:
-    place_mesh(n, mats)
+    place_mesh(n, city_mats if n.startswith("SM_City_") else mats)
 log("POI_IMPORT DONE fails=%d" % len(FAILS))

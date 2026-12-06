@@ -41,7 +41,9 @@ def is_fallback_shot():
 
 
 def shot_name(cam):
-    return "poi_ue_" + cam.get_actor_label()[len("POICam_SM_POI_"):] + ("_fallback" if is_fallback_shot() else "")
+    label = cam.get_actor_label()[len("POICam_"):]
+    label = label[len("SM_POI_"):] if label.startswith("SM_POI_") else label      # POICam_CityKit_<row> keeps its name
+    return "poi_ue_" + label + ("_fallback" if is_fallback_shot() else "")
 
 
 def finish():

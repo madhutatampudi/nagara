@@ -1,4 +1,4 @@
-﻿"""NAGARA world 1 places: build /Game/Maps/Test/Lvl_POIPreview, a look-dev map for the POI models in Unreal light.
+"""NAGARA world 1 places: build /Game/Maps/Test/Lvl_POIPreview, a look-dev map for the POI models in Unreal light.
 
 Each model stands on the land it was designed for (the same ground profile its Blender render used), under a low warm sun,
 a sky, and teal fog, with the game's sun/sky strengths (fab_update_maps.py). A 1.8 m hero stands at each door and at the
@@ -22,20 +22,20 @@ HERO = "/Game/Characters/EternalWarrior/EW_Hero_Body"
 MODELS = {
     "SM_POI_GrandTemple": dict(
         at=(0.0, 0.0, 0.0),
-        # (x, z) ground profile across Y: the temple's poi_preview_ground (stair toe -31.2 m, terrace -10..34.5 m)
-        profile=[(-90.0, -12.1), (-32.2, -12.1), (-10.0, -5.0), (35.0, -5.0), (50.0, -8.0), (90.0, -11.0)],   # 5 cm into the model
+        # (x, z) ground profile across Y: the rebuilt temple's poi_preview_ground (2026-12-01: stair toe -36 m at -12, terrace
+        # -14..68 m at -5.05, back steps to 73 m), 5 cm into the model
+        profile=[(-90.0, -12.1), (-37.0, -12.1), (-14.0, -5.1), (73.0, -5.1), (95.0, -7.0), (130.0, -11.0)],
         width=(-150.0, 200.0),     # the cameras stand on the -Y side; the proof piece stands on it at +150 m
-        figures=[(2.0, -1.0, 0.0), (-33.0, -2.0, -12.0)],   # in the door and approach views (porch front; stair foot)
-        # (eye xyz, target xyz, lens mm) from the model's poi_door_cam and poi_extra_cams
-        cams={"door": ((-7.5, -2.2, -1.3), (6.5, 0.0, 3.2), 26),
-              "approach": ((-40.2, -7.0, -10.4), (6.0, 0.0, 8.0), 24),
-              "hall": ((8.2, -1.0, 1.7), (19.5, 0.0, 3.2), 24),
-              "sanctum": ((28.9, 3.3, 2.0), (22.0, -0.6, 1.4), 24),
-              "silhouette": ((-25.0, -70.0, 4.0), (14.0, 0.0, 12.0), 24),
-              "capital": ((11.8, -0.4, 5.6), (9.5, -2.9, 7.4), 35),          # gold close-up on a hall capital
-              "brass": ((13.6, -3.6, 1.6), (16.3, -4.6, 1.1), 35)},          # a brass lamp (clear of the pillar)
-        # preview torches (the Blender render lit the interior the same way): x, y, z, candela
-        lights=[(12.5, 0.0, 5.5, 60.0), (25.5, 0.0, 4.5, 25.0), (3.0, 0.0, 6.0, 20.0)]),   # round 1 at 220/90/60 cd washed the hall out
+        figures=[(24.0, 0.0, 0.0), (-37.0, -2.0, -12.0)],   # hall centre; stair foot
+        # (eye xyz, target xyz, lens mm) from the model's poi_door_cam and poi_extra_cams (build_poi_temple.py)
+        cams={"door": ((-9.0, -3.0, -1.3), (8.0, 0.0, 3.6), 26),
+              "approach": ((-48.0, -9.0, -10.3), (10.0, 0.0, 10.0), 24),
+              "hall": ((10.4, -12.9, 3.0), (33.0, 8.0, 3.5), 24),
+              "back": ((86.0, 34.0, 4.0), (41.0, 12.75, 1.0), 24),
+              "sanctum": ((44.5, 4.5, 2.0), (51.0, -0.6, 1.4), 24),
+              "silhouette": ((-40.0, -110.0, 4.0), (20.0, 0.0, 16.0), 24)},
+        # preview fill in the hall and sanctum (no fire in the city; the Task 6 mood): x, y, z, candela
+        lights=[(24.0, 0.0, 8.0, 60.0), (32.0, 8.0, 6.0, 25.0), (51.0, 0.0, 6.0, 15.0)]),
     "SM_POI_Proof": dict(
         at=(0.0, 150.0, -2.5),     # on the temple's terrace band (ground -5 m): its stair foot (-2.5 m) lands there
         profile=None,              # stands on the temple's ground
@@ -186,6 +186,45 @@ for name, spec in MODELS.items():
     for label, (eye, target, lens) in spec["cams"].items():
         camera(f"POICam_{name}_{label}", ue(eye, at), ue(target, at), lens)
     log(f"POI_PREVIEW {name} placed at {origin} radius {radius:.0f} cm, cameras {len(VIEWS) + len(spec['cams'])}")
+
+# hill city kit lineup (plan 2026-12-01 task 5; PLACEHOLDER names): every SM_City_* on flat ground past the temple's back,
+# one row per family, a 1.8 m figure at each row's start and a camera per row (POICam_CityKit_<row>)
+KIT_ROWS = [("houses", "SM_City_House_"), ("walls", "SM_City_Wall_"), ("gates", "SM_City_Gate_"),
+            ("market", ("SM_City_Stall_", "SM_City_Awning_", "SM_City_Cart_", "SM_City_Scale_", "SM_City_PotSet_",
+                        "SM_City_Chains_", "SM_City_Fountain_")),
+            ("street", ("SM_City_Street", "SM_City_TerraceWall_", "SM_City_Paving_")), ("shrines", ("SM_City_Shrine_", "SM_City_Niche_"))]
+KIT_AT = (250.0, -60.0, 0.0)          # Blender metres: the lineup's first piece
+kit = sorted(p.split(".")[0] for p in assets.list_assets("/Game/World/City", recursive=True, include_folder=False)
+             if p.split("/")[-1].split(".")[0].startswith("SM_City_"))
+ground("CityKit", dict(at=(0.0, 0.0, 0.0), width=(KIT_AT[1] - 20.0, KIT_AT[1] + 160.0),
+                       profile=[(KIT_AT[0] - 20.0, -0.03), (KIT_AT[0] + 260.0, -0.03)]))
+row_y, placed = KIT_AT[1], 0
+for row, prefix in KIT_ROWS:
+    names = [k for k in kit if k.split("/")[-1].startswith(prefix)]
+    if not names:
+        continue
+    x, depth = KIT_AT[0], 0.0
+    for path in names:
+        sm = assets.load_asset(path)
+        box = sm.get_bounding_box()
+        sx, sy = (box.max.x - box.min.x) / 100.0, (box.max.y - box.min.y) / 100.0
+        a = spawn(unreal.StaticMeshActor, ue((x - box.min.x / 100.0, row_y, 0.0)), label=path.split("/")[-1])
+        a.static_mesh_component.set_static_mesh(sm)
+        if path.endswith("SM_City_Cart_Whole"):     # a close look at Rust (the cart's iron bands and tyres)
+            c = ((box.min + box.max) * 0.5) / 100.0
+            cx = x - box.min.x / 100.0 + c.x
+            camera("POICam_CityKit_rust", ue((cx - 3.5, row_y - 4.0, 1.8)), ue((cx, row_y, 0.7)), 35)
+        x += sx + 3.0
+        depth = max(depth, sy)
+        placed += 1
+    fig = spawn(unreal.SkeletalMeshActor, ue((KIT_AT[0] - 2.0, row_y - 2.0, 0.0)), unreal.Rotator(roll=0.0, pitch=0.0, yaw=180.0),
+                f"Figure_CityKit_{row}")
+    fig.skeletal_mesh_component.set_skeletal_mesh_asset(hero)
+    mid, span = (KIT_AT[0] + x) / 2.0, x - KIT_AT[0]
+    camera(f"POICam_CityKit_{row}", ue((mid - span * 0.15, row_y - depth / 2.0 - span * 0.55, 6.0 + span * 0.12)),
+           ue((mid, row_y, 3.0)), 24)
+    row_y += depth + 12.0
+log(f"POI_PREVIEW city kit lineup: {placed} pieces of {len(kit)}")
 
 spawn(unreal.PlayerStart, unreal.Vector(-6000, 0, -1100), label="PlayerStart")
 lvl.save_current_level()
