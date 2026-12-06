@@ -87,20 +87,20 @@ namespace
 		FNagaraWorldLook L = GLooks[0];
 		L.Mood = TEXT("clear golden valley");
 		L.FogColor = FLinearColor(0.10f, 0.13f, 0.17f);     // cool distance (aerial perspective), not brown haze
-		L.FogDensity = 0.020f;
+		L.FogDensity = 0.026f;                              // 2026-12-07 texture pass phase 3: a little more mist between trees and over the terraces
 		L.SunColor = FLinearColor(1.00f, 0.80f, 0.52f);
 		L.SunIntensity = 5.4f;
 		L.SunElevation = 17.f;
-		L.SkyLightIntensity = 1.5f;                          // rounds 2-3: shade read near black at 1.0 (the old fog lit it)
+		L.SkyLightIntensity = 1.3f;                          // rounds 2-3: shade read near black at 1.0 (the old fog lit it)
 		L.Saturation = 0.9f;
 		L.ExposureBias = 0.25f;
 		L.ShadowTint = FLinearColor(0.94f, 0.98f, 1.06f);   // cool shadows against the warm sun
-		L.FogFalloff = 0.28f;                               // the fog thins with height: it lies in the valley
+		L.FogFalloff = 0.36f;                               // the fog thins with height: it lies in the valley
 		L.SkyBlue = 0.9f;
 		L.SkyHaze = 1.5f;
-		L.SunShafts = 2.6f;
-		L.VolumetricThickness = 1.1f;
-		L.Contrast = 1.04f;
+		L.SunShafts = 3.4f;
+		L.VolumetricThickness = 1.6f;
+		L.Contrast = 1.10f;
 		L.SunGlow = FLinearColor(0.42f, 0.30f, 0.14f);
 		return L;
 	}
