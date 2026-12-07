@@ -522,6 +522,16 @@ def city_materials(stone, ivy, moss, moss_tint):
              scalars={**pass_all, "TileSize": 120.0, "Desaturation": 0.0, "Brightness": 0.85, "PieceVar": 0.35, "RoughnessAdd": 0.1,
                       "TopLighten": 0.1, **moss, "MossTop": 0.0, "MossJoint": 0.0},
              vectors={"Tint": (1.0, 0.82, 0.7), **moss_tint})
+    # 2026-12-08 temple-only MIs (SM_POI_GrandTemple slots Stone / StoneTrim): MI_POI_Stone is shared with the other POIs and its
+    # lichen_rock set shows white lichen speckle on the hall floor and tiny near-black bricks on the walls. Same texture sets as the
+    # city (no new VRAM), bigger tile, lighter, more moss in joints and at the foot.
+    temple_pass = {**pass_stone, "LichenAmount": 0.0, "MacroTint": 1.0, "MacroRough": 0.35, "BaseMoss": 0.9, "MossJoint": 1.1, "DampDark": 0.45}
+    instance("MI_Temple_Stone", stone, folder=f, textures=tx("mossy_stone_wall"),
+             scalars={**temple_pass, "TileSize": 420.0, "Desaturation": 0.7, "Brightness": 0.85, "PieceVar": 0.9, "MacroScale1": 0.00016, **moss},
+             vectors={"Tint": (0.72, 0.72, 0.68), **moss_tint})
+    instance("MI_Temple_StoneTrim", stone, folder=f, textures=tx("dark_rock_02"),
+             scalars={**temple_pass, "TileSize": 360.0, "Desaturation": 0.6, "Brightness": 0.8, "PieceVar": 0.6, "RoughnessAdd": 0.05, **moss},
+             vectors={"Tint": (0.75, 0.72, 0.68), **moss_tint})
     # faded cloth (C91: the raiders' crimson means enemies; the city's awnings are old, sun-bleached ochre)
     instance("MI_City_Cloth", ivy, folder=f, scalars={"MaskGamma": 2.2, "Translucency": 0.2, "Roughness": 0.9, "Specular": 0.15},
              vectors={"LeafColor": (0.16, 0.11, 0.06)})
@@ -579,6 +589,13 @@ def convex_count(sm):
     return unreal.EditorStaticMeshLibrary.get_convex_collision_count(sm)
 
 
+def temple_override(name, role):
+    """SM_POI_GrandTemple uses its own stone MIs (see city_materials); None for everything else."""
+    if name != "SM_POI_GrandTemple" or role not in ("Stone", "StoneTrim"):
+        return None
+    return assets.load_asset(f"{CITY}/Materials/MI_Temple_{role}")
+
+
 def place_mesh(name, mats):
     fbx = f"{FBX_DIR}/{name}.fbx"
     if not os.path.exists(fbx):
@@ -596,7 +613,7 @@ def place_mesh(name, mats):
         if role not in mats:
             fail(f"{name} slot '{role}' has no role material")
             continue
-        sm.set_material(idx, mats[role])
+        sm.set_material(idx, temple_override(name, role) or mats[role])
     if len(slots) > 6:
         fail(f"{name} has {len(slots)} slots (max 6)")
     nanite = sm.get_editor_property("nanite_settings")
@@ -628,6 +645,16 @@ only = [s for s in os.environ.get("POI_ONLY", "").split(",") if s]
 names = only or sorted(f[:-4] for f in os.listdir(FBX_DIR) if f.lower().endswith(".fbx"))
 if os.environ.get("POI_SKIP_MESHES") == "1":     # material tuning only
     names = []
+    tsm = assets.load_asset("/Game/World/POI/SM_POI_GrandTemple/SM_POI_GrandTemple")
+    if tsm:    # keep the temple on its own MIs without reimporting it (POI_TEMPLE_STOCK=1 puts it back on MI_POI_*)
+        for idx, slot in enumerate(tsm.get_editor_property("static_materials")):
+            role = str(slot.get_editor_property("material_slot_name")).split(".")[0]
+            m2 = None if os.environ.get("POI_TEMPLE_STOCK") == "1" else temple_override("SM_POI_GrandTemple", role)
+            m2 = m2 or mats.get(role)
+            if m2:
+                tsm.set_material(idx, m2)
+        assets.save_loaded_asset(tsm, False)
+        log("temple slots set")
 for n in names:
     place_mesh(n, city_mats if n.startswith("SM_City_") else mats)
 log("POI_IMPORT DONE fails=%d" % len(FAILS))
