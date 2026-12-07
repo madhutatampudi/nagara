@@ -176,15 +176,46 @@ def main():
     place("SM_Boss_Chain_Hang_A", (-4.0, -7.0, 8.0))
     poi_render._figure((-9.0, 2.0, 0.0))
     render(scene, cam, (-22.0, 0.0, 2.8), (0, 0, 4.0), os.path.join(OUT, "boss_mood.png"), lens=24)
-    # --- column and flame/torch detail from the three-quarter view for the fallen column and dais
+    # --- the far end: dais + throne, bones, fungus, the anchor chain (dark, cold, fungus glow as the accent)
+    scene, cam = setup(sun=False, world=(0.03, 0.05, 0.06), strength=0.5)
+    for n in names:
+        bpy.data.objects[n].hide_render = True
+    ground(-30, 30, -20, 20)
+    slab("Wall", (4.0, -12, 0), (5.0, 12, 10))
+    place("SM_Boss_Dais_Altar_A", (0, 0.0, 0))
+    place("SM_Boss_Throne", (0.3, 0.0, 0.66))
+    place("SM_Boss_Bones_B", (-4.6, 2.2, 0.0), 0.6)
+    place("SM_Boss_Bones_C", (-4.4, -2.4, 0.0), 0.3)
+    place("SM_Boss_Chain_Anchor", (-5.5, 0.0, 0.0), 0.0)
+    place("SM_Boss_Fungus_B", (-2.9, 3.2, 0.0))
+    place("SM_Boss_Fungus_A", (-3.3, -3.4, 0.0))
+    place("SM_Boss_Fungus_C", (-3.0, 2.7, 0.0))
+    for fx, fy, p in ((-2.9, 3.2, 70), (-3.3, -3.4, 30), (0.0, 0.0, 120)):
+        ld = bpy.data.lights.new("POIR_FG", "POINT")
+        ld.energy = p
+        ld.color = (0.2, 1.0, 0.7)
+        ld.shadow_soft_size = 0.2
+        lo = poi_render._add("POIR_FGo", ld)
+        lo.location = (fx, fy, 0.9 if p != 120 else 2.5)
+    for ly in (-2.2, 2.2):
+        flame_at((-3.0, ly, 1.45), 25.0)
+    poi_render._figure((-5.0, -1.0, 0.0))
+    render(scene, cam, (-12.5, -6.5, 3.2), (0.0, 0.0, 1.6), os.path.join(OUT, "boss_throne.png"), lens=26)
+    # --- bones, fungus, mask relief close sheet
     scene, cam = setup()
     for n in names:
         bpy.data.objects[n].hide_render = True
     ground(-30, 30, -20, 20)
-    place("SM_Boss_Dais_Altar_A", (0, 0.0, 0))
-    place("SM_Boss_Brazier_Tall_A", (-4.0, 3.5, 0))
-    poi_render._figure((-3.5, -1.0, 0.0))
-    render(scene, cam, (-8.0, -6.0, 4.0), (-0.5, 0.0, 0.8), os.path.join(OUT, "boss_dais.png"), lens=30)
+    slab("Wall", (0.0, -12, 0), (1.0, 12, 10))
+    place("SM_Boss_MaskRelief", (0, 0.0, 0.0))
+    place("SM_Boss_Bones_A", (-2.0, -3.4, 0.0))
+    place("SM_Boss_Bones_B", (-3.0, 3.0, 0.0))
+    place("SM_Boss_Bones_C", (-2.2, 1.9, 0.0))
+    place("SM_Boss_Fungus_A", (-1.3, -1.9, 0.0))
+    place("SM_Boss_Fungus_B", (-1.2, -1.2, 0.0))
+    place("SM_Boss_Fungus_C", (-1.1, 1.2, 0.0))
+    poi_render._figure((-3.5, 0.0, 0.0))
+    render(scene, cam, (-9.0, 0.0, 2.6), (0.0, 0.0, 1.2), os.path.join(OUT, "boss_props.png"), lens=30)
 
 
 main()

@@ -22,10 +22,11 @@ CITY_MAT = "/Game/World/City/Materials"
 POI_MAT = "/Game/World/POI/Materials"
 ROLE = {"Stone": f"{CITY_MAT}/MI_City_Stone", "StoneTrim": f"{CITY_MAT}/MI_City_StoneTrim", "Rock": f"{CITY_MAT}/MI_City_Rock",
         "Wood": f"{CITY_MAT}/MI_City_Wood", "Cloth": f"{CITY_MAT}/MI_City_Cloth", "Rust": f"{CITY_MAT}/MI_City_Rust",
-        "Gold": f"{POI_MAT}/MI_POI_Gold", "Ivy": f"{POI_MAT}/MI_POI_Ivy", "Flame": f"{DEST}/M_BossFlame"}
-NO_COLLISION = ("Torch_Wall", "Banner_Torn", "Chain_Hang", "FlameCard")
+        "Gold": f"{POI_MAT}/MI_POI_Gold", "Ivy": f"{POI_MAT}/MI_POI_Ivy", "Flame": f"{DEST}/M_BossFlame", "Fungus": f"{DEST}/M_BossFungusGlow", "BannerCloth": f"{DEST}/MI_Boss_Cloth"}
+NO_COLLISION = ("Torch_Wall", "Banner_Torn", "Chain_Hang", "Chain_Anchor", "Bones_", "Fungus_", "FlameCard")
 SOCKETS = {"SM_Boss_Torch_Wall_A": {"Flame": (-0.4662, 0.0, 0.6072), "Light": (-0.5814, 0.0, 0.7878)},
-           "SM_Boss_Brazier_Tall_A": {"Flame": (0.0, 0.0, 1.27), "Light": (0.0, 0.0, 1.80)}}
+           "SM_Boss_Brazier_Tall_A": {"Flame": (0.0, 0.0, 1.27), "Light": (0.0, 0.0, 1.80)},
+           "SM_Boss_Fungus_B": {"Light": (0.0, 0.0, 0.7)}, "SM_Boss_Throne": {"Light": (-0.3, 0.0, 1.9)}}
 FAILS = []
 
 
@@ -86,7 +87,9 @@ def place(name, mats):
     for idx, slot in enumerate(sm.get_editor_property("static_materials")):
         role = str(slot.get_editor_property("material_slot_name")).split(".")[0]
         roles.append(role)
-        if role in mats:
+        if role == "Cloth" and "Banner_Torn" in name and "BannerCloth" in mats:
+            sm.set_material(idx, mats["BannerCloth"])       # dark, desaturated banners
+        elif role in mats:
             sm.set_material(idx, mats[role])
         else:
             fail(f"{name} slot '{role}' has no material")
@@ -129,7 +132,7 @@ for r, p in ROLE.items():
     a = assets.load_asset(p) if assets.does_asset_exist(p) else None
     if a:
         mats[r] = a
-    elif r != "Flame":
+    elif r not in ("Flame", "Fungus", "BannerCloth"):
         fail(f"role material {r} missing: {p}")
 if "Flame" not in mats:
     log("BOSS_IMPORT note: M_BossFlame not found; the flame card keeps the default material")

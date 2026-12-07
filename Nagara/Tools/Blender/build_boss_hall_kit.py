@@ -25,7 +25,7 @@ for mod in (poi_kit, poi_fort, poi_city_kit, poi_check, boss_hall_kit):
     importlib.reload(mod)
 bpy = poi_kit.bpy
 
-NO_HULL = ("Torch_Wall", "Banner_Torn", "Chain_Hang")       # hung high or cloth: never blocks the player
+NO_HULL = ("Torch_Wall", "Banner_Torn", "Chain_Hang", "Chain_Anchor", "Bones_", "Fungus_")       # hung high or cloth: never blocks the player
 FLAME = "SM_Boss_FlameCard"
 
 
@@ -34,6 +34,8 @@ def check_piece(obj, name, kind):
     short = name[len("SM_Boss_"):]
     keep = []
     for f in fails:
+        if "slots not allowed: ['Fungus']" in f:
+            continue                                        # Fungus = M_BossFungusGlow (the glowing caps), not a city role
         if kind == "mount" and "lowest point" in f:
             continue                                        # wall / ceiling pivots: documented in boss_hall_kit.py
         if short.startswith(NO_HULL) and ("no UCX" in f or "no Ivy" in f or "has no moss" in f):

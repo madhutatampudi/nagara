@@ -25,6 +25,7 @@ from poi_kit import Model
 from poi_city_kit import axis_rot, log, ring, moss_on
 
 HEX = 6
+poi_kit.PREVIEW.setdefault("Fungus", dict(color=(0.08, 0.75, 0.55), rough=0.4, emit=2.0))
 
 
 # ---------------------------------------------------------------- helpers
@@ -456,31 +457,25 @@ def rubble_pile(name, variant):
 
 # ================================================================ 7. Dais_Altar
 def dais(name):
-    """A low stepped stone dais about 4.4 m wide for the far end of the hall: three tiers of blocks (0.22 m each, 0.66 m high) and a
-    sealed obsidian disc inset in the top with two plain gold rings; four short cracked stumps at the corners. EMPTY: no idol, no
-    figure. Origin centre on the floor; steps on every side (the front, -X, is the one the hero faces)."""
+    """A low stepped stone dais about 4.8 m wide for the far end of the hall: three tiers of blocks (0.22 m each, 0.66 m high), the top
+    tier 2.8 m square and EMPTY (SM_Boss_Throne stands on it: place the throne's origin on the top, z = 0.66, about 0.3 m toward +X
+    of the centre). No altar, no idol. Origin centre on the floor; steps on every side (the front, -X, is the one the hero faces)."""
     m = Model(name, seed=871)
-    halves = (2.2, 1.7, 1.2)
+    halves = (2.4, 1.9, 1.4)
     for t, h in enumerate(halves):
         block_ring(m, h, t * 0.22, 0.22, "Stone" if t != 1 else "StoneTrim")
-        if t == 0:
-            m.block((0, 0, 0.09), (2 * h - 0.6, 2 * h - 0.6, 0.18), 0.0, "Stone", chips=0, chamfer=0.01, jitter=0)
-        else:
-            m.block((0, 0, t * 0.22 + 0.09), (2 * h - 0.6, 2 * h - 0.6, 0.18), 0.0, "Stone", chips=0, chamfer=0.01, jitter=0)
+        m.block((0, 0, t * 0.22 + 0.09), (2 * h - 0.6, 2 * h - 0.6, 0.18), 0.0, "Stone", chips=0, chamfer=0.01, jitter=0)
         m.hull_box((0, 0, t * 0.22 + 0.11), (2 * h, 2 * h, 0.22))
     ztop = 0.66
     m.block((0, 0, ztop - 0.03), (2.0, 2.0, 0.06), 0.0, "StoneTrim", chips=0, chamfer=0.01, jitter=0)
-    # the sealed obsidian disc and rings, flat plates
-    m.lathe((0, 0, ztop), [(0.0, 0.0), (0.82, 0.0), (0.85, 0.025), (0.0, 0.03)], 28, "Rock", smooth=False)
-    m.lathe((0, 0, ztop + 0.02), [(0.60, 0.0), (0.63, 0.012), (0.66, 0.0), (0.60, 0.0)], 28, "Gold", smooth=False)
-    m.lathe((0, 0, ztop + 0.02), [(0.30, 0.0), (0.325, 0.012), (0.35, 0.0), (0.30, 0.0)], 28, "Gold", smooth=False)
-    for sx, sy, st in ((-1, -1, 0.5), (-1, 1, 0.35), (1, -1, 0.22), (1, 1, 0.45)):    # corner stumps, cracked off at different heights
-        m.block((sx * 1.0, sy * 1.0, ztop + st / 2), (0.34, 0.34, st), 0.3 * sx * sy, "StoneTrim", chips=3, chamfer=0.03)
-        m.hull_box((sx * 1.0, sy * 1.0, ztop + st / 2), (0.34, 0.34, st))
-    rubble(m, (-0.5, 0.0), 3.0, 8, 0.0, (0.15, 0.4))
-    moss_on(m, -1.8, 0.5, 0.01, 0.8, 0.5, 2)
-    moss_on(m, 1.3, -1.9, 0.01, 0.6, 0.4, 2)
-    m.meta["poi_footprint"] = [4.4, 4.4]
+    # a worn path of cracked paving on the top and rubble where the steps broke
+    for k in range(5):
+        m.block((m.rng.uniform(-1.1, 1.1), m.rng.uniform(-1.1, 1.1), ztop + 0.01), (0.5, 0.45, 0.03), m.rng.uniform(0, 3), "StoneTrim",
+                chips=1, chamfer=0.01, jitter=0.004)
+    rubble(m, (-0.5, 0.0), 3.2, 8, 0.0, (0.15, 0.4))
+    moss_on(m, -2.0, 0.5, 0.01, 0.8, 0.5, 2)
+    moss_on(m, 1.5, -2.1, 0.01, 0.6, 0.4, 2)
+    m.meta["poi_footprint"] = [4.8, 4.8]
     return m
 
 
@@ -578,6 +573,294 @@ def _flame_preview():
     return mat
 
 
+# ================================================================ boss theme (Grave-Claw Scuttler reference): chains, bones, fungus
+def chain_path(m, pts, pitch=0.13, length=0.17, width=0.095, tube=0.021, up=(0, 0, 1), end_open=False):
+    """Links along a polyline (Vectors), alternating planes; the last link left open when end_open (a snapped chain)."""
+    pts = [Vector(p) for p in pts]
+    seg = []
+    dist = 0.0
+    out = []
+    for p0, p1 in zip(pts, pts[1:]):
+        L = (p1 - p0).length
+        t = pitch - dist if dist else 0.0
+        while t <= L:
+            out.append((p0 + (p1 - p0) * (t / L), (p1 - p0).normalized()))
+            t += pitch
+        dist = L - (t - pitch)
+    for k, (c, tang) in enumerate(out):
+        a1 = tang.cross(Vector(up))
+        if a1.length < 1e-3:
+            a1 = Vector((0, 1, 0))
+        a1.normalize()
+        a2 = tang.cross(a1).normalized()
+        across = a1 if k % 2 == 0 else a2
+        last = end_open and k == len(out) - 1
+        link(m, c, tang, across, length=length, width=width, tube=tube, gap=(4, 9) if last else None)
+    return out
+
+
+def bezier(p0, p1, p2, p3, n=14):
+    p0, p1, p2, p3 = (Vector(p) for p in (p0, p1, p2, p3))
+    return [((1 - t) ** 3) * p0 + 3 * ((1 - t) ** 2) * t * p1 + 3 * (1 - t) * t * t * p2 + t ** 3 * p3 for t in (i / n for i in range(n + 1))]
+
+
+def helix(c0, c1, r, turns, n=26, y0=0.0, z0=0.0, phase=0.0):
+    """Points winding round an axis from c0 to c1 (x along) through (y0, z0)."""
+    return [Vector((c0 + (c1 - c0) * i / n, y0 + r * math.cos(phase + turns * 2 * math.pi * i / n), z0 + r * math.sin(phase + turns * 2 * math.pi * i / n)))
+            for i in range(n + 1)]
+
+
+def bone(m, a, b, r=0.026, knob=1.7):
+    a, b = Vector(a), Vector(b)
+    log(m, a, b, r, "StoneTrim", segments=6)
+    for e in (a, b):
+        m.lathe(e, [(0.0, -r * knob * 0.9), (r * knob, -r * 0.2), (r * knob, r * 0.3), (0.0, r * knob * 0.9)], 6, "StoneTrim", smooth=False)
+
+
+def skull(m, c, yaw, s=1.0, tilt=0.0):
+    """A small stylized skull: cranium, jaw block, two dark eye sockets (no gore)."""
+    c = Vector(c)
+    rot = Matrix.Rotation(yaw, 3, "Z") @ Matrix.Rotation(tilt, 3, "Y")
+    m.lathe(c, [(0.0, -0.085 * s), (0.07 * s, -0.07 * s), (0.105 * s, 0.0), (0.095 * s, 0.07 * s), (0.05 * s, 0.115 * s), (0.0, 0.125 * s)],
+            8, "StoneTrim", smooth=True, rot=rot)
+    m.block(tuple(c + rot @ Vector((-0.075 * s, 0.0, -0.075 * s))), (0.09 * s, 0.1 * s, 0.05 * s), yaw, "StoneTrim", chips=0, chamfer=0.01, jitter=0)
+    for sd in (-1, 1):
+        m.block(tuple(c + rot @ Vector((-0.095 * s, sd * 0.038 * s, 0.005 * s))), (0.03 * s, 0.04 * s, 0.04 * s), yaw, "Wood", chips=0,
+                chamfer=0.005, jitter=0)
+
+
+def ribcage(m, base, yaw, count=7, s=1.0, broken=2):
+    """A lying ribcage: a spine of knobs and arched rib pairs (two on one side snapped)."""
+    base = Vector(base)
+    rot = Matrix.Rotation(yaw, 3, "Z")
+    for i in range(count):
+        x = i * 0.11 * s
+        m.block(tuple(base + rot @ Vector((x, 0.0, 0.04 * s))), (0.07 * s, 0.05 * s, 0.05 * s), yaw, "StoneTrim", chips=0, chamfer=0.01, jitter=0)
+        R = 0.24 * s * (1.0 - 0.5 * ((i - count / 2) / (count / 2)) ** 2)
+        for sd in (-1, 1):
+            segs = 6
+            lim = math.pi * (0.9 if not (sd == 1 and i in range(broken)) else 0.45)
+            pts = [base + rot @ Vector((x + 0.02 * s * math.sin(t), sd * R * math.sin(t), 0.04 * s + R * 0.9 * (1 - math.cos(t)) * 0.85))
+                   for t in (lim * k / segs for k in range(segs + 1))]
+            for p0, p1 in zip(pts, pts[1:]):
+                log(m, p0, p1, 0.013 * s, "StoneTrim", segments=5)
+
+
+def bones_pile(name, variant):
+    """Stylized bones, nothing gory. A: a heap of long bones and two skulls (about 1.8 m, wall bases); B: scattered long bones and loose
+    ribs over about 3.6 x 2.6 m (arena edges); C: a ribcage with a skull and arm bones beside it (about 2.2 m)."""
+    m = Model(name, seed={"A": 901, "B": 903, "C": 905}[variant])
+    rng = m.rng
+    if variant == "A":
+        for k in range(16):
+            a, r = rng.uniform(0, 6.28), 0.7 * math.sqrt(rng.random())
+            L = rng.uniform(0.35, 0.6)
+            d = Vector((math.cos(rng.uniform(0, 6.28)), math.sin(rng.uniform(0, 6.28)), rng.uniform(-0.1, 0.25))).normalized()
+            c = Vector((math.cos(a) * r, math.sin(a) * r * 0.8, 0.04 + 0.12 * (1 - r / 0.7) + rng.uniform(0, 0.08)))
+            bone(m, c - d * L / 2, c + d * L / 2, rng.uniform(0.02, 0.03))
+        skull(m, (0.1, 0.1, 0.14), 0.5, 1.0, 0.1)
+        skull(m, (-0.4, -0.45, 0.1), -1.2, 0.9, -0.3)
+        ribcage(m, (-0.3, 0.55, 0.0), 2.2, 5, 0.8, 1)
+        m.meta["poi_footprint"] = [1.8, 1.8]
+    elif variant == "B":
+        for k in range(11):
+            c = Vector((rng.uniform(-1.6, 1.6), rng.uniform(-1.1, 1.1), 0.03))
+            yaw = rng.uniform(0, 6.28)
+            L = rng.uniform(0.35, 0.65)
+            d = Vector((math.cos(yaw), math.sin(yaw), 0.0))
+            bone(m, c - d * L / 2, c + d * L / 2, rng.uniform(0.02, 0.028))
+        for k in range(5):
+            c = Vector((rng.uniform(-1.5, 1.5), rng.uniform(-1.0, 1.0), 0.0))
+            yaw = rng.uniform(0, 6.28)
+            R = rng.uniform(0.18, 0.26)
+            pts = [c + Vector((math.cos(yaw) * math.sin(t) * R, math.sin(yaw) * math.sin(t) * R, 0.02 + R * 0.35 * (1 - math.cos(t)))) for t in
+                   (math.pi * 0.75 * i / 5 for i in range(6))]
+            for p0, p1 in zip(pts, pts[1:]):
+                log(m, p0, p1, 0.014, "StoneTrim", segments=5)
+        skull(m, (0.8, -0.5, 0.1), 2.0, 1.0, 0.2)
+        m.meta["poi_footprint"] = [3.6, 2.6]
+    else:
+        ribcage(m, (-0.6, 0.0, 0.0), 0.3, 8, 1.2, 2)
+        skull(m, (-0.9, 0.15, 0.1), 0.8, 1.15, 0.25)
+        bone(m, (0.5, -0.7, 0.04), (0.95, -0.35, 0.05), 0.026)
+        bone(m, (0.7, 0.55, 0.04), (0.3, 0.8, 0.04), 0.024)
+        bone(m, (0.2, -0.6, 0.04), (-0.2, -0.95, 0.04), 0.022)
+        m.meta["poi_footprint"] = [2.2, 2.0]
+    return m
+
+
+def mushroom(m, base, up, h, rc, bend=0.25):
+    base, up = Vector(base), Vector(up).normalized()
+    side = up.cross(Vector((0.3, 0.7, 0.2))).normalized()
+    mid = base + up * h * 0.55 + side * bend * h * 0.3
+    top = base + up * h + side * bend * h * 0.5
+    log(m, base, mid, rc * 0.2, "Wood", segments=5)
+    log(m, mid, top, rc * 0.17, "Wood", segments=5)
+    d = (top - mid).normalized()
+    m.lathe(top - d * rc * 0.3, [(0.0, -rc * 0.35), (rc * 0.8, -rc * 0.2), (rc, rc * 0.15), (rc * 0.75, rc * 0.6), (0.0, rc * 0.78)], 8, "Fungus",
+            rot=axis_rot(d))
+
+
+def fungus_cluster(m, base, up, count, scale=1.0, spread=0.22):
+    base, up = Vector(base), Vector(up).normalized()
+    t1 = up.cross(Vector((0.3, 0.7, 0.2))).normalized()
+    t2 = up.cross(t1).normalized()
+    for k in range(count):
+        a, r = m.rng.uniform(0, 6.28), spread * scale * math.sqrt(m.rng.random())
+        p = base + t1 * math.cos(a) * r + t2 * math.sin(a) * r
+        h = m.rng.uniform(0.12, 0.42) * scale * (1.2 - r / (spread * scale + 1e-6) * 0.4)
+        mushroom(m, p, up + t1 * m.rng.uniform(-0.2, 0.2) + t2 * m.rng.uniform(-0.2, 0.2), h, m.rng.uniform(0.035, 0.075) * scale * (1.1 - 0.3 * h))
+
+
+def fungus(name, variant):
+    """Clusters of glowing teal mushrooms: round caps on dark curved stems (Fungus = M_BossFungusGlow, stems Wood). A: 9 caps on a
+    low 0.6 m cluster (wall base), B: 16 caps, 1.0 m, the big one (SOCKET_Light above it), C: 3 tall thin stalks with small ones
+    (floor edge). Origin at the root of the cluster on the ground. Grows along +Z; tilt it onto walls (a wall: yaw it so -X is out and pitch 90)."""
+    m = Model(name, seed={"A": 911, "B": 913, "C": 915}[variant])
+    if variant == "A":
+        fungus_cluster(m, (0, 0, 0), (0, 0, 1), 9, 1.0)
+        m.meta["poi_footprint"] = [0.5, 0.5]
+    elif variant == "B":
+        fungus_cluster(m, (0, 0, 0), (0, 0, 1), 16, 1.5, 0.2)
+        m.block((0.0, 0.0, 0.03), (0.28, 0.3, 0.08), 0.4, "Wood", chips=1, chamfer=0.02)           # a stump the colony grows from
+        m.meta["poi_sockets"] = {"SOCKET_Light": ((0.0, 0.0, 0.7), 0.0)}
+        m.meta["poi_footprint"] = [0.8, 0.8]
+    else:
+        for k, (x, y, h, rc) in enumerate(((0, 0, 0.7, 0.07), (0.12, 0.08, 0.5, 0.06), (-0.1, 0.1, 0.4, 0.05))):
+            mushroom(m, (x, y, 0), (0.05 * k, 0.04, 1), h, rc, 0.5)
+        fungus_cluster(m, (0.0, 0.0, 0.0), (0, 0, 1), 4, 0.5, 0.18)
+        m.meta["poi_footprint"] = [0.4, 0.4]
+    return m
+
+
+def chain_anchor(name):
+    """An iron ring anchor: a riveted floor plate with a heavy ring and a broken, rusted chain lying on the floor (about 4 m). Origin on
+    the ground at the plate centre. Also fine bolted to a wall base: rotate it with the piece."""
+    m = Model(name, seed=921)
+    m.block((0.0, 0.0, 0.03), (0.55, 0.55, 0.06), 0.3, "Rust", chips=1, chamfer=0.015)
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            m.lathe((sx * 0.2, sy * 0.2, 0.06), [(0.0, 0.0), (0.03, 0.0), (0.03, 0.025), (0.0, 0.035)], 6, "Rust")
+    link(m, (0.0, 0.0, 0.17), (1, 0, 0), (0, 0, 1), length=0.34, width=0.26, tube=0.04, sides=6)
+    link(m, (-0.02, 0.0, 0.07), (0, 1, 0), (0, 0, 1), length=0.2, width=0.12, tube=0.03, sides=5)
+    path = [Vector((-0.2, 0.0, 0.03))]
+    x, y = -0.2, 0.0
+    for k in range(1, 30):
+        x -= 0.13 * math.cos(0.5 * math.sin(k * 0.26))
+        y += 0.13 * math.sin(0.5 * math.sin(k * 0.26)) + 0.03 * math.sin(k * 0.8)
+        path.append(Vector((x, y, 0.03)))
+    chain_path(m, path, end_open=True)
+    moss_on(m, 0.0, 0.0, 0.03, 0.5, 0.5, 1)
+    m.meta["poi_footprint"] = [4.2, 1.6]
+    return m
+
+
+def mask_relief(name):
+    """The boss's motif, 2.2 x 3.2 m (Y x Z): a stone wall relief panel with a plain pale oval mask, two eye holes and one crack; no other
+    features. Wall at x = 0, faces -X, origin bottom centre; mask centre about z = 1.9. Cracked and moss-grown. A couple can hang on the walls."""
+    m = Model(name, seed=931)
+    o = Vector((0.0, 0.0, 0.0))
+    W2, H = 1.1, 3.2
+    m.slab([(-W2, 0.0), (W2, 0.0), (W2, H), (-W2, H)], 0.14, o, 0.0, "Stone", d0=-0.14)
+    m.slab([(-W2 - 0.08, 0.0), (W2 + 0.08, 0.0), (W2 + 0.08, 0.2), (-W2 - 0.08, 0.2)], 0.24, o, 0.0, "StoneTrim", d0=-0.24)
+    for sd in (-1, 1):
+        m.slab([(sd * W2 - 0.08 * (sd > 0), 0.2), (sd * W2 + 0.08 * (sd < 0), 0.2), (sd * W2 + 0.08 * (sd < 0), H), (sd * W2 - 0.08 * (sd > 0), H)],
+               0.2, o, 0.0, "Stone", d0=-0.2)
+    m.slab([(-W2, H - 0.18), (W2, H - 0.18), (W2, H), (-W2, H)], 0.2, o, 0.0, "StoneTrim", d0=-0.2)
+    cz = 1.85
+    mask = []
+    for k in range(22):                           # an oval, pointed at the chin
+        t = 2 * math.pi * k / 22
+        ry = 0.68 if math.sin(t) > 0 else 0.78
+        mask.append((0.42 * math.cos(t) * (1 - 0.18 * max(0.0, -math.sin(t))), cz + ry * math.sin(t)))
+    m.slab(mask, 0.12, o, 0.0, "StoneTrim", d0=-0.27)
+    for sd in (-1, 1):                            # two slanted eye holes
+        eye = [(sd * 0.17 + 0.1 * math.cos(2 * math.pi * k / 10) * (1 if k % 2 == 0 else 0.95), cz + 0.14 + 0.055 * math.sin(2 * math.pi * k / 10) - sd * 0.03 *
+                math.cos(2 * math.pi * k / 10)) for k in range(10)]
+        m.slab(eye, 0.03, o, 0.0, "Wood", d0=-0.285)
+    zz = [(0.12, cz + 0.62), (0.02, cz + 0.32), (0.16, cz + 0.1), (0.05, cz - 0.2), (0.17, cz - 0.45), (0.04, cz - 0.7)]     # the crack
+    for (u0, v0), (u1, v1) in zip(zz, zz[1:]):
+        m.slab([(u0 - 0.014, v0), (u0 + 0.014, v0), (u1 + 0.014, v1), (u1 - 0.014, v1)], 0.03, o, 0.0, "Wood", d0=-0.292)
+    moss_on(m, -0.2, -0.6, 0.0, 0.6, 0.3, 2)
+    hang_vine_ = __import__("poi_city_kit").hang_vine
+    hang_vine_(m, -0.25, 0.9, H - 0.2, 1.2, (-1.0, 0.0, 0.0))
+    m.hull_box((-0.13, 0.0, H / 2), (0.26, 2.3, H))
+    m.meta["poi_mount"] = "wall"
+    m.meta["poi_footprint"] = [0.3, 2.4]
+    return m
+
+
+def throne(name):
+    """A large stylized empty throne: worn stone seat, thick arms capped in rusted iron, a 3 m jagged back, iron bands, chains wound round
+    the arms and draped to the floor, bones heaped at its base, glowing fungus on the back and arms, twisted roots out of the back. About
+    2.9 deep x 2.6 wide x 3.4 tall with the roots. Origin: on the ground at the centre of the seat; the front is -X. It is meant for the top
+    of SM_Boss_Dais_Altar: place the origin on the dais top (z = 0.66), about 0.3 m toward +X of the dais centre."""
+    m = Model(name, seed=941)
+    rng = m.rng
+    m.block((0.0, 0.0, 0.225), (2.0, 2.5, 0.45), 0.0, "Stone", chips=3, chamfer=0.06)                       # base
+    m.block((0.0, 0.0, 0.54), (1.7, 2.2, 0.2), 0.0, "StoneTrim", chips=2, chamfer=0.05)
+    m.block((0.1, 0.0, 0.83), (1.4, 1.55, 0.4), 0.0, "Stone", chips=2, chamfer=0.07)                        # seat
+    for sd in (-1, 1):
+        y = sd * 0.95
+        m.block((0.0, y, 0.95), (1.7, 0.42, 1.0), 0.0, "Stone", chips=3, chamfer=0.05)                      # arms
+        m.block((0.0, y, 1.47), (1.8, 0.52, 0.09), 0.0, "Rust", chips=1, chamfer=0.02, jitter=0.006)       # iron cap
+        m.lathe((-0.95, y, 1.43), [(0.0, -0.17), (0.12, -0.1), (0.17, 0.0), (0.12, 0.1), (0.0, 0.17)], 8, "Rust")   # knob end
+    o = Vector((0.5, 0.0, 0.0))
+    outline = [(-1.05, 0.9), (1.05, 0.9), (1.1, 2.2), (0.9, 2.45), (0.95, 2.95), (0.6, 2.72), (0.38, 3.1), (0.0, 2.78), (-0.32, 3.15),
+               (-0.62, 2.68), (-0.9, 3.0), (-0.95, 2.4), (-1.1, 2.2)]
+    m.slab(outline, 0.55, o, 0.0, "Stone")                                                                  # the back
+    for z in (1.35, 2.0, 2.55):
+        m.slab([(-1.07, z), (1.07, z), (1.07, z + 0.13), (-1.07, z + 0.13)], 0.65, o, 0.0, "Rust", d0=-0.05)     # iron bands
+        for u in (-0.9, -0.3, 0.3, 0.9):
+            m.lathe((0.45, u, z + 0.065), [(0.0, 0.0), (0.04, 0.0), (0.04, 0.02), (0.0, 0.03)], 6, "Rust", rot=Matrix.Rotation(math.pi / 2, 3, "Y") @
+                    Matrix.Rotation(math.pi, 3, "Y"))
+    for sd in (-1, 1):                                                                                      # side pylons
+        m.block((0.7, sd * 1.2, 1.2), (0.5, 0.4, 2.0), 0.0, "Stone", chips=3, chamfer=0.05)
+        m.block((0.7, sd * 1.2, 2.25), (0.6, 0.5, 0.1), 0.0, "StoneTrim", chips=1)
+    # chains wound round both arms and draped to the floor
+    for sd in (-1, 1):
+        y = sd * 0.95
+        for ph in (0.0, math.pi):
+            chain_path(m, helix(-0.75, 0.35, 0.34, 2.2, 30, y, 1.05, ph), pitch=0.11, length=0.15, width=0.085, tube=0.018)
+        drape = bezier((-0.75, y, 1.0), (-1.0, y * 1.05, 0.75), (-1.4, y * 1.2, 0.4), (-1.75, y * 1.35, 0.03), 14)
+        floor = [Vector((-1.75 - k * 0.12, y * 1.35 + sd * 0.07 * k + 0.05 * math.sin(k), 0.03)) for k in range(1, 12)]
+        chain_path(m, drape + floor, pitch=0.12, length=0.16, width=0.09, tube=0.02, end_open=True)
+    # twisted roots out of the back
+    for k in range(9):
+        u = -0.9 + 0.225 * k + rng.uniform(-0.05, 0.05)
+        z = 2.6 + (0.3 if k % 2 else 0.0) + rng.uniform(0, 0.25)
+        p = Vector((0.95, u, z))
+        d = Vector((rng.uniform(0.1, 0.5), u * 0.18 + rng.uniform(-0.3, 0.3), 1.0)).normalized()
+        r = 0.07
+        for seg in range(9):
+            d = (d + Vector((rng.uniform(-0.35, 0.35), rng.uniform(-0.35, 0.35), 0.0))).normalized()
+            q = p + d * rng.uniform(0.14, 0.2)
+            log(m, p, q, r, "Wood", segments=5)
+            p, r = q, max(0.012, r * 0.82)
+    # bones heaped at the base (front corners), fungus on the back and arms
+    for k in range(14):
+        a = rng.uniform(0, 6.28)
+        c = Vector((-1.35 + rng.uniform(-0.5, 0.4), rng.uniform(-1.4, 1.4), 0.05 + rng.uniform(0, 0.12)))
+        d = Vector((math.cos(a), math.sin(a), rng.uniform(-0.05, 0.2))).normalized()
+        L = rng.uniform(0.3, 0.55)
+        bone(m, c - d * L / 2, c + d * L / 2, 0.025)
+    skull(m, (-1.3, 0.55, 0.12), 0.4, 1.0, 0.15)
+    skull(m, (-1.2, -0.7, 0.1), -2.4, 0.9, 0.0)
+    ribcage(m, (-1.25, -1.2, 0.0), 0.9, 6, 0.9, 2)
+    for pos, up, n, sc in (((0.55, 0.9, 1.4), (-0.4, 0, 1), 6, 0.7), ((1.05, -0.6, 2.2), (1.0, 0, 0.6), 8, 0.9), ((1.05, 0.7, 1.7), (1.0, 0, 0.7), 7, 0.8),
+                           ((0.0, -0.95, 1.52), (0, 0, 1), 5, 0.6), ((0.0, 1.2, 0.46), (0, 0.3, 1), 5, 0.6), ((-1.0, -1.05, 0.48), (-0.5, 0, 1), 5, 0.6)):
+        fungus_cluster(m, pos, up, n, sc)
+    moss_on(m, 0.0, 0.0, 0.46, 1.0, 1.0, 2)
+    m.hull_box((0.0, 0.0, 0.55), (2.0, 2.5, 1.1))
+    m.hull_box((-0.05, 0.0, 0.75), (1.6, 1.7, 1.5))
+    for sd in (-1, 1):
+        m.hull_box((0.0, sd * 0.95, 0.75), (1.7, 0.42, 1.5))
+    m.hull_box((0.75, 0.0, 1.75), (0.55, 2.2, 2.7))
+    m.meta["poi_sockets"] = {"SOCKET_Light": ((-0.3, 0.0, 1.9), 0.0)}
+    m.meta["poi_footprint"] = [2.9, 2.6]
+    return m
+
+
 # ================================================================ registry
 def pieces():
     """(name, builder, kind) in lineup order. kind: 'ground' or 'mount' (wall / ceiling pivots, low point not at z = 0)."""
@@ -588,4 +871,7 @@ def pieces():
     out += [("SM_Boss_Column_Fallen_A", column_fallen, "ground")]
     out += [(f"SM_Boss_Rubble_{v}", lambda n, v=v: rubble_pile(n, v), "ground") for v in "AB"]
     out += [("SM_Boss_Dais_Altar_A", dais, "ground"), ("SM_Boss_Grate_BackDoor_A", grate, "ground")]
+    out += [("SM_Boss_Throne", throne, "ground"), ("SM_Boss_Chain_Anchor", chain_anchor, "ground"), ("SM_Boss_MaskRelief", mask_relief, "ground")]
+    out += [(f"SM_Boss_Bones_{v}", lambda n, v=v: bones_pile(n, v), "ground") for v in "ABC"]
+    out += [(f"SM_Boss_Fungus_{v}", lambda n, v=v: fungus(n, v), "ground") for v in "ABC"]
     return out
