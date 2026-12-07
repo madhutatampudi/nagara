@@ -3159,6 +3159,8 @@ void ANagaraMapGenerator::TickCheck(float DeltaSeconds)
 		if (CheckStep == 0) // to the main gate, once the navmesh has settled
 		{
 			bCityEnemiesSpawned = true;   // the walk is timed: the climb enemies are checked on their own in step 4
+			FString StatCmd;   // -NagaraStatCmd=stat_NaniteStreaming: a console command (underscores become spaces) run here, so its overlay is in the city shots
+			if (GEngine && FParse::Value(FCommandLine::Get(), TEXT("NagaraStatCmd="), StatCmd)) { GEngine->Exec(GetWorld(), *StatCmd.Replace(TEXT("_"), TEXT(" "))); }
 			// first the owner's target framing (2026-12-07): the main gate seen from the street outside it, 6.5 m back
 			const FVector Uphill = (CityStreet[1] - CityStreet[0]).GetSafeNormal2D();
 			FVector Back = CityStreet[0] - Uphill * 650.f;
@@ -3193,9 +3195,17 @@ void ANagaraMapGenerator::TickCheck(float DeltaSeconds)
 		if (CheckStep == 2) // walk the centreline at full input
 		{
 			// frame time over the walk (uncapped with -NagaraFrameCap=0): average and worst, logged with the City result
-			static double WalkSecs = 0.0, WalkWorst = 0.0; static int32 WalkFrames = 0;
-			if (T < 0.1) { WalkSecs = 0.0; WalkWorst = 0.0; WalkFrames = 0; }
+			static double WalkSecs = 0.0, WalkWorst = 0.0, WalkWorstPlay = 0.0; static int32 WalkFrames = 0; static bool bWalkShotFrame = false;
+			if (T < 0.1) { WalkSecs = 0.0; WalkWorst = 0.0; WalkWorstPlay = 0.0; WalkFrames = 0; bWalkShotFrame = false; }
 			WalkSecs += DeltaSeconds; WalkWorst = FMath::Max(WalkWorst, double(DeltaSeconds)); ++WalkFrames;
+			// round 9b: the 130-140 ms frames of the walk are the check's own screenshot captures (and the frame after the teleport), not play; 'play' leaves them out
+			if (WalkFrames > 1 && !bWalkShotFrame) { WalkWorstPlay = FMath::Max(WalkWorstPlay, double(DeltaSeconds)); }
+			bWalkShotFrame = false;
+			if (DeltaSeconds > 0.1f)
+			{
+				// round 9b hitch hunt: when in the walk (seconds, street point reached, frame number) each frame over 100 ms happened
+				UE_LOG(LogNagaraMap, Display, TEXT("NAGARA_HITCH city walk frame %d at %.1f s, street point %d of %d: %.0f ms"), WalkFrames, T, CheckIndex, CityStreet.Num(), DeltaSeconds * 1000.f);
+			}
 			const FVector Here = P->GetActorLocation();
 			if (FVector::Dist2D(Here, CheckMark) > 50.f) { CheckMark = Here; CheckClock = Now; }
 			CheckValue = FMath::Max(CheckValue, float(Now - CheckClock));
@@ -3207,16 +3217,16 @@ void ANagaraMapGenerator::TickCheck(float DeltaSeconds)
 				CheckRecord(TEXT("City"), bThere && bOnTime && CheckValue <= 2.f,
 					FString::Printf(TEXT("%s the temple door end of the street (%.0f m of %d points) in %.1f s (want 25-35), worst stall %.1f s (limit 2)"),
 						bThere ? TEXT("reached") : TEXT("did NOT reach"), FVector::Dist2D(CityStreet[0], Here) / 100.f, CityStreet.Num(), T, CheckValue));
-				UE_LOG(LogNagaraMap, Display, TEXT("NAGARA_CITYWALK frame time: average %.1f ms (%.0f fps) over %d frames, worst %.1f ms"),
-					WalkSecs / FMath::Max(WalkFrames, 1) * 1000.0, WalkFrames / FMath::Max(WalkSecs, 0.001), WalkFrames, WalkWorst * 1000.0);
+				UE_LOG(LogNagaraMap, Display, TEXT("NAGARA_CITYWALK frame time: average %.1f ms (%.0f fps) over %d frames, worst %.1f ms, worst without the screenshot and teleport frames %.1f ms"),
+					WalkSecs / FMath::Max(WalkFrames, 1) * 1000.0, WalkFrames / FMath::Max(WalkSecs, 0.001), WalkFrames, WalkWorst * 1000.0, WalkWorstPlay * 1000.0);
 				Shot(TEXT("City_TempleDoor"));
 				CheckStep = 3; CheckStageTime = Now;
 				return;
 			}
 			const FVector To = (CityStreet[CheckIndex] - Here).GetSafeNormal2D();
-			if (CheckIndex == CityStreet.Num() / 2 && !(CheckFrames & 1)) { CheckFrames |= 1; Shot(TEXT("City_Midclimb")); }
-			if (CheckIndex == CityStreet.Num() - 4 && !(CheckFrames & 2)) { CheckFrames |= 2; Shot(TEXT("City_Summit")); }
-			if (CheckIndex == 19 && !(CheckFrames & 4)) { CheckFrames |= 4; Shot(TEXT("City_TargetTemple")); }   // the temple seen from below its stair
+			if (CheckIndex == CityStreet.Num() / 2 && !(CheckFrames & 1)) { CheckFrames |= 1; Shot(TEXT("City_Midclimb")); bWalkShotFrame = true; }
+			if (CheckIndex == CityStreet.Num() - 4 && !(CheckFrames & 2)) { CheckFrames |= 2; Shot(TEXT("City_Summit")); bWalkShotFrame = true; }
+			if (CheckIndex == 19 && !(CheckFrames & 4)) { CheckFrames |= 4; Shot(TEXT("City_TargetTemple")); bWalkShotFrame = true; }   // the temple seen from below its stair
 			P->AddMovementInput(To, 1.f);
 			P->SetActorRotation(FRotator(0.f, To.Rotation().Yaw, 0.f));
 			return;
@@ -6189,6 +6199,14 @@ void ANagaraMapGenerator::BuildHillCity()
 	AddLight(CityWorld.TransformPosition(FVector(250.f, 0.f, 420.f)), 9000.f, FLinearColor(1.f, 0.9f, 0.78f), 1800.f);
 	// mood: no fire in the city; a soft cool fill so the hall floor reads (the world's own height fog does the mist: the Namaqualand fog-card material lacks the instancing flag)
 	AddLight(CityHallCentre + FVector(0.f, 0.f, 500.f), 70000.f, FLinearColor(0.75f, 0.85f, 1.f), 4200.f);   // 2026-12-07: 15000 left the walls and pillars black
+	// round 9b: the temple stair read dark and muddy green (owner, Screenshot_1.png): two warm shadowless fills above the upper stair so moss and steps show; the forest shade stays deep
+	if (CityStreet.Num() >= 12)
+	{
+		for (int32 FromEnd : { 9, 5 })
+		{
+			AddLight(CityStreet[CityStreet.Num() - FromEnd] + FVector(0.f, 0.f, 330.f), 16000.f, FLinearColor(1.f, 0.84f, 0.62f), 1500.f);
+		}
+	}
 	// round 9: warm rim and accent lights so the obsidian catches specular highlights (shadowless points, low and to the sides)
 	if (TempleDoor && Adds.Num() > 0)
 	{
