@@ -450,10 +450,10 @@ def build_materials():
     # tunables live here, tuned by eye in the Unreal preview shots (2026-11-29 round 1: moss a lime carpet, stone brown).
     # MaskGamma 2.2: the mask arrives sRGB-encoded (Blender's FBX default), which made every moss value too high.
     # The moss tint brings the texture to the Blender preview moss (about 0.05, 0.10, 0.03 linear).
-    moss = {"MaskGamma": 2.2, "MossThreshold": 0.5, "MossBrightness": 0.85}
-    moss_tint = {"MossTint": (0.20, 0.31, 0.13)}      # round 6: ac_moss (Ground037) is a saturated green, so the tint is lighter than the old grey moss
+    moss = {"MaskGamma": 2.2, "MossThreshold": 0.5, "MossBrightness": 0.6}
+    moss_tint = {"MossTint": (0.30, 0.44, 0.18)}      # round 6: ac_moss (Ground037) is a saturated green, so the tint is lighter than the old grey moss
     # round 3: finer tile (the 2.6 m tile showed rock strata across 25 cm steps), greyer
-    moss_p5 = {"MossTop": 0.5, "MossJoint": 0.6, "MossTopPenalty": 0.35}      # phase 5: the temple and stair read mossier (owner targets); steps stay readable
+    moss_p5 = {"MossTop": 0.5, "MossJoint": 0.9, "MossTopPenalty": 0.2}      # phase 5: the temple and stair read mossier (owner targets); steps stay readable
     instance("MI_POI_Stone", stone, scalars={"TileSize": 160.0, "Desaturation": 0.92, "Brightness": 0.75, "PieceVar": 0.5, **moss, **moss_p5},
              vectors={"Tint": (0.62, 0.66, 0.72), **moss_tint})
     trim = tex["seaside_rock"]
@@ -502,17 +502,17 @@ def city_materials(stone, ivy, moss, moss_tint):
     # texture pass 2026-12-07 (plan phase 1): macro breakup, crevice, edge wear, damp moss base, lichen; richer green moss
     # (owner targets: moss reads green, blocks stay readable). Wood and rust only get the macro and crevice terms.
     pass_all = {"MacroTint": 0.7, "MacroRough": 0.3, "CreviceDark": 0.9}   # round 10: stronger world-aligned grime variation
-    pass_stone = {**pass_all, "EdgeWear": 0.25, "EdgeRough": 0.15, "BaseDamp": 1.0, "DampDark": 0.5, "BaseMoss": 0.7, "LichenAmount": 1.0}
-    moss = {**moss, "MossBrightness": 0.7}   # round 10: lime in the fill light
-    moss_tint = {"MossTint": (0.20, 0.32, 0.12)}   # round 10: the stair moss read lime; deeper olive green
+    pass_stone = {**pass_all, "MossTop": 0.45, "MossJoint": 0.9, "MossTopPenalty": 0.2, "EdgeWear": 0.25, "EdgeRough": 0.15, "BaseDamp": 1.0, "DampDark": 0.5, "BaseMoss": 0.7, "LichenAmount": 1.0}
+    moss = {**moss, "MossBrightness": 0.6, "MossThreshold": 0.44}   # round 10b: coverage back
+    moss_tint = {"MossTint": (0.26, 0.36, 0.12)}   # round 10b: olive-green (round 10 at 0.20,0.32,0.12 x0.7 lost the moss; 9b lime was 0.44,0.6,0.34)
     instance("MI_City_Stone", stone, folder=f, textures=tx("mossy_stone_wall"),
-             scalars={**pass_stone, "TileSize": 220.0, "Desaturation": 0.85, "Brightness": 0.55, "PieceVar": 0.6, **moss, "RoughnessAdd": -0.1},
+             scalars={**pass_stone, "TileSize": 220.0, "Desaturation": 0.85, "Brightness": 0.55, "PieceVar": 0.6, **moss},
              vectors={"Tint": (0.6, 0.62, 0.64), **moss_tint})
     instance("MI_City_StoneTrim", stone, folder=f, textures=tx("plastered_wall_02"),
              scalars={**pass_stone, "TileSize": 260.0, "Desaturation": 0.55, "Brightness": 0.8, "PieceVar": 0.35, **moss},
              vectors={"Tint": (0.86, 0.8, 0.7), **moss_tint})
     instance("MI_City_Rock", stone, folder=f, textures=tx("dark_rock_02"),   # round 10: obsidian sheen (RoughnessAdd -0.3)
-             scalars={**pass_stone, "TileSize": 300.0, "Desaturation": 0.7, "Brightness": 0.6, "PieceVar": 0.4, **moss, "RoughnessAdd": -0.3},
+             scalars={**pass_stone, "TileSize": 300.0, "Desaturation": 0.7, "Brightness": 0.6, "PieceVar": 0.4, **moss, "RoughnessAdd": -0.08},
              vectors={"Tint": (0.6, 0.6, 0.6), **moss_tint})
     instance("MI_City_Wood", stone, folder=f, textures=tx("planks_brown_10"),
              scalars={**pass_all, "TileSize": 140.0, "Desaturation": 0.45, "Brightness": 0.55, "PieceVar": 0.3, "MaskGamma": 2.2,

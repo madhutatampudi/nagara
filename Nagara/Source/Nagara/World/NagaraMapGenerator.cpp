@@ -1050,9 +1050,34 @@ void ANagaraMapGenerator::BuildLevel()
 		BuildUndergrowth();
 		BuildBorder();
 	}
+	// round 10b: weeds in the stair (Screenshot_1.png): tufts 45-85 cm tall along the last 8 street segments, either side of the centre line.
+	// The stair body stands about 0.9 m above the height field (hero feet 3432 cm vs ground 3330 at street point 19; a trace after the flush found nothing and a
+	// second flush crashed the GPU), so they sit at ground + 90 cm
+	if (CurrentWorld == 1 && IsWorldV2() && CityStreet.Num() >= 12)
+	{
+		TArray<UStaticMesh*> Tufts;
+		for (const TObjectPtr<UStaticMesh>& M : UndergrowthMeshes) { if (M && M->GetName().Contains(TEXT("WildGrass"))) { Tufts.Add(M); } }
+		int32 StairWeeds = 0;
+		FRandomStream WeedRng(Layout.Seed * 31 + 7);
+		for (int32 i = FMath::Max(0, CityStreet.Num() - 9); i < CityStreet.Num() - 1 && Tufts.Num() > 0; ++i)
+		{
+			const FVector Dir = (CityStreet[i + 1] - CityStreet[i]).GetSafeNormal2D();
+			const FVector Across(-Dir.Y, Dir.X, 0.f);
+			for (int32 n = 0; n < 10; ++n)
+			{
+				const float Off = (WeedRng.FRand() < 0.5f ? -1.f : 1.f) * WeedRng.FRandRange(40.f, 520.f);
+				FVector At = FMath::Lerp(CityStreet[i], CityStreet[i + 1], WeedRng.FRand()) + Across * Off;
+				At.Z = Terrain->GroundZAt(At) + 90.f;
+				UStaticMesh* Tuft = Tufts[WeedRng.RandRange(0, Tufts.Num() - 1)];
+				const float Tall = FMath::Max(float(Tuft->GetBoundingBox().GetSize().Z), 8.f);
+				AddModelScaled(Tuft, At, FRotator(0.f, WeedRng.FRandRange(0.f, 360.f), 0.f), WeedRng.FRandRange(32.f, 58.f) / Tall, false, 2400.f);
+				++StairWeeds;
+			}
+		}
+		UE_LOG(LogNagaraMap, Display, TEXT("NAGARA_CITY stair weeds: %d tufts"), StairWeeds);
+	}
 	BuildHorizon();
 	FlushBatches();
-
 	if (bStoryMode)
 	{
 		BuildStoryAct1Route();
@@ -3394,6 +3419,14 @@ void ANagaraMapGenerator::AddModelScaled(UStaticMesh* Mesh, const FVector& Base,
 
 void ANagaraMapGenerator::AddPlantCluster(const FVector& P, FRandomStream& Rng, int32 Count, float Radius, bool bFernsOnly)
 {
+	// round 10b: nothing grows on the city street (a grass clump 30 cm from the lens read as giant yellow blades in the Midclimb shot): 3.2 m clear of its centre line
+	for (int32 i = 0; i + 1 < CityStreet.Num(); ++i)
+	{
+		const FVector2D A(CityStreet[i]), B(CityStreet[i + 1]), Pt(P);
+		const FVector2D AB = B - A;
+		const float Along = FMath::Clamp(float(FVector2D::DotProduct(Pt - A, AB) / FMath::Max(AB.SizeSquared(), 1.0)), 0.f, 1.f);
+		if (FVector2D::DistSquared(Pt, A + AB * Along) < FMath::Square(320.f)) { return; }
+	}
 	// one species per clump, as plants grow
 	UStaticMesh* Mesh = PickMesh(UndergrowthMeshes, Rng);
 	if (!Mesh)
@@ -3422,7 +3455,7 @@ void ANagaraMapGenerator::AddPlantCluster(const FVector& P, FRandomStream& Rng, 
 		{
 			Count = FMath::Max(4, Count);   // round 8: more, smaller and overlapping (round 7 had x5/6 at 1.5x size)
 			Radius *= 0.75f;
-			if (Mesh->GetName().StartsWith(TEXT("SM_Card_"))) { Count = FMath::Max(7, Count + Count / 2); }   // round 10: a card is 38 triangles: carpet density
+			if (Mesh->GetName().StartsWith(TEXT("SM_Card_"))) { Count = FMath::Max(9, Count * 2); }   // round 10: a card is 38 triangles: carpet density
 		}
 		else if (Pool.Num() > 0)
 		{
@@ -4842,6 +4875,7 @@ void ANagaraMapGenerator::AddKarstSpiresAndLogs(const FNagaraTerrain& T, FRandom
 	}
 	// round 10: rocks and ferns along the river banks (the Loop1_Ford camera): walk each river course, find the bank on both sides and
 	// set two or three half-buried rocks and a fern clump there, so the waterline is not a bare edge
+	FRandomStream BankRng(Layout.Seed * 19 + 11);   // round 10b: its own stream, so the bank dressing does not move the later scatter
 	if (RockMeshes.Num() > 0 && CurrentWorld == 1)
 	{
 		int32 BankRocks = 0;
@@ -4854,25 +4888,50 @@ void ANagaraMapGenerator::AddKarstSpiresAndLogs(const FNagaraTerrain& T, FRandom
 				const FVector2D Normal(-Tangent.Y, Tangent.X);
 				for (float Sgn : { -1.f, 1.f })
 				{
-					if (Rng.FRand() > 0.6f) { continue; }
+					if (BankRng.FRand() > 0.6f) { continue; }
 					for (float D = 80.f; D < 1500.f; D += 50.f)
 					{
 						const FVector2D Bank = Body.Course[c] + Normal * (Sgn * D);
 						if (NagaraTerrain::SampleWaterDepth(T, Bank) > 0.f) { continue; }
 						if (NagaraTerrain::SlopeDegAt(T, Bank) > 35.f || !AwayFromSitesAndRoutes(Bank, 300.f)) { break; }
-						for (int32 r = 0, N = Rng.RandRange(2, 3); r < N; ++r)
+						for (int32 r = 0, N = BankRng.RandRange(2, 3); r < N; ++r)
 						{
-							const FVector2D At = Bank + FVector2D(Rng.FRandRange(-130.f, 130.f), Rng.FRandRange(-130.f, 130.f));
+							const FVector2D At = Bank + FVector2D(BankRng.FRandRange(-130.f, 130.f), BankRng.FRandRange(-130.f, 130.f));
 							UStaticMesh* Rock = PickMesh(RockMeshes, Rng);
 							const float Big = FMath::Max(float(Rock->GetBoundingBox().GetSize().GetMax()), 1.f);
-							AddModelScaled(Rock, Terrain->ToWorld(At, NagaraTerrain::SampleHeight(T, At)) - FVector(0.f, 0.f, 12.f), FRotator(0.f, Rng.FRandRange(0.f, 360.f), 0.f), Rng.FRandRange(45.f, 120.f) / Big, true, 6500.f);
+							AddModelScaled(Rock, Terrain->ToWorld(At, NagaraTerrain::SampleHeight(T, At)) - FVector(0.f, 0.f, 12.f), FRotator(0.f, BankRng.FRandRange(0.f, 360.f), 0.f), BankRng.FRandRange(45.f, 120.f) / Big, true, 6500.f);
 							++BankRocks;
 						}
-						if (UndergrowthMeshes.Num() > 0) { AddPlantCluster(Terrain->ToWorld(Bank, NagaraTerrain::SampleHeight(T, Bank)), Rng, Rng.RandRange(5, 8), 140.f, true); }
+						if (UndergrowthMeshes.Num() > 0) { AddPlantCluster(Terrain->ToWorld(Bank, NagaraTerrain::SampleHeight(T, Bank)), BankRng, BankRng.RandRange(5, 8), 140.f, true); }
 						break;
 					}
 				}
 			}
+		}
+		// round 10b: the Loop1_Ford camera stands where the check wades (the first crossing with 15-55 cm of water, else a river course point);
+		// ring that spot with shore rocks and fern clumps 2.5-9 m out, so the frame has a bank and boulders
+		{
+			FVector2D Wade(0.f, 0.f);
+			bool bWade = false;
+			for (const FVector2D& C : T.Crossings) { const float D = NagaraTerrain::SampleWaterDepth(T, C); if (D > 15.f && D < 55.f) { Wade = C; bWade = true; break; } }
+			for (int32 w = 0; w < T.Water.Num() && !bWade; ++w)
+			{
+				for (const FVector2D& C : T.Water[w].Course) { const float D = NagaraTerrain::SampleWaterDepth(T, C); if (!T.Water[w].bLake && D > 15.f && D < 55.f) { Wade = C; bWade = true; break; } }
+			}
+			int32 FordRocks = 0;
+			for (int32 k = 0; bWade && k < 160 && FordRocks < 22; ++k)
+			{
+				const float Ang = BankRng.FRandRange(0.f, 2.f * PI), Dist = BankRng.FRandRange(250.f, 900.f);
+				const FVector2D P2 = Wade + FVector2D(FMath::Cos(Ang), FMath::Sin(Ang)) * Dist;
+				// shore: dry here, water within 1.5 m toward the wade point
+				if (NagaraTerrain::SampleWaterDepth(T, P2) > 0.f || NagaraTerrain::SampleWaterDepth(T, P2 + (Wade - P2).GetSafeNormal() * 150.f) <= 0.f || NagaraTerrain::SlopeDegAt(T, P2) > 40.f) { continue; }
+				UStaticMesh* Rock = PickMesh(RockMeshes, Rng);
+				const float Big = FMath::Max(float(Rock->GetBoundingBox().GetSize().GetMax()), 1.f);
+				AddModelScaled(Rock, Terrain->ToWorld(P2, NagaraTerrain::SampleHeight(T, P2)) - FVector(0.f, 0.f, 15.f), FRotator(0.f, BankRng.FRandRange(0.f, 360.f), 0.f), BankRng.FRandRange(70.f, 190.f) / Big, true, 6500.f);
+				if (UndergrowthMeshes.Num() > 0) { AddPlantCluster(Terrain->ToWorld(P2, NagaraTerrain::SampleHeight(T, P2)), BankRng, BankRng.RandRange(5, 8), 110.f, true); }
+				++FordRocks;
+			}
+			UE_LOG(LogNagaraMap, Display, TEXT("NAGARA_BANK ford ring: %d rocks round the wade point (found %d)"), FordRocks, bWade ? 1 : 0);
 		}
 		UE_LOG(LogNagaraMap, Display, TEXT("NAGARA_BANK %d bank rocks"), BankRocks);
 	}
@@ -6180,29 +6239,50 @@ void ANagaraMapGenerator::BuildHillCity()
 			}
 			const float FaceX[2] = { float(InCityBox.Min.X), float(InCityBox.Max.X) };   // outer, inner (the street climbs along +X)
 			const float WallTop = FMath::Min(float(InCityBox.Max.Z), 900.f);
+			FRandomStream GateRng(Layout.Seed * 17 + 3);   // round 10b: its own stream, so the framing does not move the vine curtains below
+			// round 10b: what the TargetGate camera sees THROUGH the arch: fern carpets, boulders and 4-24 m inside the gate, to the sides of the road
+			for (int32 Side = -1; Side <= 1; Side += 2)
+			{
+				for (int32 k = 0; k < 20; ++k)
+				{
+					const FVector CityPos(FaceX[1] + GateRng.FRandRange(400.f, 2400.f), float(Side) * GateRng.FRandRange(450.f, 1500.f), 0.f);
+					if (DistToStreet(FVector2D(CityPos)) < 350.f) { continue; }
+					const FVector Ground = GroundAt(CityPos);
+					if (k < 13 && UndergrowthMeshes.Num() > 0) { AddPlantCluster(Ground, GateRng, GateRng.RandRange(9, 13), 190.f, true); ++GateFerns; }
+					else if (k < 17 && RockMeshes.Num() > 0)
+					{
+						UStaticMesh* Rock = PickMesh(RockMeshes, GateRng);
+						const float Big = FMath::Max(float(Rock->GetBoundingBox().GetSize().GetMax()), 1.f);
+						const float RockSize = GateRng.FRandRange(160.f, 320.f);
+						AddModelScaled(Rock, Ground - FVector(0.f, 0.f, 15.f), FRotator(0.f, GateRng.FRandRange(0.f, 360.f), 0.f), RockSize / Big, true, 9000.f);
+						++GateRocks;
+						AddPlantCluster(Ground + FVector(RockSize * 0.5f, 0.f, 0.f), GateRng, GateRng.RandRange(6, 9), 90.f, true);
+					}
+				}
+			}
 			// round 10: the TargetGate camera stands 6.5 m outside the arch and looks in: boulders with fern carpets round them and
 			// plain fern carpets in the near and mid ground either side of the road, so the opening is framed (entrence.png)
 			for (int32 Side = -1; Side <= 1; Side += 2)
 			{
 				for (int32 k = 0; k < 10; ++k)
 				{
-					const FVector CityPos(FaceX[0] - Rng.FRandRange(150.f, 750.f), float(Side) * Rng.FRandRange(230.f, 520.f), 0.f);
+					const FVector CityPos(FaceX[0] - GateRng.FRandRange(150.f, 750.f), float(Side) * GateRng.FRandRange(230.f, 520.f), 0.f);
 					if (DistToStreet(FVector2D(CityPos)) < 200.f) { continue; }
 					const FVector Ground = GroundAt(CityPos);
-					if (k < 6 && UndergrowthMeshes.Num() > 0) { AddPlantCluster(Ground, Rng, Rng.RandRange(9, 13), 170.f, true); ++GateFerns; }
+					if (k < 6 && UndergrowthMeshes.Num() > 0) { AddPlantCluster(Ground, GateRng, GateRng.RandRange(9, 13), 170.f, true); ++GateFerns; }
 					else if (RockMeshes.Num() > 0)
 					{
-						UStaticMesh* Rock = PickMesh(RockMeshes, Rng);
+						UStaticMesh* Rock = PickMesh(RockMeshes, GateRng);
 						const float Big = FMath::Max(float(Rock->GetBoundingBox().GetSize().GetMax()), 1.f);
-						const float RockSize = Rng.FRandRange(190.f, 340.f);
-						AddModelScaled(Rock, Ground - FVector(0.f, 0.f, 15.f), FRotator(0.f, Rng.FRandRange(0.f, 360.f), 0.f), RockSize / Big, true, 6500.f);
+						const float RockSize = GateRng.FRandRange(190.f, 340.f);
+						AddModelScaled(Rock, Ground - FVector(0.f, 0.f, 15.f), FRotator(0.f, GateRng.FRandRange(0.f, 360.f), 0.f), RockSize / Big, true, 6500.f);
 						++GateRocks;
 						for (int32 t = 0; t < 3 && UndergrowthMeshes.Num() > 0; ++t)
 						{
-							const float A = Rng.FRandRange(0.f, 2.f * PI);
+							const float A = GateRng.FRandRange(0.f, 2.f * PI);
 							const FVector Tuck = Ground + FVector(FMath::Cos(A), FMath::Sin(A), 0.f) * RockSize * 0.5f;
 							if (DistToStreet(FVector2D(CityWorld.InverseTransformPosition(Tuck))) < 200.f) { continue; }
-							AddPlantCluster(Tuck, Rng, Rng.RandRange(6, 9), 80.f, true);
+							AddPlantCluster(Tuck, GateRng, GateRng.RandRange(6, 9), 80.f, true);
 							++GateFerns;
 						}
 					}
@@ -6270,33 +6350,10 @@ void ANagaraMapGenerator::BuildHillCity()
 	if (CityStreet.Num() >= 12)
 	{
 		// round 10: the two fills read as a spotlight pool: three softer ones, higher and wider, so the light washes the stair
-		for (int32 FromEnd : { 12, 8, 4 })
+		for (int32 FromEnd : { 8, 5, 2 })   // round 10b: the idx-11 light made a hot patch on the gravel seen through the arch
 		{
-			AddLight(FVector(CityStreet[CityStreet.Num() - FromEnd].X, CityStreet[CityStreet.Num() - FromEnd].Y, Terrain->GroundZAt(CityStreet[CityStreet.Num() - FromEnd]) + 380.f), 42000.f, FLinearColor(0.96f, 0.92f, 0.8f), 3200.f);
+			AddLight(FVector(CityStreet[CityStreet.Num() - FromEnd].X, CityStreet[CityStreet.Num() - FromEnd].Y, Terrain->GroundZAt(CityStreet[CityStreet.Num() - FromEnd]) + 520.f), 24000.f, FLinearColor(0.96f, 0.92f, 0.8f), 3200.f);
 		}
-		// round 10: weeds in the stair (Screenshot_1.png): grass tufts along the last 15 street points, either side of the centre line.
-		// The street points carry the walking height; a tuft sits 3 cm into it
-		TArray<UStaticMesh*> Tufts;
-		for (const TObjectPtr<UStaticMesh>& M : UndergrowthMeshes) { if (M && M->GetName().Contains(TEXT("WildGrass"))) { Tufts.Add(M); } }
-		int32 StairWeeds = 0;
-		FRandomStream WeedRng(Layout.Seed * 31 + 7);
-		for (int32 i = FMath::Max(0, CityStreet.Num() - 16); i < CityStreet.Num() - 1 && Tufts.Num() > 0; ++i)
-		{
-			const FVector Dir = (CityStreet[i + 1] - CityStreet[i]).GetSafeNormal2D();
-			const FVector Across(-Dir.Y, Dir.X, 0.f);
-			for (int32 n = 0; n < 5; ++n)
-			{
-				const float T01 = WeedRng.FRand();
-				const float Off = (WeedRng.FRand() < 0.5f ? -1.f : 1.f) * WeedRng.FRandRange(60.f, 460.f);
-				FVector At = FMath::Lerp(CityStreet[i], CityStreet[i + 1], T01) + Across * Off;
-				At.Z = Terrain->GroundZAt(At) - 3.f;
-				UStaticMesh* Tuft = Tufts[WeedRng.RandRange(0, Tufts.Num() - 1)];
-				const float Tall = FMath::Max(float(Tuft->GetBoundingBox().GetSize().Z), 8.f);
-				AddModelScaled(Tuft, At, FRotator(0.f, WeedRng.FRandRange(0.f, 360.f), 0.f), WeedRng.FRandRange(18.f, 34.f) / Tall, false, 2400.f);
-				++StairWeeds;
-			}
-		}
-		UE_LOG(LogNagaraMap, Display, TEXT("NAGARA_CITY stair weeds: %d tufts"), StairWeeds);
 	}
 	// round 9: warm rim and accent lights so the obsidian catches specular highlights (shadowless points, low and to the sides)
 	if (TempleDoor && Adds.Num() > 0)

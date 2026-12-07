@@ -1,5 +1,16 @@
 # NAGARA — Change Log
 
+## 2026-12-07 (Claude Code) - Round 10b: stair moss and weeds, glare, ford, gate view (BUILT, MAP CHECKED, LOOKED AT)
+
+- **Glare blob (TargetGate, Gate):** the round 10 stair fills at street points 11/15/19 put a 42,000 light 3.8 m above the road, which lit the gravel seen through the arch. Fills now sit over the stair only (points 15/18/21 of 23), 24,000 at 5.2 m above the GROUND (`Terrain->GroundZAt`; `CityStreet.Z` is 14 m off on the stair). `MI_City_Stone` roughness drop reverted, `MI_City_Rock` -0.3 -> -0.08.
+- **Stair moss (TargetTemple):** city moss tint (0.26, 0.36, 0.12) at brightness 0.6 (round 10's 0.20,0.32,0.12 x 0.7 lost it; 9b lime was 0.44,0.60,0.34 x 1.0), threshold 0.44, `MossTop` 0.45-0.5, `MossJoint` 0.9. Weeds: 80 grass cards 32-58 cm tall on the last 8 street segments at ground + 90 cm (a trace after the flush found no hits, a second flush crashed the GPU, so the height is estimated: hero feet 3432, ground 3330 at point 19). They show as small green tufts, still few at 1280x720.
+- **Ford (Loop1_Ford):** the pale blob was the plunge-pool foam ring: foam (0.11, 0.20, 0.22), water (0.01, 0.07, 0.09), no glow, via `round10_looks.py`; `MI_Water_Highland` colour (0.015, 0.075, 0.075), opacity 0.7, foam 0.10. The foam ring MIs are shared by all worlds; the other three river MIs were restored to their pre-round 10 state. World 1 wet band: `WetMask` spread 3 x 0.6 -> 4 x 0.8 (terrain-wide). A ring of 16-22 shore rocks with fern clumps 2.5-9 m round the wade point (same search as the Ford check), own random stream.
+- **Gate view (TargetGate):** fern carpets (13 per side), boulders and fern rings 4-24 m inside the arch, 4.5-15 m either side of the road, own random stream. Tried framing trunks: they read as thin yellow poles, removed.
+- **Street (new):** nothing grows within 3.2 m of the city street centre line (`AddPlantCluster`); a grass clump by the lens had shown as giant yellow blades in the Midclimb shot.
+- **Forest density:** shade fern clumps x2 (min 9); instances about 972,000 on seed 1234.
+- **Verified:** build clean; Nagara.World.Plan 12/12; map check world 1 seed 1234 22/23 (only Layout, 5120 ms, the known timing fail), seed 7 23/23, seed 42 23/23, world 2 seed 1234 15/16 (Layout 5062 ms, known). VideoMem peaks 2388 / 2392 / 2393 MB (world 2: 2172 loop 1, 2186 loop 2). Uncapped world 1 seed 1234 city walk 12.4 ms average (81 fps), Perf 83-94 fps. Shots: `Saved/Review/ground_w1/after10b`, `_s7`, `_s42`, `_w2`.
+- **Not fixed:** the stair is still more grey than Screenshot_1's heavily moss-covered one; weeds are small; the view out of the arch is greener but still thin; thin yellow streaks of a grass clump still show at the right edge of Midclimb.
+
 ## 2026-12-07 (Claude Code) - Round 10 steps 3-4: crossed-card ferns and grass, camera-framed dressing (BUILT, MAP CHECKED, LOOKED AT)
 
 - **Decision:** owner keeps the shadow cut (VSM pages 1024); OpenChecks C97 now says so (flicker / Nanite pop-in in motion still to be looked at by the owner).

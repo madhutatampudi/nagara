@@ -326,7 +326,7 @@ void ANagaraTerrain::PrepareMasks()
 		}
 	}
 	// wet ground fades out a few metres from the water
-	for (int32 Pass = 0; Pass < 3; ++Pass)
+	for (int32 Pass = 0; Pass < 4; ++Pass)
 	{
 		const TArray<uint8> Before = WetMask;
 		for (int32 Y = 1; Y + 1 < T.NumY; ++Y)
@@ -335,7 +335,7 @@ void ANagaraTerrain::PrepareMasks()
 			{
 				const int32 I = T.Index(X, Y);
 				const uint8 Near = FMath::Max(FMath::Max(Before[I - 1], Before[I + 1]), FMath::Max(Before[I - T.NumX], Before[I + T.NumX]));
-				WetMask[I] = FMath::Max(Before[I], uint8(Near * 0.6f));
+				WetMask[I] = FMath::Max(Before[I], uint8(Near * 0.8f));
 			}
 		}
 	}
