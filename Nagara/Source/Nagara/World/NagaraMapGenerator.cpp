@@ -950,6 +950,12 @@ void ANagaraMapGenerator::BuildLevel()
 			CurrentWorld, NagaraWorlds::Look(CurrentWorld).Mood, TreeMeshes.Num(), UndergrowthMeshes.Num(), RockMeshes.Num(),
 			KitFormationCliffs.Num(), RuinArchMeshes.Num() > 0 && RuinArchMeshes[0] ? *RuinArchMeshes[0]->GetName() : TEXT("none"), Terrain && Terrain->GroundMat ? *Terrain->GroundMat->GetName() : TEXT("none"));
 	}
+	if (Look && CurrentWorld == 1)
+	{
+		FString Names;
+		for (const TObjectPtr<UStaticMesh>& M : UndergrowthMeshes) { Names += (M ? M->GetName() : FString(TEXT("null"))) + TEXT(" "); }
+		UE_LOG(LogNagaraMap, Display, TEXT("NAGARA_RUN world 1 plants: %s"), *Names);
+	}
 	// the five layouts use scanned rock only: the Blender-made stratified blocks read low-poly, with smeared tops
 	// (owner 2026-11-28). Lists are restored when the level is built, so story mode is unchanged.
 	auto ScannedOnly = [this](const TArray<TObjectPtr<UStaticMesh>>& From)
@@ -3346,7 +3352,7 @@ void ANagaraMapGenerator::AddModelScaled(UStaticMesh* Mesh, const FVector& Base,
 	AddShape(Mesh, nullptr, FTransform(Q, Base - Pivot, FVector(Scale)), bCollide, true, bShadow, CullDistance);
 }
 
-void ANagaraMapGenerator::AddPlantCluster(const FVector& P, FRandomStream& Rng, int32 Count, float Radius)
+void ANagaraMapGenerator::AddPlantCluster(const FVector& P, FRandomStream& Rng, int32 Count, float Radius, bool bFernsOnly)
 {
 	// one species per clump, as plants grow
 	UStaticMesh* Mesh = PickMesh(UndergrowthMeshes, Rng);
@@ -3361,25 +3367,25 @@ void ANagaraMapGenerator::AddPlantCluster(const FVector& P, FRandomStream& Rng, 
 	if (CurrentWorld == 1 && Terrain && Terrain->HasCanopy())
 	{
 		const float Shade = Terrain->CanopyAt(Terrain->ToLocal(P));
-		bShadeFerns = Rng.FRand() < FMath::Clamp((Shade - 0.1f) / 0.5f, 0.f, 1.f) * 0.85f;
+		// round 8: the carpet reaches further into the light (it was (Shade - 0.1) / 0.5 x 0.85)
+		bShadeFerns = bFernsOnly || Rng.FRand() < FMath::Clamp((Shade - 0.04f) / 0.35f, 0.f, 1.f);
 		TArray<UStaticMesh*> Pool;
 		for (const TObjectPtr<UStaticMesh>& M : UndergrowthMeshes)
 		{
 			const FString N = M ? M->GetName() : FString();
-			const bool bTrueFern = N.Contains(TEXT("BeechFern")) || N.Contains(TEXT("LadyFern"));
-			const bool bTuft = N.Contains(TEXT("WildGrass")) || N.Contains(TEXT("GrassClump")) || N.Contains(TEXT("Poppy"));
+			const bool bTrueFern = N.Contains(TEXT("LadyFern"));   // round 8: BeechFern_A/B read as banana leaves and lettuce
+			const bool bTuft = N.Contains(TEXT("WildGrass")) || N.Contains(TEXT("GrassClump"));   // round 8: poppy rosettes read as lettuce
 			if (M && (bShadeFerns ? bTrueFern : bTuft)) { Pool.Add(M); }
 		}
 		if (Pool.Num() > 0) { Mesh = Pool[Rng.RandRange(0, Pool.Num() - 1)]; }
 		if (bShadeFerns && Pool.Num() > 0)
 		{
-			Count = FMath::Max(3, Count * 5 / 6);   // round 6 had x1.875: ferns are drawn bigger now (FernSize) and overlap
-			Radius *= 0.7f;
-			FernSize = 1.5f;
+			Count = FMath::Max(4, Count);   // round 8: more, smaller and overlapping (round 7 had x5/6 at 1.5x size)
+			Radius *= 0.75f;
 		}
 		else if (Pool.Num() > 0)
 		{
-			Count = FMath::Max(2, Count * 3 / 4);
+			Count = FMath::Max(2, Count / 3);   // round 8: instance budget goes to the fern carpet
 		}
 	}
 	const FString MeshName = Mesh->GetName();
@@ -3405,7 +3411,7 @@ void ANagaraMapGenerator::AddPlantCluster(const FVector& P, FRandomStream& Rng, 
 		// Rich lush 32-48 cm grasses & visible 32-48 cm blooms sweeping valleys while keeping shrubs compact
 		const float TargetH = bFlower ? Rng.FRandRange(32.f, 48.f)
 			: (bCarpetGrass ? Rng.FRandRange(32.f, 48.f)
-			: (bFern ? Rng.FRandRange(38.f, 56.f) * FernSize * Rng.FRandRange(0.8f, 1.25f) : Rng.FRandRange(56.f, 86.f)));
+			: (bFern ? Rng.FRandRange(38.f, 56.f) * FernSize * (CurrentWorld == 1 ? Rng.FRandRange(0.7f, 1.6f) : Rng.FRandRange(0.8f, 1.25f)) : Rng.FRandRange(56.f, 86.f)));
 		const float Scale = FMath::Clamp(TargetH / FMath::Max(Tall, 8.f), 0.30f, CurrentWorld == 1 ? 2.6f : 1.95f) * ClampSmall;
 		// each plant rests on the ground under it, not at the clump centre's height (2026-11-28: plants floated on slopes)
 		FVector At = P + FVector(FMath::Cos(Angle) * Dist, FMath::Sin(Angle) * Dist, -3.f);
@@ -4444,7 +4450,10 @@ void ANagaraMapGenerator::ScatterForestV2()
 	TArray<TObjectPtr<UStaticMesh>> LowMeadowMeshes;
 	for (const TObjectPtr<UStaticMesh>& M : UndergrowthMeshes)
 	{
-		if (M && !M->GetName().Contains(TEXT("Elderberry")) && !M->GetName().Contains(TEXT("Taro")))
+		const FString N = M ? M->GetName() : FString();
+		// round 8: world 1 drops every broad-leaf plant (Fern_01, Taro, Elderberry, lupin, archangel read as banana leaves); ferns, grass tufts and poppies stay
+		const bool bWorld1Ok = N.Contains(TEXT("LadyFern")) || N.Contains(TEXT("WildGrass")) || N.Contains(TEXT("GrassClump"));
+		if (M && !N.Contains(TEXT("Elderberry")) && !N.Contains(TEXT("Taro")) && (CurrentWorld != 1 || bWorld1Ok))
 		{
 			LowMeadowMeshes.Add(M);
 		}
@@ -6086,13 +6095,23 @@ void ANagaraMapGenerator::BuildHillCity()
 						const FVector CityPos(FaceX[Face] + Out * Rng.FRandRange(60.f, 320.f), Y, 0.f);
 						if (DistToStreet(FVector2D(CityPos)) < 200.f) { continue; }
 						const FVector Ground = GroundAt(k >= 10 ? FVector(FaceX[Face] + Out * 120.f, Y, 0.f) : CityPos);
-						if (k < 7 && UndergrowthMeshes.Num() > 0) { AddPlantCluster(Ground, Rng, Rng.RandRange(5, 7), 130.f); ++GateFerns; }
+						if (k < 7 && UndergrowthMeshes.Num() > 0) { AddPlantCluster(Ground, Rng, Rng.RandRange(7, 10), 140.f, true); ++GateFerns; }   // round 8: denser, ferns only
 						else if (k < 10 && RockMeshes.Num() > 0)
 						{
 							UStaticMesh* Rock = PickMesh(RockMeshes, Rng);
 							const float Big = FMath::Max(float(Rock->GetBoundingBox().GetSize().GetMax()), 1.f);
-							AddModelScaled(Rock, Ground - FVector(0.f, 0.f, 15.f), FRotator(0.f, Rng.FRandRange(0.f, 360.f), 0.f), Rng.FRandRange(150.f, 260.f) / Big, true, 6500.f);
+							const float RockSize = Rng.FRandRange(150.f, 260.f);
+							AddModelScaled(Rock, Ground - FVector(0.f, 0.f, 15.f), FRotator(0.f, Rng.FRandRange(0.f, 360.f), 0.f), RockSize / Big, true, 6500.f);
 							++GateRocks;
+							// round 8: ferns tucked round the base so the boulder looks grown-in (3 clumps on the ring at 0.45 x its size)
+							for (int32 t = 0; t < 3 && UndergrowthMeshes.Num() > 0; ++t)
+							{
+								const float A = Rng.FRandRange(0.f, 2.f * PI);
+								const FVector Tuck = Ground + FVector(FMath::Cos(A), FMath::Sin(A), 0.f) * RockSize * 0.45f;
+								if (DistToStreet(FVector2D(CityWorld.InverseTransformPosition(Tuck))) < 200.f) { continue; }
+								AddPlantCluster(Tuck, Rng, Rng.RandRange(5, 7), 70.f, true);
+								++GateFerns;
+							}
 						}
 						else if (HangingVineMeshes.Num() > 0)
 						{

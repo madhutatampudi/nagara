@@ -1,5 +1,13 @@
 # NAGARA — Change Log
 
+## 2026-12-07 (Claude Code) - Texture pass round 8: streaming pool, fern-only world 1, gate dressing (BUILT, MAP CHECKED x3 + world 2, TARGETS PARTLY MISSED)
+
+- **Task 1 pool:** `Nagara/Config/DefaultEngine.ini` `[SystemSettings] r.Streaming.PoolSize=1100` (was the engine default 800; the log showed 1000 then 800 with `LimitPoolSizeToVRAM 1`; no project file set it). Owner-approved. A/B at 608k instances: peak 3,127 MB at pool 800 vs 3,124 MB at 1100. Streamed textures are 501 MB at the City stage, under either pool, so the pool is not the limit: the GPU's reported budget (adapter 3,962 MB dedicated, engine budget 2,893-3,046 MB) is. The 3.9 GB figure cannot be reached before the engine warns.
+- **Task 2/3 plants (`AddPlantCluster`, `AddLowMeadowCluster`, world 1):** shade takes only LadyFern_A and SilverLadyFern_01 (BeechFern_A/B, ED_Fern_01 and poppy rosettes read as banana leaves or lettuce), size 0.7-1.6 x, random yaw, sun grass count / 3. Instances 525k (round 7: 500k).
+- **Task 4 gate:** fern-only clusters (7-10) along the faces and 3 fern clumps tucked round each of the 12 boulders (none within 2 m of the street): 63 clusters. No moss mesh exists: moss is the stone shader only.
+- **Verified:** build clean, `Nagara.World.Plan` 12/12, map check `-NagaraWorld=1`: seed 1234 23/23 (peak 2,955 MB), 42 23/23 (2,959), 7 22/23 (VideoMem 3,019 MB, 37 MB over the budget at the City stage); world 2 seed 1234 16/16 (2,762 MB, no warning). 30 fps, street walk worst stall 0.4 s, layout 4.6-4.9 s. Shots in `Saved/Review/ground_w1/after8`, `city_tex/after8`.
+- **Not met:** 100 MB spare at the City stage (23-56 MB, seed 7 negative); Loop1_middle lawn 0.264 (target <0.20; ferns count as flat green) and detail_ground 0.228 (>0.30); broad leaves still show in the camp and gate foreground (the remaining LadyFern meshes; which one is unidentified).
+
 ## 2026-12-07 (Claude Code) - Texture pass round 7: damp leafy forest floor, fern carpet, instance budget (video-memory warning gone), gate dressing (BUILT, MAP CHECKED x3, TARGETS PARTLY MISSED)
 
 - **Task 1 floor:** `Tools/Python/ambientcg_damp_floor_bake.py` (plain Python) bakes layer B `ac_damp_floor` from Ground038 + ScatteredLeaves009 leaf patches + Ground037 moss in hollows (tileable noise masks, height-blended), darker and damper. It replaces layer B's texture pair: no master change, no new sample pair, shader instruction count unchanged (459 ps). Imported by `ambientcg_ground_import.py`; `ground_w1_tune.py` PHASE7 (B_Tint, B_Tile 170, NormalStrength 2.2); `NAGARA_GROUND_W1=p6` restores round 6.

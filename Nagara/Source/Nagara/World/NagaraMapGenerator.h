@@ -442,7 +442,7 @@ private:
 	void AddModelScaled(UStaticMesh* Mesh, const FVector& Base, const FRotator& Rot, float Scale, bool bShadow = true, float CullDistance = 0.f, bool bCollide = false);
 	UStaticMesh* PickMesh(const TArray<TObjectPtr<UStaticMesh>>& List, FRandomStream& Rng) const;
 	// set pieces composed from several scanned models
-	void AddPlantCluster(const FVector& P, FRandomStream& Rng, int32 Count, float Radius);
+	void AddPlantCluster(const FVector& P, FRandomStream& Rng, int32 Count, float Radius, bool bFernsOnly = false);
 	/** True when P lies on the height field's ground (within SnapToGroundTolerance), so small models round it can be
 	 *  rested on the ground under each one instead of at P's height */
 	bool OnTerrainGround(const FVector& P) const;
