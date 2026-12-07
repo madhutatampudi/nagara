@@ -2,6 +2,8 @@
 
 #include "NagaraTempleDoor.h"
 #include "Components/StaticMeshComponent.h"
+#include "EngineUtils.h"
+#include "HAL/IConsoleManager.h"
 
 ANagaraTempleDoor::ANagaraTempleDoor()
 {
@@ -33,3 +35,13 @@ void ANagaraTempleDoor::Open()
 	Slab->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	Slab->SetVisibility(false);
 }
+
+// PLACEHOLDER (2026-12-08): the boss design will call Open() when the boss falls; until then this console command does it for tests.
+static FAutoConsoleCommandWithWorldAndArgs GNagaraOpenBackDoorCmd(
+	TEXT("nagara.OpenBackDoor"), TEXT("PLACEHOLDER: open the temple's back door (the boss design wires the real trigger)."),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>&, UWorld* World)
+	{
+		int32 Opened = 0;
+		for (TActorIterator<ANagaraTempleDoor> It(World); It; ++It) { It->Open(); ++Opened; }
+		UE_LOG(LogTemp, Display, TEXT("NAGARA_CITY nagara.OpenBackDoor opened %d door(s)"), Opened);
+	}));

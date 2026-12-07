@@ -664,6 +664,8 @@ private:
 	int32 CheckCamp = INDEX_NONE;
 	int32 CheckIndex = INDEX_NONE;
 	float CheckValue = 0.f;
+	FVector CheckFight = FVector::ZeroVector;   // CityFight: x closest approach, y hero damage taken, z enemy damage taken
+	double CheckContactAt = 0.0;
 	FString CheckText;
 	FVector CheckMark = FVector::ZeroVector;
 	TArray<FVector> CheckSpots;

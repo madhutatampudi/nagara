@@ -3347,7 +3347,94 @@ void ANagaraMapGenerator::TickCheck(float DeltaSeconds)
 		}
 		if (CheckStep == 9 && T > 1.5)
 		{
+			CheckStep = 40; CheckStageTime = Now;
+			return;
+		}
+		// 2026-12-08 CityFight: climb enemies awake on the street; one must reach the hero, land a hit, and the hero must kill one
+		if (CheckStep == 40) // the hero on the street point nearest the climb spawns
+		{
+			FVector Centre = FVector::ZeroVector;
+			for (const FVector& S : CityClimbSpawns) { Centre += S / FMath::Max(CityClimbSpawns.Num(), 1); }
+			int32 Best = 0;
+			for (int32 i = 0; i < CityStreet.Num(); ++i) { if (FVector::Dist2D(CityStreet[i], Centre) < FVector::Dist2D(CityStreet[Best], Centre)) { Best = i; } }
+			CheckTeleport(CityStreet[Best] + FVector(0.f, 0.f, FeetUp));
+			UE_LOG(LogNagaraMap, Display, TEXT("NAGARA_CITY fight: hero at street point %d of %d, %d climb candidates, centre %.0f m from the hero"), Best, CityStreet.Num(), CityClimbSpawns.Num(), FVector::Dist2D(CityStreet[Best], Centre) / 100.f);
+			CheckStep = 41; CheckStageTime = Now;
+			return;
+		}
+		if (CheckStep == 41 && T > 1.0 && (!Nav || !Nav->IsNavigationBuildInProgress() || T > 40.0)) // spawn them awake
+		{
+			bCityEnemiesSpawned = false;
+			UpdateCityEnemies(P->GetActorLocation(), true);
+			CheckFight = FVector(1.0e9, 0.f, 0.f);   // x: closest approach, y: hero damage taken, z: enemy damage taken
+			CheckContactAt = 0.0;
+			CheckStep = 42; CheckStageTime = Now;
+			return;
+		}
+		if (CheckStep == 42)
+		{
+			UNagaraCombatComponent* HeroCombat = P->GetCombat();
+			// the hero may not die here (death ends the loop): top the health up and count what was lost
+			const float Lost = HeroCombat->GetMaxHP() - HeroCombat->GetHP();
+			if (Lost > 0.5f) { CheckFight.Y += Lost; HeroCombat->SetHealth(HeroCombat->GetMaxHP()); }
+			ANagaraEnemy* Nearest = nullptr;
+			int32 Alive = 0;
+			float NearestD = BIG_NUMBER, Taken = 0.f;
+			for (const TWeakObjectPtr<AActor>& W : CityEnemies)
+			{
+				ANagaraEnemy* E = Cast<ANagaraEnemy>(W.Get());
+				if (!E || !E->IsCombatAlive()) { continue; }
+				++Alive;
+				Taken += E->GetMaxHP() - E->CurrentHP;
+				const float D = FVector::Dist2D(E->GetActorLocation(), P->GetActorLocation());
+				if (D < NearestD) { NearestD = D; Nearest = E; }
+			}
+			CheckFight.Z = FMath::Max(CheckFight.Z, Taken);
+			if (Nearest) { CheckFight.X = FMath::Min(double(CheckFight.X), double(NearestD)); if (NearestD < 300.f && CheckContactAt <= 0.0) { CheckContactAt = Now; } }
+			const int32 Spawned = CityEnemies.Num();
+			const bool bContact = CheckFight.X <= 300.f;
+			// the hero swings once an enemy has hit him, or after 8 s of contact, so the enemy's own swing is not pre-empted
+			const bool bSwing = Nearest && NearestD < 230.f && bContact && (CheckFight.Y > 0.f || (CheckContactAt > 0.0 && Now - CheckContactAt > 8.0));
+			static double LastSwing = 0.0;
+			if (Nearest && NearestD < 700.f) { P->SetActorRotation(FRotator(0.f, (Nearest->GetActorLocation() - P->GetActorLocation()).Rotation().Yaw, 0.f)); }
+			if (bSwing && Now - LastSwing > 0.5) { LastSwing = Now; P->DoLightAttack(); }
+			const bool bKilled = Spawned > 0 && Alive < Spawned;
+			if (bKilled || T > 50.0)
+			{
+				for (const TWeakObjectPtr<AActor>& W : CityEnemies) { if (W.IsValid()) { W->Destroy(); } }
+				const bool bHit = CheckFight.Y > 0.f;
+				CheckRecord(TEXT("CityFight"), Spawned >= 2 && bContact && bHit && bKilled && CheckFight.Z > 0.f,
+					FString::Printf(TEXT("%d climb enemies awake: closest approach %.1f m (%s), hero took %.0f damage (%s), enemies took %.0f (%s), %d killed, after %.1f s"),
+						Spawned, CheckFight.X / 100.f, bContact ? TEXT("reached the hero") : TEXT("did NOT reach the hero"), CheckFight.Y, bHit ? TEXT("an enemy landed a hit") : TEXT("no enemy hit"),
+						CheckFight.Z, CheckFight.Z > 0.f ? TEXT("the hero landed hits") : TEXT("no hero hit"), Spawned - Alive, T));
+				CityEnemies.Reset();
+				CheckStep = 50; CheckStageTime = Now;
+			}
+			return;
+		}
+		// 2026-12-08 CityBackDoor: closed it blocks the doorway; nagara.OpenBackDoor (PLACEHOLDER) opens it and a hero-wide sweep passes
+		if (CheckStep == 50)
+		{
+			if (!TempleDoor || CityHallCentre.IsZero())
+			{
+				CheckRecord(TEXT("CityBackDoor"), false, TEXT("no back door actor"));
+				Next(7);
+				return;
+			}
+			const FVector DoorAt = TempleDoor->GetActorLocation();
+			const FVector Into = (CityHallCentre - DoorAt).GetSafeNormal2D();
+			const FVector In = FVector(DoorAt.X, DoorAt.Y, DoorAt.Z + 130.f) + Into * 350.f, Out = FVector(DoorAt.X, DoorAt.Y, DoorAt.Z + 130.f) - Into * 150.f;
+			FCollisionQueryParams Q(SCENE_QUERY_STAT(CityBackDoor), false);
+			const FCollisionShape Hero = FCollisionShape::MakeSphere(35.f);
+			const bool bClosedBlocked = World->SweepTestByChannel(In, Out, FQuat::Identity, ECC_WorldStatic, Hero, Q);
+			const bool bClosedAtStart = !TempleDoor->IsOpen();
+			if (GEngine) { GEngine->Exec(World, TEXT("nagara.OpenBackDoor")); }
+			const bool bOpenBlocked = World->SweepTestByChannel(In, Out, FQuat::Identity, ECC_WorldStatic, Hero, Q);
+			CheckRecord(TEXT("CityBackDoor"), bClosedAtStart && bClosedBlocked && TempleDoor->IsOpen() && !bOpenBlocked,
+				FString::Printf(TEXT("closed at start %s, doorway sweep %s when closed (want blocked) and %s after nagara.OpenBackDoor (want clear), door open %s"),
+					bClosedAtStart ? TEXT("yes") : TEXT("NO"), bClosedBlocked ? TEXT("blocked") : TEXT("CLEAR"), bOpenBlocked ? TEXT("BLOCKED") : TEXT("clear"), TempleDoor->IsOpen() ? TEXT("yes") : TEXT("NO")));
 			Next(7);
+			return;
 		}
 		return;
 	}
