@@ -6,7 +6,7 @@ rem The Unreal editor and any running game must be closed first, or the build fa
 rem Options (from a terminal):  "Play World 1.bat" nobuild      skip the build, play the last build
 rem                             "Play World 1.bat" 7            use trail seed 7 instead of 1234
 setlocal
-set "UE=D:\UE\UE_5.8\Engine"
+set "UE=D:\UE\UE_5.9\Engine"
 set "PROJ=%~dp0Nagara\Nagara.uproject"
 set "SEED=1234"
 set "BUILD=1"

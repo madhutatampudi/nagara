@@ -6,7 +6,7 @@ rem There is no packaged build any more (old ones were deleted 2026-12-07 becaus
 rem Close the Unreal editor and any running game first, or the build fails.
 rem To skip the build:  "Play Nagara.bat" nobuild
 setlocal
-set "UE=D:\UE\UE_5.8\Engine"
+set "UE=D:\UE\UE_5.9\Engine"
 set "PROJ=%~dp0Nagara\Nagara.uproject"
 
 if /i not "%~1"=="nobuild" (

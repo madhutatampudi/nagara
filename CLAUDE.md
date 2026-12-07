@@ -37,12 +37,12 @@ PC first; Android and iOS later.
 | `Nagara/Content/Maps/` | `Lvl_ForestWorldV2` (the open procedural level: the main game map; `Lvl_ForestWorld` is the OLD chunk map, "32x20 chunks" in a log means the wrong map), `Lvl_ForestRun` (older seven-room runs), `Lvl_ForgottenForest` (handcrafted), `Test/` arenas |
 | `Downloads/` | Third-party source files; git-ignored |
 
-## Commands (Windows, engine at `D:\UE\UE_5.8`)
+## Commands (Windows, engine at `D:\UE\UE_5.9`)
 
 The editor or game must be closed before building.
 
 ```text
-Build:      D:\UE\UE_5.8\Engine\Build\BatchFiles\Build.bat NagaraEditor Win64 Development -Project="D:\AI\Game\Nagara\Nagara.uproject" -WaitMutex
+Build:      D:\UE\UE_5.9\Engine\Build\BatchFiles\Build.bat NagaraEditor Win64 Development -Project="D:\AI\Game\Nagara\Nagara.uproject" -WaitMutex
 Unit tests: UnrealEditor-Cmd.exe Nagara.uproject "-ExecCmds=Automation RunTests Nagara" "-TestExit=Automation Test Queue Empty" -nullrhi -unattended
 Blueprints: UnrealEditor-Cmd.exe Nagara.uproject -run=CompileAllBlueprints -unattended -nullrhi
 Map check:  UnrealEditor.exe Nagara.uproject /Game/Maps/Lvl_ForestWorldV2 -game -NagaraMapCheck -windowed   (two levels, a death, about 2.5 min)

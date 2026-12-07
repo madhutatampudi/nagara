@@ -4,7 +4,7 @@ rem Builds the game code first (fast when nothing changed). Close Unreal and any
 rem From a terminal:  Play.bat 7      (seed 7)
 rem                   Play.bat 7 2    (seed 7, level 2)
 setlocal
-set "UE=D:\UE\UE_5.8\Engine"
+set "UE=D:\UE\UE_5.9\Engine"
 set "PROJ=D:\AI\Game\Nagara\Nagara.uproject"
 set SEED=
 set LEVEL=

@@ -6,7 +6,7 @@ param([string]$Script = "", [string]$Nav = "", [switch]$Dynamic, [string]$Check 
       [string]$Show = "NAGARA_CHECK", [int]$TimeoutSec = 480, [int]$ResX = 1280, [int]$ResY = 720)
 
 $proj = "D:\AI\Game\Nagara\Nagara.uproject"
-$bin = "D:\UE\UE_5.8\Engine\Binaries\Win64"
+$bin = "D:\UE\UE_5.9\Engine\Binaries\Win64"
 function Clean($line) { $line -replace '^\[[^\]]+\]\[[^\]]+\]', '' -replace '^\w+: (Display|Verbose|Warning): ', '' }
 
 if ($Script -ne "") {
