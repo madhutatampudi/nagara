@@ -981,9 +981,9 @@ void ANagaraHUD::DrawDevInspectPanel()
 
 	const FVector PawnLoc = Pawn->GetActorLocation();
 	const FString PinCode = FString::Printf(TEXT("%s:%d,%d,%d"), *MapCode,
-		FMath::RoundToInt(PawnLoc.X / 100.f),
-		FMath::RoundToInt(PawnLoc.Y / 100.f),
-		FMath::RoundToInt(PawnLoc.Z / 100.f));
+		static_cast<int32>(FMath::RoundToInt(PawnLoc.X / 100.f)),
+		static_cast<int32>(FMath::RoundToInt(PawnLoc.Y / 100.f)),
+		static_cast<int32>(FMath::RoundToInt(PawnLoc.Z / 100.f)));
 
 	FVector ViewLoc = PawnLoc;
 	FRotator ViewRot = PC->GetControlRotation();
