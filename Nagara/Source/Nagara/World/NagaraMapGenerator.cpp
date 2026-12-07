@@ -349,6 +349,12 @@ void ANagaraMapGenerator::FlushBatches()
 		Comp->SetCollisionProfileName(B.bCollide ? TEXT("BlockAll") : TEXT("NoCollision"));
 		Comp->SetCanEverAffectNavigation(B.bCollide);
 		Comp->SetCastShadow(B.bShadow);
+		if (!B.bShadow)
+		{
+			// small plants (no shadow): out of the mesh and global distance fields. They are most of the instances, and every
+			// object in those fields costs video memory (VRAM audit 2026-12-07); a fern does not occlude Lumen's far field
+			Comp->bAffectDistanceFieldLighting = false;
+		}
 		if (B.CullDistance > 0.f)
 		{
 			Comp->SetCullDistances(int32(B.CullDistance * 0.85f), int32(B.CullDistance));
