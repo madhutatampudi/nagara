@@ -108,6 +108,22 @@ static FString ShotPath(const FString& Name)
 	return Dir / Name;
 }
 
+/** -NagaraMemReport: every texture, GPU resource and render target at the stage that calls it (VRAM audit, 2026-12-07) */
+static void NagaraDumpMemReport(UWorld* World, const TCHAR* Stage)
+{
+	if (!FParse::Param(FCommandLine::Get(), TEXT("NagaraMemReport")) || !GEngine)
+	{
+		return;
+	}
+	UE_LOG(LogNagaraMap, Display, TEXT("NAGARA_MEMREPORT begin %s"), Stage);
+	GEngine->Exec(World, TEXT("rhi.DumpResourceMemory 700"));
+	GEngine->Exec(World, TEXT("rhi.DumpResourceMemory 60 summary"));
+	GEngine->Exec(World, TEXT("r.DumpRenderTargetPoolMemory"));
+	GEngine->Exec(World, TEXT("ListTextures"));
+	GEngine->Exec(World, TEXT("memreport -full"));
+	UE_LOG(LogNagaraMap, Display, TEXT("NAGARA_MEMREPORT end %s"), Stage);
+}
+
 ANagaraMapGenerator::ANagaraMapGenerator()
 {
 	PrimaryActorTick.bCanEverTick = true;
@@ -2552,6 +2568,7 @@ void ANagaraMapGenerator::TickCheck(float DeltaSeconds)
 				static const TCHAR* Names[] = { TEXT("start"), TEXT("middle"), TEXT("goal") };
 				CheckText += FString::Printf(TEXT("%s %.0f fps, %d live actors; "), Names[FMath::Min(CheckIndex, 2)], Fps, CountLiveActors());
 				Shot(FString::Printf(TEXT("Loop%d_%s"), Run->GetLoop(), Names[FMath::Min(CheckIndex, 2)]));
+				if (CheckIndex == 1 && Run->GetLoop() <= 1) { NagaraDumpMemReport(World, TEXT("Loop1_middle")); }
 				++CheckIndex;
 				CheckStep = 0;
 			}
@@ -3161,6 +3178,7 @@ void ANagaraMapGenerator::TickCheck(float DeltaSeconds)
 		if (CheckStep == 1 && T > 0.6 && (!Nav || !Nav->IsNavigationBuildInProgress() || T > 40.0))
 		{
 			Shot(TEXT("City_Gate"));
+			NagaraDumpMemReport(World, TEXT("City_Gate"));
 			CheckIndex = 1; CheckValue = 0.f; CheckMark = P->GetActorLocation(); CheckFrames = 0;
 			CheckClock = Now;   // last time the hero was 50 cm or more from CheckMark
 			CheckStep = 2; CheckStageTime = Now;
