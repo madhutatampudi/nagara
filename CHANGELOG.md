@@ -1,5 +1,11 @@
 # NAGARA — Change Log
 
+## 2026-12-08 (Claude Code) - UE 5.9 port, branch `ue59`: PARTIAL, blocked on project plugins
+
+- **Done:** `EngineAssociation` "5.9"; tool scripts, Play bats and CLAUDE.md commands point at `D:\UE\UE_5.9`; `VERSION.md` and `breaking-changes.md` (5.8 -> 5.9) updated; the one break in our code fixed (`NagaraHUD.cpp`: `FMath::RoundToInt` is now int64, Printf `%d` is a compile error).
+- **Verified:** NAGARA's module builds on 5.9 in a scratch copy (`NagaraEditor`, 176 actions, 0 warnings) with only the ModularWeaponTrailsLite plugin.
+- **NOT verified / blocked:** the real project build fails in third-party plugins (MCPAuto EngineWire: Cascade `Particles/*.h` gone; NVIDIA DLSS and StreamlineCore: `%d` format-string asserts). Not patched, uproject not changed (owner decision). So no editor launch, unit tests, Blueprint compile, map checks, shots or CVar check on 5.9 yet. Details and resume steps: `.superpowers/sdd/2026-12-08-ue59-port/progress.md`.
+
 ## 2026-12-08 (Claude Code) - Temple stone materials, back-door command, CityFight and CityBackDoor checks (BUILT, MAP CHECKED, LOOKED AT)
 
 - **Cause of the white speckled hall floor:** `SM_POI_GrandTemple` shared `MI_POI_Stone` / `MI_POI_StoneTrim` with every other POI; their `lichen_rock` texture carries white lichen (and a 160 cm tile made tiny near-black bricks). With the city sets the master's sparse-lichen term (`LichenAmount`, grey-green on up faces) read as white blotches in the hall light, so it is off in the temple MIs.
