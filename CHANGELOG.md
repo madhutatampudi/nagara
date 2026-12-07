@@ -123,12 +123,35 @@
 - **Renders:** `Saved/Review/poi/city_layout/` market, mid-climb, summit, top, from 300 m, outside the back wall (Blender preview materials).
 - **Not verified:** nothing in Unreal yet (tasks 5-6). The street is 149.7 m, about 33 s at 450 cm/s: inside the 25-35 s window but near its top. Wall rubble outside the back wall can float up to ~0.5 m where the ground falls away past the wall (walls snap on their core strip so they keep blocking).
 
+## 2026-12-02 - Coreframe Cloud one-click Git/LFS sync scripts (ADDED; NOT RUN)
+
+- **What:** Added one-click `.bat` sync scripts for moving Nagara changes between the local PC (`D:\AI\Game`) and a Coreframe Cloud workstation (`N:\Game`) via Git + Git LFS (`origin`, branch `hill-city`):
+  - `D:\AI\1_Push_Nagara_To_Cloud.bat` and `D:\AI\2_Pull_Nagara_From_Cloud.bat` (local PC).
+  - `Tools/CloudSync/0_First_Time_Coreframe_Setup.bat`, `Tools/CloudSync/1_Push_Changes.bat`, and `Tools/CloudSync/2_Pull_Changes.bat` (inside repo for Coreframe).
+- **Verified:** Git (`2.56.1`) and Git LFS (`3.8.1`) confirmed installed; `.gitignore` and `.gitattributes` confirmed configured for Unreal/LFS. **Not verified:** scripts not executed yet (local repo currently has uncommitted work).
+
 ## 2026-12-02 (Claude Code) - Hill city ground lengthened to 200 m so the grand temple sits whole (owner option A1; BUILT, UNIT-TESTED)
 
 - **Why:** task 4 found the rebuilt temple (22 m front stair + 87 m terrace and back steps) could not sit on the 68 m summit shelf without floating 3-11 m or crossing the wall line. The owner chose A1: a longer city.
 - **What:** `FNagaraCityTerrace` gained a per-terrace `Bank`. World 1 (`NagaraWorldPlans.cpp`): `CityBehindSummit` 3,500 -> 7,500 (footprint **200 m**, wall about 600 m); terraces market 0 (0-33 m), a 40 m hillside bank (about 1:2.1) to a **+18.75 m forecourt** at the temple stair's toe (73-82 m), a 22 m ramp under the stair, **summit +26 m from 104 m** (96 m deep; temple hall centre at 142 m). The market stays where it was (moving it 17 m down the axis sealed 86 walkable cells by the waterfall pool). Sites (camps etc.) now keep off the city footprint + band + 15 m (`NearPlannedLandmark`, `NagaraTerrain.cpp`): a site had landed in the new band. Design doc and plan amended with the new numbers.
 - **Verified:** build clean; `Nagara.World.Plan.*` + `Trails.*` + `Missions.*` **19/19**; `LandmarkSurvey` with 200 trail seeds: **0 fail**. Heights re-exported in game (`Lvl_ForestWorldV2 -NagaraWorld=1 -NagaraSeed=1234`): 261 x 171; along the axis 0.0 m at 0-20 m, 18.5-18.75 m at 73-80 m, 25.9 m at 104 m, 26.0 m to 198 m.
 - **Not verified:** map check not re-run since the change (C93); no screenshot of the new ground; nothing built on it yet (task 4).
+
+## 2026-12-01 - World 1 trees: Quixel Megaplants via the Procedural Vegetation Editor (IN PROGRESS; NOTHING VERIFIED)
+
+- **Why (owner):** world 1's island trees (Poly Haven, 1K) look low poly and blurry; use the Megaplants from Fab and UE's built-in procedural vegetation.
+- **What:** the `ProceduralVegetationEditor` plugin (engine, experimental) is enabled in `Nagara.uproject` (owner OK). `Tools/Python/world_looks.py` gives world 1 every static mesh found in `/Game/World/Trees/Megaplants`, and keeps the island trees while that folder is empty. Megaplants are skeletal (wind via bones); the owner chose static Nanite exports (no sway) over instanced skinned meshes.
+- **Owed:** the owner exports the 5 trees from their PVE graphs (the export is UI only, not scriptable); then run `world_looks.py`, play world 1 and look. The build with the plugin on succeeded. Extra Megaplants (Giant Bamboo, English Oak, Black Alder, Japanese Medlar, Japanese Cypress) come after the owner adds them in Fab.
+
+## 2026-12-01 - HUD: health and Astra bars swapped (BUILT; OWNER CHECKING IN GAME)
+
+- **What (owner):** in the bottom-left vitals, the Astra energy now fills the long bar and health fills the small bar under it (`Combat/NagaraHUDArt.cpp` `DrawVitals`). Health keeps its green fill, bright tip, red low-health pulse and white damage drain; Astra keeps its own fill. The STAGGERED label stays above the long bar.
+- **Verified:** build succeeded. **Not verified:** not looked at by Claude; the owner is checking it in world 1.
+
+## 2026-12-01 - "Play World 1.bat" launcher (BUILD STEP RUN; GAME NOT LAUNCHED)
+
+- **What:** `D:\AI\Game\Play World 1.bat` builds `NagaraEditor` (so uncommitted code is in), then opens `Lvl_ForestWorldV2` on world 1 (`-NagaraWorld=1 -NagaraSeed=1234`) in a 1600x900 window. `nobuild` skips the build; a number sets the seed. On a failed build it asks whether to play the last build.
+- **Verified:** the build step succeeded ("Target is up to date"). **Not verified:** the launch itself (opens a game window).
 
 ## 2026-12-01 - Worn gear, legendary powers, Astra statuses and camp traits reach the fight (BUILT, UNIT-TESTED; NOT PLAYED)
 

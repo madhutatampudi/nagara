@@ -155,6 +155,16 @@ if W1_KIT:
         arches=[f"{HL}/SM_HL_Obsidian_Arch"],
         columns=[f"{HL}/SM_HL_Pillar", f"{HL}/SM_HL_Pillar_Broken"])   # index 0 whole, 1 broken (the generator's convention)
 
+# Owner 2026-12-01: world 1's trees are the Quixel Megaplants, exported as static Nanite meshes from the Procedural
+# Vegetation Editor (each PVE_* graph's Export node: Static Mesh, Nanite foliage) into MEGA_TREES. Any static mesh
+# there replaces the island trees; until the export is done the island trees stay.
+MEGA_TREES = "/Game/World/Trees/Megaplants"
+_mega = sorted(str(a.package_name) for a in unreal.AssetRegistryHelpers.get_asset_registry().get_assets_by_path(MEGA_TREES, recursive=True)
+               if str(a.asset_class_path.asset_name) == "StaticMesh")
+if _mega:
+    LOOKS[1]["trees"] = _mega
+    log(f"world 1 trees: {len(_mega)} Megaplants from {MEGA_TREES}")
+
 world_assets = []
 for world in sorted(LOOKS):
     spec = LOOKS[world]
