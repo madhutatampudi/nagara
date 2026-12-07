@@ -3192,6 +3192,10 @@ void ANagaraMapGenerator::TickCheck(float DeltaSeconds)
 		}
 		if (CheckStep == 2) // walk the centreline at full input
 		{
+			// frame time over the walk (uncapped with -NagaraFrameCap=0): average and worst, logged with the City result
+			static double WalkSecs = 0.0, WalkWorst = 0.0; static int32 WalkFrames = 0;
+			if (T < 0.1) { WalkSecs = 0.0; WalkWorst = 0.0; WalkFrames = 0; }
+			WalkSecs += DeltaSeconds; WalkWorst = FMath::Max(WalkWorst, double(DeltaSeconds)); ++WalkFrames;
 			const FVector Here = P->GetActorLocation();
 			if (FVector::Dist2D(Here, CheckMark) > 50.f) { CheckMark = Here; CheckClock = Now; }
 			CheckValue = FMath::Max(CheckValue, float(Now - CheckClock));
@@ -3203,6 +3207,8 @@ void ANagaraMapGenerator::TickCheck(float DeltaSeconds)
 				CheckRecord(TEXT("City"), bThere && bOnTime && CheckValue <= 2.f,
 					FString::Printf(TEXT("%s the temple door end of the street (%.0f m of %d points) in %.1f s (want 25-35), worst stall %.1f s (limit 2)"),
 						bThere ? TEXT("reached") : TEXT("did NOT reach"), FVector::Dist2D(CityStreet[0], Here) / 100.f, CityStreet.Num(), T, CheckValue));
+				UE_LOG(LogNagaraMap, Display, TEXT("NAGARA_CITYWALK frame time: average %.1f ms (%.0f fps) over %d frames, worst %.1f ms"),
+					WalkSecs / FMath::Max(WalkFrames, 1) * 1000.0, WalkFrames / FMath::Max(WalkSecs, 0.001), WalkFrames, WalkWorst * 1000.0);
 				Shot(TEXT("City_TempleDoor"));
 				CheckStep = 3; CheckStageTime = Now;
 				return;
