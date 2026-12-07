@@ -6,6 +6,18 @@ This document tracks breaking API changes and behavioral differences between Unr
 (likely in model training) and Unreal Engine 5.8 (current version). Organized by risk level.
 Changes new in 5.8 come first, under **UE 5.8 Changes**.
 
+## 5.8 -> 5.9 (NAGARA port, 2026-12-08)
+
+Found while building NAGARA's own module (`Nagara/Source`) and the project plugins on UE 5.9.0.
+
+| Break | Where | Fix |
+|---|---|---|
+| `FMath::RoundToInt(float)` now returns `int64`; a `%d` in `FString::Printf` / `UE_LOG` / `checkf` is a compile-time error (`error C7595` / `C2338`, "'%d' expects 32-bit integral arg") | `Combat/NagaraHUD.cpp` (map pin code) | `static_cast<int32>(FMath::RoundToInt(x))`, or use `%lld`. Same rule hits any enum or 64-bit value passed to `%d`/`%u` |
+| Cascade particles removed from the engine: `Particles/Emitter.h`, `Particles/ParticleSystem.h` no longer exist | NAGARA source does not use them. Third-party: MCPAuto (EngineWire) | needs a plugin update |
+| `TArray<FString>::Add` overload no longer accepts the argument type used in `McpAIStateTreeFeature.h(121)` | MCPAuto plugin | needs a plugin update |
+
+Warnings: 0 in NAGARA's module on 5.9 (probe build). Third-party plugin failures are listed in `.superpowers/sdd/2026-12-08-ue59-port/progress.md`.
+
 ## UE 5.8 Changes
 
 Sourced from the UE 5.8 release notes (Upgrade Notes and API Change entries) and
