@@ -159,8 +159,8 @@ def build_instance(name, master, folder, stem, tint_a, tint_b, bright):
 if not os.environ.get("CARDS_SKIP_IMPORT"):
     import_meshes()
 master = build_master()
-fern_mi = build_instance("MI_Card_Fern", master, "lady_fern", "lady_fern", (0.46, 0.70, 0.50), (0.62, 0.78, 0.52), 0.78)
-grass_mi = build_instance("MI_Card_Grass", master, "wild_grass", "wild_grass", (0.62, 0.78, 0.48), (0.78, 0.82, 0.52), 0.85)
+fern_mi = build_instance("MI_Card_Fern", master, "lady_fern", "lady_fern", (0.34, 0.58, 0.44), (0.46, 0.64, 0.44), 0.70)
+grass_mi = build_instance("MI_Card_Grass", master, "wild_grass", "wild_grass", (0.50, 0.68, 0.42), (0.66, 0.74, 0.44), 0.78)
 for n in MESHES:
     mesh = assets.load_asset(f"{DEST}/{n}")
     mesh.set_material(0, fern_mi if "Fern" in n else grass_mi)
