@@ -52,6 +52,11 @@ struct FNagaraWorldLook
 	float VolumetricThickness = -1.f;
 	float Contrast = -1.f;
 	FLinearColor SunGlow = FLinearColor(-1.f, -1.f, -1.f, 1.f);
+	/** Contrast pass 2026-12-07 (world 1 only so far): ambient occlusion, sun contact shadows, tone curve; negative keeps the biome's own */
+	float AmbientOcclusion = -1.f;
+	float ContactShadow = -1.f;
+	float FilmSlope = -1.f;
+	float FilmToe = -1.f;
 };
 
 namespace NagaraWorlds

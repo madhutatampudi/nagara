@@ -5819,6 +5819,15 @@ void ANagaraMapGenerator::ApplyAtmosphere(const FVector& At)
 			Sun->SetLightColor(MixColor(&FNagaraBiomeProfile::SunColor));
 			Sun->SetIntensity(Mix(&FNagaraBiomeProfile::SunIntensity));
 			Sun->SetVolumetricScatteringIntensity(Mix(&FNagaraBiomeProfile::SunShafts));
+			static float MapContact = -1.f;   // the map's own length, restored for looks that set none
+			if (MapContact < 0.f) { MapContact = Sun->ContactShadowLength; }
+			const float Contact = Mix(&FNagaraBiomeProfile::ContactShadow) > 0.f ? Mix(&FNagaraBiomeProfile::ContactShadow) : MapContact;
+			if (Sun->ContactShadowLength != Contact)
+			{
+				// screen-space contact shadows (per light): small shapes (stones, roots, fern stalks) stay grounded in the sun
+				Sun->ContactShadowLength = Contact;
+				Sun->MarkRenderStateDirty();
+			}
 			// a low sun from the side: long shadows and raking shafts through the canopy
 			FRotator R = It->GetActorRotation();
 			R.Pitch = -Mix(&FNagaraBiomeProfile::SunElevation);
@@ -5864,7 +5873,16 @@ void ANagaraMapGenerator::ApplyAtmosphere(const FVector& At)
 		S.bOverride_BloomIntensity = true;
 		S.BloomIntensity = 0.675f;
 		S.bOverride_AmbientOcclusionIntensity = true;
-		S.AmbientOcclusionIntensity = 0.65f;
+		S.AmbientOcclusionIntensity = Mix(&FNagaraBiomeProfile::AmbientOcclusion);
+		// the tone curve is overridden only by a look that sets it; every other look gets the volume's own back (first call remembers it)
+		struct FOwnCurve { bool bSlope; float Slope; bool bToe; float Toe; };
+		static TMap<TWeakObjectPtr<APostProcessVolume>, FOwnCurve> OwnCurves;
+		FOwnCurve& Own = OwnCurves.FindOrAdd(*It, FOwnCurve{ S.bOverride_FilmSlope != 0, S.FilmSlope, S.bOverride_FilmToe != 0, S.FilmToe });
+		const float LookSlope = Mix(&FNagaraBiomeProfile::FilmSlope), LookToe = Mix(&FNagaraBiomeProfile::FilmToe);
+		S.bOverride_FilmSlope = LookSlope >= 0.f ? true : Own.bSlope;
+		S.FilmSlope = LookSlope >= 0.f ? LookSlope : Own.Slope;
+		S.bOverride_FilmToe = LookToe >= 0.f ? true : Own.bToe;
+		S.FilmToe = LookToe >= 0.f ? LookToe : Own.Toe;
 		S.bOverride_AutoExposureBias = true;
 		S.AutoExposureBias = Mix(&FNagaraBiomeProfile::ExposureBias);
 		S.bOverride_AutoExposureMinBrightness = true;
@@ -6171,6 +6189,21 @@ void ANagaraMapGenerator::BuildHillCity()
 	AddLight(CityWorld.TransformPosition(FVector(250.f, 0.f, 420.f)), 9000.f, FLinearColor(1.f, 0.9f, 0.78f), 1800.f);
 	// mood: no fire in the city; a soft cool fill so the hall floor reads (the world's own height fog does the mist: the Namaqualand fog-card material lacks the instancing flag)
 	AddLight(CityHallCentre + FVector(0.f, 0.f, 500.f), 70000.f, FLinearColor(0.75f, 0.85f, 1.f), 4200.f);   // 2026-12-07: 15000 left the walls and pillars black
+	// round 9: warm rim and accent lights so the obsidian catches specular highlights (shadowless points, low and to the sides)
+	if (TempleDoor && Adds.Num() > 0)
+	{
+		const FVector DoorAt = TempleDoor->GetActorLocation();
+		const FVector Into = (CityHallCentre - DoorAt).GetSafeNormal2D();
+		const FVector Side = FVector(-Into.Y, Into.X, 0.f);
+		float HallHalf = 0.f;   // how far the boss spawn points reach from the centre: the rims stay inside the hall
+		for (const FVector& A : Adds) { HallHalf = FMath::Max(HallHalf, float(FVector::Dist2D(A, CityHallCentre))); }
+		const float RimOut = FMath::Clamp(HallHalf * 0.8f, 300.f, 950.f);
+		for (float Sgn : { -1.f, 1.f })
+		{
+			AddLight(DoorAt + Into * 260.f + Side * (330.f * Sgn) + FVector(0.f, 0.f, 150.f), 5200.f, FLinearColor(1.f, 0.60f, 0.26f), 1000.f);
+			AddLight(CityHallCentre + Side * (RimOut * Sgn) + FVector(0.f, 0.f, 120.f), 8000.f, FLinearColor(1.f, 0.66f, 0.30f), 1700.f);
+		}
+	}
 	UE_LOG(LogNagaraMap, Display, TEXT("NAGARA_CITY built: %d pieces, %d street points, %d climb spawn candidates, %d forest instances cleared, door %s"),
 		Placed, CityStreet.Num(), CityClimbSpawns.Num(), Cleared, TempleDoor ? TEXT("yes") : TEXT("NO"));
 }

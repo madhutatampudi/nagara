@@ -86,22 +86,28 @@ namespace
 	{
 		FNagaraWorldLook L = GLooks[0];
 		L.Mood = TEXT("clear golden valley");
-		L.FogColor = FLinearColor(0.10f, 0.13f, 0.17f);     // cool distance (aerial perspective), not brown haze
+		L.FogColor = FLinearColor(0.08f, 0.14f, 0.16f);     // cool teal distance (aerial perspective, the references' mist), not brown haze
 		L.FogDensity = 0.026f;                              // 2026-12-07 texture pass phase 3: a little more mist between trees and over the terraces
-		L.SunColor = FLinearColor(1.00f, 0.80f, 0.52f);
-		L.SunIntensity = 5.4f;
-		L.SunElevation = 17.f;
-		L.SkyLightIntensity = 1.3f;                          // rounds 2-3: shade read near black at 1.0 (the old fog lit it)
+		// round 9 contrast pass (2026-12-07, owner: flat and grey-washed next to the references): a lower, warmer sun, less sky fill so
+		// shadows go dark, more AO and contact shadows, a steeper tone curve
+		L.SunColor = FLinearColor(1.00f, 0.76f, 0.46f);
+		L.SunIntensity = 6.0f;
+		L.SunElevation = 14.f;
+		L.SkyLightIntensity = 1.1f;                          // rounds 2-3: shade read near black at 1.0 (the old fog lit it); round 9 wants dark shade again
 		L.Saturation = 0.9f;
 		L.ExposureBias = 0.25f;
+		L.AmbientOcclusion = 1.0f;
+		L.ContactShadow = 0.05f;
+		L.FilmSlope = 0.90f;
+		L.FilmToe = 0.60f;
 		L.ShadowTint = FLinearColor(0.94f, 0.98f, 1.06f);   // cool shadows against the warm sun
 		L.FogFalloff = 0.36f;                               // the fog thins with height: it lies in the valley
 		L.SkyBlue = 0.9f;
-		L.SkyHaze = 1.5f;
+		L.SkyHaze = 1.0f;                                  // round 9: 1.5 left a beige wash through the gate
 		L.SunShafts = 3.4f;
 		L.VolumetricThickness = 1.6f;
-		L.Contrast = 1.10f;
-		L.SunGlow = FLinearColor(0.42f, 0.30f, 0.14f);
+		L.Contrast = 1.18f;
+		L.SunGlow = FLinearColor(0.30f, 0.24f, 0.13f);
 		return L;
 	}
 }
@@ -162,6 +168,10 @@ FNagaraBiomeProfile NagaraWorlds::ApplyLook(const FNagaraBiomeProfile& Base, int
 	P.SunShafts = Keep(L.SunShafts, P.SunShafts);
 	P.VolumetricThickness = Keep(L.VolumetricThickness, P.VolumetricThickness);
 	P.Contrast = Keep(L.Contrast, P.Contrast);
+	P.AmbientOcclusion = Keep(L.AmbientOcclusion, P.AmbientOcclusion);
+	P.ContactShadow = Keep(L.ContactShadow, P.ContactShadow);
+	P.FilmSlope = Keep(L.FilmSlope, P.FilmSlope);
+	P.FilmToe = Keep(L.FilmToe, P.FilmToe);
 	if (L.SunGlow.R >= 0.f)
 	{
 		P.SunGlow = L.SunGlow;
