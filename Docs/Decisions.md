@@ -75,3 +75,21 @@ Claude decided each open point under that delegation. The test for each was: doe
 **Still the owner's:**
 - **Story:** the refuge's place, why lamps bless, the names.
 - **Process:** any merge of `combat-souls` and `world1-places`, and any push.
+
+## Owner delegation, 2026-12-09 ("chose which ever is the best")
+
+From the design round `Docs/Design/2026-12-08-design-round/` (file 20 short list). The owner said to pick the best option, so the recommendations were taken.
+
+| Decision | Choice | Why | Notes |
+|---|---|---|---|
+| Build order | **Slice-first:** packaged 5.9 build + ue59 merge → shell gaps → world 1 vertical slice (target lock, Grave-Claw Scuttler boss, minimum side missions, Breath) → trimmed Phase 6 → story → release | Loot, gear caps and death rules can't be tuned without a fight at the end; the owner gets a full loop months sooner | ⚑ Changes the 2026-11-17 order (Phase 6 before the boss) |
+| Boss origin (world 1) | **A, "the Owing One", sub-choice A1 (a newcomer's child).** The far-end seat is the **Owing Seat**, not a throne. "Grave-Claw Scuttler" is the raiders' nickname. Death beat **D1:** it kneels, the hero gives the last blow, no prompt; the mask falls with seven names inside | It explains every detail of the owner's picture and keeps Phase A's "no throne room" rule | Story: now APPROVED CANON for the boss only. Text in file 12 |
+| Dying in the boss fight | **A "second wind" once per visit:** the first boss death returns the hero to the forecourt lamp with nothing lost; the second death follows the normal rules | A boss must be learnable without the gear loss making a retry pointless | ⚑ Amends the 2026-11-27 death rule for this case only |
+| Release cut list | **Cut until after release:** worlds 3-5 (layouts stay in code), the cave dungeon level and its boss, the 9 new abilities, 5 of 8 story legendaries, the 4 crafting materials, and statuses beyond Shaken and Marked | A solo team can't finish the full breadth; ship a polished smaller game | ⚑ Changes 2026-11-27 (five worlds at release) and 2026-11-28 (cave) |
+| World order | **Fixed order (1 → 2 → ...), each unlocked by its world's boss.** After a death outside a boss fight, the next visit starts at the current world again | Bosses become learnable; knowledge carries, as in Dead Cells | ⚑ Changes 2026-11-27 (unordered worlds, death → a different world) |
+| What the fall was | **C, both at once:** the renewal that didn't happen and the specialists' works failing, neither causing the other | Supports the margin-note clue in the boss story; the most layered option | Story: APPROVED CANON (cause of the fall only; details stay OPEN) |
+| Boss front doors | **The doors seal during the fight** and reopen on a win or a death | Fairness and camera framing; in the story, the boss barred the doors every night | |
+| Boss adds | **Salt Company looters who followed the hero in:** they enter at 55% and 30%, and the boss's sweeps hit them too | Cheap, and it makes the boss read as a character | Amends file 05 §6 (raiders → looters) |
+| Hill city side quests | **Allowed as discoveries:** found on the climb and after the boss (Twelve Kilos, Quick, Bread for the Toll), with no fights before the boss | The city stays the climax; story still lives there | Merged list in design round file 20 |
+
+**Still the owner's:** the other design-round items (file 06 #8-28, file 14 #7-20) default to their recommendations, marked PROPOSED, until their milestone.
