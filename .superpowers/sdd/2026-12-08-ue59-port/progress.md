@@ -17,3 +17,14 @@
 - (a) update/replace MCPAuto + NVIDIA DLSS/Streamline plugins for 5.9 (DLSS/Streamline also ship with UE 5.9 as engine plugins? check D:\UE\UE_5.9\Engine\Plugins), or
 - (b) owner OKs disabling them in Nagara.uproject (`"Name":"...","Enabled":false`) or moving them out of Plugins/, then rebuild, then run steps 4-8. Nagara.Build.cs needs only ModularWeaponTrailsLite among project plugins.
 - Fallback: tag `ue58-final`.
+
+## PAUSED (owner order) after plugins parked: rebuild of NagaraEditor on 5.9 started then stopped with TaskStop at the point above (UBT resumes incrementally). Next on resume: re-run Build.bat NagaraEditor, then steps 4-8 (CVar check on warm-up, tests, Blueprints, map checks, shots, docs incl. parked-plugin notes).
+
+## RESUMED 2026-12-08 after the owner parked MCPAuto (EngineWire) and NVIDIA (DLSS/Streamline)
+- Parked at `D:\AI\Game\Downloads\Plugins_parked_5.8` (uproject untouched). DLSS can return when NVIDIA ships 5.9; EngineWire is replaced by the built-in ModelContextProtocol plugin.
+- Build NagaraEditor 5.9: Result Succeeded (resumed 2 min; 55 actions). 1 warning (third-party Substance C4265). No other plugin failed. Several plugins only warn "requires engine version 5.8.0" (TextureToPBR, Substance, RootMotionSourcePlus, RootMotionNormalizer, PHInterchange, NiagaraUIRenderer) - they load.
+- Step 4: megaplant_probe.py runs as a commandlet on 5.9 (static mesh list and API names printed, no errors).
+- Step 5 warm-up (w1 seed 1234): map check 24/25, only Layout FAIL (5873 ms vs 5000, the known flake C94 item 2). CVar lines applied at startup: r.Streaming.PoolSize 1100, fx.GPUSimulationTextureSizeX/Y 512, r.Shadow.Virtual.MaxPhysicalPages 1024, r.LumenScene.SurfaceCache.AtlasSize 3072, r.Nanite.Streaming.StreamingPoolSize 256. No unknown-CVar lines. t.MaxFPS is code (NagaraGameMode SetMaxFPS), Perf 30/30/30 fps. VideoMem peak 2356 MB loop 1, 2165 MB loop 2 (numbers here are from the warm-up; saved in warmup.txt/warmup.log).
+- Step 6 unit tests: 142 of 143 pass. Only fail: Nagara.World.Layouts.World1ClearLight "a warm glow in the fog toward the sun" (NagaraWorldsTests.cpp:285). Cause is data, not the engine: NagaraWorlds.cpp:110 sets a cool SunGlow since round 9b (c9ae8d9), the test still wants warm. Pre-existing, not touched.
+- Step 6 CompileAllBlueprints: process KILLED by Claude Code (system critically low on memory). Per the note I did not restart it. NOT RUN.
+- STOPPED HERE. Still to run when memory allows and the coordinator asks: CompileAllBlueprints, map checks (w1 1234 again, 7, 42, w2 1234), CombatCheck, StoryCheck, RouteCheck, Lvl_Title launch, shots (step 7), final docs (step 8).
