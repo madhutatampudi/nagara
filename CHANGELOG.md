@@ -4,7 +4,9 @@
 
 - **Done:** `EngineAssociation` "5.9"; tool scripts, Play bats and CLAUDE.md commands point at `D:\UE\UE_5.9`; `VERSION.md` and `breaking-changes.md` (5.8 -> 5.9) updated; the one break in our code fixed (`NagaraHUD.cpp`: `FMath::RoundToInt` is now int64, Printf `%d` is a compile error).
 - **Verified:** NAGARA's module builds on 5.9 in a scratch copy (`NagaraEditor`, 176 actions, 0 warnings) with only the ModularWeaponTrailsLite plugin.
-- **NOT verified / blocked:** the real project build fails in third-party plugins (MCPAuto EngineWire: Cascade `Particles/*.h` gone; NVIDIA DLSS and StreamlineCore: `%d` format-string asserts). Not patched, uproject not changed (owner decision). So no editor launch, unit tests, Blueprint compile, map checks, shots or CVar check on 5.9 yet. Details and resume steps: `.superpowers/sdd/2026-12-08-ue59-port/progress.md`.
+- **NOT verified / blocked (see Update below):** the real project build fails in third-party plugins (MCPAuto EngineWire: Cascade `Particles/*.h` gone; NVIDIA DLSS and StreamlineCore: `%d` format-string asserts). Not patched, uproject not changed (owner decision). So no editor launch, unit tests, Blueprint compile, map checks, shots or CVar check on 5.9 yet. Details and resume steps: `.superpowers/sdd/2026-12-08-ue59-port/progress.md`.
+
+- **Update (same day):** owner parked MCPAuto and NVIDIA (`Downloads/Plugins_parked_5.8`); the project then builds on 5.9 (Succeeded, 1 third-party warning). Verified: Python probe, warm-up world 1 map check 24/25 (Layout flake 5873 ms; City, CityFight, CityBackDoor pass; VideoMem 2356 / 2165 MB), the five VRAM CVars apply, unit tests 142/143 (World1ClearLight stale since round 9b), CompileAllBlueprints (only the two known third-party packs). NOT verified: map checks seeds 7/42/world 2/repeat (hung on the 5.8-plugin dialog, then reaped for low memory), Combat/Story/Route checks, title launch, shots. See OpenChecks C98.
 
 ## 2026-12-08 (Claude Code) - Temple stone materials, back-door command, CityFight and CityBackDoor checks (BUILT, MAP CHECKED, LOOKED AT)
 
