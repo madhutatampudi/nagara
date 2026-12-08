@@ -1,5 +1,20 @@
 # NAGARA — Change Log
 
+## 2026-12-09 (Claude Code) - Design round and Meshy asset bible (DESIGN ONLY, nothing built)
+
+- **Design round** (`Docs/Design/2026-12-08-design-round/`, commit 120374b): a game-director agent and a story-director agent wrote the next plan, gameplay systems, side-quest mechanics and stories, story development, and the Grave-Claw Scuttler boss fight and origin. Review and merged side-quest list: file 20.
+- **Owner delegation** ("choose whichever is best"), recorded in `Docs/Decisions.md` 2026-12-09:
+  - slice-first build order;
+  - boss origin "the Owing One";
+  - a boss second wind;
+  - the release cut list;
+  - fixed world order;
+  - the fall = C;
+  - sealed doors and looter adds.
+- **Meshy asset bible** (`Docs/Design/2026-12-09-meshy-asset-bible/`): 180 asset rows (hero, boss, enemies, NPCs, items, props). Each has a Meshy text prompt, a detailed image prompt, a polycount and UE notes. Generation order and credit budget are in file 08. No images or models were generated: the owner waits for the Meshy subscription.
+- **Verified:** documents only. No banned AI-cliché words in the story files. Side-quest places match between files 04 and 11.
+- **Not verified:** Meshy facts and several cross-checks, listed in OpenChecks C99.
+
 ## 2026-12-08 (Claude Code) - UE 5.9 port, branch `ue59`: PARTIAL, blocked on project plugins
 
 - **Done:** `EngineAssociation` "5.9"; tool scripts, Play bats and CLAUDE.md commands point at `D:\UE\UE_5.9`; `VERSION.md` and `breaking-changes.md` (5.8 -> 5.9) updated; the one break in our code fixed (`NagaraHUD.cpp`: `FMath::RoundToInt` is now int64, Printf `%d` is a compile error).
