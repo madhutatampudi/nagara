@@ -13,6 +13,41 @@ class UAnimSequenceBase;
 class UPointLightComponent;
 class UStaticMeshComponent;
 
+/**
+ * One enemy attack as data (enemy doc 2026-11-20 section 4 step 1). Empty ANagaraEnemy::Attacks = the two legacy attacks
+ * built from the NormalTellDuration / ChargedTellDuration / token cost / SwingDamage fields, so existing enemies behave as before.
+ * ActiveTime and RecoveryTime of 0 mean "driven by the montage", as today; a boss sets them (tell never under 0.42 s for bosses).
+ */
+USTRUCT(BlueprintType)
+struct FNagaraEnemyAttackSpec
+{
+	GENERATED_BODY()
+
+	/** Seconds of visible tell before the swing (gold or red glow) */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Attack", meta=(ClampMin=0.25, Units="s"))
+	float TellTime = 0.36f;
+
+	/** Seconds the hit window is open (0 = the montage decides) */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Attack", meta=(ClampMin=0, Units="s"))
+	float ActiveTime = 0.f;
+
+	/** Seconds of recovery after the swing (0 = the montage decides) */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Attack", meta=(ClampMin=0, Units="s"))
+	float RecoveryTime = 0.f;
+
+	/** Damage of one hit (0 = the enemy's SwingDamage / ChargedSwingDamage) */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Attack", meta=(ClampMin=0))
+	float Damage = 0.f;
+
+	/** Breaks the hero's guard; shown with the red tell */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Attack")
+	bool bGuardBreak = false;
+
+	/** Attack tokens this attack takes from the coordinator pool */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Attack", meta=(ClampMin=1, ClampMax=4))
+	int32 TokenCost = 1;
+};
+
 UCLASS(abstract)
 class ANagaraEnemy : public ACombatEnemy, public INagaraCombatTarget
 {
@@ -67,6 +102,25 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Nagara|Reactions")
 	TObjectPtr<UAnimSequenceBase> HeavyHitReact;
 
+	/** Played (a random entry) on a light hit carrying at least MediumReactPoise poise damage; light reactions when empty */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Nagara|Reactions")
+	TArray<TObjectPtr<UAnimSequenceBase>> MediumHitReacts;
+
+	/** Played on a hit or a stagger from behind; the light or heavy reaction when unset */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Nagara|Reactions")
+	TObjectPtr<UAnimSequenceBase> BackHitReact;
+
+	/** Poise damage at which a hit plays a medium reaction instead of a light one */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Nagara|Reactions", meta=(ClampMin=0))
+	float MediumReactPoise = 12.f;
+
+	/** Extra push away from the attacker on a heavy stagger (cm/s), so the enemy stumbles back a step */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Nagara|Reactions", meta=(ClampMin=0, Units="CentimetersPerSecond"))
+	float HeavyStumble = 360.f;   // 280 slid 37 cm on the arena floor; a step is 40-60 cm
+
+	/** True while the reaction montage last started from this clip is still playing (for the combat check) */
+	bool IsPlayingReact(const UAnimSequenceBase* AnimAsset) const;
+
 	/** With the player this close (beyond touching distance, cm) the enemy counts as in reach */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Nagara|Attack", meta=(ClampMin=0, Units="cm"))
 	float AttackReach = 80.f;
@@ -99,6 +153,9 @@ public:
 	virtual ENagaraHitResult ReceiveCombatHit(const FNagaraHit& Hit) override;
 	virtual void ForceStagger(float Duration, AActor* Source) override;
 	virtual bool IsCombatAlive() const override { return CurrentHP > 0.f; }
+	virtual bool IsOpenToFinisher() const override;
+	virtual void OpenToFinisher(float Duration) override;
+	virtual void BeginFinisher(AActor* By, float HoldTime) override;
 
 	// ---------------- template overrides ----------------
 
@@ -153,18 +210,62 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Nagara|Tokens", meta=(ClampMin=1, ClampMax=4))
 	int32 ChargedTokenCost = 2;
 
+	/** Per-attack data. Empty = the two legacy attacks from the fields above (index 0 normal, index 1 charged) */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Nagara|Attack")
+	TArray<FNagaraEnemyAttackSpec> Attacks;
+
+	/** The attack list in use: Attacks, or the two legacy attacks built from the fields above */
+	const TArray<FNagaraEnemyAttackSpec>& GetAttackSpecs() const;
+
+	/** Tell seconds of an attack: the one accessor, so a longer-tells assist can scale it later */
+	float GetTellTime(int32 AttackIndex) const;
+
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Nagara|Poise", meta=(ClampMin=0.1, ClampMax=1.0))
 	float MinPoiseRegenScale = 0.35f;
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Nagara|Poise", meta=(ClampMin=1.0, ClampMax=3.0))
 	float StaggerDamageMultiplier = 1.6f;
 
+	// ---------------- Posture and finishers (souls-like: a finisher is earned, never free) ----------------
+
+	/** Posture meter: every hit adds its poise damage (blocked hits more); full breaks the enemy open to a finisher. One full L L H L string (76) is not enough. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Nagara|Finisher", meta=(ClampMin=1))
+	float MaxPosture = 100.f;
+
+	/** Posture drained per second once the enemy has gone PostureDrainDelay seconds without being hit */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Nagara|Finisher", meta=(ClampMin=0))
+	float PostureDrainRate = 12.f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Nagara|Finisher", meta=(ClampMin=0, Units="s"))
+	float PostureDrainDelay = 2.f;
+
+	/** Hits the enemy blocks build posture this much faster (pressing a guard breaks it) */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Nagara|Finisher", meta=(ClampMin=0))
+	float BlockedPostureScale = 1.5f;
+
+	/** A posture break staggers the enemy and leaves it open to a finisher this long */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Nagara|Finisher", meta=(ClampMin=0.5, Units="s"))
+	float PostureBreakTime = 2.5f;
+
+	/** A finisher deals this share of max health (1 = it always kills this enemy; bosses set less) */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Nagara|Finisher", meta=(ClampMin=0, ClampMax=1))
+	float FinisherHealthShare = 1.f;
+
+	/** The finisher share a warden (elite) gets: 0.5 = a finisher takes half its max health. Bosses set FinisherHealthShare to 0.15 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Nagara|Finisher", meta=(ClampMin=0, ClampMax=1))
+	float EliteFinisherHealthShare = 0.5f;
+
+	/** Makes this enemy a warden: finisher share, poise, guard. The one place every spawner calls (after ConfigureStats, before FinishSpawning) */
+	void ApplyEliteTuning();
+
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Nagara|Identity")
 	FText EnemyDisplayName = NSLOCTEXT("NagaraEnemy", "RaiderName", "Forest Raider");
 
 	UFUNCTION(BlueprintPure, Category="Nagara|Telegraph") ENagaraEnemyTell GetActiveTell() const { return ActiveTell; }
 	UFUNCTION(BlueprintPure, Category="Nagara|Telegraph") float GetTellProgress() const;
-	UFUNCTION(BlueprintPure, Category="Nagara|Poise") float GetPostureFill() const { return NagaraEnemyRules::ComputePostureFill(Poise, MaxPoise); }
+	/** The posture meter, 0..1 (full = broken open to a finisher); the HUD bar above the enemy */
+	UFUNCTION(BlueprintPure, Category="Nagara|Finisher") float GetPostureFill() const { return FMath::Clamp(Posture / FMath::Max(MaxPosture, 1.f), 0.f, 1.f); }
+	float GetPosture() const { return Posture; }
 	FText GetDisplayName() const { return EnemyDisplayName; }
 
 	/** Resets alive encounter enemy cleanly back to its starting spot (Story checkpoint retry) */
@@ -192,7 +293,7 @@ private:
 	/** Replaces the template's attack-end handler so a stagger can hold the StateTree attack task */
 	void NagaraAttackMontageEnded(UAnimMontage* Montage, bool bInterrupted);
 
-	void StartTell(bool bCharged);
+	void StartTell(int32 AttackIndex);
 	void FireTelegraphedAttack(APawn* Target);
 	void CancelTellAndReleaseToken();
 
@@ -204,10 +305,21 @@ private:
 	void ApplyHP(float Amount);
 
 	float Poise = 30.f;
+	float Posture = 0.f;
+	bool bFinisherOpen = false;
+	double FinisherOpenEndTime = 0.0;
+	bool bBeingFinished = false;
 	double LastHitTime = -100.0;
 	bool bStaggered = false;
 	double StaggerEndTime = 0.0;
 	int32 StaggerCount = 0;
+	/** Where the last blow came from (enemy to attacker, ground plane): the stagger's reaction and stumble use it */
+	FVector LastHitToAttacker = FVector::ZeroVector;
+	/** The reaction montage last started, and the clip it plays */
+	TWeakObjectPtr<UAnimMontage> LastReactMontage;
+	TWeakObjectPtr<UAnimSequenceBase> LastReactAnim;
+	/** The clip for a reaction kind (NagaraEnemyRules::EHitReact as an int), falling back to the light or heavy reaction */
+	UAnimSequenceBase* ReactClip(int32 Kind) const;
 	bool bGuarding = false;
 	double GuardEndTime = 0.0;
 	double NextGuardAllowedTime = 0.0;
@@ -216,11 +328,18 @@ private:
 	float SavedMaxWalkSpeed = 0.f;
 	float TimeInReach = 0.f;
 	float NextAttackDelay = 1.2f;
+	/** Shaken (Astra Breaker): attacks come slower until this time */
+	double ShakenUntil = 0.0;
+	/** Marked (Serpent's Reach): takes extra damage until this time */
+	double MarkedUntil = 0.0;
+	bool bShakenSlow = false;
+	float UnshakenAttackDelay = 1.2f;
 	float AttackStuckTime = 0.f;
 	float StateTraceTime = 0.f;
 
 	ENagaraEnemyTell ActiveTell = ENagaraEnemyTell::None;
-	bool bTellCharged = false;
+	int32 ActiveAttackIndex = 0;
+	mutable TArray<FNagaraEnemyAttackSpec> LegacyAttacks;
 	double TellStartTime = 0.0;
 	double TellFireTime = 0.0;
 	bool bHoldingAttackToken = false;

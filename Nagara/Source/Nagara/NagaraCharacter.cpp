@@ -31,7 +31,10 @@
 #include "EngineUtils.h"
 #include "NagaraEnemy.h"
 #include "NagaraHeroAnimInstance.h"
+#include "HAL/IConsoleManager.h"
+#include "Engine/SkeletalMesh.h"
 #include "NagaraInteractable.h"
+#include "NagaraGameUserSettings.h"
 
 ANagaraCharacter::ANagaraCharacter()
 {
@@ -101,6 +104,8 @@ ANagaraCharacter::ANagaraCharacter()
 	Sword->SetupAttachment(GetMesh(), TEXT("hand_r"));
 	Sword->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	Sword->SetGenerateOverlapEvents(false);
+	// the combat component traces this mesh's blade to land sword hits (UNagaraCombatComponent::TickBladeTrace)
+	Sword->ComponentTags.Add(TEXT("NagaraBlade"));
 
 	GuardShield = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("GuardShield"));
 	GuardShield->SetupAttachment(RootComponent);
@@ -118,9 +123,45 @@ ANagaraCharacter::ANagaraCharacter()
 	// are set in the derived blueprint asset named ThirdPersonCharacter (to avoid direct content references in C++)
 }
 
+// which hero body the player wears (2026-11-30): both share the Eternal Warrior's skeleton, anim blueprint and animations
+static TAutoConsoleVariable<int32> CVarNagaraHero(
+	TEXT("nagara.Hero"), 1,
+	TEXT("Player body: 1 = Emerald Thorn Sovereign (Meshy, PLACEHOLDER name; owner's main character from 2026-11-30), 0 = the Eternal Warrior. ")
+	TEXT("Launch switch -NagaraHero=ew|ets overrides it. Read when the hero spawns."));
+
 void ANagaraCharacter::BeginPlay()
 {
 	Super::BeginPlay();
+	// hero body: swap the Eternal Warrior's mesh for the second hero's on the same skeleton (before the sword attaches)
+	if (USkeletalMeshComponent* Body = GetMesh())
+	{
+		int32 Hero = CVarNagaraHero.GetValueOnGameThread();
+		FString Arg;
+		if (FParse::Value(FCommandLine::Get(), TEXT("NagaraHero="), Arg)) { Hero = Arg.Equals(TEXT("ew"), ESearchCase::IgnoreCase) ? 0 : 1; }
+		const USkeletalMesh* Current = Body->GetSkeletalMeshAsset();
+		if (Hero == 1 && Current && Current->GetName() == TEXT("EW_Hero_Body"))
+		{
+			static const FSoftObjectPath SecondHero(TEXT("/Game/Characters/EmeraldThornSovereign/ETS_Hero_Body.ETS_Hero_Body"));
+			if (USkeletalMesh* HeroMesh = Cast<USkeletalMesh>(SecondHero.TryLoad()))
+			{
+				Body->SetSkeletalMeshAsset(HeroMesh);
+				UE_LOG(LogTemp, Display, TEXT("NAGARA_HERO body %s"), *HeroMesh->GetName());
+				// his body for the arm-clearance guard, measured on the mesh at 1.76 m (2026-11-30): torso half-width 25-29 cm
+				// at the hips and tabard, 15-17 cm at the chest, 15 cm deep; plus ~4 cm for the hand
+				if (UNagaraHeroAnimInstance* HAI = Cast<UNagaraHeroAnimInstance>(Body->GetAnimInstance()))
+				{
+					HAI->Humanize.ArmClearanceHipRadius = 32.f;
+					HAI->Humanize.ArmClearanceRadius = 21.f;
+					HAI->Humanize.ArmClearanceDepth = 19.f;
+					HAI->Humanize.ArmClearanceBelowPelvis = 45.f;
+				}
+			}
+			else
+			{
+				UE_LOG(LogTemp, Warning, TEXT("NAGARA_HERO second hero mesh missing, keeping the Eternal Warrior"));
+			}
+		}
+	}
 	// at rest the sword is on the back; it moves to the hand while the hero is attacking or guarding
 	AttachSwordToBack();
 
@@ -243,6 +284,7 @@ void ANagaraCharacter::Tick(float DeltaSeconds)
 	static const bool bCmdIdleShot = FParse::Param(FCommandLine::Get(), TEXT("NagaraIdleShot"));
 	static const bool bCmdGaitClip = FParse::Param(FCommandLine::Get(), TEXT("NagaraGaitClip"));
 	static const bool bCmdIdleClip = FParse::Param(FCommandLine::Get(), TEXT("NagaraIdleClip"));
+	static const bool bCmdCastClip = FParse::Param(FCommandLine::Get(), TEXT("NagaraCastClip"));
 	static const bool bCmdHeroDebug = FParse::Param(FCommandLine::Get(), TEXT("NagaraHeroDebug"));
 	static const bool bCmdHasCamParam = FCString::Strstr(FCommandLine::Get(), TEXT("-NagaraCam=")) != nullptr;
 	static FString CachedCamMode;
@@ -368,8 +410,9 @@ void ANagaraCharacter::Tick(float DeltaSeconds)
 			if (UNagaraHeroAnimInstance* HAI = Cast<UNagaraHeroAnimInstance>(GetMesh()->GetAnimInstance()))
 			{
 				const FVector4 C = HAI->GetArmClearanceDebug();
-				UE_LOG(LogTemp, Display, TEXT("NAGARA_IDLE cam=%s handDistL=%.1f handDistR=%.1f guardDegL=%.1f guardDegR=%.1f radius=%.1f"),
-					*Cam, C.X, C.Y, C.Z, C.W, HAI->Humanize.ArmClearanceRadius);
+				const FVector2D Inside = HAI->GetArmInsideDebug();
+				UE_LOG(LogTemp, Display, TEXT("NAGARA_IDLE cam=%s handDistL=%.1f handDistR=%.1f guardDegL=%.1f guardDegR=%.1f radius=%.1f insideL=%.1f insideR=%.1f"),
+					*Cam, C.X, C.Y, C.Z, C.W, HAI->Humanize.ArmClearanceRadius, Inside.X, Inside.Y);
 			}
 			const FString Dir = FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir() / TEXT("Screenshots/Hero"));
 			IFileManager::Get().MakeDirectory(*Dir, true);
@@ -377,6 +420,19 @@ void ANagaraCharacter::Tick(float DeltaSeconds)
 		}
 		if (IdleShotT > 5.f) { FPlatformMisc::RequestExit(false, TEXT("NagaraIdleShot")); }
 	}
+
+	// where the animation put a foot this frame (world). 2026-11-30: GetSocketLocation here pairs this frame's movement with
+	// last frame's pose (the actor ticks after movement, before the anim update), which reads as a fake slide while the
+	// hero speeds up (one frame of motion: 6.7 cm at 202 cm/s). The hero anim layer records the evaluated position instead.
+	auto EvalFoot = [this](int32 k) -> FVector
+	{
+		if (UNagaraHeroAnimInstance* HAI = Cast<UNagaraHeroAnimInstance>(GetMesh()->GetAnimInstance()))
+		{
+			const FVector W = HAI->GetFootLockState(k).DebugEvalWorld;
+			if (!W.IsZero()) { return W; }
+		}
+		return GetMesh()->GetSocketLocation(k ? TEXT("foot_r") : TEXT("foot_l"));
+	};
 
 	// planted-foot slide (any clip mode): a foot counts as planted while it is within 2.5 cm of its recent lowest height and
 	// moving < 60 cm/s; the horizontal drift from plant start to plant end is logged (checklist: <= 2 cm)
@@ -386,11 +442,10 @@ void ANagaraCharacter::Tick(float DeltaSeconds)
 		static FPlant Plants[2];
 		static float MaxDrift = 0.f;
 		static int32 PlantCount = 0;
-		const TCHAR* Bones[2] = { TEXT("foot_l"), TEXT("foot_r") };
 		for (int32 k = 0; k < 2; ++k)
 		{
 			FPlant& P = Plants[k];
-			const FVector X = GetMesh()->GetSocketLocation(Bones[k]);
+			const FVector X = EvalFoot(k);
 			if (!P.bInit) { P.Prev = X; P.bInit = true; }
 			P.MinZ = FMath::Min(P.MinZ + 8.f * DeltaSeconds, X.Z);   // slowly forgets, follows terrain
 			const float HSpeed = DeltaSeconds > 0.f ? FVector::Dist2D(X, P.Prev) / DeltaSeconds : 0.f;
@@ -449,11 +504,215 @@ void ANagaraCharacter::Tick(float DeltaSeconds)
 				GaitT, GetVelocity().Size2D(), AI ? *AI->GetClass()->GetName() : TEXT("none"), Mon ? *Mon->GetName() : TEXT("none"),
 				H.X, H.Y, H.Z, H.W, LeanRoll, LeanPitch, CurrentLandDip, ClothPush);
 		}
+		// stills for the foot-sliding fix (2026-11-30): one mid-walk, mid-jog and mid-sprint, named by the clip camera
+		static int32 GaitShot = 0;
+		const float GaitShotT[] = { 5.f, 10.f, 13.f };
+		const TCHAR* GaitShotName[] = { TEXT("walk"), TEXT("jog"), TEXT("sprint") };
+		if (GaitShot < 3 && GaitT > GaitShotT[GaitShot])
+		{
+			const FString Dir = FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir() / TEXT("Screenshots/Hero"));
+			IFileManager::Get().MakeDirectory(*Dir, true);
+			FScreenshotRequest::RequestScreenshot(Dir / FString::Printf(TEXT("gait_%s_%s.png"), bHasCamMode ? *CachedCamMode : TEXT("default"),
+				GaitShotName[GaitShot]), false, false);
+			UE_LOG(LogTemp, Display, TEXT("NAGARA_GAIT shot=%s speed=%.0f"), GaitShotName[GaitShot], GetVelocity().Size2D());
+			++GaitShot;
+		}
+		// foot slip (2026-11-30): per half second, each foot's slowest ground speed while it is down (within 2.5 cm of
+		// its lowest recent height). A planted foot reads ~0; a skating one reads the speed it slides at. Signed along
+		// the facing: + the foot slides forward (the body outruns the clip), - backward (the clip outruns the body).
+		{
+			static float SlipWin = 0.f;
+			static float SlipMin[2] = { BIG_NUMBER, BIG_NUMBER };
+			static float SlipSigned[2] = { 0.f, 0.f };
+			static FVector SlipPrev[2];
+			static float SlipLowZ[2] = { BIG_NUMBER, BIG_NUMBER };
+			static bool bSlipInit = false;
+			for (int32 k = 0; k < 2; ++k)
+			{
+				const FVector X = EvalFoot(k);
+				if (!bSlipInit) { SlipPrev[k] = X; }
+				SlipLowZ[k] = FMath::Min(SlipLowZ[k] + 8.f * DeltaSeconds, X.Z);
+				if (DeltaSeconds > 0.f && X.Z - SlipLowZ[k] < 2.5f)
+				{
+					const FVector V = (X - SlipPrev[k]) / DeltaSeconds;
+					const float H = FVector(V.X, V.Y, 0.f).Size();
+					if (H < SlipMin[k]) { SlipMin[k] = H; SlipSigned[k] = FVector::DotProduct(FVector(V.X, V.Y, 0.f), Fwd); }
+				}
+				SlipPrev[k] = X;
+			}
+			bSlipInit = true;
+			SlipWin += DeltaSeconds;
+			if (SlipWin >= 0.5f)
+			{
+				// what the anim blueprint feeds its locomotion blend space (Blueprint variables, read by name)
+				auto AnimVar = [this](const TCHAR* Name) -> double
+				{
+					UAnimInstance* AI = GetMesh()->GetAnimInstance();
+					const FProperty* P = AI ? AI->GetClass()->FindPropertyByName(Name) : nullptr;
+					if (const FDoubleProperty* D = CastField<FDoubleProperty>(P)) { return D->GetPropertyValue_InContainer(AI); }
+					if (const FFloatProperty* F = CastField<FFloatProperty>(P)) { return F->GetPropertyValue_InContainer(AI); }
+					return -1.0;
+				};
+				if (UNagaraHeroAnimInstance* ArmAI = Cast<UNagaraHeroAnimInstance>(GetMesh()->GetAnimInstance()))
+				{
+					const FVector4 C = ArmAI->GetArmClearanceDebug();
+					const FVector2D Inside = ArmAI->GetArmInsideDebug();
+					UE_LOG(LogTemp, Display, TEXT("NAGARA_ARM t=%.2f speed=%.0f insideL=%.1f insideR=%.1f guardDegL=%.1f guardDegR=%.1f handDistL=%.0f handDistR=%.0f"),
+						GaitT, GetVelocity().Size2D(), Inside.X, Inside.Y, C.Z, C.W, C.X, C.Y);
+				}
+				FVector4 Lock(0, 0, 0, 0);
+				if (UNagaraHeroAnimInstance* HAI = Cast<UNagaraHeroAnimInstance>(GetMesh()->GetAnimInstance())) { Lock = HAI->GetFootLockDebug(); }
+				UE_LOG(LogTemp, Display, TEXT("NAGARA_SLIP t=%.2f speed=%.0f abpSpeed=%.0f abpDir=%.0f L=%.0f(%+.0f) R=%.0f(%+.0f) lockcm=%.1f/%.1f locks=%.0f breaks=%.0f"), GaitT,
+					GetVelocity().Size2D(), AnimVar(TEXT("GroundSpeed")), AnimVar(TEXT("Direction")),
+					SlipMin[0] < BIG_NUMBER ? SlipMin[0] : -1.f, SlipSigned[0], SlipMin[1] < BIG_NUMBER ? SlipMin[1] : -1.f, SlipSigned[1],
+					Lock.X, Lock.Y, Lock.Z, Lock.W);
+				SlipWin = 0.f;
+				SlipMin[0] = SlipMin[1] = BIG_NUMBER;
+			}
+		}
+		// first-step trace (2026-11-30): every frame from 1.9 to 2.6 s, the left foot's lock against where the foot really is
+		if (GaitT > 1.9f && GaitT < 2.6f)
+		{
+			if (UNagaraHeroAnimInstance* HAI = Cast<UNagaraHeroAnimInstance>(GetMesh()->GetAnimInstance()))
+			{
+				const FNagaraFootLockState L = HAI->GetFootLockState(0);
+				const FVector Foot = EvalFoot(0);
+				const FVector Thigh = GetMesh()->GetSocketLocation(TEXT("thigh_l"));
+				UE_LOG(LogTemp, Display, TEXT("NAGARA_STEP t=%.3f speed=%.0f locked=%d wait=%d offset=%.1f footToLock=%.1f evalToLock=%.1f socketVsEval=%.1f legLen=%.1f footZ=%.1f"),
+					GaitT, GetVelocity().Size2D(), L.bLocked ? 1 : 0, L.bWaitLift ? 1 : 0, L.Offset.Size(),
+					L.bLocked ? FVector::Dist2D(Foot, L.LockWorld) : -1.f, L.bLocked ? FVector::Dist2D(L.DebugEvalWorld, L.LockWorld) : -1.f,
+					FVector::Dist2D(Foot, L.DebugEvalWorld), FVector::Dist(Foot, Thigh), Foot.Z);
+			}
+		}
 		if (GaitT > 24.f) { FPlatformMisc::RequestExit(false, TEXT("NagaraGaitClip")); }
 	}
 
+	// recorder (2026-11-30): -NagaraRecord=<name> [-NagaraRecordFrom=s] [-NagaraRecordTo=s] saves every rendered game frame
+	// to Saved/Recordings/<name>/ (the game's own image, never the desktop) for Tools/record_clip.ps1 to turn into an MP4.
+	// Launch with -UseFixedTimeStep -FPS=30 so game time advances 1/30 s per saved frame (true-speed video).
+	{
+		static FString RecName;
+		static const bool bRec = FParse::Value(FCommandLine::Get(), TEXT("NagaraRecord="), RecName);
+		if (bRec)
+		{
+			static float RecT = 0.f, RecFrom = 0.f, RecTo = 1.0e9f;
+			static int32 RecFrame = 0;
+			static FString RecDir;
+			if (RecDir.IsEmpty())
+			{
+				FParse::Value(FCommandLine::Get(), TEXT("NagaraRecordFrom="), RecFrom);
+				FParse::Value(FCommandLine::Get(), TEXT("NagaraRecordTo="), RecTo);
+				RecDir = FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir() / TEXT("Recordings") / RecName);
+				IFileManager::Get().MakeDirectory(*RecDir, true);
+			}
+			RecT += DeltaSeconds;
+			if (RecT >= RecFrom && RecT <= RecTo)
+			{
+				FScreenshotRequest::RequestScreenshot(RecDir / FString::Printf(TEXT("f_%05d.png"), RecFrame++), false, false);
+			}
+		}
+	}
+
+	// cast clip (launch with -NagaraCastClip [-NagaraCam=q3]): the four Astras one after another, standing, with the hand-keyed
+	// cast poses (NagaraCastPose). Every 0.05 s of a cast it logs where the sword hand and blade actually are; per cast it checks
+	// the pose that was reached (not the keys asked for) and takes a still at the telling moment, then quits. 2026-11-30.
+	if (bCmdCastClip && GetMesh() && Combat)
+	{
+		static float CastT = 0.f, CastLog = 0.f;
+		static int32 CastIdx = -1;
+		static float CastStartT = 0.f;
+		static float PeakUp = -1000.f, ImpactUp = 0.f, ImpactFwd = 0.f, ImpactBladeUp = 0.f, MaxW = 0.f;
+		static bool bImpactTaken = false, bPeakShot = false;
+		static int32 Passed = 0, Rows = 0;
+		CastT += DeltaSeconds;
+		const ENagaraAstraType Order[] = { ENagaraAstraType::VajraBreaker, ENagaraAstraType::SerpentsReach, ENagaraAstraType::DivineBastion, ENagaraAstraType::VajraStorm };
+		const TCHAR* Names[] = { TEXT("Breaker"), TEXT("Serpent"), TEXT("Bastion"), TEXT("Storm") };
+		// run with -UseFixedTimeStep -FPS=30: a still takes ~0.45 s to save, and with a real-time clock that frame skipped the
+		// Breaker's slam (seen 2026-11-30); a fixed step keeps every pose of the cast on screen
+		const float Starts[] = { 1.5f, 4.0f, 6.5f, 9.0f };
+		static float WorstFrame = 0.f;
+		static float RightMost = -1000.f, ImpactRight = 0.f;
+		UNagaraHeroAnimInstance* HAI = Cast<UNagaraHeroAnimInstance>(GetMesh()->GetAnimInstance());
+		auto Shot = [&](const TCHAR* What)
+		{
+			const FString Dir = FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir() / TEXT("Screenshots/Hero"));
+			IFileManager::Get().MakeDirectory(*Dir, true);
+			FScreenshotRequest::RequestScreenshot(Dir / FString::Printf(TEXT("cast_%s_%s.png"), Names[CastIdx], What), false, false);
+		};
+		auto Finish = [&]()
+		{
+			if (CastIdx < 0) { return; }
+			// the pose that was reached: the keys' intent, with room for the IK falling short of a key (arm reach)
+			bool bOk = MaxW > 0.9f;
+			FString Want;
+			switch (Order[CastIdx])
+			{
+			case ENagaraAstraType::VajraBreaker:  bOk &= PeakUp > 25.f && ImpactUp < -10.f && ImpactBladeUp < -0.2f; Want = TEXT("hilt over the head, then low with the blade down"); break;
+			case ENagaraAstraType::SerpentsReach: bOk &= RightMost > 20.f && RightMost - ImpactRight > 25.f && FMath::Abs(ImpactBladeUp) < 0.5f;
+				Want = FString::Printf(TEXT("coiled right then swept left with the blade flat: right %.0f -> %.0f cm"), RightMost, ImpactRight); break;
+			case ENagaraAstraType::DivineBastion: bOk &= ImpactUp < -5.f && ImpactBladeUp < -0.8f;                     Want = TEXT("blade planted point-down"); break;
+			default:                              bOk &= PeakUp > 35.f && ImpactUp < -10.f && ImpactBladeUp < -0.8f;   Want = TEXT("sword to the sky, then planted point-down"); break;
+			}
+			++Rows; Passed += bOk ? 1 : 0;
+			UE_LOG(LogTemp, Display, TEXT("NAGARA_CHECK CastPose%-8s %s  weight %.2f, highest hand %.0f cm, at impact hand %.0f up / %.0f forward, blade up %.2f, worst frame %.0f ms (want: %s)"),
+				Names[CastIdx], bOk ? TEXT("PASS") : TEXT("FAIL"), MaxW, PeakUp, ImpactUp, ImpactFwd, ImpactBladeUp, WorstFrame * 1000.f, *Want);
+		};
+		const int32 Next = CastIdx + 1;
+		if (Next < 4 && CastT >= Starts[Next])
+		{
+			Finish();
+			CastIdx = Next;
+			CastStartT = CastT;
+			PeakUp = -1000.f; MaxW = 0.f; bImpactTaken = false; bPeakShot = false; WorstFrame = 0.f; RightMost = -1000.f;
+			Combat->AddAstraEnergy(200.f);
+			const bool bCast = Combat->CastAstra(Order[CastIdx]);
+			UE_LOG(LogTemp, Display, TEXT("NAGARA_CAST start %s cast=%d"), Names[CastIdx], bCast ? 1 : 0);
+		}
+		if (CastIdx >= 0 && HAI)
+		{
+			const FNagaraAstraSpec* Spec = Combat->FindAstraSpec(Order[CastIdx]);
+			// the cast's own clock (world time): the hero's tick slows during hit-stop, so CastT would run behind
+			const float CombatE = Combat->GetAstraCastElapsed();
+			const float E = CombatE >= 0.f ? CombatE : CastT - CastStartT;
+			const FVector4 D = HAI->GetCastPoseDebug();   // weight, hand up, hand forward, blade up
+			// the pose read here was evaluated last frame: judge it at the cast time it was evaluated at, not at E
+			const float EvalE = HAI->GetCastPoseEvalTime();
+			MaxW = FMath::Max(MaxW, float(D.X));
+			if (Spec && EvalE >= 0.f && EvalE < Spec->ImpactDelay && D.X > 0.5f && D.Y > PeakUp) { PeakUp = D.Y; }
+			if (Spec && EvalE >= 0.f && EvalE < Spec->ImpactDelay && D.X > 0.5f) { RightMost = FMath::Max(RightMost, float(HAI->GetCastHand().Y)); }
+			if (Spec && E < Spec->CastTime) { WorstFrame = FMath::Max(WorstFrame, DeltaSeconds); }
+			// the telling still: the highest wind-up for the overhead casts, then the blow
+			if (Spec && !bPeakShot && (Order[CastIdx] == ENagaraAstraType::VajraBreaker || Order[CastIdx] == ENagaraAstraType::VajraStorm)
+				&& E >= Spec->ImpactDelay * (Order[CastIdx] == ENagaraAstraType::VajraStorm ? 0.7f : 0.66f))
+			{
+				Shot(TEXT("windup")); bPeakShot = true;
+			}
+			else if (Spec && !bImpactTaken && EvalE >= Spec->ImpactDelay)
+			{
+				ImpactUp = D.Y; ImpactFwd = D.Z; ImpactBladeUp = D.W; ImpactRight = HAI->GetCastHand().Y; bImpactTaken = true;
+				UE_LOG(LogTemp, Display, TEXT("NAGARA_CAST %s impact pose evaluated at %.2f s (impact %.2f)"), Names[CastIdx], EvalE, Spec->ImpactDelay);
+				Shot(TEXT("impact"));
+			}
+			CastLog += DeltaSeconds;
+			if (CastLog >= 0.05f && E < (Spec ? Spec->CastTime + 0.2f : 2.f))
+			{
+				CastLog = 0.f;
+				const UAnimMontage* Mon = HAI->GetCurrentActiveMontage();
+				UE_LOG(LogTemp, Display, TEXT("NAGARA_CAST %s t=%.2f state=%d w=%.2f handUp=%.0f handFwd=%.0f bladeUp=%.2f slotW=%.2f montage=%s"), Names[CastIdx], E,
+					int32(Combat->GetState()), D.X, D.Y, D.Z, D.W, HAI->GetSlotMontageGlobalWeight(TEXT("DefaultSlot")), Mon ? *Mon->GetName() : TEXT("none"));
+			}
+		}
+		if (CastT > 12.f)
+		{
+			Finish();
+			CastIdx = -1;
+			UE_LOG(LogTemp, Display, TEXT("NAGARA_CHECK SUMMARY CastPose %d/%d passed"), Passed, Rows);
+			FPlatformMisc::RequestExit(false, TEXT("NagaraCastClip"));
+		}
+	}
+
 	// idle clip (launch with -NagaraIdleClip): turn toward the camera, stand still ~11 s, three light attacks, logging the idle
-	// layer every half second, quit after 16 s. For recordings and QA.
+	// layer every half second, quit after 21 s. For recordings and QA.
 	static float IdleT = 0.f;
 	static float IdleLog = 0.f;
 	if (bCmdIdleClip && GetMesh())
@@ -472,11 +731,14 @@ void ANagaraCharacter::Tick(float DeltaSeconds)
 		{
 			IdleLog = 0.f;
 			FVector4 D(0, 0, 0, 0);
-			if (UNagaraHeroAnimInstance* HAI = Cast<UNagaraHeroAnimInstance>(GetMesh()->GetAnimInstance())) { D = HAI->GetIdleDebug(); }
-			UE_LOG(LogTemp, Display, TEXT("NAGARA_IDLE t=%.2f speed=%.0f breath=%.2f shift=%.2f idleW=%.2f handW=%.2f"),
-				IdleT, GetVelocity().Size2D(), D.X, D.Y, D.Z, D.W);
+			FVector2D Fin(0, 0);
+			if (UNagaraHeroAnimInstance* HAI = Cast<UNagaraHeroAnimInstance>(GetMesh()->GetAnimInstance())) { D = HAI->GetIdleDebug(); Fin = HAI->GetArmFinalDebug(); }
+			// armInL/R: how far each hand or forearm is inside the body in the final arm pose (cm, 0 = clear)
+			UE_LOG(LogTemp, Display, TEXT("NAGARA_IDLE t=%.2f speed=%.0f breath=%.2f shift=%.2f idleW=%.2f handW=%.2f swordInHand=%d armInL=%.1f armInR=%.1f"),
+				IdleT, GetVelocity().Size2D(), D.X, D.Y, D.Z, D.W, bSwordInHand ? 1 : 0, Fin.X, Fin.Y);
 		}
-		if (IdleT > 16.f) { FPlatformMisc::RequestExit(false, TEXT("NagaraIdleClip")); }
+		// 2026-11-30: runs on past the sheathe (4.5 s after the last swing) so the idle with the sword in hand is seen too
+		if (IdleT > 21.f) { FPlatformMisc::RequestExit(false, TEXT("NagaraIdleClip")); }
 	}
 
 	// sword clip (launch with -NagaraSwordClip): fixed front camera, light x3, tapped heavy, held block, light x3 again
@@ -603,6 +865,20 @@ void ANagaraCharacter::AddCameraPunch(float FOVKick, float InTime, float OutTime
 	}
 }
 
+void ANagaraCharacter::PlayImpactFrame(float Duration)
+{
+	if (Duration <= 0.f || !FollowCamera)
+	{
+		return;
+	}
+	// a full-screen flash: off with Reduce Motion (accessibility)
+	if (const UNagaraGameUserSettings* Settings = UNagaraGameUserSettings::Get(); Settings && Settings->bReduceMotion)
+	{
+		return;
+	}
+	ImpactFrameLeft = FMath::Max(ImpactFrameLeft, Duration);
+}
+
 void ANagaraCharacter::AddAstraGlow(float Intensity)
 {
 	AstraGlow = FMath::Max(AstraGlow, Intensity);
@@ -636,6 +912,36 @@ void ANagaraCharacter::TickCameraPunch(float Dt)
 	{
 		FollowCamera->SetRelativeLocationAndRotation(BaseCameraLocation + Offset, BaseCameraRotation + FRotator(0.f, 0.f, Roll));
 		bShakeApplied = bShaking;
+	}
+
+	// impact frame: the camera goes black and white with hard contrast for a beat, then its own colour settings come back
+	if (ImpactFrameLeft > 0.f || bImpactFrameApplied)
+	{
+		ImpactFrameLeft = FMath::Max(0.f, ImpactFrameLeft - Dt);
+		const bool bOn = ImpactFrameLeft > 0.f;
+		if (bOn != bImpactFrameApplied)
+		{
+			FPostProcessSettings& PP = FollowCamera->PostProcessSettings;
+			if (bOn)
+			{
+				bSavedSatOverride = PP.bOverride_ColorSaturation;
+				bSavedContrastOverride = PP.bOverride_ColorContrast;
+				SavedSaturation = PP.ColorSaturation;
+				SavedContrast = PP.ColorContrast;
+				PP.bOverride_ColorSaturation = true;
+				PP.ColorSaturation = FVector4(0.0, 0.0, 0.0, 1.0);
+				PP.bOverride_ColorContrast = true;
+				PP.ColorContrast = FVector4(1.5, 1.5, 1.5, 1.0);
+			}
+			else
+			{
+				PP.bOverride_ColorSaturation = bSavedSatOverride;
+				PP.bOverride_ColorContrast = bSavedContrastOverride;
+				PP.ColorSaturation = SavedSaturation;
+				PP.ColorContrast = SavedContrast;
+			}
+			bImpactFrameApplied = bOn;
+		}
 	}
 
 	// eye / forehead glow hook
@@ -737,6 +1043,10 @@ void ANagaraCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputCom
 		{
 			EnhancedInputComponent->BindAction(PauseAction, ETriggerEvent::Started, this, &ANagaraCharacter::DoTogglePause);
 		}
+		if (LockOnAction)
+		{
+			EnhancedInputComponent->BindAction(LockOnAction, ETriggerEvent::Started, this, &ANagaraCharacter::DoToggleLock);
+		}
 	}
 	else
 	{
@@ -786,7 +1096,8 @@ bool ANagaraCharacter::IsFullMapOpen() const
 
 void ANagaraCharacter::ApplyLook(float Yaw, float Pitch, float Sensitivity)
 {
-	if (GetController() != nullptr)
+	// while hard-locked the camera belongs to the lock (no free look)
+	if (GetController() != nullptr && !(Combat && Combat->IsHardLocked()))
 	{
 		AddControllerYawInput(Yaw * Sensitivity);
 		AddControllerPitchInput(Pitch * Sensitivity * (bInvertLookY ? -1.f : 1.f));
@@ -1021,6 +1332,14 @@ ANagaraInteractable* ANagaraCharacter::GetNearestInteractable() const
 		}
 	}
 	return Best;
+}
+
+void ANagaraCharacter::DoToggleLock()
+{
+	if (Combat && !IsFullMapOpen())
+	{
+		Combat->ToggleHardLock();
+	}
 }
 
 void ANagaraCharacter::DoInteract()

@@ -8,6 +8,16 @@
 
 namespace
 {
+	/** Cells of reach (of the trail grid) for a landmark's fallback search for walkable ground beside its Approach */
+	constexpr int32 LandmarkApproachReachCells = 8;
+	/** Planned worlds: the steepest a graded bank may stand above the water beside it (degrees; the walk limit is 35) */
+	constexpr float BankEaseDeg = 25.f;
+	/** Most passes of the bank easing (each carries the easing one sample further from the water) */
+	constexpr int32 BankEasePasses = 24;
+}
+
+namespace
+{
 	/** The planning grid: where a trail may run and what each cell costs to walk */
 	struct FTrailGrid
 	{
@@ -57,7 +67,9 @@ namespace
 			const bool bAtEnds = FVector2D::DistSquared(P, StartP) < EndPadSq || FVector2D::DistSquared(P, GoalP) < EndPadSq;
 			const bool bInside = bAtEnds ? T.IsPlayable(P) : NagaraTerrain::SampleEdgeDistance(T, P) >= S.EdgeClear;
 			// inside the walking limits by a margin (the start and goal pads are flat and dry anyway)
-			G.Open[I] = Depth <= T.Spec.WadeDepth - S.WadeMargin && Slope < Limit - S.SlopeMarginDeg && bInside ? 1 : 0;
+			// and off the planned hill city: its terraces reshape that ground after the trails are graded
+			G.Open[I] = Depth <= T.Spec.WadeDepth - S.WadeMargin && Slope < Limit - S.SlopeMarginDeg && bInside
+				&& !NagaraTerrain::IsCityTrailKeepOut(T, P) ? 1 : 0;
 			// smooth noise makes the cheapest way curve; slope and wading are avoided where there is another way
 			const float Wander = 0.5f * (1.f + FMath::PerlinNoise2D(P / FMath::Max(S.WanderScale, 1.f) + NoiseOffset));
 			G.Cost[I] = 1.f + S.WanderCost * Wander + S.SlopeCost * FMath::Square(Slope / Limit) + (Depth > 0.f ? S.WadeCost : 0.f);
@@ -246,6 +258,8 @@ namespace
 		int32 Cell = INDEX_NONE;
 		ENagaraTrailEnd Kind = ENagaraTrailEnd::None;
 		int32 Site = INDEX_NONE;
+		/** Index into Plan.Landmarks, for a Landmark end (P is its Spot; Cell is the Approach's) */
+		int32 Landmark = INDEX_NONE;
 		float FromTrunk = 0.f;
 	};
 }
@@ -443,6 +457,14 @@ void NagaraTerrain::PlanTrailNetwork(FNagaraTerrain& T)
 				return false;
 			}
 		}
+		// a planned landmark keeps the other ends as far off as it keeps the sites
+		for (const FNagaraPlannedLandmark& M : T.Spec.Plan.Landmarks)
+		{
+			if (FVector2D::Distance(NagaraTerrain::PlanToLocal(T, M.Spot), P) < M.FootprintRadius + LandmarkKeepClearExtra)
+			{
+				return false;
+			}
+		}
 		for (const FNagaraScenicLandmark& Lm : T.ScenicLandmarks)
 		{
 			if (FVector2D::Distance(Lm.Point, P) < S.MinEndSpacing * 0.5f)
@@ -468,6 +490,29 @@ void NagaraTerrain::PlanTrailNetwork(FNagaraTerrain& T)
 		}
 		return true;
 	};
+	// a planned world's landmarks come first: each is a forced end, its path planned to the Approach and then straight on
+	// to the Spot. They are not tried and dropped: if the Approach cannot be reached the validator says so.
+	for (int32 L = 0; L < T.Spec.Plan.Landmarks.Num(); ++L)
+	{
+		const FNagaraPlannedLandmark& M = T.Spec.Plan.Landmarks[L];
+		// the cell nearest the Approach; failing that, the nearest reachable one within a wider reach, so a landmark is never
+		// left without its trail while any ground near it can be walked to
+		int32 C = ReachableNear(NagaraTerrain::PlanToLocal(T, M.Approach), 1);
+		if (C == INDEX_NONE)
+		{
+			C = ReachableNear(NagaraTerrain::PlanToLocal(T, M.Approach), LandmarkApproachReachCells);
+			UE_LOG(LogTemp, Warning, TEXT("NAGARA_TRAILS seed %d: landmark %d has no reachable ground beside its Approach; %s"), S.Seed, L, C == INDEX_NONE ? TEXT("it gets no trail") : TEXT("its trail goes to the nearest reachable cell"));
+		}
+		if (C == INDEX_NONE)
+		{
+			continue;
+		}
+		FEnd& E = Ends.AddDefaulted_GetRef();
+		E.P = NagaraTerrain::PlanToLocal(T, M.Spot);
+		E.Cell = C;
+		E.Kind = ENagaraTrailEnd::Landmark;
+		E.Landmark = L;
+	}
 	for (const ENagaraTrailEnd Kind : { ENagaraTrailEnd::Dungeon, ENagaraTrailEnd::SideQuest })
 	{
 		const int32 Want = Kind == ENagaraTrailEnd::Dungeon ? S.DungeonEnds : S.SideQuestEnds;
@@ -543,8 +588,19 @@ void NagaraTerrain::PlanTrailNetwork(FNagaraTerrain& T)
 			}
 			return S.SubBranchCost * T.Trails[Owner[C]].Depth;
 		});
-		if (Path.Num() < 2)
+		// A planned world's placeholder or landmark end can lie on a branch already planned (one cell, no walk): it still gets
+		// its own short trail from that branch, so the end is never lost. Other worlds drop such an end, as they always did.
+		bool bOnNetwork = false;
+		if (Path.Num() == 1 && T.Spec.Plan.IsSet() && E.Kind != ENagaraTrailEnd::Site && Owner[E.Cell] != INDEX_NONE && T.Trails[Owner[E.Cell]].Depth < S.MaxDepth)
 		{
+			bOnNetwork = true;
+		}
+		if (Path.Num() < 2 && !bOnNetwork)
+		{
+			if (E.Kind == ENagaraTrailEnd::Landmark)
+			{
+				UE_LOG(LogTemp, Warning, TEXT("NAGARA_TRAILS seed %d: landmark %d could not be joined to the network; it gets no trail"), S.Seed, E.Landmark);
+			}
 			continue; // unreachable, or the end already lies on the network
 		}
 		Algo::Reverse(Path); // from the junction to the end
@@ -556,14 +612,28 @@ void NagaraTerrain::PlanTrailNetwork(FNagaraTerrain& T)
 		Tr.HalfWidth = Tr.Depth == 1 ? S.BranchHalfWidth : S.TwigHalfWidth;
 		Tr.End = E.Kind;
 		Tr.EndSite = E.Site;
-		Tr.Points = SmoothCells(G, Path);
+		Tr.Landmark = E.Landmark;
+		if (bOnNetwork)
+		{
+			Tr.Points = { G.Local(Path[0]), G.Local(Path[0]) };
+		}
+		else
+		{
+			Tr.Points = SmoothCells(G, Path);
+		}
 		// the junction sits on the parent's own smoothed line; a placeholder end is exactly where it was picked
 		int32 Seg = 0;
 		float U = 0.f;
 		DistToLine(Tr.Points[0], T.Trails[Parent].Points, &Seg, &U);
 		const TArray<FVector2D>& PP = T.Trails[Parent].Points;
 		Tr.Points[0] = PP.Num() >= 2 ? FMath::Lerp(PP[Seg], PP[Seg + 1], U) : PP[0];
-		if (E.Kind != ENagaraTrailEnd::Site)
+		if (E.Kind == ENagaraTrailEnd::Landmark)
+		{
+			// to the Approach, then straight on to the Spot
+			Tr.Points.Last() = NagaraTerrain::PlanToLocal(T, T.Spec.Plan.Landmarks[E.Landmark].Approach);
+			Tr.Points.Add(E.P);
+		}
+		else if (E.Kind != ENagaraTrailEnd::Site)
 		{
 			Tr.Points.Last() = E.P;
 		}
@@ -769,6 +839,12 @@ void NagaraTerrain::PlanTrailNetwork(FNagaraTerrain& T)
 		}
 	}
 	const float PadKeepSq = FMath::Square(T.Spec.PadRadius + 250.f);
+	// planned worlds: which dry cells the grading changed, so a bank it left standing above the water can be eased down
+	TArray<uint8> Graded;
+	if (T.Spec.Plan.IsSet())
+	{
+		Graded.SetNumZeroed(Num);
+	}
 	for (int32 I = 0; I < Num; ++I)
 	{
 		const float Surface = T.WaterSurface[I];
@@ -797,6 +873,64 @@ void NagaraTerrain::PlanTrailNetwork(FNagaraTerrain& T)
 		{
 			T.Height[I] = FMath::Max(T.Height[I], Surface + 5.f); // a dry bank is graded but stays dry
 		}
+		if (Graded.Num() > 0)
+		{
+			Graded[I] = 1;
+		}
+	}
+	// Planned worlds: a tread graded beside the planned river stands above the water cells the grading leaves alone (fords
+	// stay as they are), a step over 35 degrees at the water's edge. Each graded dry cell is eased down to no more than
+	// BankEaseDeg above any neighbour, like a ford's ramp; only lowered, and only cells the grading changed. A cell that
+	// carries a WaterSurface is never eased below it (the Floor clamp). A dry cell beside deeper water is limited only by
+	// that neighbour's bed plus Ease, so it can end below the neighbour's surface where the water is deeper than Ease. The unplanned worlds never reach this.
+	if (Graded.Num() > 0 && S.bBankEase)
+	{
+		const float Ease = FMath::Tan(FMath::DegreesToRadians(BankEaseDeg)) * T.Spec.CellSize;
+		const float EaseDiag = Ease * 1.4142f;
+		for (int32 Pass = 0; Pass < BankEasePasses; ++Pass)
+		{
+			bool bChanged = false;
+			for (int32 Y = 0; Y < T.NumY; ++Y)
+			{
+				for (int32 X = 0; X < T.NumX; ++X)
+				{
+					const int32 I = T.Index(X, Y);
+					if (!Graded[I] || KeepFace[I])
+					{
+						continue;
+					}
+					const float Surface = T.WaterSurface[I];
+					const float Floor = Surface > -BIG_NUMBER * 0.5f ? Surface + 5.f : -BIG_NUMBER;
+					float Limit = T.Height[I];
+					for (int32 DY = -1; DY <= 1; ++DY)
+					{
+						for (int32 DX = -1; DX <= 1; ++DX)
+						{
+							if ((DX || DY) && X + DX >= 0 && Y + DY >= 0 && X + DX < T.NumX && Y + DY < T.NumY)
+							{
+								const int32 N = T.Index(X + DX, Y + DY);
+								// only toward water: a wet neighbour, or a dry one this pass already eased
+								if ((T.WaterSurface[N] > -BIG_NUMBER * 0.5f && T.Height[N] < T.WaterSurface[N]) || Graded[N] == 2)
+								{
+									Limit = FMath::Min(Limit, T.Height[N] + (DX && DY ? EaseDiag : Ease));
+								}
+							}
+						}
+					}
+					Limit = FMath::Max(Limit, Floor);
+					if (Limit < T.Height[I] - 0.5f)
+					{
+						T.Height[I] = Limit;
+						Graded[I] = 2;
+						bChanged = true;
+					}
+				}
+			}
+			if (!bChanged)
+			{
+				break;
+			}
+		}
 	}
 }
 
@@ -821,7 +955,7 @@ FString NagaraTerrain::DescribeTrails(const FNagaraTerrain& T)
 		return TEXT("no trails");
 	}
 	int32 ByDepth[4] = { 0, 0, 0, 0 };
-	int32 Sites = 0, Quests = 0, Dungeons = 0;
+	int32 Sites = 0, Quests = 0, Dungeons = 0, Landmarks = 0;
 	float Length = 0.f;
 	for (const FNagaraTrail& Tr : T.Trails)
 	{
@@ -829,11 +963,203 @@ FString NagaraTerrain::DescribeTrails(const FNagaraTerrain& T)
 		Sites += Tr.End == ENagaraTrailEnd::Site ? 1 : 0;
 		Quests += Tr.End == ENagaraTrailEnd::SideQuest ? 1 : 0;
 		Dungeons += Tr.End == ENagaraTrailEnd::Dungeon ? 1 : 0;
+		Landmarks += Tr.End == ENagaraTrailEnd::Landmark ? 1 : 0;
 		for (int32 i = 0; i + 1 < Tr.Points.Num(); ++i)
 		{
 			Length += FVector2D::Distance(Tr.Points[i], Tr.Points[i + 1]);
 		}
 	}
-	return FString::Printf(TEXT("trails seed %d: trunk %d, branches %d, sub-branches %d, deeper %d; ends: %d sites, %d side-quest and %d dungeon PLACEHOLDERS; %.0f m"),
-		T.Spec.Trails.Seed, ByDepth[0], ByDepth[1], ByDepth[2], ByDepth[3], Sites, Quests, Dungeons, Length / 100.f);
+	return FString::Printf(TEXT("trails seed %d: trunk %d, branches %d, sub-branches %d, deeper %d; ends: %d sites, %d side-quest and %d dungeon PLACEHOLDERS, %d landmarks; %.0f m"),
+		T.Spec.Trails.Seed, ByDepth[0], ByDepth[1], ByDepth[2], ByDepth[3], Sites, Quests, Dungeons, Landmarks, Length / 100.f);
+}
+
+// ------------------------------------------------------------------ rock clusters at bends and forks (trails step 2)
+
+namespace
+{
+	/** Running length along Line at each point */
+	TArray<float> TrailRockLengths(const TArray<FVector2D>& Line)
+	{
+		TArray<float> Cum;
+		Cum.SetNumUninitialized(Line.Num());
+		float Sum = 0.f;
+		for (int32 i = 0; i < Line.Num(); ++i)
+		{
+			Sum += i > 0 ? FVector2D::Distance(Line[i - 1], Line[i]) : 0.f;
+			Cum[i] = Sum;
+		}
+		return Cum;
+	}
+
+	/** The point at length S along Line (Cum from TrailRockLengths), clamped to its ends */
+	FVector2D TrailRockPointAt(const TArray<FVector2D>& Line, const TArray<float>& Cum, float S)
+	{
+		if (Line.Num() < 2)
+		{
+			return Line.Num() == 1 ? Line[0] : FVector2D::ZeroVector;
+		}
+		S = FMath::Clamp(S, 0.f, Cum.Last());
+		int32 Lo = 0, Hi = Line.Num() - 1;
+		while (Hi - Lo > 1)
+		{
+			const int32 Mid = (Lo + Hi) / 2;
+			(Cum[Mid] <= S ? Lo : Hi) = Mid;
+		}
+		const float Seg = Cum[Hi] - Cum[Lo];
+		return Seg > KINDA_SMALL_NUMBER ? FMath::Lerp(Line[Lo], Line[Hi], (S - Cum[Lo]) / Seg) : Line[Lo];
+	}
+
+	struct FTrailRockCandidate
+	{
+		FNagaraRockClusterSpot Spot;
+		/** Bends: heading change in degrees, sharpest kept first */
+		float Sharpness = 0.f;
+		/** Forks: the branch it marks (one cluster per branch) */
+		int32 Branch = INDEX_NONE;
+	};
+}
+
+TArray<FNagaraRockClusterSpot> NagaraTerrain::TrailRockClusterSpots(const FNagaraTerrain& T, int32 MaxSpots)
+{
+	TArray<FNagaraRockClusterSpot> Out;
+	if (T.Trails.Num() == 0 || MaxSpots <= 0)
+	{
+		return Out;
+	}
+	const FNagaraTrailSpec& S = T.Spec.Trails;
+	FRandomStream Rng(S.Seed * 977 + 13);
+	const float BendReach = 1200.f;     // cm: the chords before and after a point that measure its heading change
+	const float BendMinDeg = 35.f;      // a turn sharper than this over those chords is a bend worth marking
+	const float ForkAlong[] = { 800.f, 1200.f };   // cm along a branch from where it leaves its parent; the further one
+	                                               // when the nearer lies in an end's clearing (a branch leaving by a parent's end)
+	const float ForkGap = 250.f;        // cm beyond the branch's tread
+	const float MinSpacing = 1500.f;    // cm between any two clusters
+	const float MinOutline = 1500.f;    // cm inside the world's outline
+	const float MaxSlope = 35.f;        // degrees
+	const float MinOffTread = 100.f;    // cm off every trail's tread
+	const float EndClear = S.EndClearingRadius + S.EndClearingBlend;
+
+	TArray<FTrailRockCandidate> Forks, Bends;
+	for (const FNagaraTrail& Tr : T.Trails)
+	{
+		if (Tr.Points.Num() < 2)
+		{
+			continue;
+		}
+		const TArray<float> Cum = TrailRockLengths(Tr.Points);
+		const float Total = Cum.Last();
+
+		// a fork: one cluster beside the branch where it leaves its parent, on whichever side has room (the two sides
+		// are closer together than the spacing allows, so at most one of them can stand)
+		const float First = Rng.FRand() < 0.5f ? 1.f : -1.f;
+		for (const float Along : ForkAlong)
+		{
+			if (Tr.Parent == INDEX_NONE || Total <= Along + 200.f)
+			{
+				break;
+			}
+			const FVector2D P = TrailRockPointAt(Tr.Points, Cum, Along);
+			const FVector2D Dir = (TrailRockPointAt(Tr.Points, Cum, Along + 200.f) - TrailRockPointAt(Tr.Points, Cum, Along - 200.f)).GetSafeNormal();
+			const FVector2D Side(-Dir.Y, Dir.X);
+			for (const float Sign : { First, -First })
+			{
+				FTrailRockCandidate C;
+				C.Branch = int32(&Tr - T.Trails.GetData());
+				C.Spot.Kind = ENagaraRockSpotKind::Fork;
+				C.Spot.Outward = Side * Sign;
+				C.Spot.Local = P + C.Spot.Outward * (Tr.HalfWidth + ForkGap);
+				C.Spot.Radius = Rng.FRandRange(150.f, 300.f);
+				Forks.Add(C);
+			}
+		}
+
+		// bends: the sharpest point of each run of points that turn more than BendMinDeg; the cluster on the outside
+		FTrailRockCandidate Best;
+		bool bInRun = false;
+		auto CloseRun = [&]()
+		{
+			if (bInRun)
+			{
+				Bends.Add(Best);
+			}
+			bInRun = false;
+		};
+		for (int32 i = 1; i + 1 < Tr.Points.Num(); ++i)
+		{
+			if (Cum[i] < BendReach || Cum[i] > Total - BendReach)
+			{
+				CloseRun();
+				continue;
+			}
+			const FVector2D In = (Tr.Points[i] - TrailRockPointAt(Tr.Points, Cum, Cum[i] - BendReach)).GetSafeNormal();
+			const FVector2D Away = (TrailRockPointAt(Tr.Points, Cum, Cum[i] + BendReach) - Tr.Points[i]).GetSafeNormal();
+			const float Deg = FMath::RadiansToDegrees(FMath::Acos(FMath::Clamp(FVector2D::DotProduct(In, Away), -1.f, 1.f)));
+			if (Deg <= BendMinDeg)
+			{
+				CloseRun();
+				continue;
+			}
+			if (!bInRun || Deg > Best.Sharpness)
+			{
+				Best.Sharpness = Deg;
+				Best.Spot.Kind = ENagaraRockSpotKind::Bend;
+				Best.Spot.Outward = (In - Away).GetSafeNormal();   // away from the centre of the turn
+				Best.Spot.Local = Tr.Points[i] + Best.Spot.Outward * (Tr.HalfWidth + Rng.FRandRange(150.f, 350.f));
+				Best.Spot.Radius = Rng.FRandRange(150.f, 300.f);
+				bInRun = true;
+			}
+		}
+		CloseRun();
+	}
+	Bends.StableSort([](const FTrailRockCandidate& A, const FTrailRockCandidate& B) { return A.Sharpness > B.Sharpness; });
+
+	auto Fits = [&](const FNagaraRockClusterSpot& Spot)
+	{
+		if (!OnMap(T, Spot.Local) || SampleEdgeDistance(T, Spot.Local) < MinOutline || SampleTrailEdgeDistance(T, Spot.Local) < MinOffTread
+			|| SampleWaterDepth(T, Spot.Local) > 0.f || SlopeDegAt(T, Spot.Local) > MaxSlope)
+		{
+			return false;
+		}
+		for (const FNagaraTrail& Tr : T.Trails)
+		{
+			if (Tr.Points.Num() > 0 && FVector2D::Distance(Spot.Local, Tr.Points.Last()) < EndClear)
+			{
+				return false;
+			}
+		}
+		// a site's pad holds its content (a camp, a trap, a ruin)
+		for (const FNagaraSite& Site : T.Sites)
+		{
+			if (FVector2D::Distance(Spot.Local, Site.Local) < T.Spec.PadRadius)
+			{
+				return false;
+			}
+		}
+		for (const FNagaraRockClusterSpot& O : Out)
+		{
+			if (FVector2D::Distance(Spot.Local, O.Local) < MinSpacing)
+			{
+				return false;
+			}
+		}
+		return true;
+	};
+	// forks first (each branch's candidates in turn until one stands), then bends from the sharpest
+	int32 Marked = INDEX_NONE;
+	for (int32 i = 0; i < Forks.Num() && Out.Num() < MaxSpots; ++i)
+	{
+		if (Forks[i].Branch != Marked && Fits(Forks[i].Spot))
+		{
+			Out.Add(Forks[i].Spot);
+			Marked = Forks[i].Branch;
+		}
+	}
+	for (int32 i = 0; i < Bends.Num() && Out.Num() < MaxSpots; ++i)
+	{
+		if (Fits(Bends[i].Spot))
+		{
+			Out.Add(Bends[i].Spot);
+		}
+	}
+	return Out;
 }

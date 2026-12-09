@@ -1,8 +1,9 @@
 """NAGARA - humanized locomotion asset settings (Grok Bot, 2026-11-17). Reproducible; safe to re-run.
 Locomotion blend space the hero's anim blueprint actually uses (EW_BS_Idle_Walk_Run1):
   - Speed/Direction input smoothing (no snapping when the stick or speed changes),
-  - Axis To Scale Animation = Speed: above the top sample (jog, authored at 600 cm/s) the clips play faster in
-    proportion, so sprinting at 700 cm/s keeps the feet planted instead of sliding.
+  - Axis To Scale Animation = Speed: above the top sample the clips play faster in proportion, so sprinting at
+    700 cm/s scales the jog instead of clamping it. (2026-11-30: hero_gait_fix.py moved the jog row from 600 to the
+    clip's real 481 cm/s and ended the Speed axis there; this script leaves the samples alone.)
 The walk/jog clips already carry L/R foot sync markers, so samples blend foot-in-phase.
 Also logs the hero Blueprint's movement values so we can confirm the C++ defaults reach it."""
 import unreal

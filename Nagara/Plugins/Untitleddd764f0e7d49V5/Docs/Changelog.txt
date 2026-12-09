@@ -1,0 +1,3 @@
+1.0.0
+- First release: ANS_WeaponTrailLite, Steel Motion preset, Start / Stop Weapon Trail API. UE 5.4-5.8 (Win64).
+- Fit Blade Automatically: weapons without sockets need no setup.

@@ -69,7 +69,7 @@ As in `2026-11-28-branching-trails-design.md` step 2: rock clusters (3-7 rocks o
 
 ### 2. Missions in world 1
 
-Each visit, the 4 trail ends are filled: the 2 dungeon ends get **1 cave mouth** and **1 bounty** (the bounty wants a steep face behind it as an arena wall); the 2 side-quest ends get **1 rescue** and **1 shrine trial**. **Cache hunts:** 2 per visit, off the trail (a hidden spot within 40-120 m of a trail, not on it), each pointed to by a clue. Which kind goes on which end is drawn from the trail seed, so it changes with the trails.
+Each visit, the 4 trail ends are filled: the 2 dungeon ends get **1 cave mouth** and **1 bounty** (the bounty wants a steep face behind it as an arena wall); the 2 side-quest ends get **1 rescue** and **1 shrine trial**. **Cache hunts:** 2 per visit, off the trail (a hidden spot within 40-120 m of a trail, not on it), each pointed to by a clue. Which kind goes on which end is drawn from the trail seed, so it changes with the trails. **Amended 2026-11-28 (owner):** in world 1 the Bounty, Shrine Trial and Cave mouth are fixed at the three landmarks (ruined watchtower, stone circle, waterfall); only the Rescue and the caches still move each visit. See `2026-11-28-highland-valley-land-design.md`, section 5.
 
 Every mission: a marker on the minimap and Tab map (undiscovered missions show as "?" until within 60 m), an objective banner when entered, a "complete" banner, and a **reward chest** that opens with E and drops its loot on the ground (Diablo-style beams by tier). Completed missions stay done for the rest of that visit; a new visit (new trails) rolls new ones.
 

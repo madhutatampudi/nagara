@@ -2,8 +2,9 @@
 
 | Field | Value |
 |-------|-------|
-| **Engine Version** | Unreal Engine 5.8 |
-| **Installed at pin time** | Unreal Engine 5.8.4 at `D:\UE\UE_5.8` (recorded for NAGARA, 2026-11-13) |
+| **Engine Version** | Unreal Engine 5.9 (CURRENT since 2026-12-08, the NAGARA port; branch `ue59`; the 5.8 notes below are kept as history) |
+| **Installed 5.9** | Unreal Engine 5.9.0 (CL 60738873) at `D:\UE\UE_5.9`; project EngineAssociation is `5.9` |
+| **Installed at 5.8 pin time** | Unreal Engine 5.8.4 at `D:\UE\UE_5.8` (recorded for NAGARA, 2026-11-13) |
 | **Release Date** | June 2026 (5.8.0); latest hotfix 5.8.3, September 2026 |
 | **Project Pinned** | 2026-10-17 |
 | **Last Docs Verified** | 2026-10-18 (Iris status in `modules/networking.md`, MegaLights in `modules/rendering.md`); 2026-10-17 (release timeline, 5.8 release notes, and the 5.8 changes recorded in this directory); 2026-02-13 (rest of directory, written against 5.7) |

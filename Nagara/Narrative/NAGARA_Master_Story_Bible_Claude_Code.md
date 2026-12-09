@@ -320,6 +320,34 @@ which the owner chose to bring forward.
 The Phase A guard-rail still holds: the specialists are not an ancient
 secret society that knows everything.
 
+## 2A.6 Where enemies come from (decided 2026-12-01)
+
+The owner chose option C of three (A: the dead of earlier cycles
+returning; B: covenant defenders bound by a broken oath).
+
+**APPROVED CANON:**
+
+1.  Hostile things in the forest are **human factions** with their own
+    motives, who also fight one another, and **guardians the forest
+    grew to protect itself**, which can no longer tell friend from foe.
+
+**Still OPEN (not decided by the above):**
+
+-   The cause of the fall.
+-   Why the guardians can no longer tell friend from foe, and how the
+    forest grows them.
+-   Whether any enemy recognises the protagonist.
+-   Whether the forest or the Great Tree is a source of Astra (the
+    guardians' glow colour must not settle this).
+-   Who the neighbours are and what their realm thinks. Outsider
+    raiders are post-fall opportunists acting on their own; the
+    neighbours are still not invaders or the cause of the fall
+    (Phase A).
+-   Newcomers as a group are not enemies. Some may turn scavenger; the
+    proposed newcomer survivor of chapter 1 is not affected.
+-   All faction and enemy names (PLACEHOLDER) and every profile in
+    `Docs/Design/2026-12-01-enemy-factions-and-roster-PROPOSED.md`.
+
 ------------------------------------------------------------------------
 
 # 3. THE GAME'S NARRATIVE IDENTITY

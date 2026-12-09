@@ -7,16 +7,29 @@
 #include "NagaraAstraBurst.h"
 #include "NagaraAstraEffect.h"
 #include "NagaraHitSparks.h"
+#include "NagaraBloodBurst.h"
+#include "NiagaraFunctionLibrary.h"
+#include "NiagaraComponent.h"
+#include "NiagaraSystem.h"
+#include "WeaponTrailLiteLibrary.h"
+#include "NagaraGameUserSettings.h"
 #include "NagaraCharacter.h"
 #include "NagaraEnemy.h"
 #include "NagaraStoryTypes.h"
+#include "NagaraStorySubsystem.h"
+#include "NagaraTraits.h"
+#include "NagaraProfileSave.h"
+#include "Misc/CommandLine.h"
 #include "NagaraPhysicsInterfaces.h"
 #include "CombatDamageable.h"
+#include "AnimNotify_DoAttackTrace.h"
 #include "Animation/AnimInstance.h"
 #include "Animation/AnimMontage.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/PrimitiveComponent.h"
 #include "Components/SkeletalMeshComponent.h"
+#include "Components/StaticMeshComponent.h"
+#include "Engine/StaticMesh.h"
 #include "Engine/OverlapResult.h"
 #include "Engine/World.h"
 #include "GameFramework/Character.h"
@@ -24,6 +37,7 @@
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/ForceFeedbackEffect.h"
 #include "Camera/CameraShakeBase.h"
+#include "Camera/CameraComponent.h"
 #include "Kismet/GameplayStatics.h"
 #include "HAL/PlatformTime.h"
 #include "HAL/IConsoleManager.h"
@@ -36,10 +50,54 @@ static TAutoConsoleVariable<int32> CVarCombatDebug(
 	TEXT("nagara.Combat.Debug"), 0,
 	TEXT("1 = draw attack sweeps, Astra radius and log every hit result"));
 
+static TAutoConsoleVariable<int32> CVarFabVFX(
+	TEXT("nagara.FabVFX"), 1,
+	TEXT("1 = the owner's Fab effects on Astra casts (circles, bursts, lightning, barrier shader); 0 = only the built-in effects"));
+
+static TAutoConsoleVariable<int32> CVarSwingTrail(
+	TEXT("nagara.SwingTrail"), 1,
+	TEXT("1 = sword swings draw a blade trail (the owner's Modular Weapon Trails Lite); 0 = no trail"));
+
+static TAutoConsoleVariable<int32> CVarBlood(
+	TEXT("nagara.Blood"), 1,
+	TEXT("1 = blows that land on an enemy draw blood (droplets and a splat); 0 = no blood"));
+
 static const FName DefaultSlotName(TEXT("DefaultSlot"));
 
 UNagaraCombatComponent::UNagaraCombatComponent()
 {
+	// the owner's Fab effects on Astra casts (plan rows 5-9): casting circles and bursts from Free_Magic (tintable),
+	// the Storm's strike from Vefects (its own colour curve)
+	{
+		auto Sys = [](const TCHAR* Path) { return TSoftObjectPtr<UNiagaraSystem>(FSoftObjectPath(Path)); };
+		const FLinearColor Emerald(0.04f, 1.f, 0.38f), Gold(1.f, 0.78f, 0.3f);
+		FNagaraAstraFabFX Breaker;
+		Breaker.Cast = Sys(TEXT("/Game/Free_Magic/VFX_Niagara/NS_Free_Magic_Circle1.NS_Free_Magic_Circle1"));
+		Breaker.Impact = Sys(TEXT("/Game/Free_Magic/VFX_Niagara/NS_Free_Magic_Area1.NS_Free_Magic_Area1"));
+		Breaker.Color = Emerald; Breaker.ImpactForward = 160.f; Breaker.ImpactScale = 1.2f;
+		// Area1's mesh parts are big blue ice crystals (seen 2026-11-30): off; its wave, sparks and smoke stay, tinted
+		Breaker.ImpactFloats.Add(TEXT("Scale_Mesh1"), 0.f);
+		Breaker.ImpactFloats.Add(TEXT("Scale_Mesh2"), 0.f);
+		AstraFabFX.Add(ENagaraAstraType::VajraBreaker, Breaker);
+		FNagaraAstraFabFX Serpent;
+		Serpent.Cast = Sys(TEXT("/Game/Free_Magic/VFX_Niagara/NS_Free_Magic_Circle1.NS_Free_Magic_Circle1"));
+		Serpent.Impact = Sys(TEXT("/Game/Free_Magic/VFX_Niagara/NS_Free_Magic_Hit1.NS_Free_Magic_Hit1"));
+		Serpent.Color = Emerald; Serpent.CastScale = 0.8f; Serpent.ImpactForward = 120.f;
+		AstraFabFX.Add(ENagaraAstraType::SerpentsReach, Serpent);
+		FNagaraAstraFabFX Bastion;
+		// Circle2 has an untintable blue ray (seen 2026-11-30): the clean Circle1, larger
+		Bastion.Cast = Sys(TEXT("/Game/Free_Magic/VFX_Niagara/NS_Free_Magic_Circle1.NS_Free_Magic_Circle1"));
+		Bastion.Color = Emerald; Bastion.CastScale = 1.3f;
+		AstraFabFX.Add(ENagaraAstraType::DivineBastion, Bastion);
+		FNagaraAstraFabFX Storm;
+		Storm.Cast = Sys(TEXT("/Game/Free_Magic/VFX_Niagara/NS_Free_Magic_Aura.NS_Free_Magic_Aura"));
+		// the Vefects lightning's colour is a fixed blue-purple curve (seen 2026-11-30): a gold burst instead, crystals off
+		Storm.Impact = Sys(TEXT("/Game/Free_Magic/VFX_Niagara/NS_Free_Magic_Area1.NS_Free_Magic_Area1"));
+		Storm.Color = Gold; Storm.ImpactScale = 1.5f;
+		Storm.ImpactFloats.Add(TEXT("Scale_Mesh1"), 0.f);
+		Storm.ImpactFloats.Add(TEXT("Scale_Mesh2"), 0.f);
+		AstraFabFX.Add(ENagaraAstraType::VajraStorm, Storm);
+	}
 	PrimaryComponentTick.bCanEverTick = true;
 	PrimaryComponentTick.TickGroup = TG_PrePhysics;
 	NagaraAstra::MakeDefaultSpecs(AstraSpecs);
@@ -55,6 +113,11 @@ UAnimInstance* UNagaraCombatComponent::GetAnim() const
 {
 	const ACharacter* Char = GetCharacter();
 	return (Char && Char->GetMesh()) ? Char->GetMesh()->GetAnimInstance() : nullptr;
+}
+
+float UNagaraCombatComponent::GetAstraCastElapsed() const
+{
+	return State == ENagaraCombatState::CastingAstra ? float(Now() - AstraCastStart) : -1.f;
 }
 
 double UNagaraCombatComponent::Now() const
@@ -87,12 +150,38 @@ void UNagaraCombatComponent::BeginPlay()
 			GuardVisual = Prim;
 			Prim->SetVisibility(false);
 		}
+		// the sword: the blade runs along the longest side of the mesh's bounds, from the grip (the mesh's pivot, clamped onto
+		// that side) to the far end
+		UStaticMeshComponent* Mesh = Cast<UStaticMeshComponent>(Prim);
+		if (!BladeComp.IsValid() && Mesh && Mesh->ComponentHasTag(TEXT("NagaraBlade")) && Mesh->GetStaticMesh())
+		{
+			const FBox B = Mesh->GetStaticMesh()->GetBoundingBox();
+			const FVector Ext = B.GetExtent();
+			const int32 Axis = (Ext.X >= Ext.Y && Ext.X >= Ext.Z) ? 0 : (Ext.Y >= Ext.Z ? 1 : 2);
+			FVector Grip = B.GetCenter();
+			FVector Tip = B.GetCenter();
+			Grip[Axis] = FMath::Clamp(0.0, B.Min[Axis], B.Max[Axis]);
+			Tip[Axis] = FMath::Abs(B.Max[Axis]) >= FMath::Abs(B.Min[Axis]) ? B.Max[Axis] : B.Min[Axis];
+			BladeLocalGrip = Grip;
+			BladeLocalTip = Tip;
+			BladeComp = Mesh;
+			UE_LOG(LogNagaraCombat, Log, TEXT("%s blade: %s, %.0f cm grip to tip along local %c"), *GetNameSafe(GetOwner()),
+				*GetNameSafe(Mesh->GetStaticMesh()), (Tip - Grip).Size(), TEXT("XYZ")[Axis]);
+		}
 	}
+
+	// the blade is traced after animation has posed the sword for the frame
+	BladeTick.Target = this;
+	BladeTick.bCanEverTick = true;
+	BladeTick.bStartWithTickEnabled = true;
+	BladeTick.TickGroup = TG_PostUpdateWork;
+	BladeTick.RegisterTickFunction(GetComponentLevel());
 
 	if (!ComboData)
 	{
 		UE_LOG(LogNagaraCombat, Warning, TEXT("%s has no ComboData; attacks are disabled"), *GetNameSafe(GetOwner()));
 	}
+	RefreshWornGear();
 }
 
 // ------------------------------------------------------------------ state
@@ -119,6 +208,11 @@ void UNagaraCombatComponent::SetState(ENagaraCombatState NewState)
 	if (State == ENagaraCombatState::Dodging)
 	{
 		LastDodgeEndTime = Now();
+	}
+	if (NewState != ENagaraCombatState::Attacking)
+	{
+		bFinisherActive = false; // a finisher lasts exactly as long as its swing
+		FinisherTarget = nullptr;
 	}
 
 	State = NewState;
@@ -149,7 +243,7 @@ float UNagaraCombatComponent::GetMoveSpeedScale() const
 	case ENagaraCombatState::Staggered:
 	case ENagaraCombatState::CastingAstra:
 	case ENagaraCombatState::Dead: return 0.f;
-	default: return SpeedMultiplier * EnvironmentSpeedScale * (HerbEndTime > Now() ? 1.f + ItemTuning.HerbSpeedBonus : 1.f);
+	default: return SpeedMultiplier * GearMoveScale * EnvironmentSpeedScale * (HerbEndTime > Now() ? 1.f + ItemTuning.HerbSpeedBonus : 1.f);
 	}
 }
 
@@ -171,7 +265,7 @@ NagaraItems::EBlock UNagaraCombatComponent::UseItem(ENagaraItem Item, int32 Held
 	switch (Item)
 	{
 	case ENagaraItem::HealthPotion:
-		Heal(MaxHP * ItemTuning.PotionHealShare);
+		Heal(MaxHP * ItemTuning.PotionHealShare * TraitPotionScale);
 		SetFeedback(TEXT("HEALTH POTION"), FLinearColor(0.9f, 0.25f, 0.2f));
 		break;
 	case ENagaraItem::AstraElixir:
@@ -217,7 +311,8 @@ FName UNagaraCombatComponent::GetCurrentStepName() const
 {
 	if (ComboData && ComboData->Steps.IsValidIndex(CurrentStep) && State == ENagaraCombatState::Attacking)
 	{
-		return ComboData->Steps[CurrentStep].Name;
+		// a finisher reuses a step's swing but is its own move (the HUD names it; "Finisher" is the L L H L string's last hit)
+		return bFinisherActive ? FName(TEXT("Execution")) : ComboData->Steps[CurrentStep].Name;
 	}
 	return NAME_None;
 }
@@ -309,6 +404,53 @@ int32 UNagaraCombatComponent::GetBoonRank(FName BoonId) const
 {
 	const int32* Found = ActiveBoonRanks.Find(BoonId);
 	return Found ? *Found : 0;
+}
+
+void UNagaraCombatComponent::RefreshWornGear()
+{
+	// scripted checks measure the unarmed hero; a profile save on this machine must not change those numbers
+	const TCHAR* Cmd = FCommandLine::Get();
+	if (FParse::Param(Cmd, TEXT("NagaraCombatCheck")) || FParse::Param(Cmd, TEXT("NagaraMapCheck"))
+		|| FParse::Param(Cmd, TEXT("NagaraStoryCheck")) || FParse::Param(Cmd, TEXT("NagaraRunCheck")))
+	{
+		return;
+	}
+	UGameInstance* GI = GetWorld() ? GetWorld()->GetGameInstance() : nullptr;
+	const UNagaraProfileSave* Profile = nullptr;
+	if (GI)
+	{
+		if (const UNagaraProfileSubsystem* Profiles = GI->GetSubsystem<UNagaraProfileSubsystem>())
+		{
+			Profile = Profiles->GetProfile();
+		}
+	}
+	const FNagaraLootTuning Tune;
+	const TArray<FNagaraGearItem> Worn = Profile ? NagaraProfile::WornList(*Profile) : TArray<FNagaraGearItem>();
+	const FNagaraGearStats Stats = NagaraLoot::SumStats(Worn, Tune);
+	WornPowers = NagaraLoot::PowersOf(Worn);
+	GearDamageScale = NagaraLoot::OutgoingDamageScale(Stats);
+	GearAstraDamageScale = NagaraLoot::AstraDamageScale(Stats);
+
+	NagaraTraits::FMods Traits;
+	if (GI)
+	{
+		if (const UNagaraStorySubsystem* Story = GI->GetSubsystem<UNagaraStorySubsystem>())
+		{
+			Traits = NagaraTraits::ModsFor(Story->GetReunitedSurvivors());
+		}
+	}
+	GearMoveScale = (1.f + Stats.Get(ENagaraAffix::MoveSpeed) / 100.f) * Traits.Move;
+	GearAstraGain = (1.f + Stats.Get(ENagaraAffix::AstraCharge) / 100.f) * Traits.AstraGain;
+	TraitHeavyPoise = Traits.HeavyPoise;
+	TraitPotionScale = (1.f + Stats.Get(ENagaraAffix::PotionHealing) / 100.f) * Traits.PotionHeal;
+
+	const float WantHP = BaseMaxHP * (Stats.Get(ENagaraAffix::MaxHealth) / 100.f);
+	const float Delta = WantHP - AppliedGearHP;
+	AppliedGearHP = WantHP;
+	if (!FMath::IsNearlyZero(Delta))
+	{
+		AddMaxHP(Delta, true);
+	}
 }
 
 void UNagaraCombatComponent::ApplyBoon(FName BoonId)
@@ -418,6 +560,7 @@ void UNagaraCombatComponent::ApplyBoonRadialStrike(float Radius, float Damage, f
 void UNagaraCombatComponent::TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction)
 {
 	Super::TickComponent(DeltaTime, TickType, ThisTickFunction);
+	TickHardLock(DeltaTime);
 
 	const double T = Now();
 
@@ -485,7 +628,7 @@ void UNagaraCombatComponent::TickComponent(float DeltaTime, ELevelTick TickType,
 	if (State == ENagaraCombatState::Attacking && !bChargeActive && ComboData && ComboData->Steps.IsValidIndex(CurrentStep))
 	{
 		const FNagaraAttackStep& Step = ComboData->Steps[CurrentStep];
-		if (Step.Lunge > 0.f && T - StepStartTime < Step.LungeTime)
+		if (Step.Lunge > 0.f && !bFinisherActive && T - StepStartTime < Step.LungeTime)
 		{
 			if (ACharacter* Char = GetCharacter())
 			{
@@ -494,6 +637,27 @@ void UNagaraCombatComponent::TickComponent(float DeltaTime, ELevelTick TickType,
 				Vel = FVector(Dir.X * Step.Lunge, Dir.Y * Step.Lunge, Vel.Z);
 			}
 		}
+		// step-in toward the soft-lock target: a direct, collision-swept slide, so root-motion swings get it too
+		else if (StepInDistance > 0.f)
+		{
+			const float E1 = float(T - StepStartTime);
+			const float D = NagaraAstra::SmoothTravelDelta(StepInDistance, AttackStepInTime, StepInElapsed, E1);
+			StepInElapsed = E1;
+			ACharacter* Char = GetCharacter();
+			if (D > 0.f && Char)
+			{
+				FHitResult Blocked;
+				Char->GetCharacterMovement()->SafeMoveUpdatedComponent(StepInDir * D, Char->GetActorQuat(), true, Blocked);
+			}
+			if (E1 >= AttackStepInTime)
+			{
+				StepInDistance = 0.f;
+			}
+		}
+	}
+	else
+	{
+		StepInDistance = 0.f;
 	}
 
 	// smooth turn toward the attack / block / Astra target
@@ -581,6 +745,10 @@ void UNagaraCombatComponent::ReturnToNeutral()
 		{
 			StartCharge();
 		}
+		else if (Input == ENagaraAttackInput::Light && TryStartFinisher())
+		{
+			// an enemy open to a finisher takes the press
+		}
 		else if (ComboData)
 		{
 			StartStep(ResolveOpenerStep(Input), true);
@@ -648,7 +816,7 @@ void UNagaraCombatComponent::PressAttack(ENagaraAttackInput Input)
 		{
 			StartCharge();
 		}
-		else
+		else if (!TryStartFinisher()) // the finisher wins whenever an open enemy is in reach
 		{
 			StartStep(ResolveOpenerStep(Input), true);
 		}
@@ -690,11 +858,14 @@ bool UNagaraCombatComponent::StartStep(int32 StepIndex, bool bForceRestart)
 		return false;
 	}
 
+	bFinisherActive = false; // TryStartFinisher marks its own swing after this
+	FinisherTarget = nullptr;
 	SetState(ENagaraCombatState::Attacking);
 	CurrentStep = StepIndex;
 	StepStartTime = Now();
 	bChargeActive = false;
 	HitThisStep.Reset();
+	SetupBladeWindow(Step);
 	StepHistory.Add(Step.Name);
 	FaceBestTarget();
 
@@ -739,6 +910,7 @@ void UNagaraCombatComponent::StartCharge()
 	CurrentStep = ComboData->HeavyStart;
 	StepStartTime = Now();
 	bChargeActive = true;
+	SetupSwingTrail(nullptr, -1.f, 0.f, 0.f); // no trail while the blow is held; the release sets one
 	bCharged = false;
 	bPressDuringCharge = false;
 	ChargeLoops = 0;
@@ -810,6 +982,11 @@ void UNagaraCombatComponent::ResolveCharge()
 		Anim->Montage_JumpToSection(ComboData->ChargeAttackSection, ComboData->ChargeMontage);
 		Anim->Montage_SetPlayRate(ComboData->ChargeMontage, Step.PlayRate * AttackSpeedScale);
 	}
+	// the released blow draws a blade trail like any other swing
+	float SectionStart = 0.f;
+	float SectionEnd = 0.f;
+	const float HitTime = FindSectionHitTime(ComboData->ChargeMontage, ComboData->ChargeAttackSection, SectionStart, SectionEnd);
+	SetupSwingTrail(ComboData->ChargeMontage, HitTime, SectionStart, SectionEnd);
 	NotifyDangerAhead();
 	OnStepStarted.Broadcast(Step.Name);
 }
@@ -832,6 +1009,11 @@ bool UNagaraCombatComponent::TryChain(bool bForceRestart)
 	}
 	const ENagaraAttackInput Input = BufferedInput;
 	LastAttackInputTime = 0.0; // consume
+	// souls-like rule: a light press with an enemy open to a finisher is the finisher, even in the middle of a string
+	if (Input == ENagaraAttackInput::Light && !bFinisherActive && TryStartFinisher())
+	{
+		return true;
+	}
 	const int32 Next = NagaraCombat::ResolveNextStep(ComboData->Steps, CurrentStep, Input, ComboData->LightStart, ComboData->HeavyStart);
 	return Next != INDEX_NONE && StartStep(Next, bForceRestart);
 }
@@ -947,9 +1129,21 @@ void UNagaraCombatComponent::FaceBestTarget()
 	const FVector Accel = Char->GetCharacterMovement()->GetCurrentAcceleration();
 	const FVector Desired = Accel.SizeSquared2D() > 1.f ? Accel.GetSafeNormal2D() : Char->GetActorForwardVector().GetSafeNormal2D();
 
-	if (AActor* Best = FindTarget(Desired, SoftLockRadius, SoftLockAngle))
+	StepInDistance = 0.f;
+	StepInElapsed = 0.f;
+	// a hard lock overrides the soft lock: every swing turns toward the locked target
+	AActor* Best = HardLockTarget.Get();
+	if (!Best)
+	{
+		Best = FindTarget(Desired, SoftLockRadius, SoftLockAngle);
+	}
+	if (Best)
 	{
 		SetDesiredYawToward(Best, false);
+		// a swing at an enemy just out of blade reach (the last hit knocked it back) steps in so the blade can land
+		const FVector To = Best->GetActorLocation() - Char->GetActorLocation();
+		StepInDistance = NagaraCombat::AttackStepInDistance(float(To.Size2D()), AttackStrikeDistance, AttackMaxStepIn);
+		StepInDir = To.GetSafeNormal2D();
 	}
 	else if (!Desired.IsNearlyZero())
 	{
@@ -1000,6 +1194,15 @@ void UNagaraCombatComponent::HandleAttackTrace()
 	}
 	ACharacter* Char = GetCharacter();
 	const FNagaraAttackStep& Step = ComboData->Steps[CurrentStep];
+	if (bFinisherActive)
+	{
+		LandFinisherBlow();
+		return;
+	}
+	if (bBladeWindowActive && Step.AreaRadius <= 0.f)
+	{
+		return; // the blade lands this swing (TickBladeTrace)
+	}
 
 	const FVector Fwd = Char->GetActorForwardVector();
 	const FVector Base = Char->GetActorLocation();
@@ -1031,13 +1234,384 @@ void UNagaraCombatComponent::HandleAttackTrace()
 
 	for (const FHitResult& H : Hits)
 	{
-		AActor* A = H.GetActor();
-		if (!A || HitThisStep.Contains(A))
+		ApplySweepHit(H, Step);
+	}
+}
+
+bool UNagaraCombatComponent::ApplySweepHit(const FHitResult& H, const FNagaraAttackStep& Step)
+{
+	AActor* A = H.GetActor();
+	if (!A || A == GetOwner() || HitThisStep.Contains(A))
+	{
+		return false;
+	}
+	HitThisStep.Add(A);
+	ApplyStepToActor(A, H.GetComponent(), Step, H.ImpactPoint);
+	return true;
+}
+
+// ------------------------------------------------------------------ blade hit timing
+
+void FNagaraBladeTraceTickFunction::ExecuteTick(float DeltaTime, ELevelTick TickType, ENamedThreads::Type CurrentThread, const FGraphEventRef& MyCompletionGraphEvent)
+{
+	if (IsValid(Target))
+	{
+		Target->TickBladeTrace();
+		Target->TickSwingTrail();
+	}
+}
+
+float UNagaraCombatComponent::FindSectionHitTime(const UAnimMontage* M, FName SectionName, float& OutStart, float& OutEnd)
+{
+	OutStart = 0.f;
+	OutEnd = M ? M->GetPlayLength() : 0.f;
+	if (!M)
+	{
+		return -1.f;
+	}
+	int32 Section = SectionName.IsNone() ? 0 : M->GetSectionIndex(SectionName);
+	Section = M->IsValidSectionIndex(Section) ? Section : 0;
+	if (M->IsValidSectionIndex(Section))
+	{
+		M->GetSectionStartAndEndTime(Section, OutStart, OutEnd);
+	}
+	// the authored hit frame: the earliest DoAttackTrace notify inside the section
+	float HitTime = -1.f;
+	for (const FAnimNotifyEvent& Ev : M->Notifies)
+	{
+		const float T = Ev.GetTriggerTime();
+		if (Ev.Notify && Ev.Notify->IsA<UAnimNotify_DoAttackTrace>() && T >= OutStart && T < OutEnd && (HitTime < 0.f || T < HitTime))
+		{
+			HitTime = T;
+		}
+	}
+	return HitTime;
+}
+
+void UNagaraCombatComponent::SetupSwingTrail(const UAnimMontage* M, float HitTime, float SectionStart, float SectionEnd)
+{
+	++SwingTrailStepSerial;
+	SwingTrailMontage.Reset();
+	if (M && NagaraCombat::ComputeHitWindow(HitTime, SwingTrailLead, SwingTrailTail, SectionStart, SectionEnd, SwingTrailStartT, SwingTrailEndT))
+	{
+		SwingTrailMontage = M;
+	}
+}
+
+void UNagaraCombatComponent::StopSwingTrail(bool bRemoveNow)
+{
+	if (SwingTrail.IsSet())
+	{
+		UWeaponTrailLiteLibrary::StopWeaponTrail(SwingTrail, bRemoveNow);
+		SwingTrail = FWeaponTrailLiteHandle();
+	}
+}
+
+void UNagaraCombatComponent::TickSwingTrail()
+{
+	UStaticMeshComponent* Blade = BladeComp.Get();
+	const UAnimMontage* M = SwingTrailMontage.Get();
+	UAnimInstance* Anim = (Blade && M && State == ENagaraCombatState::Attacking && CVarSwingTrail.GetValueOnGameThread() != 0) ? GetAnim() : nullptr;
+	const bool bPlaying = Anim && Anim->Montage_IsPlaying(M);
+	const float Pos = bPlaying ? Anim->Montage_GetPosition(M) : -1.f;
+	const bool bInWindow = bPlaying && Pos >= SwingTrailStartT && Pos <= SwingTrailEndT;
+	const FVector Grip = Blade ? Blade->GetComponentTransform().TransformPosition(BladeLocalGrip) : FVector::ZeroVector;
+
+	if (SwingTrail.IsSet())
+	{
+		// a new step, the window passed, or the sword jumped (back to hand, a body swap): this trail is done
+		const bool bJumped = FVector::Dist(Grip, SwingTrailPrevGrip) > BladeTeleportDistance;
+		if (bJumped || !bInWindow || SwingTrailStartedSerial != SwingTrailStepSerial)
+		{
+			StopSwingTrail(bJumped);
+		}
+	}
+	SwingTrailPrevGrip = Grip;
+	if (SwingTrail.IsSet() || !bInWindow || SwingTrailStartedSerial == SwingTrailStepSerial || !ComboData || !ComboData->Steps.IsValidIndex(CurrentStep))
+	{
+		return;
+	}
+	SwingTrailStartedSerial = SwingTrailStepSerial; // one trail per swing, even if it cannot start
+
+	const FNagaraAttackStep& Step = ComboData->Steps[CurrentStep];
+	const int32 Tier = NagaraCombat::SwingTrailTier(Step.PoiseDamage, Step.bGuardBreak, bFinisherActive, SwingTrailHeavyPoise, SwingTrailSpecialPoise);
+	FWeaponTrailLiteSettings S;
+	S.StartSocketName = NAME_None;
+	S.EndSocketName = NAME_None;
+	S.bFitBladeAutomatically = false;
+	S.StartLocalOffset = BladeLocalGrip;
+	S.EndLocalOffset = BladeLocalTip;
+	S.WidthMultiplier = SwingTrailWidth;
+	S.Color = GetEmpoweredRemaining() > 0.f ? SwingTrailEmpoweredColor : SwingTrailColors[Tier];
+	S.Opacity = SwingTrailOpacity[Tier];
+	S.Lifetime = SwingTrailLifetime[Tier];
+	S.FadeDuration = SwingTrailLifetime[Tier] * 0.7f;
+	SwingTrail = UWeaponTrailLiteLibrary::StartWeaponTrail(Blade, S);
+	if (SwingTrail.IsSet())
+	{
+		++SwingTrailsStarted;
+		UE_LOG(LogTemp, Display, TEXT("NAGARA_TRAIL start step=%s tier=%d pos=%.2f window=%.2f-%.2f"),
+			bFinisherActive ? TEXT("Execution") : *Step.Name.ToString(), Tier, Pos, SwingTrailStartT, SwingTrailEndT);
+	}
+}
+
+bool UNagaraCombatComponent::DebugStartStep(FName StepName)
+{
+	if (!ComboData)
+	{
+		return false;
+	}
+	const int32 Index = ComboData->Steps.IndexOfByPredicate([StepName](const FNagaraAttackStep& S) { return S.Name == StepName; });
+	return Index != INDEX_NONE && StartStep(Index, true);
+}
+
+// ------------------------------------------------------------------ finishers
+
+AActor* UNagaraCombatComponent::FindFinisherTarget() const
+{
+	const ACharacter* Char = GetCharacter();
+	if (!Char || !ComboData || !ComboData->Steps.IsValidIndex(ComboData->FinisherStep) || State == ENagaraCombatState::Dead || !GetWorld())
+	{
+		return nullptr;
+	}
+	const FVector Origin = Char->GetActorLocation();
+	const FVector Accel = Char->GetCharacterMovement()->GetCurrentAcceleration();
+	const FVector Aim = Accel.SizeSquared2D() > 1.f ? Accel.GetSafeNormal2D() : Char->GetActorForwardVector().GetSafeNormal2D();
+
+	TArray<FOverlapResult> Overlaps;
+	const FCollisionQueryParams Params(SCENE_QUERY_STAT(NagaraFinisher), false, Char);
+	GetWorld()->OverlapMultiByObjectType(Overlaps, Origin, FQuat::Identity, FCollisionObjectQueryParams(ECC_Pawn),
+		FCollisionShape::MakeSphere(FinisherRange), Params);
+
+	AActor* Best = nullptr;
+	float BestDist = TNumericLimits<float>::Max();
+	for (const FOverlapResult& O : Overlaps)
+	{
+		AActor* A = O.GetActor();
+		const INagaraCombatTarget* T = Cast<INagaraCombatTarget>(A);
+		if (!A || A == Char || !T)
 		{
 			continue;
 		}
-		HitThisStep.Add(A);
-		ApplyStepToActor(A, H.GetComponent(), Step, H.ImpactPoint);
+		const FVector To = A->GetActorLocation() - Origin;
+		const float Dist = float(To.Size2D());
+		if (Dist < BestDist && NagaraCombat::CanStartFinisher(T->IsOpenToFinisher(), T->IsCombatAlive(), Dist,
+			float(FVector::DotProduct(To.GetSafeNormal2D(), Aim)), FinisherRange, FinisherConeDegrees))
+		{
+			Best = A;
+			BestDist = Dist;
+		}
+	}
+	return Best;
+}
+
+bool UNagaraCombatComponent::TryStartFinisher()
+{
+	AActor* Target = FindFinisherTarget();
+	INagaraCombatTarget* CT = Cast<INagaraCombatTarget>(Target);
+	if (!CT || !StartStep(ComboData->FinisherStep, true))
+	{
+		return false;
+	}
+	bFinisherActive = true;
+	FinisherTarget = Target;
+	bBladeWindowActive = false; // the blow lands on its target at the swing's hit frame, never on someone else
+	CT->BeginFinisher(GetOwner(), FinisherHoldTime);
+
+	// face the target and close to the finishing distance (StartStep aimed at the soft-lock target, which may be another enemy)
+	const FVector To = Target->GetActorLocation() - GetOwner()->GetActorLocation();
+	SetDesiredYawToward(Target, true);
+	StepInDistance = FMath::Max(0.f, float(To.Size2D()) - FinisherStandDistance);
+	StepInDir = To.GetSafeNormal2D();
+	StepInElapsed = 0.f;
+
+	const FNagaraAttackStep& Step = ComboData->Steps[ComboData->FinisherStep];
+	if (UAnimInstance* Anim = GetAnim())
+	{
+		Anim->Montage_SetPlayRate(Step.Montage, Step.PlayRate * AttackSpeedScale * FinisherPlayRate);
+	}
+	if (StepHistory.Num() > 0)
+	{
+		StepHistory.Last() = TEXT("Execution");
+	}
+	SetFeedback(TEXT("FINISH"), FLinearColor(0.85f, 0.12f, 0.1f));
+	OnStepStarted.Broadcast(TEXT("Execution"));
+	return true;
+}
+
+void UNagaraCombatComponent::LandFinisherBlow()
+{
+	AActor* Target = FinisherTarget.Get();
+	INagaraCombatTarget* CT = Cast<INagaraCombatTarget>(Target);
+	if (!CT || !CT->IsCombatAlive() || HitThisStep.Contains(Target) || !ComboData || !ComboData->Steps.IsValidIndex(CurrentStep))
+	{
+		return;
+	}
+	HitThisStep.Add(Target);
+	const FNagaraAttackStep& Step = ComboData->Steps[CurrentStep];
+	AActor* Owner = GetOwner();
+
+	FNagaraHit Hit;
+	Hit.Damage = Step.Damage * DamageMultiplier * GetEmpowerScale() * GearDamageScale;
+	Hit.PoiseDamage = Step.PoiseDamage * NagaraLoot::HeavyPoiseScale(WornPowers) * TraitHeavyPoise;
+	Hit.Knockback = Step.Knockback;
+	Hit.bFinisher = true;
+	Hit.Instigator = Owner;
+	Hit.Origin = Owner->GetActorLocation();
+	Hit.ImpactPoint = Target->GetActorLocation() + (Owner->GetActorLocation() - Target->GetActorLocation()).GetSafeNormal2D() * 30.f + FVector(0.f, 0.f, 25.f);
+	CT->ReceiveCombatHit(Hit);
+
+	HitStop(Target, FinisherHitStop);
+	const NagaraLoot::FNagaraOathPay Oath = NagaraLoot::ExecutionPay(WornPowers, MaxAstraEnergy, MaxHP);
+	if (Oath.Astra > 0.f) { AddAstraEnergy(Oath.Astra); }
+	if (Oath.Heal > 0.f) { Heal(Oath.Heal); }
+	AddAstraEnergy(AstraEnergyPerPerfectBlock);
+	PlayMeleeHitFX(Hit.ImpactPoint, false);
+	if (ANagaraCharacter* Hero = Cast<ANagaraCharacter>(Owner))
+	{
+		const float Cam = FMath::Max(AstraCameraShakeScale, 0.f);
+		Hero->AddCameraPunch(-9.f * Cam, 0.05f, 0.5f, -80.f * Cam, 3.5f * Cam, 0.3f, 24.f);
+		if (bFinisherImpactFrame)
+		{
+			Hero->PlayImpactFrame(FinisherImpactFrameTime);
+		}
+	}
+	if (CVarCombatDebug.GetValueOnGameThread() > 0)
+	{
+		UE_LOG(LogNagaraCombat, Log, TEXT("Finisher -> %s (alive after: %d)"), *Target->GetName(), CT->IsCombatAlive() ? 1 : 0);
+	}
+}
+
+void UNagaraCombatComponent::SetupBladeWindow(const FNagaraAttackStep& Step)
+{
+	bBladeWindowActive = false;
+	bHasBladeSample = false;
+	BladeStats = FNagaraBladeStats();
+	BladeStats.Step = Step.Name;
+	if (!Step.Montage)
+	{
+		SetupSwingTrail(nullptr, -1.f, 0.f, 0.f);
+		return;
+	}
+	float SectionStart = 0.f;
+	float SectionEnd = 0.f;
+	const float HitTime = FindSectionHitTime(Step.Montage, Step.Section, SectionStart, SectionEnd);
+	// the blade trail's own window (slams and finishers draw one too, and it does not need hit tracing)
+	SetupSwingTrail(Step.Montage, HitTime, SectionStart, SectionEnd);
+	if (!bBladeHitTrace || !BladeComp.IsValid() || Step.AreaRadius > 0.f)
+	{
+		return;
+	}
+	const float Lead = Step.HitWindowLead >= 0.f ? Step.HitWindowLead : BladeWindowLead;
+	const float Trail = Step.HitWindowTrail >= 0.f ? Step.HitWindowTrail : BladeWindowTrail;
+	float WindowStart = 0.f;
+	float WindowEnd = 0.f;
+	if (!NagaraCombat::ComputeHitWindow(HitTime, Lead, Trail, SectionStart, SectionEnd, WindowStart, WindowEnd))
+	{
+		return; // no hit frame: the notify's old sweep stays in charge
+	}
+	BladeWindowStartT = WindowStart;
+	BladeWindowEndT = WindowEnd;
+	bBladeWindowActive = true;
+	BladeStats.bBladeWindow = true;
+	BladeStats.HitNotifyTime = HitTime;
+	BladeStats.WindowStart = WindowStart;
+	BladeStats.WindowEnd = WindowEnd;
+}
+
+bool UNagaraCombatComponent::GetBladeSegment(FVector& OutGrip, FVector& OutTip) const
+{
+	const UStaticMeshComponent* Blade = BladeComp.Get();
+	if (!Blade)
+	{
+		return false;
+	}
+	const FTransform& X = Blade->GetComponentTransform();
+	OutGrip = X.TransformPosition(BladeLocalGrip);
+	const FVector RawTip = X.TransformPosition(BladeLocalTip);
+	const FVector Dir = (RawTip - OutGrip).GetSafeNormal();
+	OutTip = RawTip + Dir * BladeReachBonus;
+	return !Dir.IsNearlyZero();
+}
+
+void UNagaraCombatComponent::TickBladeTrace()
+{
+	const bool bLive = bBladeWindowActive && State == ENagaraCombatState::Attacking && !bChargeActive && ComboData && ComboData->Steps.IsValidIndex(CurrentStep);
+	UAnimInstance* Anim = bLive ? GetAnim() : nullptr;
+	const FNagaraAttackStep* Step = bLive ? &ComboData->Steps[CurrentStep] : nullptr;
+	if (!Anim || !Step->Montage || !Anim->Montage_IsPlaying(Step->Montage))
+	{
+		bHasBladeSample = false;
+		return;
+	}
+	const float Pos = Anim->Montage_GetPosition(Step->Montage);
+	FVector Grip;
+	FVector Tip;
+	if (Pos < BladeWindowStartT || Pos > BladeWindowEndT || !GetBladeSegment(Grip, Tip))
+	{
+		bHasBladeSample = false;
+		return;
+	}
+	++BladeStats.Samples;
+	BladeStats.BladeLength = float(FVector::Dist(Grip, Tip));
+	static const bool bBladeLog = FParse::Param(FCommandLine::Get(), TEXT("NagaraBladeLog"));
+	if (bBladeLog || CVarCombatDebug.GetValueOnGameThread() > 1)
+	{
+		// where the blade is on each sample, in the hero's frame (forward, right, up from the actor), for fitting swings to a body
+		const FTransform& A = GetOwner()->GetActorTransform();
+		const FVector TL = A.InverseTransformPosition(Tip), GL = A.InverseTransformPosition(Grip);
+		UE_LOG(LogTemp, Display, TEXT("NAGARA_BLADE step=%s pos=%.2f tip=(%.0f, %.0f, %.0f) grip=(%.0f, %.0f, %.0f)"), *Step->Name.ToString(), Pos,
+			TL.X, TL.Y, TL.Z, GL.X, GL.Y, GL.Z);
+	}
+	BladeStats.MaxTipReach = FMath::Max(BladeStats.MaxTipReach, float(FVector::Dist2D(Tip, GetOwner()->GetActorLocation())));
+	// a long jump is the sword moving between back and hand (or a teleport), not a swing: start the sweep again from here
+	if (bHasBladeSample && FVector::Dist(PrevBladeGrip, Grip) <= BladeTeleportDistance)
+	{
+		SweepBlade(PrevBladeGrip, PrevBladeTip, Grip, Tip, *Step, Pos);
+	}
+	PrevBladeGrip = Grip;
+	PrevBladeTip = Tip;
+	bHasBladeSample = true;
+}
+
+void UNagaraCombatComponent::SweepBlade(const FVector& G0, const FVector& T0, const FVector& G1, const FVector& T1, const FNagaraAttackStep& Step, float MontagePos)
+{
+	const float Move = float(FMath::Max(FVector::Dist(G0, G1), FVector::Dist(T0, T1)));
+	const int32 Pieces = NagaraCombat::BladeSubsteps(Move, BladeMaxSubstep, 12);
+	const int32 Points = FMath::Clamp(BladeTracePoints, 2, 12);
+
+	FCollisionObjectQueryParams Objects;
+	Objects.AddObjectTypesToQuery(ECC_Pawn);
+	Objects.AddObjectTypesToQuery(ECC_PhysicsBody);
+	Objects.AddObjectTypesToQuery(ECC_WorldDynamic);
+	const FCollisionQueryParams Params(SCENE_QUERY_STAT(NagaraBladeTrace), false, GetOwner());
+	const FCollisionShape Shape = FCollisionShape::MakeSphere(BladeTraceRadius);
+	const bool bDebug = CVarCombatDebug.GetValueOnGameThread() > 0;
+
+	TArray<FHitResult> Hits;
+	for (int32 P = 0; P < Points; ++P)
+	{
+		const float Along = float(P) / float(Points - 1);
+		FVector From = NagaraCombat::BladePointAt(G0, T0, G1, T1, 0.f, Along);
+		for (int32 S = 1; S <= Pieces; ++S)
+		{
+			const FVector To = NagaraCombat::BladePointAt(G0, T0, G1, T1, float(S) / float(Pieces), Along);
+			Hits.Reset();
+			GetWorld()->SweepMultiByObjectType(Hits, From, To, FQuat::Identity, Objects, Shape, Params);
+			++BladeStats.Sweeps;
+			if (bDebug)
+			{
+				DrawDebugLine(GetWorld(), From, To, FColor::Orange, false, 1.f, 0, 1.5f);
+			}
+			for (const FHitResult& H : Hits)
+			{
+				if (ApplySweepHit(H, Step) && BladeStats.FirstContactTime < 0.f && Cast<INagaraCombatTarget>(H.GetActor()))
+				{
+					BladeStats.FirstContactTime = MontagePos;
+				}
+			}
+			From = To;
+		}
 	}
 }
 
@@ -1053,8 +1627,12 @@ void UNagaraCombatComponent::ApplyStepToActor(AActor* Target, UPrimitiveComponen
 		if (CT->IsCombatAlive())
 		{
 			FNagaraHit Hit;
-			Hit.Damage = Step.Damage * DamageMultiplier * GetEmpowerScale();
+			Hit.Damage = Step.Damage * DamageMultiplier * GetEmpowerScale() * GearDamageScale;
 			Hit.PoiseDamage = Step.PoiseDamage;
+			const bool bLight = Step.Name == TEXT("Light1") || Step.Name == TEXT("Light2") || Step.Name == TEXT("Light3");
+			const bool bHeavy = Step.Name == TEXT("Heavy") || Step.Name == TEXT("Cleave") || Step.Name == TEXT("Earthshaker") || Step.Name == TEXT("ChargedHeavy");
+			if (bLight) { Hit.Damage *= NagaraLoot::LightDamageScale(WornPowers); }
+			if (bHeavy) { Hit.PoiseDamage *= NagaraLoot::HeavyPoiseScale(WornPowers) * TraitHeavyPoise; }
 
 			if (const int32 VultureRank = GetBoonRank(TEXT("VultureEdge")); VultureRank > 0)
 			{
@@ -1130,6 +1708,12 @@ void UNagaraCombatComponent::ApplyStepToActor(AActor* Target, UPrimitiveComponen
 	{
 		PlayMeleeHitFX(ImpactPoint.IsNearlyZero() ? Target->GetActorLocation() : ImpactPoint, bBlocked);
 	}
+	// enemies bleed, heavier blows more (light 10 damage = 1, heavy 18 = 1.8, charged 28 = 2.5)
+	if (bLanded && !bBlocked && Cast<ANagaraEnemy>(Target))
+	{
+		PlayBloodFX(ImpactPoint.IsNearlyZero() ? Target->GetActorLocation() + FVector(0.f, 0.f, 40.f) : ImpactPoint, Dir,
+			FMath::Clamp(Step.Damage / 10.f, 0.8f, 2.5f));
+	}
 }
 
 static ANagaraHitSparks* AcquireHitSparks(UWorld* World, TWeakObjectPtr<ANagaraHitSparks>& Cache, const FVector& Location)
@@ -1165,6 +1749,31 @@ void UNagaraCombatComponent::PlayMeleeHitFX(const FVector& Location, bool bBlock
 	{
 		FX->PlayHit(Location, FVector::UpVector, bBlocked);
 	}
+}
+
+void UNagaraCombatComponent::PlayBloodFX(const FVector& Location, const FVector& Dir, float Strength)
+{
+	UWorld* World = GetWorld();
+	const UNagaraGameUserSettings* Settings = UNagaraGameUserSettings::Get();
+	if (!bBloodOnHit || CVarBlood.GetValueOnGameThread() == 0 || (Settings && !Settings->bBlood) || !World)
+	{
+		return;   // off in Settings > Blood, by nagara.Blood 0, or on this component
+	}
+	// one persistent effect actor per combat component, made on the first blow that draws blood
+	ANagaraBloodBurst* FX = BloodBurst.Get();
+	if (!FX)
+	{
+		FActorSpawnParameters P;
+		P.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+		FX = World->SpawnActor<ANagaraBloodBurst>(ANagaraBloodBurst::StaticClass(), FTransform(Location), P);
+		if (!FX)
+		{
+			return;
+		}
+		FX->StartAstra(nullptr, FNagaraAstraSpec(), FVector::ForwardVector);
+		BloodBurst = FX;
+	}
+	FX->PlayBlood(Location, Dir, Strength);
 }
 
 // ------------------------------------------------------------------ defence
@@ -1293,6 +1902,14 @@ ENagaraHitResult UNagaraCombatComponent::ReceiveHit(const FNagaraHit& Hit)
 	const FVector ToAttacker = (Hit.Origin - Owner->GetActorLocation()).GetSafeNormal2D();
 	D.FacingDot = ToAttacker.IsNearlyZero() ? 1.f : FVector::DotProduct(Owner->GetActorForwardVector().GetSafeNormal2D(), ToAttacker);
 
+	// a finisher cannot be interrupted: the hero is untouchable until its swing ends (souls-like riposte i-frames)
+	if (IsFinishing())
+	{
+		LastHitResult = ENagaraHitResult::Dodged;
+		OnHitReceived.Broadcast(LastHitResult);
+		return LastHitResult;
+	}
+
 	// Grace i-frames after an unblocked hit so packs cannot frame-trap in 1 frame
 	if (!D.bDead && !D.bBlocking && !D.bDodging && !IsBarrierActive()
 		&& Defense.PostHitIFrameDuration > 0.f && (Now() - LastHurtTime) < Defense.PostHitIFrameDuration)
@@ -1363,7 +1980,7 @@ ENagaraHitResult UNagaraCombatComponent::ReceiveHit(const FNagaraHit& Hit)
 		break;
 
 	case ENagaraHitResult::PerfectBlocked:
-		SetFeedback(TEXT("PERFECT BLOCK!  LMB = RIPOSTE"), FLinearColor(1.f, 0.85f, 0.3f));
+		SetFeedback(TEXT("PERFECT BLOCK!  LMB = FINISH"), FLinearColor(1.f, 0.85f, 0.3f));
 		LastPerfectBlockTime = Now();
 		AddAstraEnergy(AstraEnergyPerPerfectBlock);
 		if (BlockDeflectAnim)
@@ -1386,6 +2003,7 @@ ENagaraHitResult UNagaraCombatComponent::ReceiveHit(const FNagaraHit& Hit)
 		if (INagaraCombatTarget* Attacker = Cast<INagaraCombatTarget>(Hit.Instigator))
 		{
 			Attacker->ForceStagger(PerfectBlockStaggerTime, Owner);
+			Attacker->OpenToFinisher(PerfectBlockStaggerTime); // a perfect block earns the finisher (a riposte, souls-like)
 		}
 		if (const int32 RiposteRank = GetBoonRank(TEXT("LightningRiposte")); RiposteRank > 0)
 		{
@@ -1681,9 +2299,10 @@ void UNagaraCombatComponent::DoAstraBurst()
 
 // ------------------------------------------------------------------ feel / helpers
 
-void UNagaraCombatComponent::HitStop(AActor* Other)
+void UNagaraCombatComponent::HitStop(AActor* Other, float Duration)
 {
-	if (HitStopDuration <= 0.f)
+	const float Hold = Duration >= 0.f ? Duration : HitStopDuration;
+	if (Hold <= 0.f)
 	{
 		return;
 	}
@@ -1700,7 +2319,7 @@ void UNagaraCombatComponent::HitStop(AActor* Other)
 	{
 		if (WeakOwner.IsValid()) { WeakOwner->CustomTimeDilation = 1.f; }
 		if (WeakOther.IsValid()) { WeakOther->CustomTimeDilation = 1.f; }
-	}), HitStopDuration, false);
+	}), Hold, false);
 }
 
 void UNagaraCombatComponent::PlayReact(UAnimSequenceBase* AnimAsset, float Rate)
@@ -1794,7 +2413,7 @@ float UNagaraCombatComponent::GetEmpowerScale() const
 
 void UNagaraCombatComponent::AddAstraEnergy(float Amount)
 {
-	const float Scaled = Amount > 0.f ? Amount * AstraEnergyGainMultiplier : Amount;
+	const float Scaled = Amount > 0.f ? Amount * AstraEnergyGainMultiplier * GearAstraGain : Amount;
 	AstraEnergy = NagaraAstra::AddEnergy(AstraEnergy, Scaled, MaxAstraEnergy);
 }
 
@@ -1833,14 +2452,23 @@ bool UNagaraCombatComponent::CastAstra(ENagaraAstraType Type)
 		return false;
 	}
 	SelectAstra(Type);
-	if (!NagaraAstra::CanCast(AstraEnergy, Spec->EnergyCost, Now(), AstraSlotReadyTime[Index]))
+	const bool bWeaveFree = NagaraLoot::AstraWeaveIsFree(WornPowers, Now(), LastPerfectBlockTime, LastWeaveFreeTime);
+	if (!bWeaveFree && !NagaraAstra::CanCast(AstraEnergy, Spec->EnergyCost, Now(), AstraSlotReadyTime[Index]))
 	{
 		const float CD = GetAstraSlotCooldown(Type);
 		SetFeedback(CD > 0.f ? FString::Printf(TEXT("%s  %.1fs"), AstraDisplayName(Type), CD)
 			: FString::Printf(TEXT("%s NEEDS %.0f ENERGY"), AstraDisplayName(Type), Spec->EnergyCost), FLinearColor(0.7f, 0.75f, 0.7f));
 		return false;
 	}
-	AstraEnergy -= Spec->EnergyCost;
+	if (bWeaveFree)
+	{
+		LastWeaveFreeTime = Now();
+		SetFeedback(TEXT("ASTRA WEAVE"), FLinearColor(0.85f, 0.95f, 0.55f));
+	}
+	else
+	{
+		AstraEnergy -= Spec->EnergyCost;
+	}
 	AstraSlotReadyTime[Index] = Now() + Spec->Cooldown * FMath::Max(AstraCooldownMultiplier, 0.25f);
 	if (const int32 SurgeRank = GetBoonRank(TEXT("AstraSurge")); SurgeRank > 0)
 	{
@@ -1890,6 +2518,7 @@ bool UNagaraCombatComponent::CastAstra(ENagaraAstraType Type)
 	}
 
 	PlayAstraFeel(Spec->CastFeel, Char->GetActorLocation(), 1.f, nullptr); // anticipation
+	PlayAstraFabFX(false);
 	SetFeedback(AstraDisplayName(Type), Type == ENagaraAstraType::VajraStorm ? AstraGold : AstraEmerald);
 	StepHistory.Add(Spec->Name);
 	OnStepStarted.Broadcast(Spec->Name);
@@ -1954,6 +2583,48 @@ void UNagaraCombatComponent::EndAstraMotion()
 	bAstraSlamming = false;
 }
 
+void UNagaraCombatComponent::PlayAstraFabFX(bool bImpact)
+{
+	ACharacter* Char = GetCharacter();
+	const FNagaraAstraFabFX* FX = AstraFabFX.Find(CastingType);
+	if (!Char || !FX || CVarFabVFX.GetValueOnGameThread() == 0 || !GetWorld())
+	{
+		return;
+	}
+	UNiagaraSystem* System = (bImpact ? FX->Impact : FX->Cast).LoadSynchronous();
+	if (!System)
+	{
+		return;
+	}
+	const float HalfHeight = Char->GetCapsuleComponent() ? Char->GetCapsuleComponent()->GetScaledCapsuleHalfHeight() : 88.f;
+	const FVector Fwd = Char->GetActorForwardVector().GetSafeNormal2D();
+	const FVector Feet = Char->GetActorLocation() - FVector(0.f, 0.f, HalfHeight - 2.f);
+	const float Scale = bImpact ? FX->ImpactScale : FX->CastScale;
+	UNiagaraComponent* NC = bImpact
+		? UNiagaraFunctionLibrary::SpawnSystemAtLocation(GetWorld(), System, Feet + Fwd * FX->ImpactForward, Fwd.Rotation(), FVector(Scale), true, true)
+		: UNiagaraFunctionLibrary::SpawnSystemAttached(System, Char->GetRootComponent(), NAME_None, FVector(0.f, 0.f, -(HalfHeight - 2.f)),
+			FRotator::ZeroRotator, FVector(Scale), EAttachLocation::KeepRelativeOffset, true, ENCPoolMethod::None, true, true);
+	if (!NC)
+	{
+		return;
+	}
+	if (!(bImpact && FX->bImpactOwnColors))
+	{
+		// the packs name their tints Color, ColorA/B or Color_<part>; setting a name a system lacks does nothing
+		static const FName Names[] = { TEXT("Color"), TEXT("ColorA"), TEXT("ColorB"), TEXT("Color_Circle"), TEXT("Color_Mesh1"),
+			TEXT("Color_Mesh2"), TEXT("Color_Ray"), TEXT("Color_Spiral1"), TEXT("Color_Sparks1"), TEXT("Color_Sparks2"), TEXT("Color_Trace"),
+			TEXT("Color_Wave"), TEXT("Color_Flash") };
+		for (const FName& N : Names) { NC->SetVariableLinearColor(N, FX->Color); }
+		NC->SetVariableLinearColor(TEXT("Color_Smoke"), FX->Color * 0.35f);
+	}
+	if (bImpact)
+	{
+		for (const TPair<FName, float>& F : FX->ImpactFloats) { NC->SetVariableFloat(F.Key, F.Value); }
+	}
+	++FabFXSpawned;
+	UE_LOG(LogTemp, Display, TEXT("NAGARA_FABFX %s %s: %s"), AstraDisplayName(CastingType), bImpact ? TEXT("impact") : TEXT("cast"), *System->GetName());
+}
+
 void UNagaraCombatComponent::DoAstraImpact()
 {
 	bAstraImpactPending = false;
@@ -1989,6 +2660,7 @@ void UNagaraCombatComponent::DoAstraImpact()
 		}
 	}
 
+	PlayAstraFabFX(true);
 	if (CastingType == ENagaraAstraType::VajraStorm && Spec->EmpowerTime > 0.f)
 	{
 		const bool bWasEmpowered = GetEmpoweredRemaining() > 0.f;
@@ -2025,7 +2697,8 @@ bool UNagaraCombatComponent::ApplyAstraHit(AActor* Target, UPrimitiveComponent* 
 	{
 		Push = Owner->GetActorForwardVector().GetSafeNormal2D();
 	}
-	const float Damage = BaseDamage * NagaraAstra::LevelDamageScale(Spec.Level) * DamageMultiplier * GetEmpowerScale();
+	const float Damage = BaseDamage * NagaraAstra::LevelDamageScale(Spec.Level) * DamageMultiplier * GetEmpowerScale()
+		* GearDamageScale * GearAstraDamageScale;
 	bool bFighter = false;
 
 	if (INagaraCombatTarget* CT = Cast<INagaraCombatTarget>(Target))
@@ -2038,6 +2711,8 @@ bool UNagaraCombatComponent::ApplyAstraHit(AActor* Target, UPrimitiveComponent* 
 			Hit.Knockback = Spec.Knockback * ForceScale;
 			Hit.Launch = Spec.Launch * ForceScale;
 			Hit.bGuardBreak = Spec.bGuardBreak;
+			if (Spec.Type == ENagaraAstraType::VajraBreaker) { Hit.AppliedStatus = 1; Hit.StatusSeconds = 3.f; }
+			else if (Spec.Type == ENagaraAstraType::SerpentsReach) { Hit.AppliedStatus = 2; Hit.StatusSeconds = 5.f; }
 			Hit.Instigator = Owner;
 			// targets knock back away from Origin, so placing it behind the target along Push steers the knockback
 			Hit.Origin = Target->GetActorLocation() - Push * 100.f;
@@ -2176,9 +2851,126 @@ void UNagaraCombatComponent::NotifyBarrierEnded(ANagaraAstraEffect* Barrier)
 void UNagaraCombatComponent::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
 	EndAstraHitStop(); // never leave the world or an actor slowed down
+	StopSwingTrail(true);
+	if (BladeTick.IsTickFunctionRegistered())
+	{
+		BladeTick.UnRegisterTickFunction();
+	}
 	if (ANagaraHitSparks* FX = HitSparks.Get())
 	{
 		FX->Destroy();
 	}
 	Super::EndPlay(EndPlayReason);
+}
+
+// ------------------------------------------------------------------ hard target lock (boss doc section 8)
+
+FVector UNagaraCombatComponent::GetHardLockChest() const
+{
+	const AActor* T = HardLockTarget.Get();
+	if (!T)
+	{
+		return FVector::ZeroVector;
+	}
+	float HalfHeight = 90.f;
+	if (const ACharacter* TC = Cast<ACharacter>(T))
+	{
+		HalfHeight = TC->GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
+	}
+	return T->GetActorLocation() + FVector(0.f, 0.f, HalfHeight * HardLockChestHeightShare);
+}
+
+bool UNagaraCombatComponent::ToggleHardLock()
+{
+	if (HardLockTarget.IsValid())
+	{
+		ClearHardLock(TEXT("toggled off"));
+		return false;
+	}
+	const ACharacter* Char = GetCharacter();
+	if (!Char || State == ENagaraCombatState::Dead)
+	{
+		return false;
+	}
+	// the cone is around where the camera looks, not where the hero faces
+	const FRotator View = Char->GetController() ? Char->GetController()->GetControlRotation() : Char->GetActorRotation();
+	AActor* Best = FindTarget(FRotator(0.f, View.Yaw, 0.f).Vector(), HardLockAcquireRadius, HardLockAcquireAngle);
+	if (!Best)
+	{
+		SetFeedback(TEXT("NO TARGET"), FLinearColor(0.7f, 0.7f, 0.7f));
+		return false;
+	}
+	HardLockTarget = Best;
+	HardLockNoLosTime = 0.f;
+	HardLockLosTimer = 0.f;
+	bHardLockLosClear = true;
+	UE_LOG(LogNagaraCombat, Log, TEXT("Hard lock -> %s"), *Best->GetName());
+	return true;
+}
+
+void UNagaraCombatComponent::ClearHardLock(const TCHAR* Why)
+{
+	if (HardLockTarget.IsValid())
+	{
+		UE_LOG(LogNagaraCombat, Log, TEXT("Hard lock off: %s"), Why);
+	}
+	HardLockTarget.Reset();
+	HardLockNoLosTime = 0.f;
+}
+
+void UNagaraCombatComponent::TickHardLock(float DeltaTime)
+{
+	AActor* T = HardLockTarget.Get();
+	if (!T)
+	{
+		return;
+	}
+	ACharacter* Char = GetCharacter();
+	const INagaraCombatTarget* CT = Cast<INagaraCombatTarget>(T);
+	if (!Char || State == ENagaraCombatState::Dead)
+	{
+		ClearHardLock(TEXT("hero gone or dead"));
+		return;
+	}
+	const FVector Chest = GetHardLockChest();
+	const UCameraComponent* Cam = Char->FindComponentByClass<UCameraComponent>();
+	const FVector Eye = Cam ? Cam->GetComponentLocation() : Char->GetActorLocation() + FVector(0.f, 0.f, 60.f);
+
+	// line of sight, sampled 10 times a second
+	HardLockLosTimer += DeltaTime;
+	if (HardLockLosTimer >= 0.1f)
+	{
+		HardLockLosTimer = 0.f;
+		FCollisionQueryParams Params(SCENE_QUERY_STAT(NagaraHardLockLos), false, Char);
+		Params.AddIgnoredActor(T);
+		bHardLockLosClear = !GetWorld()->LineTraceTestByChannel(Char->GetActorLocation() + FVector(0.f, 0.f, 60.f), Chest, ECC_Visibility, Params);
+	}
+	HardLockNoLosTime = bHardLockLosClear ? 0.f : HardLockNoLosTime + DeltaTime;
+
+	const float Dist = float(FVector::Dist(Char->GetActorLocation(), T->GetActorLocation()));
+	if (!NagaraCombat::HardLockHolds(CT && CT->IsCombatAlive(), Dist, HardLockMaxRange, HardLockNoLosTime, HardLockLosGrace))
+	{
+		ClearHardLock(!CT || !CT->IsCombatAlive() ? TEXT("target died") : Dist > HardLockMaxRange ? TEXT("out of range") : TEXT("line of sight lost"));
+		return;
+	}
+
+	// camera: aim so the chest sits HardLockChestScreenFrac down the screen
+	AController* PC = Char->GetController();
+	if (!PC)
+	{
+		return;
+	}
+	const FVector To = Chest - Eye;
+	const float PitchToChest = FMath::RadiansToDegrees(FMath::Atan2(To.Z, To.Size2D()));
+	float HFov = Cam ? Cam->FieldOfView : 90.f;
+	int32 VW = 16, VH = 9;
+	if (const APlayerController* P = Cast<APlayerController>(PC))
+	{
+		int32 W = 0, H = 0;
+		P->GetViewportSize(W, H);
+		if (W > 0 && H > 0) { VW = W; VH = H; }
+	}
+	const float VFov = FMath::RadiansToDegrees(2.f * FMath::Atan(FMath::Tan(FMath::DegreesToRadians(HFov * 0.5f)) * float(VH) / float(VW)));
+	const FRotator Want(NagaraCombat::LockCameraPitch(PitchToChest, VFov, HardLockChestScreenFrac), To.Rotation().Yaw, 0.f);
+	PC->SetControlRotation(FMath::RInterpTo(PC->GetControlRotation(), Want, DeltaTime, HardLockCameraSpeed));
 }

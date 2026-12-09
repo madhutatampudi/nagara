@@ -1,0 +1,52 @@
+MODULAR WEAPON TRAILS LITE - APPEARANCE AND MATERIALS
+
+7. CUSTOMIZING STEEL MOTION
+---------------------------
+Steel Motion (Presets/DA_WeaponTrail_SteelMotion) is the default look: a mostly transparent silver-white sweep that
+gathers towards the blade tip, a thin cool highlight on the tip edge, a soft rim and a quick tail. It keeps the same
+on-screen brightness in dark and bright scenes, so it reads clearly without heavy bloom.
+
+Per notify (Details panel):
+  Appearance > Trail Color             tint of the trail and its edge highlight
+  Appearance > Trail Width Multiplier  share of the Start-End span covered, measured from the End point
+  Appearance > Trail Opacity           overall opacity
+  Timing > Trail Lifetime              seconds each part stays visible after the blade passed it (fade included)
+  Timing > Fade Duration               last part of the lifetime during which each part fades out
+  Appearance > Custom Material Override  your own material (see below)
+
+The finer look is in Materials/MI_WeaponTrail_SteelMotion (parameters of M_WeaponTrail_Master):
+  EdgeTint, EdgeIntensity, EdgeOpacity, EdgeSharpness   the tip highlight
+  BodyIntensity, BodyFalloff, InnerSoftness              the sweep body
+  TailFalloff, HeadGlow, StreakAmount, StreakFrequency, RimSoftness
+  ExposureIndependence  1 = same brightness in any lighting (default); 0 = physical emissive (HDR, can bloom)
+Do not edit the shipped instance if you want to keep the original: duplicate it, change the copy and either set it
+as Custom Material Override, or duplicate the preset (DA_...) and point the copy's Material at your instance.
+
+The default look for notifies without a preset is set in Project Settings > Plugins > Weapon Trails Lite > Default Preset.
+
+8. USING CUSTOM MATERIALS
+-------------------------
+Any material can be used if it follows this contract. Arbitrary materials do not automatically understand the
+trail's data; only what your material reads from the inputs below will react.
+
+Material settings
+  - Blend Mode: Translucent or Additive (Masked/Opaque work but cannot fade smoothly). Shading Model: Unlit.
+  - Two Sided: on (a swing can be seen from both sides).
+  - Usage: keep "Used with Static Mesh" ticked (it is ticked by default). Without it the trail draws with the
+    default material in packaged games.
+
+Inputs provided by the trail (per vertex)
+  TexCoord[0].x  age / lifetime: 0 right behind the blade, 1 where that part disappears
+  TexCoord[0].y  0 on the Start edge (blade base), 1 on the End edge (blade tip)
+  TexCoord[1].x  age in seconds
+  TexCoord[1].y  same as TexCoord[0].y
+  Vertex Color alpha  the fade from Trail Lifetime and Fade Duration (RGB is always white)
+
+Parameters set on each trail (create them with exactly these names to receive the notify's values)
+  TrailColor   (Vector Parameter)  <- Trail Color
+  TrailOpacity (Scalar Parameter)  <- Trail Opacity
+Trail Width Multiplier, Lifetime and Fade Duration change the geometry and the vertex alpha; they need nothing in the
+material.
+
+Minimal custom material: Emissive = TrailColor * VertexColor.A * TrailOpacity, Blend Mode Additive, Unlit, Two Sided.
+Multiply by a texture sampled with TexCoord[0] for a textured streak (U runs along the trail, V across it).

@@ -1,6 +1,8 @@
 // NAGARA - scripted runtime check of Phase 3 combat. Drives the player through its Do* entry points and
 // a test enemy, then records PASS/FAIL rows. Runs when the game starts with -NagaraCombatCheck (or bRunInPlay).
-// -NagaraAstraCheck (or bAstraOnly) runs only the four Astra checks.
+// -NagaraAstraCheck (or bAstraOnly) runs only the four Astra checks. -NagaraHitTimingCheck runs only the blade hit-timing stage;
+// -NagaraBladeTrace=0 turns the blade trace off (the old sweep) to compare; -NagaraStepIn=N caps the attack step-in (0 = off);
+// -NagaraFinisherRange=0 stops finishers; -NagaraMaxPosture=N sets the enemies' posture meter (to watch the finisher stages fail).
 
 #pragma once
 
@@ -50,7 +52,7 @@ private:
 
 	enum class EStage : uint8
 	{
-		Warmup, LightCombo, MeleeSparks, Finisher, HeavyString, Charged, Block, PerfectBlock, GuardBreak, Dodge, PlainHit, Riposte, Astra, AstraSerpent, AstraBastion, AstraStorm, Death, AIFight, Done
+		Warmup, LightCombo, MeleeSparks, Blood, Finisher, HeavyString, Charged, Block, PerfectBlock, GuardBreak, Dodge, PlainHit, HitReacts, Riposte, PostureFinisher, Astra, AstraSerpent, AstraBastion, AstraStorm, HitTiming, Death, AIFight, CrowdFinisher, LockShare, Done
 	};
 
 	struct FRow
@@ -73,9 +75,29 @@ private:
 	/** Damage one Astra hit of this slot should deal right now (spec damage x level x run multiplier x empower) */
 	float ExpectedAstraDamage(int32 Slot, bool bSecondary) const;
 	int32 CountMovedProps() const;
+	/** Damage a string deals when every one of its swings lands: the sum of the steps' base damage (staggers only add to it) */
+	float FullStringDamage(const TArray<FName>& StepNames) const;
 
 	bool bActive = false;
 	bool bLaunchedFromCommandLine = false;
+	/** -NagaraHitTimingCheck: only the blade hit-timing stage */
+	bool bHitTimingOnly = false;
+	/** Second dummy behind the player during HitTiming: a swing must never reach it */
+	TWeakObjectPtr<ANagaraEnemy> Behind;
+	float BehindHPBefore = 0.f;
+
+	/** Finisher stages: a fresh enemy at normal health that the finisher must kill, and what was seen on the way */
+	TWeakObjectPtr<ANagaraEnemy> Victim;
+	bool bSawFinisherOpen = false;
+	bool bSawImpactFrame = false;
+	bool bIFrameTested = false;
+	bool bParryOk = false;
+	/** -NagaraMaxPosture=N for every enemy the check makes (watching NoFreeFinisher fail); <= 0 = the enemy's own */
+	float MaxPostureOverride = -1.f;
+	FString ParryDetail;
+	int32 SwingCount = 0;
+	/** Fresh victim Distance cm in front of the hero, at its normal health, passive */
+	ANagaraEnemy* SpawnVictim(float Distance);
 	EStage Stage = EStage::Warmup;
 	double StageStart = 0.0;
 	int32 Step = 0;
@@ -84,7 +106,20 @@ private:
 	TWeakObjectPtr<ANagaraCharacter> Player;
 	TWeakObjectPtr<ANagaraEnemy> Enemy;
 	TWeakObjectPtr<ANagaraEnemy> Fighter;
+	/** CrowdFinisher stage: the second awake attacker, and what was seen while the execution ran */
+	TWeakObjectPtr<ANagaraEnemy> Crowd2;
+	bool bCrowdFinisherSeen = false;
+	/** LockShare stage: the elite the lock is on, the chest screen-height range seen while it ran across the arena, and the lock-held flag */
+	TWeakObjectPtr<ANagaraEnemy> LockElite;
+	float LockFracMin = 1.f, LockFracMax = 0.f, LockXMin = 1.f, LockXMax = 0.f;
+	int32 LockSamples = 0;
+	bool bLockHeldThroughRun = true;
+	float LockEliteHPBefore = 0.f;
+	float CrowdHPAtFinisherEnd = 0.f;
 	FVector StartLocation = FVector::ZeroVector;
+	/** HitReacts stage: where the enemy stood before the heavy blow, and whether the heavy reaction was playing */
+	FVector EnemyStartLocation = FVector::ZeroVector;
+	bool bHeavyReactSeen = false;
 	FVector StartForward = FVector::ForwardVector;
 
 	float EnemyHPBefore = 0.f;
@@ -92,6 +127,12 @@ private:
 	int32 StaggersBefore = 0;
 	int32 HistoryBefore = 0;
 	int32 SparkPeak = 0; // most live melee spark particles seen during the MeleeSparks stage
+	// Blood stage: most live droplets seen, splats before, when droplets were first seen, the shot taken, step start
+	int32 BloodPeak = 0;
+	int32 BloodSplatsBefore = 0;
+	float BloodSeenT = -1.f;
+	bool bBloodShot = false;
+	float BloodStepT = 0.f;
 	FVector Mark = FVector::ZeroVector;
 	TArray<FVector> PropStart;
 	float ClosestFighter = 1.0e9f;

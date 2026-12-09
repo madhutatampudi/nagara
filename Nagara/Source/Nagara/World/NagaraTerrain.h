@@ -7,6 +7,7 @@
 #include "CoreMinimal.h"
 #include "Math/RandomStream.h"
 #include "NagaraBiome.h"
+#include "NagaraLandPlan.h"
 #include "NagaraMapLayout.h"
 
 /** The branching trail network of the open worlds (owner's sketch, 2026-11-28; Docs/Design/2026-11-28-branching-trails-design.md):
@@ -50,6 +51,8 @@ struct FNagaraTrailSpec
 	 *  tread at the edge of what the hero can walk */
 	float SlopeMarginDeg = 6.f;
 	float WadeMargin = 20.f;
+	/** Planned worlds: ease the graded banks down to the water beside them (off only to time the cost of doing it) */
+	bool bBankEase = true;
 	/** Steepest grade along a trail's tread after grading (degrees), where its two ends allow it */
 	float MaxGradeDeg = 22.f;
 	/** Trails stay this far inside the world's outline */
@@ -72,6 +75,9 @@ struct FNagaraTerrainSpec
 {
 	/** The open worlds' branching trails; off (Seed 0) unless a caller turns it on */
 	FNagaraTrailSpec Trails;
+
+	/** A hand-made land plan; when set (Plan.IsSet()) the generator builds the land from it (NagaraWorlds::WorldSpec) */
+	FNagaraLandPlan Plan;
 
 	/** Length from start to goal, and width across */
 	float SizeX = 180000.f;
@@ -189,6 +195,9 @@ struct FNagaraTerrainSpec
 	// ---- erosion (handmade-pieces design, section 4): rain carves gullies after the hills, before the water
 	/** Test only: no erosion, so a test can measure what erosion adds and run Erode on the world itself */
 	bool bNoErosion = false;
+	/** Test only: the plan's hill city is kept (trails still keep off it) but its ground is left natural, so a test can
+	 *  measure what the terraces change */
+	bool bNoCityTerraces = false;
 	/** Raindrops run over the playable land, each down the slope for up to 64 steps, carrying soil off and dropping it.
 	 *  The plan's starting value was 120000; at that count 2-3 of seeds 1-5 (level 1) stayed under the Gullies test's
 	 *  1.5 times, so it was raised. Generation with erosion: about 2.8 s at level 1 and up to about 3.6 s at level 8. */
@@ -250,6 +259,9 @@ struct FNagaraHill
 	float NoisePhaseB = 0.f;
 	/** The one large hill always placed on the line ahead of the start, its wall toward it, to hide the way ahead */
 	bool bScreen = false;
+	/** Level top (cm): inside this distance of the centre the hill holds its full height; the sides start outside it.
+	 *  Radius includes it. 0 = a pointed hill, as every hill of an unplanned world. */
+	float FlatTopRadius = 0.f;
 };
 
 struct FNagaraRegion
@@ -300,7 +312,9 @@ enum class ENagaraTrailEnd : uint8
 	/** PLACEHOLDER clearing for a side quest */
 	SideQuest,
 	/** PLACEHOLDER clearing beside a steep face for a dungeon entrance */
-	Dungeon
+	Dungeon,
+	/** a planned landmark's spot; PLACEHOLDER scene until step 3 */
+	Landmark
 };
 
 /** One trail of the network. Points run from where it leaves its parent (the start, for the trunk) to its end. */
@@ -315,6 +329,8 @@ struct FNagaraTrail
 	ENagaraTrailEnd End = ENagaraTrailEnd::None;
 	/** The site it ends at, when End is Site or Goal */
 	int32 EndSite = INDEX_NONE;
+	/** The plan landmark it ends at (index into Plan.Landmarks), when End is Landmark */
+	int32 Landmark = INDEX_NONE;
 };
 
 struct FNagaraTerrain
@@ -388,6 +404,26 @@ struct FNagaraTerrain
 	TArray<float> TrailHalfWidth;
 };
 
+enum class ENagaraRockSpotKind : uint8
+{
+	/** On the outside of a sharp bend */
+	Bend,
+	/** Beside a branch where it leaves its parent */
+	Fork
+};
+
+/** Where a cluster of rocks stands beside a trail (trails step 2: the rocks that make bends and forks read) */
+struct FNagaraRockClusterSpot
+{
+	/** Cluster centre, terrain local cm */
+	FVector2D Local = FVector2D::ZeroVector;
+	/** Unit vector from the tread towards the cluster */
+	FVector2D Outward = FVector2D(1.f, 0.f);
+	/** cm, 150..300 */
+	float Radius = 0.f;
+	ENagaraRockSpotKind Kind = ENagaraRockSpotKind::Bend;
+};
+
 namespace NagaraTerrain
 {
 	/** Builds a world. The same arguments always give the same world. The level's biome profile (NagaraBiome)
@@ -437,6 +473,18 @@ namespace NagaraTerrain
 	/** Draws the playable land (60-75% of the rectangle, an irregular band from the near end to the far end, never
 	 *  narrower than MinPlayableWidth, with room round the start and the goal) and fills EdgeDistance */
 	void BuildOutline(FNagaraTerrain& T, FRandomStream& Rng);
+	/** Fills EdgeDistance (cm, positive inside the land, negative outside) from a per-sample inside mask; the map's
+	 *  own edge counts as outline from inside. Shared by BuildOutline and BuildPlannedOutline. */
+	void BuildEdgeDistance(FNagaraTerrain& T, const TArray<uint8>& Inside);
+
+	// ---- the land plan (NagaraTerrainPlan.cpp)
+	/** A plan fraction (of SizeX, SizeY) as a local position in cm */
+	NAGARA_API FVector2D PlanToLocal(const FNagaraTerrain& T, const FVector2D& Fraction);
+	/** Empty when the plan's data is sound; names the first problem otherwise. Distances use Spec.SizeX / SizeY. */
+	NAGARA_API FString ValidatePlan(const FNagaraLandPlan& Plan, const FNagaraTerrainSpec& Spec);
+	/** BuildOutline's counterpart when Spec.Plan is set: the land is the drawn polygon with its edge pushed out
+	 *  by gentle bays (outward only) and a fine wobble. No ridge spurs (SpurMask stays empty); fills EdgeDistance. */
+	void BuildPlannedOutline(FNagaraTerrain& T, FRandomStream& Rng);
 	/** Beyond the outline the ground rises in a bank steeper than the hero can climb, then on as scenery; in the
 	 *  Wetlands it drops to deep water instead */
 	void ShapeOutside(FNagaraTerrain& T);
@@ -445,6 +493,9 @@ namespace NagaraTerrain
 	/** Places small, medium and large hills on the playable land (per 100 ha: 26, 9 and 3, scaled to the biome's
 	 *  HillScale; the Wetlands get small ones only, their islands) and adds their heights to the land */
 	void PlaceHills(FNagaraTerrain& T, FRandomStream& Rng);
+	/** PlaceHills when T.Spec.Plan is set: the plan's ridges, knolls and hilltops as hills, its hollows cut into the
+	 *  land, then small bumps only where a noise allows (T.Hills holds the raised ones; the hollows are in T.Height) */
+	void PlacePlannedLandforms(FNagaraTerrain& T, FRandomStream& Rng);
 	/** One hill's own height at a local point (cm, 0 beyond it) */
 	NAGARA_API float HillHeightAt(const FNagaraHill& Hill, const FVector2D& Local);
 
@@ -457,6 +508,26 @@ namespace NagaraTerrain
 	 *  must stay steeper than the hero can climb). Uses only Rng: the same Rng state gives the same result. */
 	NAGARA_API void Erode(FNagaraTerrain& T, FRandomStream& Rng, const TArray<uint8>& Protect);
 
+	// ---- the hill city's terraced ground (NagaraTerrainCity.cpp), the last height pass of Generate
+	/** Re-shapes the ground inside T.Spec.Plan.City's footprint into its terraces (heights above the natural ground at the
+	 *  market) and blends it into the land over the city's BlendBand. Nothing beyond the band changes; nothing at all
+	 *  when the plan has no city (City.bSet false). */
+	NAGARA_API void ApplyCityTerraces(FNagaraTerrain& T);
+	/** Whether Local lies within Margin (cm) of the city's footprint rectangle; false when there is no city */
+	NAGARA_API bool IsInsideCity(const FNagaraTerrain& T, const FVector2D& Local, float Margin = 0.f);
+	/** The city's frame in terrain local space: origin the market (gate centre) at ground height; +X toward the summit */
+	NAGARA_API FTransform CityLocalFrame(const FNagaraTerrain& T);
+	/** Whether the trail planner keeps off Local: within the city's footprint plus its blend band (the terraces reshape
+	 *  that ground after the trails are graded, and the wall closes it), except the apron before the main gate, where the
+	 *  city's own trail comes in. False when there is no city. */
+	NAGARA_API bool IsCityTrailKeepOut(const FNagaraTerrain& T, const FVector2D& Local);
+	/** cm from the market edge to the footprint's far (uphill) end */
+	NAGARA_API float CityLength(const FNagaraTerrain& T);
+	/** The ground heights of the footprint plus the blend band in the city frame, 100 cm cells, as the JSON Task 4's layout
+	 *  reads: {"cell_cm","origin" (world cm: the frame's origin plus WorldOffset),"yaw_deg","w","h","z" (cm above the
+	 *  origin, row by row: y from -(Width/2+Band), x from -Band)}. Empty when there is no city. */
+	NAGARA_API FString CityHeightsJson(const FNagaraTerrain& T, const FVector& WorldOffset);
+
 	/** What a point of the land is to the player */
 	enum class EGround : uint8 { Walk, Wall, Water };
 	NAGARA_API EGround ClassifyGround(const FNagaraTerrain& T, const FVector2D& Local);
@@ -465,6 +536,9 @@ namespace NagaraTerrain
 	/** Raises every trap pocket to the lowest point of its rim, so it can be walked out of. Uses the start region
 	 *  (sites need not exist yet). */
 	void FillTrapPockets(FNagaraTerrain& T);
+	/** Planned worlds: small walkable pockets at the hero's climbing limit that the start cannot reach, near the waterfall
+	 *  pool and the planned river's gorge, are built into the wall round them. Nothing in a world with no plan. */
+	void FillGorgeIslets(FNagaraTerrain& T);
 
 	/**
 	 * Empty when the world is sound; otherwise the first hard failure, one of:
@@ -480,6 +554,9 @@ namespace NagaraTerrain
 	NAGARA_API int32 CountSites(const FNagaraTerrain& T, ENagaraChunkType Type);
 	/** A shortest walk over walkable ground from one local point to another, a point every WalkCell; empty if none */
 	NAGARA_API TArray<FVector2D> FindWalkPath(const FNagaraTerrain& T, const FVector2D& From, const FVector2D& To);
+	/** For each point: can the hero walk to it from the start? One flood over the walking grid; a point counts only when
+	 *  its own cell is walkable and reached (no snapping to a walkable neighbour) */
+	NAGARA_API TArray<bool> ReachableFromStart(const FNagaraTerrain& T, const TArray<FVector2D>& Points);
 	/** Grades a walkable dirt/gravel scenic branch trail into T without mutating T.CarvedRoute */
 	NAGARA_API void CarveBranchTrail(FNagaraTerrain& T, const TArray<FVector2D>& Trail, float HalfWidth = 200.f, float Blend = 260.f);
 	/** Places scenic waterfalls, cliff overlooks, mountain ridge viewpoints and walkable trails leading to them */
@@ -496,4 +573,8 @@ namespace NagaraTerrain
 	NAGARA_API bool SteepFaceNearEnd(const FNagaraTerrain& T, const FVector2D& P);
 	/** One line for logs: trails by depth, ends by kind, total length */
 	NAGARA_API FString DescribeTrails(const FNagaraTerrain& T);
+	/** Rock-cluster spots beside the trails: one beside each branch where it leaves its parent, then the outsides of
+	 *  sharp bends, sharpest first. Never on a tread, in water, on ground steeper than 35 degrees, within 15 m of the
+	 *  outline or another spot, in an end's clearing or on a site's pad; at most MaxSpots. Empty without trails. */
+	NAGARA_API TArray<FNagaraRockClusterSpot> TrailRockClusterSpots(const FNagaraTerrain& T, int32 MaxSpots = 40);
 }

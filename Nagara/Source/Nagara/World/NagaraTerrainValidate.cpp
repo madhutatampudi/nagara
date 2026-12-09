@@ -6,6 +6,10 @@
 
 namespace
 {
+	/** cm: the planned river's gorge islets are looked for this near the river and the pool */
+	constexpr float GorgeIsletReach = 9000.f;
+	/** Most walking cells (400 cm) of an islet that is filled */
+	constexpr int32 GorgeIsletMaxCells = 64;
 	/** The walking grid: a coarse copy of the land marking where the hero can stand and walk */
 	struct FWalkGrid
 	{
@@ -286,6 +290,103 @@ int32 NagaraTerrain::FindTrapPockets(const FNagaraTerrain& T)
 	return CountTraps(T, Climb, Flood(Climb, WalkableNear(Climb, T.Sites[T.StartSite].Local)));
 }
 
+void NagaraTerrain::FillGorgeIslets(FNagaraTerrain& T)
+{
+	if (!T.Spec.Plan.IsSet() || !T.Regions.IsValidIndex(T.StartRegion))
+	{
+		return;
+	}
+	// the planned river from the waterfall pool: the polyline of its control points, and where the pool is
+	TArray<FVector2D> River;
+	for (const FVector2D& F : T.Spec.Plan.River)
+	{
+		River.Add(PlanToLocal(T, F));
+	}
+	const FVector2D Pool = PlanToLocal(T, T.Spec.Plan.Waterfall.Pool);
+	const auto InArea = [&](const FVector2D& P)
+	{
+		if (FVector2D::Distance(P, Pool) > GorgeIsletReach)
+		{
+			return false;
+		}
+		float Best = BIG_NUMBER;
+		for (int32 i = 0; i + 1 < River.Num(); ++i)
+		{
+			Best = FMath::Min(Best, FMath::Sqrt(FMath::PointDistToSegmentSquared(FVector(P, 0.f), FVector(River[i], 0.f), FVector(River[i + 1], 0.f))));
+		}
+		return Best <= GorgeIsletReach;
+	};
+	for (int32 Pass = 0; Pass < 3; ++Pass)
+	{
+		const FWalkGrid Climb = BuildWalkGrid(T, T.Spec.ClimbSlopeDeg);
+		const TArray<int32> Steps = Flood(Climb, WalkableNear(Climb, T.Regions[T.StartRegion].Seed));
+		TArray<uint8> Done;
+		Done.SetNumZeroed(Climb.NX * Climb.NY);
+		bool bFilled = false;
+		for (int32 Start = 0; Start < Climb.Walk.Num(); ++Start)
+		{
+			if (!Climb.Walk[Start] || Steps[Start] >= 0 || Done[Start] || !InArea(Climb.Local(Start % Climb.NX, Start / Climb.NX)))
+			{
+				continue;
+			}
+			TArray<int32> Cells = { Start };
+			Done[Start] = 1;
+			for (int32 q = 0; q < Cells.Num(); ++q)
+			{
+				const int32 X = Cells[q] % Climb.NX, Y = Cells[q] / Climb.NX;
+				for (const FIntPoint& D : { FIntPoint(1, 0), FIntPoint(-1, 0), FIntPoint(0, 1), FIntPoint(0, -1) })
+				{
+					if (Climb.Inside(X + D.X, Y + D.Y))
+					{
+						const int32 N = Climb.Index(X + D.X, Y + D.Y);
+						if (Climb.Walk[N] && Steps[N] < 0 && !Done[N]) { Done[N] = 1; Cells.Add(N); }
+					}
+				}
+			}
+			if (Cells.Num() > GorgeIsletMaxCells)
+			{
+				continue; // a big area is a matter for the unwalkable-land share, not an islet
+			}
+			// the islet is built into the wall round it: raised to the highest ground within two cells
+			float Top = -BIG_NUMBER;
+			for (const int32 I : Cells)
+			{
+				const int32 X = I % Climb.NX, Y = I / Climb.NX;
+				for (int32 DY = -2; DY <= 2; ++DY)
+				{
+					for (int32 DX = -2; DX <= 2; ++DX)
+					{
+						if (Climb.Inside(X + DX, Y + DY))
+						{
+							Top = FMath::Max(Top, SampleHeight(T, Climb.Local(X + DX, Y + DY)));
+						}
+					}
+				}
+			}
+			for (const int32 I : Cells)
+			{
+				const FVector2D C = Climb.Local(I % Climb.NX, I / Climb.NX);
+				const int32 X0 = FMath::Max(0, FMath::FloorToInt((C.X - Climb.Cell * 0.5f) / T.Spec.CellSize));
+				const int32 X1 = FMath::Min(T.NumX - 1, FMath::CeilToInt((C.X + Climb.Cell * 0.5f) / T.Spec.CellSize));
+				const int32 Y0 = FMath::Max(0, FMath::FloorToInt((C.Y + T.SizeY * 0.5f - Climb.Cell * 0.5f) / T.Spec.CellSize));
+				const int32 Y1 = FMath::Min(T.NumY - 1, FMath::CeilToInt((C.Y + T.SizeY * 0.5f + Climb.Cell * 0.5f) / T.Spec.CellSize));
+				for (int32 Y = Y0; Y <= Y1; ++Y)
+				{
+					for (int32 X = X0; X <= X1; ++X)
+					{
+						T.Height[T.Index(X, Y)] = FMath::Max(T.Height[T.Index(X, Y)], Top);
+					}
+				}
+			}
+			bFilled = true;
+		}
+		if (!bFilled)
+		{
+			break;
+		}
+	}
+}
+
 void NagaraTerrain::FillTrapPockets(FNagaraTerrain& T)
 {
 	// once the sites exist, flood from the start pad, as the validator does (FindTrapPockets); before that, from the
@@ -364,6 +465,31 @@ TArray<FVector2D> NagaraTerrain::FindWalkPath(const FNagaraTerrain& T, const FVe
 		Out.Add(G.Local(P.X, P.Y));
 	}
 	return Out;
+}
+
+TArray<bool> NagaraTerrain::ReachableFromStart(const FNagaraTerrain& T, const TArray<FVector2D>& Points)
+{
+	TArray<bool> Out;
+	Out.Init(false, Points.Num());
+	if (T.NumX < 2 || !T.Sites.IsValidIndex(T.StartSite) || Points.Num() == 0)
+	{
+		return Out;
+	}
+	const FWalkGrid G = BuildWalkGrid(T);
+	const TArray<int32> Steps = Flood(G, WalkableNear(G, T.Sites[T.StartSite].Local));
+	for (int32 i = 0; i < Points.Num(); ++i)
+	{
+		// the point's own cell, not the nearest walkable one: a spot on a ledge beside a walkable cell is not reached
+		const FIntPoint C = G.Cell2(Points[i]);
+		Out[i] = OnMap(T, Points[i]) && Steps[G.Index(C.X, C.Y)] >= 0;
+	}
+	return Out;
+}
+
+namespace
+{
+	/** cm: a landmark's trail passes this close to its Approach */
+	constexpr float LandmarkApproachReach = 1000.f;
 }
 
 FString NagaraTerrain::ValidateTrails(const FNagaraTerrain& T)
@@ -464,6 +590,43 @@ FString NagaraTerrain::ValidateTrails(const FNagaraTerrain& T)
 	{
 		return FString::Printf(TEXT("%d of %d side-quest ends and %d of %d dungeon ends"), Quests, S.SideQuestEnds, Dungeons, S.DungeonEnds);
 	}
+	// a planned world: each landmark is the end of exactly one trail, which ends at its Spot and passes its Approach; and
+	// no other world has a Landmark end
+	{
+		const TArray<FNagaraPlannedLandmark>& Landmarks = T.Spec.Plan.Landmarks;
+		TArray<int32> EndsAt;
+		EndsAt.Init(0, Landmarks.Num());
+		for (int32 i = 0; i < T.Trails.Num(); ++i)
+		{
+			const FNagaraTrail& Tr = T.Trails[i];
+			if (Tr.End != ENagaraTrailEnd::Landmark)
+			{
+				continue;
+			}
+			if (!Landmarks.IsValidIndex(Tr.Landmark))
+			{
+				return FString::Printf(TEXT("trail %d ends at a landmark the plan does not have"), i);
+			}
+			++EndsAt[Tr.Landmark];
+			const FNagaraPlannedLandmark& M = Landmarks[Tr.Landmark];
+			if (FVector2D::Distance(Tr.Points.Last(), PlanToLocal(T, M.Spot)) > 100.f)
+			{
+				return FString::Printf(TEXT("trail %d does not end at landmark %d's spot"), i, Tr.Landmark);
+			}
+			const float Near = DistToLine(PlanToLocal(T, M.Approach), Tr.Points);
+			if (Near > LandmarkApproachReach)
+			{
+				return FString::Printf(TEXT("trail %d passes %.0f m from landmark %d's approach (want within %.0f m)"), i, Near / 100.f, Tr.Landmark, LandmarkApproachReach / 100.f);
+			}
+		}
+		for (int32 L = 0; L < Landmarks.Num(); ++L)
+		{
+			if (EndsAt[L] != 1)
+			{
+				return FString::Printf(TEXT("landmark %d is the end of %d trails (want 1)"), L, EndsAt[L]);
+			}
+		}
+	}
 	// every point on walkable ground (fords included) and every end reachable from the start
 	int32 Steep = 0, Points = 0;
 	FString FirstSteep;
@@ -510,7 +673,7 @@ FString NagaraTerrain::ValidateTrails(const FNagaraTerrain& T)
 		const FIntPoint C = WalkableNear(G, T.Trails[i].Points.Last());
 		if (Steps[G.Index(C.X, C.Y)] < 0)
 		{
-			return FString::Printf(TEXT("the end of trail %d cannot be walked to from the start"), i);
+			return FString::Printf(TEXT("the end of trail %d (end kind %d, landmark %d) at %.0f, %.0f cannot be walked to from the start"), i, int32(T.Trails[i].End), T.Trails[i].Landmark, T.Trails[i].Points.Last().X, T.Trails[i].Points.Last().Y);
 		}
 	}
 	// every site on the network, unless there were more sites than ends wanted

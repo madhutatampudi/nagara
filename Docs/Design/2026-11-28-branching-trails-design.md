@@ -1,6 +1,6 @@
 # Open worlds: a branching trail network from one start
 
-**Date:** 2026-11-28 · **Status:** APPROVED by the owner 2026-11-28 with **new trails on each visit** (answer to the one question below). **Step 1 BUILT 2026-11-28**, awaiting the owner's OK before step 2. Names of places are PLACEHOLDER.
+**Date:** 2026-11-28 · **Status:** APPROVED by the owner 2026-11-28 with **new trails on each visit** (answer to the one question below). **Step 1 BUILT 2026-11-28. Step 2 BUILT 2026-11-28 for world 1 only** (owner's Highland Valley focus; worlds 2-5 keep their lining and have no clusters), awaiting the owner's look. Names of places are PLACEHOLDER.
 **Owner's sketch:** `2026-11-28-branching-trails-owner-sketch.png` (one starting point, a trunk that splits into many paths and sub-paths; ends marked "ransom side quest", "small group of enemies", "cave and underground dungeon mission").
 **Part of:** the "paths: the main trail and side trails" layer of `2026-11-27-five-authored-worlds-design.md` (step 2). It comes before the packaged build (C70) in the roadmap.
 
@@ -75,4 +75,12 @@ World build time already fails at 5.2-6.1 s against a 5 s limit (C62/C69), and w
 - **Ground:** one distance map of the nearest trail per height sample, then one grading sweep; the grade along a trail is held under 22 degrees and level inside a clearing. Dirt is painted on the tread; trees, plants, stones, cliffs and spires keep off the trails.
 - **Tests (`Nagara.World.Trails.*`, 4 of 4, plus `Terrain.Timing`):** all 20 networks (5 worlds x 4 trail seeds) valid and the land validator still passes; trails add 75-136 ms to generation. Seen failing first (too few branches, dungeon faces lost, steep points at a clearing's edge and on a dry river bank), then fixed.
 - **Pictures:** `2026-11-28-branching-trails-W1-S3333.png` to `-W5-S3333.png` (pale yellow trunk, orange branches, red sub-branches, pink side-quest and cyan dungeon ends, green start, gold goal; black dots are small hilltops).
-- **Not yet:** step 2 (placeholder stones, rock clusters at bends, lining removed), in-game shots of a fork and a clearing, NavReach to every branch end. Known look issue: a few short sub-branches to nearby sites run close together (world 3).
+- **Not yet (after step 1):** step 2, in-game shots of a fork and a clearing, NavReach to every branch end. Known look issue: a few short sub-branches to nearby sites run close together (world 3).
+
+## Step 2 as built (2026-11-28, world 1 only)
+- **Plan:** `Docs/Plans/2026-11-28-highland-step1-trails-mission-sites.md` (Highland step 1). On only where the layout has `bMissions` (layout 1).
+- **Rock clusters:** `NagaraTerrain::TrailRockClusterSpots` (pure rule, `World/NagaraTerrainTrails.cpp`): one beside each branch where it leaves its parent (8 m along, or 12 m when 8 m falls in an end's clearing), then the outsides of bends sharper than 35 degrees over 12 m chords, sharpest first. Never on a tread, in water, steeper than 35 degrees, within 15 m of the outline or another spot, in an end's clearing or on a site's pad; at most 40. Each is 3-7 rocks, one large and colliding, set back from the tread.
+- **Lining removed:** the cliff and scree lining along the scenic trails is dropped in world 1.
+- **Ends and sites:** the placeholder ends hold the side missions (`NagaraMissions::AssignSites`): see `2026-11-28-highland-missions-loot-cave-design.md`. PLACEHOLDER markers stand at each mission site and cache until the mission actors come (step 3 of that design).
+- **Shots:** `-NagaraTrailTour` (bend, fork, four mission sites, two caches, a clue) into `Nagara/Saved/Review/trails_w1b/`, looked at with `visual-scout`.
+- **Not yet:** NavReach by navmesh to the ends, sites and caches; the owner's look; worlds 2-5 (not in the current focus).

@@ -1,6 +1,6 @@
 {
 	"FileVersion": 3,
-	"EngineAssociation": "{96625F0A-44DD-5D20-D18C-25AECA53CF0C}",
+	"EngineAssociation": "5.9",
 	"Category": "",
 	"Description": "NAGARA: The Forgotten Yuga (working title) - mobile action roguelite prototype",
 	"Modules": [
@@ -16,6 +16,10 @@
 		}
 	],
 	"Plugins": [
+		{
+			"Name": "ProceduralVegetationEditor",
+			"Enabled": true
+		},
 		{
 			"Name": "CommonUI",
 			"Enabled": true
@@ -66,6 +70,10 @@
 			"TargetAllowList": [
 				"Editor"
 			]
+		},
+		{
+			"Name": "MotionLLMAssistant",
+			"Enabled": false
 		}
 	],
 	"TargetPlatforms": [

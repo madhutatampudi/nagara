@@ -76,7 +76,7 @@ namespace
 		{ TEXT("hold H"),           TEXT("Charged heavy (breaks guard)"), TEXT("ChargedHeavy") },
 		{ TEXT("Sprint + L"),       TEXT("Dash Strike"),                 TEXT("DashStrike") },
 		{ TEXT("Dodge, then L"),    TEXT("Evasive Slash"),               TEXT("EvasiveSlash") },
-		{ TEXT("Perfect block, L"), TEXT("Riposte"),                     TEXT("Riposte") },
+		{ TEXT("Crimson mark, L"),  TEXT("Execution (parry / break)"),   TEXT("Execution") },
 	};
 
 	struct FControlLine { const TCHAR* Key; const TCHAR* Action; };
@@ -606,7 +606,8 @@ void ANagaraHUD::DrawMoves(const UNagaraCombatComponent* Combat, float Dt, int32
 	}
 	const float Al = MovesAlpha;
 	const float PanelW = 470.f;
-	const float PanelH = 547.f;
+	// header 18 + title 32, rows of 27, gap 14 + title 32, bottom pad 19: grows with the lists (was a fixed 547 that left a new row outside)
+	const float PanelH = 18.f + 32.f + 27.f * UE_ARRAY_COUNT(ControlLines) + 14.f + 32.f + 27.f * UE_ARRAY_COUNT(MoveLines) + 19.f;
 	const float X = W - 56.f - PanelW;
 	const float Y = bDevPinDrawn ? 448.f : 300.f;
 	Box(X, Y, PanelW, PanelH, A(Obsidian, 0.78f * Al));
@@ -980,9 +981,9 @@ void ANagaraHUD::DrawDevInspectPanel()
 
 	const FVector PawnLoc = Pawn->GetActorLocation();
 	const FString PinCode = FString::Printf(TEXT("%s:%d,%d,%d"), *MapCode,
-		FMath::RoundToInt(PawnLoc.X / 100.f),
-		FMath::RoundToInt(PawnLoc.Y / 100.f),
-		FMath::RoundToInt(PawnLoc.Z / 100.f));
+		static_cast<int32>(FMath::RoundToInt(PawnLoc.X / 100.f)),
+		static_cast<int32>(FMath::RoundToInt(PawnLoc.Y / 100.f)),
+		static_cast<int32>(FMath::RoundToInt(PawnLoc.Z / 100.f)));
 
 	FVector ViewLoc = PawnLoc;
 	FRotator ViewRot = PC->GetControlRotation();
@@ -1188,6 +1189,21 @@ void ANagaraHUD::DrawEnemyTellsAndPosture()
 		const FVector ELoc = E->GetActorLocation();
 		const FVector2D ToE2D(ELoc.X - HeroPos.X, ELoc.Y - HeroPos.Y);
 		const float DistCm = ToE2D.Size();
+		// hard-lock marker: a gold bracket frame on the locked target's chest (shape, not only colour)
+		if (const ANagaraCharacter* LockHero = Cast<ANagaraCharacter>(Pawn))
+		{
+			if (LockHero->GetCombat() && LockHero->GetCombat()->GetHardLockTarget() == E)
+			{
+				FVector2D ChestPx;
+				if (PC->ProjectWorldLocationToScreen(LockHero->GetCombat()->GetHardLockChest(), ChestPx, true))
+				{
+					const float LX = ChestPx.X / FMath::Max(S, 0.01f);
+					const float LY = ChestPx.Y / FMath::Max(S, 0.01f);
+					Frame(LX - 22.f, LY - 22.f, 44.f, 44.f, Gold, 2.f);
+					Diamond(LX, LY, 4.f, Gold);
+				}
+			}
+		}
 		if (DistCm > 1600.f)
 		{
 			continue;
@@ -1232,6 +1248,17 @@ void ANagaraHUD::DrawEnemyTellsAndPosture()
 						const FLinearColor BarCol = E->IsStaggered() ? Emerald : Gold;
 						Box(SX - BarW * 0.5f, SY, BarW, 4.f, A(Obsidian, 0.72f));
 						Box(SX - BarW * 0.5f, SY, BarW * Fill, 4.f, BarCol);
+					}
+					if (E->IsOpenToFinisher())
+					{
+						// finisher mark: a pulsing crimson diamond inside a gold square (shape as well as colour), and the key
+						// (keyboard name like the other prompts; swap for a glyph when gamepad glyphs arrive)
+						const float MarkY = SY - 24.f;
+						const float Pulse = 0.5f + 0.5f * FMath::Sin(float(GetWorld()->GetRealTimeSeconds()) * 9.f);
+						Diamond(SX, MarkY, 13.f, A(Obsidian, 0.9f));
+						Diamond(SX, MarkY, 9.f + 2.f * Pulse, Blood);
+						Frame(SX - 16.f, MarkY - 16.f, 32.f, 32.f, Gold, 2.f);
+						Label(TEXT("LMB  FINISH"), SX, MarkY - 36.f, Font(12.f, true), Parchment, EAlign::Center);
 					}
 					if (Tell != ENagaraEnemyTell::None)
 					{

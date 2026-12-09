@@ -7,6 +7,8 @@
 #include "NagaraCombatTypes.h"
 #include "NagaraAstraTypes.h"
 #include "NagaraItems.h"
+#include "NagaraLoot.h"
+#include "WeaponTrailLiteTypes.h"
 #include "NagaraCombatComponent.generated.h"
 
 class ACharacter;
@@ -26,6 +28,74 @@ DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FNagaraAstraEvent, ENagaraAstraType,
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FNagaraAstraGlowEvent, float, Intensity);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FNagaraAstraRumbleEvent, float, Intensity, float, Duration);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FNagaraVajraStormEvent, bool, bEmpowered);
+
+class UStaticMeshComponent;
+class UNagaraCombatComponent;
+
+/** Runs the blade trace after animation has posed the sword for this frame (TG_PostUpdateWork) */
+struct FNagaraBladeTraceTickFunction : public FTickFunction
+{
+	UNagaraCombatComponent* Target = nullptr;
+	virtual void ExecuteTick(float DeltaTime, ELevelTick TickType, ENamedThreads::Type CurrentThread, const FGraphEventRef& MyCompletionGraphEvent) override;
+	virtual FString DiagnosticMessage() override { return TEXT("NagaraBladeTrace"); }
+};
+
+/** What the blade did during the last attack step (runtime checks and tuning: the hit-timing calibration) */
+struct FNagaraBladeStats
+{
+	FName Step;
+	/** False = this step used the old sphere in front of the body (blade trace off, no blade, no hit frame, or a ground slam) */
+	bool bBladeWindow = false;
+	/** Authored hit frame and the blade window around it, in montage seconds */
+	float HitNotifyTime = -1.f;
+	float WindowStart = -1.f;
+	float WindowEnd = -1.f;
+	/** Montage seconds of the blade's first contact with a fighter (-1 = it never touched one) */
+	float FirstContactTime = -1.f;
+	/** Furthest the blade tip got from the character's centre, flat (cm) */
+	float MaxTipReach = 0.f;
+	/** Grip-to-tip length the trace used (cm, includes BladeReachBonus) */
+	float BladeLength = 0.f;
+	/** Frames traced and sphere sweeps made */
+	int32 Samples = 0;
+	int32 Sweeps = 0;
+};
+
+/** Fab effects for one Astra (owner's packs, 2026-11-30; Docs/Plans/2026-11-30-fab-assets-plan.md rows 5-9): a Niagara
+ *  system under the feet while it is cast, and one where it lands. Colour goes to the systems' Color* user parameters. */
+USTRUCT(BlueprintType)
+struct FNagaraAstraFabFX
+{
+	GENERATED_BODY()
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Astra|Fab FX")
+	TSoftObjectPtr<class UNiagaraSystem> Cast;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Astra|Fab FX")
+	TSoftObjectPtr<class UNiagaraSystem> Impact;
+
+	/** tint for the systems' Color* parameters (emerald for the hero's Astras, gold for the Storm) */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Astra|Fab FX")
+	FLinearColor Color = FLinearColor(0.04f, 1.f, 0.38f);
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Astra|Fab FX", meta=(ClampMin=0.05))
+	float CastScale = 1.f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Astra|Fab FX", meta=(ClampMin=0.05))
+	float ImpactScale = 1.f;
+
+	/** where the impact effect sits: this far ahead of the feet (cm) */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Astra|Fab FX", meta=(Units="cm"))
+	float ImpactForward = 0.f;
+
+	/** keep the impact effect's own colours (systems whose colour is a curve, not a Color parameter) */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Astra|Fab FX")
+	bool bImpactOwnColors = false;
+
+	/** float user parameters set on the impact effect (e.g. Scale_Mesh1 0 drops a pack's ice crystals) */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Astra|Fab FX")
+	TMap<FName, float> ImpactFloats;
+};
 
 UCLASS(ClassGroup=(Nagara), meta=(BlueprintSpawnableComponent))
 class UNagaraCombatComponent : public UActorComponent
@@ -75,6 +145,49 @@ public:
 	/** ...and inside this cone (full angle) around the stick / facing direction */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Combat|Targeting", meta=(ClampMin=0, ClampMax=360))
 	float SoftLockAngle = 120.f;
+
+	// ---- Hard target lock (boss doc section 8). Toggle: middle mouse / right stick click. Soft lock is unchanged when not locked.
+
+	/** Toggling the lock picks the nearest enemy inside this radius... */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Combat|HardLock", meta=(ClampMin=0, Units="cm"))
+	float HardLockAcquireRadius = 2000.f;
+
+	/** ...and inside this cone (full angle) around where the camera looks */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Combat|HardLock", meta=(ClampMin=0, ClampMax=360))
+	float HardLockAcquireAngle = 100.f;
+
+	/** The lock breaks when the target is farther than this (a boss charge covers 18 m, so 25 m) */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Combat|HardLock", meta=(ClampMin=0, Units="cm"))
+	float HardLockMaxRange = 2500.f;
+
+	/** The lock breaks after the target has been out of line of sight this long */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Combat|HardLock", meta=(ClampMin=0, Units="s"))
+	float HardLockLosGrace = 1.5f;
+
+	/** Where the target's chest sits on screen while locked: 0 = top edge, 1 = bottom (0.35-0.45 per the boss doc) */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Combat|HardLock", meta=(ClampMin=0.2, ClampMax=0.8))
+	float HardLockChestScreenFrac = 0.4f;
+
+	/** How fast the camera turns onto the target (higher = snappier) */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Combat|HardLock", meta=(ClampMin=1))
+	float HardLockCameraSpeed = 12.f;
+
+	/** Chest height above the target's origin as a share of its capsule half height */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Combat|HardLock", meta=(ClampMin=0, ClampMax=1))
+	float HardLockChestHeightShare = 0.35f;
+
+	/** Toggles the hard lock: on picks the nearest valid enemy in the forward cone (false if none), off clears it */
+	UFUNCTION(BlueprintCallable, Category="Combat|HardLock")
+	bool ToggleHardLock();
+
+	UFUNCTION(BlueprintPure, Category="Combat|HardLock")
+	AActor* GetHardLockTarget() const { return HardLockTarget.Get(); }
+
+	UFUNCTION(BlueprintPure, Category="Combat|HardLock")
+	bool IsHardLocked() const { return HardLockTarget.IsValid(); }
+
+	/** World position of the locked target's chest (the camera's aim point) */
+	FVector GetHardLockChest() const;
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Combat|Dodge", meta=(ClampMin=0, Units="cm/s"))
 	float DodgeSpeed = 1100.f;
@@ -156,6 +269,137 @@ public:
 	/** Melee blows throw sparks (gold) or an emerald ring (guarded) from one pooled effect actor. Off = no melee sparks. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Combat|Feel")
 	bool bMeleeHitSparks = true;
+
+	/** Blows that land on an enemy draw blood (droplets and a splat from one pooled ANagaraBloodBurst; owner priority
+	 *  2026-11-29). nagara.Blood 0 also turns it off. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Combat|Feel")
+	bool bBloodOnHit = true;
+
+	// ---------------- Hit timing: the blade decides when and where a swing lands ----------------
+
+	/**
+	 *  On: the sword's blade (the owner's static mesh tagged NagaraBlade) is swept every frame through a short window around each
+	 *  attack's authored hit frame, so a swing lands when and where the blade really touches. Off: the old single sphere in front
+	 *  of the body at the hit frame. Ground slams (AreaRadius) always use their circle.
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Combat|Hit Timing")
+	bool bBladeHitTrace = true;
+
+	/** Seconds of montage time before the authored hit frame that the blade can already hit (a step's HitWindowLead overrides) */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Combat|Hit Timing", meta=(ClampMin=0, Units="s"))
+	float BladeWindowLead = 0.12f;
+
+	/** Seconds after the authored hit frame that the blade can still hit (a step's HitWindowTrail overrides) */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Combat|Hit Timing", meta=(ClampMin=0, Units="s"))
+	float BladeWindowTrail = 0.12f;
+
+	/** Radius of the spheres swept along the blade: forgiveness on top of the blade itself */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Combat|Hit Timing", meta=(ClampMin=1, Units="cm"))
+	float BladeTraceRadius = 20.f;
+
+	/** Extra reach traced past the blade tip */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Combat|Hit Timing", meta=(ClampMin=0, Units="cm"))
+	float BladeReachBonus = 20.f;
+
+	/** Points traced along the blade, grip to tip */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Combat|Hit Timing", meta=(ClampMin=2, ClampMax=12))
+	int32 BladeTracePoints = 5;
+
+	/** The blade's movement between two frames is swept in pieces no longer than this, so a fast swing at 30 FPS cannot skip a target */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Combat|Hit Timing", meta=(ClampMin=5, Units="cm"))
+	float BladeMaxSubstep = 25.f;
+
+	/** An attack whose soft-lock target stands farther than this (centre to centre) steps in toward it, so the blade can reach */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Combat|Hit Timing", meta=(ClampMin=0, Units="cm"))
+	float AttackStrikeDistance = 165.f;
+
+	/** Most an attack steps in toward its target (0 = never: pure spacing) */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Combat|Hit Timing", meta=(ClampMin=0, Units="cm"))
+	float AttackMaxStepIn = 90.f;
+
+	// ---------------- Finishers: Light on an enemy open to one (perfect-block stagger, guard break, posture break) ----------------
+
+	/** A finisher starts on an open enemy within this distance (centre to centre)... */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Combat|Finisher", meta=(ClampMin=0, Units="cm"))
+	float FinisherRange = 280.f;
+
+	/** ...and inside this cone (full angle) around the stick / facing direction */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Combat|Finisher", meta=(ClampMin=0, ClampMax=360))
+	float FinisherConeDegrees = 140.f;
+
+	/** The hero closes to this distance from the enemy (centre to centre) at the start of the finisher */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Combat|Finisher", meta=(ClampMin=50, Units="cm"))
+	float FinisherStandDistance = 120.f;
+
+	/** Finisher swing speed relative to the step's own (below 1 = weightier) */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Combat|Finisher", meta=(ClampMin=0.3, ClampMax=2))
+	float FinisherPlayRate = 0.8f;
+
+	/** Hit-stop when the finisher's blow lands (longer than a normal hit's) */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Combat|Finisher", meta=(ClampMin=0, Units="s"))
+	float FinisherHitStop = 0.14f;
+
+	/** Black-and-white impact frame when the blow lands (off with Reduce Motion in the settings, or here) */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Combat|Finisher")
+	bool bFinisherImpactFrame = true;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Combat|Finisher", meta=(ClampMin=0, Units="s"))
+	float FinisherImpactFrameTime = 0.12f;
+
+	/** Seconds the enemy holds still for the finisher (until the blow lands) */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Combat|Finisher", meta=(ClampMin=0.2, Units="s"))
+	float FinisherHoldTime = 1.5f;
+
+	/** Seconds the step-in takes, eased, from the start of the swing */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Combat|Hit Timing", meta=(ClampMin=0.02, Units="s"))
+	float AttackStepInTime = 0.15f;
+
+	/** A blade jump longer than this between frames is the sword changing hands or a teleport, not a swing: the sweep restarts there */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Combat|Hit Timing", meta=(ClampMin=50, Units="cm"))
+	float BladeTeleportDistance = 150.f;
+
+	// ---------------- blade trail (plan row 2: the owner's Modular Weapon Trails Lite; nagara.SwingTrail 0 turns it off) ----------------
+
+	/** Seconds of montage time before the authored hit frame that the blade trail starts drawing (the swing's wind-through) */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Combat|Blade Trail", meta=(ClampMin=0, Units="s"))
+	float SwingTrailLead = 0.2f;
+
+	/** Seconds after the authored hit frame that the blade trail keeps drawing (the follow-through) */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Combat|Blade Trail", meta=(ClampMin=0, Units="s"))
+	float SwingTrailTail = 0.12f;
+
+	/** Poise damage from which a swing gets the heavy trail */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Combat|Blade Trail", meta=(ClampMin=0))
+	float SwingTrailHeavyPoise = 15.f;
+
+	/** Poise damage from which a swing gets the special trail (finishers always do) */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Combat|Blade Trail", meta=(ClampMin=0))
+	float SwingTrailSpecialPoise = 35.f;
+
+	/** Trail tint for light, heavy and special swings (steel, warm steel, gold: the game's palette) */
+	UPROPERTY(EditAnywhere, Category="Combat|Blade Trail")
+	FLinearColor SwingTrailColors[3] = { FLinearColor(0.80f, 0.86f, 1.f), FLinearColor(1.f, 0.9f, 0.72f), FLinearColor(1.f, 0.72f, 0.25f) };
+
+	/** Trail opacity for light, heavy and special swings */
+	UPROPERTY(EditAnywhere, Category="Combat|Blade Trail", meta=(ClampMin=0, ClampMax=1))
+	float SwingTrailOpacity[3] = { 0.22f, 0.35f, 0.5f };
+
+	/** Seconds each part of the trail stays visible, for light, heavy and special swings */
+	UPROPERTY(EditAnywhere, Category="Combat|Blade Trail", meta=(ClampMin=0.05, Units="s"))
+	float SwingTrailLifetime[3] = { 0.16f, 0.22f, 0.3f };
+
+	/** Share of the blade the trail covers, measured from the tip (1 = grip to tip) */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Combat|Blade Trail", meta=(ClampMin=0.1, ClampMax=1))
+	float SwingTrailWidth = 0.45f;
+
+	/** Trail tint while the hero is empowered by an Astra (emerald) */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Combat|Blade Trail")
+	FLinearColor SwingTrailEmpoweredColor = FLinearColor(0.04f, 1.f, 0.38f);
+
+	/** Blade trails started so far, for checks */
+	int32 GetSwingTrailsStarted() const { return SwingTrailsStarted; }
+	/** draws, starts and stops the blade trail; run by the blade tick after animation */
+	void TickSwingTrail();
 
 	// ---------------- Legacy Agni burst (orange prototype; kept working, used only if bUseLegacyAgniAstra) ----------------
 
@@ -291,6 +535,21 @@ public:
 	void HandleCheckCombo();
 	void HandleCheckChargedAttack();
 
+	/** Blade trace for this frame (called by BladeTick after animation) */
+	void TickBladeTrace();
+
+	/** What the blade did during the current / last attack step */
+	const FNagaraBladeStats& GetBladeStats() const { return BladeStats; }
+
+	/** Runtime checks: starts the named attack step from neutral (no input rules). False if unknown or it could not play. */
+	bool DebugStartStep(FName StepName);
+
+	/** True from the start of a finisher until its swing ends (the hero cannot be hurt meanwhile) */
+	bool IsFinishing() const { return bFinisherActive && State == ENagaraCombatState::Attacking; }
+
+	/** The enemy a Light press would finish right now, or null (HUD prompt) */
+	AActor* FindFinisherTarget() const;
+
 	// ---------------- Being hit ----------------
 
 	ENagaraHitResult ReceiveHit(const FNagaraHit& Hit);
@@ -319,6 +578,15 @@ public:
 	UFUNCTION(BlueprintPure, Category="Combat|Astras") float GetEmpoweredRemaining() const;
 	/** Type of the Astra being cast right now (valid while GetState() == CastingAstra) */
 	UFUNCTION(BlueprintPure, Category="Combat|Astras") ENagaraAstraType GetCastingAstra() const { return CastingType; }
+
+	/** Fab effects per Astra (cast and impact); nagara.FabVFX 0 turns them off */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Combat|Astras")
+	TMap<ENagaraAstraType, FNagaraAstraFabFX> AstraFabFX;
+
+	/** Fab effect systems spawned so far (casts and impacts), for checks */
+	int32 GetFabFXSpawned() const { return FabFXSpawned; }
+	/** Seconds since the current Astra cast started, or -1 when not casting (drives the hand-keyed cast poses) */
+	UFUNCTION(BlueprintPure, Category="Combat|Astras") float GetAstraCastElapsed() const;
 
 	/** Spec for a type, or null */
 	const FNagaraAstraSpec* FindAstraSpec(ENagaraAstraType Type) const;
@@ -356,6 +624,8 @@ public:
 
 	/** Melee hit sparks actor (null until the first blow that needs one) */
 	class ANagaraHitSparks* GetHitSparks() const { return HitSparks.Get(); }
+	/** Blood effect actor (null until the first blow that draws blood) */
+	class ANagaraBloodBurst* GetBloodBurst() const { return BloodBurst.Get(); }
 	ENagaraHitResult GetLastHitResult() const { return LastHitResult; }
 
 	/** Short combat message for the HUD ("BLOCKED", "GUARD BROKEN"...) and when it was raised */
@@ -394,6 +664,9 @@ public:
 	float GetHerbRemaining() const;
 	float GetRationRemaining() const;
 
+	/** Reads worn gear and reunited camp traits into the fight. Scripted checks skip this so a save cannot change their numbers. */
+	void RefreshWornGear();
+
 	/** Applies a picked Specialist Boon by Id (scales stacks up to MaxRank) */
 	void ApplyBoon(FName BoonId);
 	int32 GetBoonRank(FName BoonId) const;
@@ -413,6 +686,9 @@ public:
 
 	/** Scales movement speed outside attacks and blocks */
 	UPROPERTY(BlueprintReadWrite, Category="Combat|Run") float SpeedMultiplier = 1.f;
+
+	/** Worn gear and camp traits, multiplied on top of SpeedMultiplier. 1 until RefreshWornGear. */
+	float GearMoveScale = 1.f;
 
 	/** Scales incoming Astra energy gain */
 	UPROPERTY(BlueprintReadWrite, Category="Combat|Run") float AstraEnergyGainMultiplier = 1.f;
@@ -467,6 +743,14 @@ private:
 	void SetDesiredYawToward(const AActor* Target, bool bSnap);
 	void NotifyDangerAhead();
 	void ApplyStepToActor(AActor* Target, UPrimitiveComponent* HitComponent, const FNagaraAttackStep& Step, const FVector& ImpactPoint);
+	/** Applies one swept hit result unless its actor was already hit this step. True if it was a new actor. */
+	bool ApplySweepHit(const FHitResult& H, const FNagaraAttackStep& Step);
+	/** Opens the blade window for a step from its montage's DoAttackTrace notify (no window = the old sweep) */
+	void SetupBladeWindow(const FNagaraAttackStep& Step);
+	/** World grip and tip of the blade this frame (tip includes BladeReachBonus). False if the owner has no blade. */
+	bool GetBladeSegment(FVector& OutGrip, FVector& OutTip) const;
+	/** Sweeps the blade from last frame's pose to this frame's */
+	void SweepBlade(const FVector& PrevGrip, const FVector& PrevTip, const FVector& Grip, const FVector& Tip, const FNagaraAttackStep& Step, float MontagePos);
 	void ApplyDamageAmount(float Amount);
 	void Stagger(float Duration, bool bHeavy);
 	void Die();
@@ -480,10 +764,17 @@ private:
 	void TickAstraHitStop();
 	void EndAstraHitStop();
 	float GetEmpowerScale() const;
-	void HitStop(AActor* Other);
+	/** Freezes the owner and Other briefly (Duration < 0 = HitStopDuration) */
+	void HitStop(AActor* Other, float Duration = -1.f);
+	/** Starts a finisher on the best open enemy, if any. True if one started. */
+	bool TryStartFinisher();
+	/** The finisher's blow lands on its target (at the swing's hit frame) */
+	void LandFinisherBlow();
 	void PlayReact(UAnimSequenceBase* Anim, float Rate = 1.f);
 	void SpawnFX(TSubclassOf<ANagaraAstraBurst> FXClass, const FVector& Location, float Radius);
 	void PlayMeleeHitFX(const FVector& Location, bool bBlocked);
+	/** Blood where a blow lands on an enemy (Strength: 1 for a light blow, more for heavier ones) */
+	void PlayBloodFX(const FVector& Location, const FVector& Dir, float Strength);
 
 	void OnAttackBlendingOut(UAnimMontage* Montage, bool bInterrupted, int32 Id);
 
@@ -517,6 +808,14 @@ private:
 	double LastDodgeEndTime = -100.0;
 	double LastDodgeCounterTime = -100.0;
 	double LastPerfectBlockTime = -100.0;
+	double LastWeaveFreeTime = -100.0;
+	float GearDamageScale = 1.f;
+	float GearAstraDamageScale = 1.f;
+	float GearAstraGain = 1.f;
+	float TraitHeavyPoise = 1.f;
+	float TraitPotionScale = 1.f;
+	float AppliedGearHP = 0.f;
+	NagaraLoot::FNagaraWornPowers WornPowers;
 	double LastHurtTime = -100.0;
 	/** Quick-slot items: when the Herb Pouch's speed and the Ration's healing end, and the last use */
 	double HerbEndTime = -1.0;
@@ -542,6 +841,10 @@ private:
 	bool bAstraSlamming = false;
 	TWeakObjectPtr<UAnimMontage> AstraMontage;
 
+	/** spawn the Fab effect for the current Astra's cast (bImpact false) or impact */
+	void PlayAstraFabFX(bool bImpact);
+	int32 FabFXSpawned = 0;
+
 	double EmpoweredEndTime = -1.0;
 	float EmpowerMultiplier = 1.f;
 
@@ -559,11 +862,59 @@ private:
 	/** Melee hit sparks actor, made on the first blow that needs one */
 	TWeakObjectPtr<ANagaraHitSparks> HitSparks;
 
+	/** Blood effect actor, made on the first blow that draws blood */
+	TWeakObjectPtr<class ANagaraBloodBurst> BloodBurst;
+
 	ENagaraHitResult LastHitResult = ENagaraHitResult::Ignored;
 	FTransform RespawnTransform;
 
 	/** Owner component tagged "NagaraGuard", shown while blocking */
 	TWeakObjectPtr<UPrimitiveComponent> GuardVisual;
+
+	/** The sword: owner static mesh tagged "NagaraBlade"; its grip and tip in the mesh's own space (from its bounds) */
+	TWeakObjectPtr<UStaticMeshComponent> BladeComp;
+	FVector BladeLocalGrip = FVector::ZeroVector;
+	FVector BladeLocalTip = FVector::ZeroVector;
+	bool bBladeWindowActive = false;
+	float BladeWindowStartT = 0.f;
+	float BladeWindowEndT = 0.f;
+	bool bHasBladeSample = false;
+	FVector PrevBladeGrip = FVector::ZeroVector;
+	FVector PrevBladeTip = FVector::ZeroVector;
+	FNagaraBladeStats BladeStats;
+	FNagaraBladeTraceTickFunction BladeTick;
+
+	/** The blade trail: its window in the current step's montage time (independent of the hit window, so slams and finishers
+	 *  draw one too), the step it belongs to, and the live trail */
+	TWeakObjectPtr<const UAnimMontage> SwingTrailMontage;
+	float SwingTrailStartT = 0.f;
+	float SwingTrailEndT = 0.f;
+	int32 SwingTrailStepSerial = 0;
+	int32 SwingTrailStartedSerial = -1;
+	FWeaponTrailLiteHandle SwingTrail;
+	FVector SwingTrailPrevGrip = FVector::ZeroVector;
+	int32 SwingTrailsStarted = 0;
+	void StopSwingTrail(bool bRemoveNow);
+	/** a new swing's trail window around its hit frame (no window when HitTime < 0 or M is null) */
+	void SetupSwingTrail(const UAnimMontage* M, float HitTime, float SectionStart, float SectionEnd);
+	/** the earliest DoAttackTrace notify in a montage section (-1 if none), and the section's start and end */
+	static float FindSectionHitTime(const UAnimMontage* M, FName SectionName, float& OutStart, float& OutEnd);
+
+	/** The finisher in progress: its target, and whether the current swing is one */
+	TWeakObjectPtr<AActor> FinisherTarget;
+
+	TWeakObjectPtr<AActor> HardLockTarget;
+	float HardLockNoLosTime = 0.f;
+	float HardLockLosTimer = 0.f;
+	bool bHardLockLosClear = true;
+	void TickHardLock(float DeltaTime);
+	void ClearHardLock(const TCHAR* Why);
+	bool bFinisherActive = false;
+
+	/** Step-in toward the soft-lock target at the start of the current swing (cm still to cover at the start, direction, time done) */
+	float StepInDistance = 0.f;
+	FVector StepInDir = FVector::ForwardVector;
+	float StepInElapsed = 0.f;
 
 	void ApplyBoonRadialStrike(float Radius, float Damage, float PoiseDamage, bool bGuardBreak, AActor* ExcludeActor = nullptr);
 

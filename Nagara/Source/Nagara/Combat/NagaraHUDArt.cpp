@@ -401,14 +401,20 @@ void ANagaraHUD::DrawVitals(const UNagaraCombatComponent* Combat, float Dt)
 		Tex(Frame, X, Y, VitalsCutU, VitalsTexH, FLinearColor::White, 0.f, 0.f, VitalsCutU / VitalsTexW, 1.f);
 	}
 
-	// ---- health: the sheet's own painted fill, stretched to the share left, its bright tip riding the end
-	const float BX = X + HealthX0 + 1.f;
-	const float BY = Y + HealthY0;
-	const float BW = HealthX1 - HealthX0 - 14.f;      // the fill stops short of the bar's arrow tip, as in the sheet
-	const float BH = HealthY1 - HealthY0;
+	// Owner 2026-12-01: the bars are swapped - Astra energy fills the long bar, health the small bar under it.
+	const float LongX = X + HealthX0 + 1.f;
+	const float LongY = Y + HealthY0;
+	const float LongW = HealthX1 - HealthX0 - 14.f;   // the fill stops short of the bar's arrow tip, as in the sheet
+	const float LongH = HealthY1 - HealthY0;
+
+	// ---- health (small bar): the sheet's own painted fill, stretched to the share left, its bright tip riding the end
+	const float BX = X + SmallX0 + 1.f;
+	const float BY = Y + SmallY0 + 1.f;
+	const float BW = SmallX1 - SmallX0 - 12.f;
+	const float BH = SmallY1 - SmallY0 - 2.f;
 	const float Pct = FMath::Clamp(ShownHP / MaxHP, 0.f, 1.f);
 	const float Ghost = FMath::Clamp(GhostHP / MaxHP, 0.f, 1.f);
-	Box(BX, BY + 4.f, BW * Ghost, BH - 8.f, A(Parchment, 0.28f)); // what the last hits took, draining
+	Box(BX, BY + BH * 0.14f, BW * Ghost, BH * 0.72f, A(Parchment, 0.28f)); // what the last hits took, draining
 	const FLinearColor Tint = bLow ? FMath::Lerp(FLinearColor(1.f, 0.35f, 0.3f), FLinearColor(1.f, 0.15f, 0.1f), Pulse)
 		: FMath::Lerp(FLinearColor::White, FLinearColor(1.4f, 1.4f, 1.4f), HealFlash * 0.5f);
 	UTexture2D* Fill = HudTex(TEXT("T_HUD_HealthFill"));
@@ -428,10 +434,10 @@ void ANagaraHUD::DrawVitals(const UNagaraCombatComponent* Combat, float Dt)
 	const ENagaraCombatState State = Combat->GetState();
 	if (State == ENagaraCombatState::Staggered)
 	{
-		Label(TEXT("STAGGERED"), BX + BW, Y + 25.f, Font(11.f, true), Blood, EAlign::Right);
+		Label(TEXT("STAGGERED"), LongX + LongW, Y + 25.f, Font(11.f, true), Blood, EAlign::Right);
 	}
 
-	// ---- Astra energy in the small bar (the sheet's fill), the medallion's orb glowing when the Astra is ready
+	// ---- Astra energy in the long bar (the sheet's small fill), the medallion's orb glowing when the Astra is ready
 	const bool bLegacy = Combat->bUseLegacyAgniAstra;
 	const float MaxEnergy = FMath::Max(Combat->GetMaxAstraEnergy(), 1.f);
 	const float Energy = Combat->GetAstraEnergy();
@@ -441,8 +447,7 @@ void ANagaraHUD::DrawVitals(const UNagaraCombatComponent* Combat, float Dt)
 	const bool bReady = bLegacy ? CD <= 0.f : Combat->CanCastAstra(Combat->GetSelectedAstra());
 	if (UTexture2D* Small = HudTex(TEXT("T_HUD_SmallFill")); Small && Ready > 0.01f)
 	{
-		const float SW = SmallX1 - SmallX0 - 12.f;
-		Tex(Small, X + SmallX0 + 1.f, Y + SmallY0 + 1.f, SW * Ready, SmallY1 - SmallY0 - 2.f, FLinearColor::White, 0.f, 0.f, FMath::Max(Ready, 0.05f), 1.f);
+		Tex(Small, LongX, LongY, LongW * Ready, LongH, FLinearColor::White, 0.f, 0.f, FMath::Max(Ready, 0.05f), 1.f);
 	}
 	const float EX = X + MedalX;
 	const float EY = Y + MedalY;
@@ -969,6 +974,20 @@ void ANagaraHUD::DrawFullMap(const ANagaraMapGenerator* Map)
 			Label(bQuest ? TEXT("?") : TEXT("D"), P.X, P.Y - 8.f, Font(10.f, true), Obsidian, EAlign::Center);
 		}
 	}
+	// planned landmarks (PLACEHOLDER names): a gold ring at each landmark trail's end once seen (the same rule as the side-quest and dungeon ends)
+	for (const FNagaraTrail& Tr : T.Trails)
+	{
+		if (Tr.End != ENagaraTrailEnd::Landmark || Tr.Points.Num() == 0 || !Map->IsSeenV2(Tr.Points.Last()))
+		{
+			continue;
+		}
+		const FVector2D P = ToScreen(Tr.Points.Last());
+		if (InPanel(P))
+		{
+			Arc(Canvas, S, HudOpacityScale, P.X, P.Y, 9.f, 0.f, 360.f, 4.f, Obsidian);
+			Arc(Canvas, S, HudOpacityScale, P.X, P.Y, 9.f, 0.f, 360.f, 2.f, Gold);
+		}
+	}
 	for (const int32 SiteIdx : { T.StartSite, T.GoalSite })
 	{
 		if (!T.Sites.IsValidIndex(SiteIdx))
@@ -1021,6 +1040,10 @@ void ANagaraHUD::DrawFullMap(const ANagaraMapGenerator* Map)
 	Legend(TEXT("Place"), [&](float X, float Y) { Box(X - 4.f, Y - 4.f, 8.f, 8.f, Parchment); });
 	Legend(TEXT("Side quest (placeholder)"), [&](float X, float Y) { Diamond(X, Y, 7.f, FLinearColor(0.85f, 0.35f, 0.85f, 1.f)); });
 	Legend(TEXT("Dungeon (placeholder)"), [&](float X, float Y) { Diamond(X, Y, 7.f, FLinearColor(0.3f, 0.85f, 0.9f, 1.f)); });
+	if (T.Spec.Plan.Landmarks.Num() > 0)   // only a world whose plan has landmarks draws them
+	{
+		Legend(TEXT("Landmark (placeholder)"), [&](float X, float Y) { Arc(Canvas, S, HudOpacityScale, X, Y, 6.f, 0.f, 360.f, 2.f, Gold); });
+	}
 	Legend(TEXT("Trail"), [&](float X, float Y) { Box(X - 7.f, Y - 2.f, 14.f, 4.f, FLinearColor(0.88f, 0.82f, 0.60f, 1.f)); });
 	Label(FString::Printf(TEXT("Drag to move     Wheel to zoom (x%.1f)     Tab or Esc to close"), MapZoom), W * 0.5f, H - 48.f, Font(11.f, true), A(Parchment, 0.6f), EAlign::Center);
 }

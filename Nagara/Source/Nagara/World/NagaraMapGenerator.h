@@ -10,6 +10,8 @@
 #include "Math/RandomStream.h"
 #include "NagaraMapLayout.h"
 #include "NagaraPickup.h"
+#include "NagaraMissionSites.h"
+#include "NagaraLoot.h"
 #include "NagaraMapGenerator.generated.h"
 
 class ANagaraBreakableActor;
@@ -38,6 +40,10 @@ struct FNagaraWorldAssets
 	UPROPERTY(EditAnywhere, Category="Look") TArray<TSoftObjectPtr<UStaticMesh>> Rocks;
 	UPROPERTY(EditAnywhere, Category="Look") TArray<TSoftObjectPtr<UStaticMesh>> FormationCliffs;
 	UPROPERTY(EditAnywhere, Category="Look") TArray<TSoftObjectPtr<UStaticMesh>> FormationBoulders;
+	/** Index 0 is the main arch (gates, vistas); empty keeps RuinArchMeshes */
+	UPROPERTY(EditAnywhere, Category="Look") TArray<TSoftObjectPtr<UStaticMesh>> RuinArches;
+	/** Index 0 whole, index 1 broken (the generator's convention); empty keeps RuinColumnMeshes */
+	UPROPERTY(EditAnywhere, Category="Look") TArray<TSoftObjectPtr<UStaticMesh>> RuinColumns;
 };
 
 UCLASS()
@@ -220,6 +226,10 @@ public:
 	UPROPERTY(EditAnywhere, Category="Content", meta=(ClampMin=0, ClampMax=1))
 	float EnemyDropChance = 0.35f;
 
+	/** Gear drop numbers (loot core, world 1): drop chances and stat caps, PROPOSED */
+	UPROPERTY(EditAnywhere, Category="Content")
+	FNagaraLootTuning LootTuning;
+
 	UPROPERTY(EditAnywhere, Category="Content") TSubclassOf<ANagaraEnemy> RaiderClass;
 	UPROPERTY(EditAnywhere, Category="Content") TSubclassOf<ANagaraGate> GateClass;
 	UPROPERTY(EditAnywhere, Category="Content") TSubclassOf<ANagaraPressurePlate> PlateClass;
@@ -265,6 +275,13 @@ public:
 	/** Built in Blender (Tools/Blender/build_grand_temple.py): stands at the goal, its doors toward the start.
 	 *  "Grand Temple" is a placeholder label from the asset sheet, not lore. */
 	UPROPERTY(EditAnywhere, Category="Models") TObjectPtr<UStaticMesh> GrandTempleMesh;
+	/** Hill city: the share of the forest's trees and of its plants and stones that stay inside the footprint (off the pieces, street, market and court) */
+	UPROPERTY(EditAnywhere, Category="Models", meta=(ClampMin=0, ClampMax=1)) float CityForestKeepTrees = 0.3f;
+	UPROPERTY(EditAnywhere, Category="Models", meta=(ClampMin=0, ClampMax=1)) float CityForestKeepPlants = 0.5f;
+	/** cm round every city piece's footprint kept free of the returned forest */
+	UPROPERTY(EditAnywhere, Category="Models", meta=(Units="cm")) float CityKeepOutMargin = 250.f;
+	/** World 1's hand-laid hill city (Tools/Python/poi_city_import.py), placed by BuildHillCity when the plan has a city */
+	UPROPERTY(EditAnywhere, Category="Models") TSoftObjectPtr<class UNagaraCityLayout> CityLayout;
 	/** Built in Blender (Tools/Blender/build_sacred_tree.py): a blossom tree on a stone terrace, at the start and in
 	 *  a few clearings. "Sacred Tree" is a placeholder label from the asset sheet, not lore. */
 	UPROPERTY(EditAnywhere, Category="Models") TObjectPtr<UStaticMesh> SacredTreeMesh;
@@ -350,6 +367,8 @@ public:
 	/** True when this level is the continuous v2 world; then each "chunk" of the layout is one site */
 	bool IsWorldV2() const { return bWorldV2 && Terrain != nullptr; }
 	ANagaraTerrain* GetTerrain() const { return Terrain; }
+	/** World 1's side-mission sites (NagaraMissions), empty in every other world; for the mission actors and the HUD */
+	const TArray<FNagaraMissionSite>& GetMissionSites() const { return MissionSites; }
 	/** v2: has the hero been near this point (local to the terrain)? The HUD map shows only ground seen so far. */
 	bool IsSeenV2(const FVector2D& Local) const
 	{
@@ -423,7 +442,7 @@ private:
 	void AddModelScaled(UStaticMesh* Mesh, const FVector& Base, const FRotator& Rot, float Scale, bool bShadow = true, float CullDistance = 0.f, bool bCollide = false);
 	UStaticMesh* PickMesh(const TArray<TObjectPtr<UStaticMesh>>& List, FRandomStream& Rng) const;
 	// set pieces composed from several scanned models
-	void AddPlantCluster(const FVector& P, FRandomStream& Rng, int32 Count, float Radius);
+	void AddPlantCluster(const FVector& P, FRandomStream& Rng, int32 Count, float Radius, bool bFernsOnly = false);
 	/** True when P lies on the height field's ground (within SnapToGroundTolerance), so small models round it can be
 	 *  rested on the ground under each one instead of at P's height */
 	bool OnTerrainGround(const FVector& P) const;
@@ -494,6 +513,13 @@ private:
 	void AddWaterfallFeature(const FVector& LipWorld, const FVector& PoolWorld, const FVector2D& FlowDir2D, float FallWidth, float DropHeight, FRandomStream& Rng);
 	void AddPathVergeFoliage(const TArray<FVector2D>& Route, float HalfWidth, int32 SeedOffset);
 	void AddMountainPassDressing(const TArray<FVector2D>& Route, float HalfWidth, int32 SeedOffset);
+	/** Where the side missions stand, when the layout has them (NagaraWorlds bMissions) */
+	TArray<FNagaraMissionSite> MissionSites;
+	/** Rock clusters at the trails' bends and forks (NagaraTerrain::TrailRockClusterSpots): 3-7 rocks each, one large */
+	void AddTrailRockClusters(const FNagaraTerrain& T);
+	/** PLACEHOLDER markers until the mission actors exist: an upright rock at each mission site, a cairn at each cache's
+	 *  clue point and a rock pile at the cache */
+	void AddMissionSiteMarkers(const FNagaraTerrain& T);
 	void ScatterSlopeCliffsAndBoulders(const FNagaraTerrain& T, FRandomStream& Rng);
 	void AddHandcraftedWalkway(const TArray<FVector2D>& Route, float SampleSpacing, int32 SeedOffset, bool bMainTrail);
 	void AddHandcraftedCaveSegment(const FVector2D& A, const FVector2D& B, float YawDeg, bool bTempleMouth, FRandomStream& Rng);
@@ -505,6 +531,11 @@ private:
 	void ApplyAtmosphere(const FVector& At);
 	/** The biome blend the sun, sky and grading were last set for: they change only when it moves (render state is not free) */
 	float AppliedMoodBlend = -10.f;
+	/** The map fog's own sun glow (directional inscattering), kept for looks that do not set one */
+	FLinearColor MapFogGlow = FLinearColor::Black;
+	float MapFogGlowExponent = 4.f;
+	float MapFogGlowStart = 10000.f;
+	bool bHaveMapFogGlow = false;
 
 	// ---- level
 	void BuildLevel();
@@ -534,6 +565,24 @@ private:
 	void TickCheck(float DeltaSeconds);
 	void CheckRecord(const FString& Name, bool bPass, const FString& Detail);
 	void CheckTeleport(const FVector& Location);
+	// ---- the hill city (PLACEHOLDER names), built in world 1 when its plan has a city
+	void BuildHillCity();
+	/** Spawns the climb enemies once the hero comes within 100 m of the market */
+	void UpdateCityEnemies(const FVector& PlayerLocation, bool bForce = false);
+	/** The street centreline, market first (world cm); the hall centre; the main gate; the back door */
+	TArray<FVector> CityStreet;
+	FVector CityHallCentre = FVector::ZeroVector;
+	TArray<FVector> CityClimbSpawns;
+	TArray<TWeakObjectPtr<AActor>> CityEnemies;
+	/** City frame in world space; the wall pieces' extent in that frame; where the wall may be entered (gates, breaches) */
+	FTransform CityWorldFrame;
+	FBox2D CityWallRect = FBox2D(ForceInit);
+	TArray<FVector> CityEntries;
+	bool bCityEnemiesSpawned = false;
+	UPROPERTY() TObjectPtr<class ANagaraTempleDoor> TempleDoor;
+
+	/** Camp check: walk far away so the camp unloads (the Remember stage) */
+	void CheckCampGoFar(float FeetUp);
 	int32 CountLiveActors() const;
 
 	UPROPERTY() TObjectPtr<UStaticMesh> CubeMesh;
@@ -560,6 +609,25 @@ private:
 	bool bMapShotTaken = false;
 	/** Quick-slot item drops: their own stream, so adding them left the older drops unchanged */
 	FRandomStream ItemDropRng;
+	/** Gear drops (loot core task 3, world 1): their own stream, so the older drops stay as they were */
+	FRandomStream GearDropRng;
+	/** Gear on the ground this level (the loot check finds them here) */
+	TArray<TWeakObjectPtr<class ANagaraLootDrop>> LootDrops;
+	/** The map check forces gear drops from the camp it clears */
+	bool bForceLootDrops = false;
+	int32 LootBagBefore = 0;
+	TWeakObjectPtr<class ANagaraLootDrop> LootTarget;
+	/** The loot check lays one drop of each tier in a row for its beam screenshot (they do not count in the check) */
+	TArray<TWeakObjectPtr<class ANagaraLootDrop>> ShowcaseDrops;
+	/** The loot check opens the gear screen and wears the picked piece through it */
+	TWeakObjectPtr<class UNagaraGearScreen> CheckGear;
+	int32 GearItemId = 0;
+	int32 GearSlot = 0;
+	/** The stash chest at the world start (open world; PLACEHOLDER chest) */
+	TWeakObjectPtr<class ANagaraInteractable> StashChest;
+	int32 StashBefore = 0;
+	/** Rolls and lays the gear an enemy drops where it fell (world 1 only for now) */
+	void SpawnGearDrops(const FVector& At, ENagaraDropSource Source);
 	/** The hero's item numbers (drop chance, camp cache size), or the defaults before there is a hero */
 	const FNagaraItemTuning& HeroItemTuning() const;
 	FIntPoint PlayerCell = FIntPoint(-1, -1);
@@ -577,6 +645,14 @@ private:
 	bool bShots = false;
 	/** -NagaraClosedShot: a short screenshot tour of a closed layout (valley, spurs, a ridge view) */
 	bool bClosedShots = false;
+	/** -NagaraTrailTour: a screenshot tour of world 1's trails and mission sites (rock clusters, markers, a clue stone) */
+	bool bTrailTour = false;
+	/** The tour's stops, terrain local cm: where the hero stands, what the camera looks at, and the shot's name */
+	TArray<FVector2D> TrailTourFrom;
+	TArray<FVector2D> TrailTourTo;
+	TArray<FString> TrailTourNames;
+	/** Fills the trail tour's stops; none when the world has no mission sites */
+	void PlanTrailTour(const FNagaraTerrain& T);
 	/** Rim formations built (world foot, direction into the land), for the closed tour's close-up stops */
 	TArray<FVector> RimFeet;
 	TArray<FVector2D> RimInward;
@@ -588,6 +664,8 @@ private:
 	int32 CheckCamp = INDEX_NONE;
 	int32 CheckIndex = INDEX_NONE;
 	float CheckValue = 0.f;
+	FVector CheckFight = FVector::ZeroVector;   // CityFight: x closest approach, y hero damage taken, z enemy damage taken
+	double CheckContactAt = 0.0;
 	FString CheckText;
 	FVector CheckMark = FVector::ZeroVector;
 	TArray<FVector> CheckSpots;

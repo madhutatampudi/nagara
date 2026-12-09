@@ -1,0 +1,29 @@
+{
+	"FileVersion": 3,
+	"Version": 1,
+	"VersionName": "1.0.0",
+	"FriendlyName": "Modular Weapon Trails Lite",
+	"Description": "Free weapon trail Anim Notify State. Add ANS_WeaponTrailLite to an attack montage and press Play: the weapon and its blade are found automatically (sockets or offsets for exact points) and the blade's real sweep is drawn as a smooth, fading trail. Static and skeletal mesh weapons, Steel Motion look, color, width, opacity, lifetime and material override.",
+	"Category": "Animation",
+	"CreatedBy": "Xae Game Systems",
+	"CreatedByURL": "",
+	"DocsURL": "",
+	"MarketplaceURL": "",
+	"SupportURL": "https://xaegamesystems.com/support/",
+	"EngineVersion": "5.8.0",
+	"CanContainContent": true,
+	"Installed": true,
+	"SupportedTargetPlatforms": [
+		"Win64"
+	],
+	"Modules": [
+		{
+			"Name": "ModularWeaponTrailsLite",
+			"Type": "Runtime",
+			"LoadingPhase": "Default",
+			"PlatformAllowList": [
+				"Win64"
+			]
+		}
+	]
+}

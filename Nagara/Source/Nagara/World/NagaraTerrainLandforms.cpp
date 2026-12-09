@@ -27,6 +27,73 @@ namespace
 		}
 		return Sum / Norm;
 	}
+
+	/** Cuts a waterfall's plunge basin: a gentle shallow dish (at most 38 cm deep, slope under 12 degrees, so no wet walls and
+	 *  no water step over 40 cm) at Lm.PoolSurface, ringed by a bank that blends into the land. Phase (radians) wobbles its rim. */
+	void CarveWaterfall(FNagaraTerrain& T, const FNagaraScenicLandmark& Lm, float Phase)
+	{
+		const FVector2D PoolCenter = Lm.Point;
+		const float PoolRadius = Lm.PoolRadius;
+		const float PoolSurface = Lm.PoolSurface;
+		const float BankOuter = PoolRadius + 460.f;
+		const int32 PX0 = FMath::Clamp(FMath::FloorToInt((PoolCenter.X - BankOuter) / T.Spec.CellSize), 1, T.NumX - 2);
+		const int32 PX1 = FMath::Clamp(FMath::CeilToInt((PoolCenter.X + BankOuter) / T.Spec.CellSize), 1, T.NumX - 2);
+		const int32 PY0 = FMath::Clamp(FMath::FloorToInt((PoolCenter.Y - BankOuter + T.SizeY * 0.5f) / T.Spec.CellSize), 1, T.NumY - 2);
+		const int32 PY1 = FMath::Clamp(FMath::CeilToInt((PoolCenter.Y + BankOuter + T.SizeY * 0.5f) / T.Spec.CellSize), 1, T.NumY - 2);
+		for (int32 YY = PY0; YY <= PY1; ++YY)
+		{
+			for (int32 XX = PX0; XX <= PX1; ++XX)
+			{
+				const FVector2D Q = T.SampleLocal(XX, YY);
+				const FVector2D Rel = Q - PoolCenter;
+				const float Ang = FMath::Atan2(Rel.Y, Rel.X);
+				const float WobbleR = PoolRadius * (1.f + 0.14f * FMath::Sin(Ang * 3.f + Phase) + 0.08f * FMath::Cos(Ang * 5.f - Phase));
+				const float D = Rel.Size();
+				const int32 Idx = T.Index(XX, YY);
+				if (D < WobbleR)
+				{
+					const float TNorm = D / WobbleR;
+					const float Depth = 38.f * (1.f - LandSmooth01(TNorm));
+					T.Height[Idx] = PoolSurface - Depth;
+					T.WaterSurface[Idx] = PoolSurface;
+				}
+				else if (D < BankOuter)
+				{
+					const float EdgeAlpha = LandSmooth01((D - WobbleR) / FMath::Max(BankOuter - WobbleR, 1.f));
+					T.Height[Idx] = FMath::Lerp(PoolSurface + 6.f, T.Height[Idx], EdgeAlpha);
+				}
+			}
+		}
+	}
+
+	/** cm; width of a planned waterfall's fall */
+	constexpr float PlannedFallWidth = 800.f;
+
+	/** The plan's waterfall: the one landmark of a planned world. Its pool takes the level of the river's head, so the water
+	 *  runs on from it; the trail to it comes later (Trail stays empty). */
+	void BuildPlannedWaterfall(FNagaraTerrain& T, FRandomStream& Rng)
+	{
+		const FNagaraPlannedWaterfall& Plan = T.Spec.Plan.Waterfall;
+		FNagaraScenicLandmark Lm;
+		Lm.Kind = ENagaraLandmarkKind::Waterfall;
+		Lm.Point = NagaraTerrain::PlanToLocal(T, Plan.Pool);
+		Lm.CliffTop = NagaraTerrain::PlanToLocal(T, Plan.Lip);
+		Lm.FlowDir = (Lm.Point - Lm.CliffTop).GetSafeNormal();
+		Lm.DropHeight = Plan.Drop;
+		Lm.Width = PlannedFallWidth;
+		Lm.PoolRadius = Plan.PoolRadius;
+		Lm.PoolSurface = NagaraTerrain::SampleHeight(T, Lm.Point) - 14.f;
+		for (const FNagaraWaterBody& B : T.Water)
+		{
+			if (!B.bLake && B.Surface.Num() > 0)
+			{
+				Lm.PoolSurface = B.Surface[0];
+				break;
+			}
+		}
+		CarveWaterfall(T, Lm, Rng.FRandRange(0.f, 2.f * PI));
+		T.ScenicLandmarks.Add(MoveTemp(Lm));
+	}
 }
 
 void NagaraTerrain::ApplyHighland(FNagaraTerrain& T, FRandomStream& Rng)
@@ -323,6 +390,11 @@ void NagaraTerrain::CarveBranchTrail(FNagaraTerrain& T, const TArray<FVector2D>&
 void NagaraTerrain::BuildScenicLandmarks(FNagaraTerrain& T, FRandomStream& Rng)
 {
 	T.ScenicLandmarks.Reset();
+	if (T.Spec.Plan.IsSet())
+	{
+		BuildPlannedWaterfall(T, Rng); // a planned world has only its planned waterfall
+		return;
+	}
 	if (T.Sites.Num() < 2 || T.NumX < 10 || T.NumY < 10)
 	{
 		return;
@@ -411,7 +483,6 @@ void NagaraTerrain::BuildScenicLandmarks(FNagaraTerrain& T, FRandomStream& Rng)
 		}
 
 		const float PoolRadius = Rng.FRandRange(720.f, 920.f);
-		const float BankOuter = PoolRadius + 460.f;
 		// Keep plunge pool clear of existing rivers/lakes AND keep its basin on gentle ground (< 20 deg) so no water touches a wall
 		bool bBadBasin = false;
 		float MinRingZ = BIG_NUMBER, MaxRingZ = -BIG_NUMBER;
@@ -472,36 +543,7 @@ void NagaraTerrain::BuildScenicLandmarks(FNagaraTerrain& T, FRandomStream& Rng)
 			continue;
 		}
 
-		// Carve gentle shallow dish plunge basin (<= 38 cm deep, slope < 12 deg -> WetWalls == 0 & WaterSmooth step <= 40 cm)
-		const float Phase = Rng.FRandRange(0.f, 2.f * PI);
-		const int32 PX0 = FMath::Clamp(FMath::FloorToInt((PoolCenter.X - BankOuter) / T.Spec.CellSize), 1, T.NumX - 2);
-		const int32 PX1 = FMath::Clamp(FMath::CeilToInt((PoolCenter.X + BankOuter) / T.Spec.CellSize), 1, T.NumX - 2);
-		const int32 PY0 = FMath::Clamp(FMath::FloorToInt((PoolCenter.Y - BankOuter + T.SizeY * 0.5f) / T.Spec.CellSize), 1, T.NumY - 2);
-		const int32 PY1 = FMath::Clamp(FMath::CeilToInt((PoolCenter.Y + BankOuter + T.SizeY * 0.5f) / T.Spec.CellSize), 1, T.NumY - 2);
-		for (int32 YY = PY0; YY <= PY1; ++YY)
-		{
-			for (int32 XX = PX0; XX <= PX1; ++XX)
-			{
-				const FVector2D Q = T.SampleLocal(XX, YY);
-				const FVector2D Rel = Q - PoolCenter;
-				const float Ang = FMath::Atan2(Rel.Y, Rel.X);
-				const float WobbleR = PoolRadius * (1.f + 0.14f * FMath::Sin(Ang * 3.f + Phase) + 0.08f * FMath::Cos(Ang * 5.f - Phase));
-				const float D = Rel.Size();
-				const int32 Idx = T.Index(XX, YY);
-				if (D < WobbleR)
-				{
-					const float TNorm = D / WobbleR;
-					const float Depth = 38.f * (1.f - LandSmooth01(TNorm));
-					T.Height[Idx] = PoolSurface - Depth;
-					T.WaterSurface[Idx] = PoolSurface;
-				}
-				else if (D < BankOuter)
-				{
-					const float EdgeAlpha = LandSmooth01((D - WobbleR) / FMath::Max(BankOuter - WobbleR, 1.f));
-					T.Height[Idx] = FMath::Lerp(PoolSurface + 6.f, T.Height[Idx], EdgeAlpha);
-				}
-			}
-		}
+		CarveWaterfall(T, Lm, Rng.FRandRange(0.f, 2.f * PI));
 
 		T.ScenicLandmarks.Add(MoveTemp(Lm));
 		++WaterfallsBuilt;

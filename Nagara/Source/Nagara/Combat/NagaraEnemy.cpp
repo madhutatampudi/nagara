@@ -107,17 +107,50 @@ float ANagaraEnemy::GetTellProgress() const
 	return FMath::Clamp(float((GetWorld()->GetTimeSeconds() - TellStartTime) / Len), 0.f, 1.f);
 }
 
-void ANagaraEnemy::StartTell(bool bCharged)
+const TArray<FNagaraEnemyAttackSpec>& ANagaraEnemy::GetAttackSpecs() const
+{
+	if (Attacks.Num() > 0)
+	{
+		return Attacks;
+	}
+	// the two legacy attacks, rebuilt from the fields each call so a per-instance change to them still counts
+	LegacyAttacks.SetNum(2, EAllowShrinking::No);
+	LegacyAttacks[0].TellTime = NormalTellDuration;
+	LegacyAttacks[0].Damage = 0.f; // 0 = SwingDamage
+	LegacyAttacks[0].bGuardBreak = false;
+	LegacyAttacks[0].TokenCost = NormalTokenCost;
+	LegacyAttacks[1].TellTime = ChargedTellDuration;
+	LegacyAttacks[1].Damage = 0.f; // 0 = ChargedSwingDamage
+	LegacyAttacks[1].bGuardBreak = true;
+	LegacyAttacks[1].TokenCost = ChargedTokenCost;
+	return LegacyAttacks;
+}
+
+float ANagaraEnemy::GetTellTime(int32 AttackIndex) const
+{
+	const TArray<FNagaraEnemyAttackSpec>& Specs = GetAttackSpecs();
+	return Specs.IsValidIndex(AttackIndex) ? Specs[AttackIndex].TellTime : NormalTellDuration;
+}
+
+void ANagaraEnemy::ApplyEliteTuning()
+{
+	MaxPoise = 60.f;
+	GuardChance = 0.4f;
+	FinisherHealthShare = EliteFinisherHealthShare;
+}
+
+void ANagaraEnemy::StartTell(int32 AttackIndex)
 {
 	if (!GetWorld())
 	{
 		return;
 	}
-	bTellCharged = bCharged;
+	const TArray<FNagaraEnemyAttackSpec>& Specs = GetAttackSpecs();
+	ActiveAttackIndex = Specs.IsValidIndex(AttackIndex) ? AttackIndex : 0;
+	const bool bCharged = Specs.IsValidIndex(ActiveAttackIndex) && Specs[ActiveAttackIndex].bGuardBreak;
 	ActiveTell = bCharged ? ENagaraEnemyTell::ChargedRed : ENagaraEnemyTell::NormalGold;
 	TellStartTime = GetWorld()->GetTimeSeconds();
-	const float Dur = bCharged ? ChargedTellDuration : NormalTellDuration;
-	TellFireTime = TellStartTime + Dur;
+	TellFireTime = TellStartTime + GetTellTime(ActiveAttackIndex);
 	if (TellLight)
 	{
 		TellLight->SetLightColor(bCharged ? FLinearColor(1.f, 0.14f, 0.10f) : FLinearColor(1.f, 0.78f, 0.22f));
@@ -128,7 +161,8 @@ void ANagaraEnemy::StartTell(bool bCharged)
 
 void ANagaraEnemy::FireTelegraphedAttack(APawn* Target)
 {
-	const bool bCharged = bTellCharged;
+	const TArray<FNagaraEnemyAttackSpec>& Specs = GetAttackSpecs();
+	const bool bCharged = Specs.IsValidIndex(ActiveAttackIndex) && Specs[ActiveAttackIndex].bGuardBreak;
 	ActiveTell = ENagaraEnemyTell::None;
 	if (TellLight)
 	{
@@ -180,12 +214,20 @@ void ANagaraEnemy::Tick(float DeltaSeconds)
 	{
 		const float EffRegen = NagaraEnemyRules::ComputeEffectivePoiseRegen(PoiseRegenRate, CurrentHP / FMath::Max(MaxHP, 1.f), MinPoiseRegenScale);
 		Poise = NagaraCombat::RegenPoise(Poise, MaxPoise, EffRegen, float(Now - LastHitTime), PoiseRegenDelay, DeltaSeconds);
+		Posture = NagaraEnemyRules::DrainPosture(Posture, PostureDrainRate, float(Now - LastHitTime), PostureDrainDelay, DeltaSeconds);
 	}
 
 	if (bStaggered && Now >= StaggerEndTime)
 	{
 		bStaggered = false;
 		Poise = MaxPoise;
+		// the opening closes with the stagger; a broken posture starts again from empty
+		bFinisherOpen = false;
+		bBeingFinished = false;
+		if (Posture >= MaxPosture)
+		{
+			Posture = 0.f;
+		}
 		if (!bGuarding && !bPassive && IsCombatAlive())
 		{
 			UnlockAI();
@@ -194,6 +236,17 @@ void ANagaraEnemy::Tick(float DeltaSeconds)
 	if (bGuarding && Now >= GuardEndTime)
 	{
 		EndGuard();
+	}
+	if (Now < ShakenUntil && !bShakenSlow)
+	{
+		UnshakenAttackDelay = NextAttackDelay;
+		NextAttackDelay *= 1.43f;
+		bShakenSlow = true;
+	}
+	else if (bShakenSlow && Now >= ShakenUntil)
+	{
+		NextAttackDelay = UnshakenAttackDelay;
+		bShakenSlow = false;
 	}
 	// the template shows every life bar all the time, through walls: only show it for enemies that are
 	// awake (or already hurt) and close to the player
@@ -270,14 +323,17 @@ void ANagaraEnemy::Tick(float DeltaSeconds)
 		else if (bInReach && !bIsAttacking && TimeInReach >= NextAttackDelay)
 		{
 			const bool bWantCharged = FMath::FRand() < ChargedAttackChance;
-			const int32 Cost = bWantCharged ? ChargedTokenCost : NormalTokenCost;
+			// the single charged-or-not draw stays; custom Attacks lists map it to index 1 (guard-break) or 0
+			const int32 AttackIdx = bWantCharged ? 1 : 0;
+			const TArray<FNagaraEnemyAttackSpec>& AtkSpecs = GetAttackSpecs();
+			const int32 Cost = AtkSpecs.IsValidIndex(AttackIdx) ? AtkSpecs[AttackIdx].TokenCost : (bWantCharged ? ChargedTokenCost : NormalTokenCost);
 			UNagaraEnemyCoordinatorSubsystem* Coord = GetWorld()->GetSubsystem<UNagaraEnemyCoordinatorSubsystem>();
 			const bool bAcquired = !Coord || Coord->TryAcquireAttackToken(this, Cost, false);
 			if (bAcquired)
 			{
 				bHoldingAttackToken = (Coord != nullptr);
 				HeldTokenCost = Cost;
-				StartTell(bWantCharged);
+				StartTell(AttackIdx);
 			}
 			else if (Target)
 			{
@@ -457,11 +513,45 @@ ENagaraHitResult ANagaraEnemy::ReceiveCombatHit(const FNagaraHit& Hit)
 	LastHitTime = GetWorld()->GetTimeSeconds();
 	const FVector Away = (GetActorLocation() - Hit.Origin).GetSafeNormal2D();
 	const FVector ToAttacker = -Away;
+	LastHitToAttacker = ToAttacker;
 	const bool bFacing = FVector::DotProduct(GetActorForwardVector().GetSafeNormal2D(), ToAttacker) > 0.3f;
+
+	// the finisher's blow: only on an enemy that was open to it (an earned opening); it ignores guard and poise
+	if (Hit.bFinisher && (bBeingFinished || IsOpenToFinisher()))
+	{
+		bFinisherOpen = false;
+		bBeingFinished = false;
+		Posture = 0.f;
+		ApplyHP(NagaraEnemyRules::FinisherDamage(MaxHP, FinisherHealthShare, Hit.Damage));
+		if (IsCombatAlive())
+		{
+			Stagger(StaggerTime, true); // a tough enemy (share < 1) reels and recovers
+			ReceivedDamage(Hit.Damage, Hit.ImpactPoint, Away);
+		}
+		else if (GetMesh()->IsSimulatingPhysics())
+		{
+			GetMesh()->AddImpulse(Away * (Hit.Knockback + 200.f) + FVector::UpVector * 250.f, NAME_None, true);
+		}
+		return ENagaraHitResult::Hit;
+	}
 
 	ENagaraHitResult Result = ENagaraHitResult::Hit;
 	float Damage = Hit.Damage;
+	if (GetWorld()->GetTimeSeconds() < MarkedUntil)
+	{
+		Damage *= 1.15f;
+	}
+	if (Hit.AppliedStatus == 1 && Hit.StatusSeconds > 0.f)
+	{
+		ShakenUntil = FMath::Max(ShakenUntil, GetWorld()->GetTimeSeconds() + Hit.StatusSeconds);
+	}
+	else if (Hit.AppliedStatus == 2 && Hit.StatusSeconds > 0.f)
+	{
+		MarkedUntil = FMath::Max(MarkedUntil, GetWorld()->GetTimeSeconds() + Hit.StatusSeconds);
+	}
 	bool bStagger = false;
+	bool bOpenFinisher = false;
+	float PostureGain = Hit.PoiseDamage;
 
 	if (bGuarding && bFacing)
 	{
@@ -471,11 +561,13 @@ ENagaraHitResult ANagaraEnemy::ReceiveCombatHit(const FNagaraHit& Hit)
 			Damage *= GuardBreakDamageMultiplier;
 			EndGuard();
 			bStagger = true;
+			bOpenFinisher = true; // breaking a guard earns the opening
 		}
 		else
 		{
 			Result = ENagaraHitResult::Blocked;
 			Damage *= GuardDamageMultiplier;
+			PostureGain *= BlockedPostureScale;
 		}
 	}
 	else if (bStaggered)
@@ -487,6 +579,8 @@ ENagaraHitResult ANagaraEnemy::ReceiveCombatHit(const FNagaraHit& Hit)
 	{
 		bStagger = NagaraEnemyRules::ApplyPoiseDamageHoldBreak(Poise, Hit.PoiseDamage);
 	}
+	// a full posture meter breaks the enemy open (more than one string's worth of hits)
+	const bool bPostureBreak = !bFinisherOpen && NagaraEnemyRules::AddPosture(Posture, PostureGain, MaxPosture);
 
 	ApplyHP(Damage);
 
@@ -495,17 +589,25 @@ ENagaraHitResult ANagaraEnemy::ReceiveCombatHit(const FNagaraHit& Hit)
 		const float KnockScale = (Result == ENagaraHitResult::Blocked) ? 0.3f : 1.f;
 		LaunchCharacter(Away * Hit.Knockback * KnockScale + FVector::UpVector * (bStagger ? Hit.Launch : 0.f), true, bStagger && Hit.Launch > 0.f);
 
-		if (bStagger)
+		if (bPostureBreak)
+		{
+			Stagger(PostureBreakTime, true);
+			OpenToFinisher(PostureBreakTime);
+		}
+		else if (bStagger)
 		{
 			Stagger(StaggerTime, true);
+			if (bOpenFinisher)
+			{
+				OpenToFinisher(StaggerTime);
+			}
 		}
 		else if (Result == ENagaraHitResult::Hit && !bIsAttacking)
 		{
-			// light hits flinch an idle enemy but don't cancel its swings (poise does that)
-			if (LightHitReacts.Num() > 0)
-			{
-				PlayReact(LightHitReacts[FMath::RandRange(0, LightHitReacts.Num() - 1)]);
-			}
+			// light hits flinch an idle enemy but don't cancel its swings (poise does that); the flinch matches where the blow
+			// came from and how hard it was (2026-11-30)
+			PlayReact(ReactClip(int32(NagaraEnemyRules::PickHitReact(GetActorForwardVector(), ToAttacker, Hit.PoiseDamage, false,
+				MediumReactPoise))));
 		}
 		ReceivedDamage(Damage, Hit.ImpactPoint, Away);
 	}
@@ -520,7 +622,56 @@ void ANagaraEnemy::ForceStagger(float Duration, AActor* Source)
 {
 	if (IsCombatAlive())
 	{
+		if (Source)
+		{
+			LastHitToAttacker = (Source->GetActorLocation() - GetActorLocation()).GetSafeNormal2D();
+		}
 		Stagger(Duration, true);
+	}
+}
+
+bool ANagaraEnemy::IsOpenToFinisher() const
+{
+	return bFinisherOpen && !bBeingFinished && IsCombatAlive() && GetWorld() && GetWorld()->GetTimeSeconds() < FinisherOpenEndTime;
+}
+
+void ANagaraEnemy::OpenToFinisher(float Duration)
+{
+	if (!IsCombatAlive() || Duration <= 0.f)
+	{
+		return;
+	}
+	const double Now = GetWorld()->GetTimeSeconds();
+	if (!bStaggered)
+	{
+		Stagger(Duration, true);
+	}
+	StaggerEndTime = FMath::Max(StaggerEndTime, Now + Duration);
+	bFinisherOpen = true;
+	FinisherOpenEndTime = Now + Duration;
+}
+
+void ANagaraEnemy::BeginFinisher(AActor* By, float HoldTime)
+{
+	if (!IsCombatAlive())
+	{
+		return;
+	}
+	bBeingFinished = true;
+	bFinisherOpen = false;
+	if (!bStaggered)
+	{
+		Stagger(HoldTime, true);
+	}
+	StaggerEndTime = FMath::Max(StaggerEndTime, GetWorld()->GetTimeSeconds() + HoldTime);
+	GetCharacterMovement()->StopMovementImmediately();
+	if (By)
+	{
+		const FVector ToBy = (By->GetActorLocation() - GetActorLocation()).GetSafeNormal2D();
+		if (!ToBy.IsNearlyZero())
+		{
+			SetActorRotation(FRotator(0.f, ToBy.Rotation().Yaw, 0.f));
+		}
 	}
 }
 
@@ -543,7 +694,43 @@ void ANagaraEnemy::Stagger(float Duration, bool bHeavy)
 		if (ComboAttackMontage) { Anim->Montage_Stop(0.1f, ComboAttackMontage); }
 		if (ChargedAttackMontage) { Anim->Montage_Stop(0.1f, ChargedAttackMontage); }
 	}
-	PlayReact(bHeavy && HeavyHitReact ? HeavyHitReact.Get() : (LightHitReacts.Num() > 0 ? LightHitReacts[0].Get() : nullptr));
+	const NagaraEnemyRules::EHitReact Kind = NagaraEnemyRules::PickHitReact(GetActorForwardVector(), LastHitToAttacker, 0.f, bHeavy,
+		MediumReactPoise);
+	PlayReact(ReactClip(int32(Kind)));
+	// a heavy stagger knocks the enemy back a step, on top of the blow's own knockback (2026-11-30). Added to a launch already
+	// pending this frame: a second LaunchCharacter would replace it (that cut the Astras' knockback to the stumble alone)
+	if (bHeavy && HeavyStumble > 0.f && !LastHitToAttacker.IsNearlyZero())
+	{
+		const FVector Push = -LastHitToAttacker * HeavyStumble;
+		UCharacterMovementComponent* Move = GetCharacterMovement();
+		if (Move && !Move->PendingLaunchVelocity.IsNearlyZero())
+		{
+			Move->PendingLaunchVelocity += Push;
+		}
+		else
+		{
+			LaunchCharacter(Push, false, false);
+		}
+	}
+}
+
+UAnimSequenceBase* ANagaraEnemy::ReactClip(int32 Kind) const
+{
+	auto Light = [this]() -> UAnimSequenceBase*
+	{
+		return LightHitReacts.Num() > 0 ? LightHitReacts[FMath::RandRange(0, LightHitReacts.Num() - 1)].Get() : nullptr;
+	};
+	switch (NagaraEnemyRules::EHitReact(Kind))
+	{
+	case NagaraEnemyRules::EHitReact::Back:
+		return BackHitReact ? BackHitReact.Get() : (HeavyHitReact ? HeavyHitReact.Get() : Light());
+	case NagaraEnemyRules::EHitReact::Heavy:
+		return HeavyHitReact ? HeavyHitReact.Get() : Light();
+	case NagaraEnemyRules::EHitReact::Medium:
+		return MediumHitReacts.Num() > 0 ? MediumHitReacts[FMath::RandRange(0, MediumHitReacts.Num() - 1)].Get() : Light();
+	default:
+		return Light();
+	}
 }
 
 void ANagaraEnemy::PlayReact(UAnimSequenceBase* AnimAsset)
@@ -551,8 +738,16 @@ void ANagaraEnemy::PlayReact(UAnimSequenceBase* AnimAsset)
 	UAnimInstance* Anim = GetMesh()->GetAnimInstance();
 	if (Anim && AnimAsset)
 	{
-		Anim->PlaySlotAnimationAsDynamicMontage(AnimAsset, TEXT("DefaultSlot"), 0.08f, 0.2f);
+		LastReactMontage = Anim->PlaySlotAnimationAsDynamicMontage(AnimAsset, TEXT("DefaultSlot"), 0.08f, 0.2f);
+		LastReactAnim = AnimAsset;
 	}
+}
+
+bool ANagaraEnemy::IsPlayingReact(const UAnimSequenceBase* AnimAsset) const
+{
+	const UAnimInstance* Anim = GetMesh() ? GetMesh()->GetAnimInstance() : nullptr;
+	const UAnimMontage* Montage = LastReactMontage.Get();
+	return AnimAsset && Anim && Montage && LastReactAnim.Get() == AnimAsset && Anim->Montage_IsPlaying(Montage);
 }
 
 void ANagaraEnemy::ApplyHP(float Amount)
@@ -620,6 +815,15 @@ ENagaraHitResult ANagaraEnemy::DeliverSwingTo(AActor* Target, bool bChargedSwing
 	}
 	FNagaraHit Hit;
 	Hit.Damage = bChargedSwing ? ChargedSwingDamage : SwingDamage;
+	{
+		// an attack's own Damage (> 0) wins over the enemy-wide field; legacy specs carry 0, so nothing changes for them
+		const TArray<FNagaraEnemyAttackSpec>& Specs = GetAttackSpecs();
+		const int32 Idx = bChargedSwing ? 1 : 0;
+		if (Specs.IsValidIndex(Idx) && Specs[Idx].Damage > 0.f)
+		{
+			Hit.Damage = Specs[Idx].Damage;
+		}
+	}
 	Hit.PoiseDamage = Hit.Damage;
 	Hit.Knockback = bChargedSwing ? 500.f : MeleeKnockbackImpulse;
 	Hit.Launch = bChargedSwing ? 200.f : 0.f;
@@ -673,6 +877,9 @@ void ANagaraEnemy::ResetForTest()
 	CancelTellAndReleaseToken();
 	CurrentHP = MaxHP;
 	Poise = MaxPoise;
+	Posture = 0.f;
+	bFinisherOpen = false;
+	bBeingFinished = false;
 	LastHitTime = -100.0;
 	bStaggered = false;
 	bGuarding = false;
@@ -698,6 +905,9 @@ void ANagaraEnemy::ResetEncounterEnemy(const FTransform& HomeTransform, bool bPu
 	CancelTellAndReleaseToken();
 	CurrentHP = MaxHP;
 	Poise = MaxPoise;
+	Posture = 0.f;
+	bFinisherOpen = false;
+	bBeingFinished = false;
 	LastHitTime = -100.0;
 	bStaggered = false;
 	bGuarding = false;

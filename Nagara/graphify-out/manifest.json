@@ -31,27 +31,27 @@
   },
   "Source/Nagara/Combat/NagaraAstraEffect.cpp": {
     "mtime": 1795673647.0344882,
-    "seen": 1795841622.760699,
+    "seen": 1796105917.757549,
     "ast_hash": "662fd9a9219f1368cfc09121e34fa6e1",
-    "semantic_hash": ""
+    "semantic_hash": "662fd9a9219f1368cfc09121e34fa6e1"
   },
   "Source/Nagara/Combat/NagaraAstraEffect.h": {
     "mtime": 1795672098.7174258,
-    "seen": 1795841622.760702,
+    "seen": 1796105917.7575538,
     "ast_hash": "c9c2d55b607fcd03d13e6de2023523ea",
-    "semantic_hash": ""
+    "semantic_hash": "c9c2d55b607fcd03d13e6de2023523ea"
   },
   "Source/Nagara/Combat/NagaraAstraEffects.cpp": {
-    "mtime": 1795672065.1561456,
-    "seen": 1795841622.760704,
-    "ast_hash": "55161c8b85831d171d17d9693b543a73",
-    "semantic_hash": ""
+    "mtime": 1796051349.6440337,
+    "seen": 1796105917.7575572,
+    "ast_hash": "c32d7495c72228232a320de16cd70138",
+    "semantic_hash": "c32d7495c72228232a320de16cd70138"
   },
   "Source/Nagara/Combat/NagaraAstraEffects.h": {
-    "mtime": 1794926720.0,
-    "seen": 1795134710.298976,
-    "ast_hash": "0f0683473c1aff170dc640235fc41998",
-    "semantic_hash": "0f0683473c1aff170dc640235fc41998"
+    "mtime": 1796050873.3742037,
+    "seen": 1796105917.7575605,
+    "ast_hash": "89f6f7d46429497ad04b9b7c3fc4894e",
+    "semantic_hash": "89f6f7d46429497ad04b9b7c3fc4894e"
   },
   "Source/Nagara/Combat/NagaraAstraTypes.cpp": {
     "mtime": 1794928758.153809,
@@ -66,40 +66,40 @@
     "semantic_hash": "d10698ca7e6ac3636787ded7dec218f8"
   },
   "Source/Nagara/Combat/NagaraCombatCheck.cpp": {
-    "mtime": 1795637006.4573474,
-    "seen": 1795841622.7607145,
-    "ast_hash": "fcbf03cbb33859ee290f35e96cd3cc7a",
-    "semantic_hash": ""
+    "mtime": 1796022073.8099859,
+    "seen": 1796105917.7580132,
+    "ast_hash": "d9ef7de8a04c752231c425ce9dafb0a0",
+    "semantic_hash": "d9ef7de8a04c752231c425ce9dafb0a0"
   },
   "Source/Nagara/Combat/NagaraCombatCheck.h": {
-    "mtime": 1795486758.0427382,
-    "seen": 1795841622.760716,
-    "ast_hash": "3d2989cb1b52293411dd98bf8b2fa97c",
-    "semantic_hash": ""
+    "mtime": 1796022073.8104994,
+    "seen": 1796105917.7580168,
+    "ast_hash": "f318493a0b3d9d8d3a9e1292d3c15bd4",
+    "semantic_hash": "f318493a0b3d9d8d3a9e1292d3c15bd4"
   },
   "Source/Nagara/Combat/NagaraCombatComponent.cpp": {
-    "mtime": 1795755188.830735,
-    "seen": 1795841622.7607179,
-    "ast_hash": "e8fa1f9c37202420f9049697d8554ca3",
-    "semantic_hash": ""
+    "mtime": 1796135526.3968904,
+    "seen": 1796239848.1399393,
+    "ast_hash": "b0e3d33059a763a1ccec1e10ecc6384f",
+    "semantic_hash": "b0e3d33059a763a1ccec1e10ecc6384f"
   },
   "Source/Nagara/Combat/NagaraCombatComponent.h": {
-    "mtime": 1795754613.9248924,
-    "seen": 1795841622.7607193,
-    "ast_hash": "22d43b10b9076af965fb743891435b7e",
-    "semantic_hash": ""
+    "mtime": 1796135484.7247682,
+    "seen": 1796239848.139942,
+    "ast_hash": "ee5db6eb7fc498eecba83c71ed93d528",
+    "semantic_hash": "ee5db6eb7fc498eecba83c71ed93d528"
   },
   "Source/Nagara/Combat/NagaraCombatTarget.h": {
-    "mtime": 1794502273.1558504,
-    "seen": 1795134710.2989845,
-    "ast_hash": "5a29b2ffdeb25c2c2c152d77b81525bd",
-    "semantic_hash": "5a29b2ffdeb25c2c2c152d77b81525bd"
+    "mtime": 1796022073.8120694,
+    "seen": 1796105917.7580276,
+    "ast_hash": "70cb9d39a1747e608705af24b0bd98eb",
+    "semantic_hash": "70cb9d39a1747e608705af24b0bd98eb"
   },
   "Source/Nagara/Combat/NagaraCombatTypes.h": {
-    "mtime": 1795754768.1505368,
-    "seen": 1795841622.760723,
-    "ast_hash": "4015e6970683d11a9bf17b74e88f4906",
-    "semantic_hash": ""
+    "mtime": 1796135466.6463473,
+    "seen": 1796239848.1399465,
+    "ast_hash": "3f4013cf3e6c246e83dc8157ac55629d",
+    "semantic_hash": "3f4013cf3e6c246e83dc8157ac55629d"
   },
   "Source/Nagara/Combat/NagaraComboData.cpp": {
     "mtime": 1794506563.312962,
@@ -108,40 +108,40 @@
     "semantic_hash": "23aebfa5236e3deead398d04cc5e8f30"
   },
   "Source/Nagara/Combat/NagaraComboData.h": {
-    "mtime": 1794506563.4290357,
-    "seen": 1795134710.2989883,
-    "ast_hash": "c0c47ef0f915c5a1d674e7bc06c8da8e",
-    "semantic_hash": "c0c47ef0f915c5a1d674e7bc06c8da8e"
+    "mtime": 1796022073.8130376,
+    "seen": 1796105917.7582545,
+    "ast_hash": "ac3411bd35aa5592303055e5c321a538",
+    "semantic_hash": "ac3411bd35aa5592303055e5c321a538"
   },
   "Source/Nagara/Combat/NagaraEnemy.cpp": {
-    "mtime": 1795665550.2752535,
-    "seen": 1795841622.7607286,
-    "ast_hash": "83dfebeb750afcd61424530c33d01df1",
-    "semantic_hash": ""
+    "mtime": 1796135536.773556,
+    "seen": 1796239848.1399524,
+    "ast_hash": "ee3fc571117b3abc159d463a126c3dc7",
+    "semantic_hash": "ee3fc571117b3abc159d463a126c3dc7"
   },
   "Source/Nagara/Combat/NagaraEnemy.h": {
-    "mtime": 1795665328.470892,
-    "seen": 1795841622.76073,
-    "ast_hash": "6751b1627b24e3803c7528a6573f6af0",
-    "semantic_hash": ""
+    "mtime": 1796135533.904373,
+    "seen": 1796239848.139954,
+    "ast_hash": "f57d598473723ac2c544e84361c49cd0",
+    "semantic_hash": "f57d598473723ac2c544e84361c49cd0"
   },
   "Source/Nagara/Combat/NagaraHUD.cpp": {
-    "mtime": 1795786779.368405,
-    "seen": 1795841622.7607372,
-    "ast_hash": "84bcc91d90bcff807ad13ac3e31e8dac",
-    "semantic_hash": ""
+    "mtime": 1796682071.5993004,
+    "seen": 1796749677.3297503,
+    "ast_hash": "0c9ea61379f12adfec3e3854d449e555",
+    "semantic_hash": "0c9ea61379f12adfec3e3854d449e555"
   },
   "Source/Nagara/Combat/NagaraHUD.h": {
-    "mtime": 1795786649.9436474,
-    "seen": 1795841622.7607388,
-    "ast_hash": "9016fec562b1548f1cf45d5de1abe4c7",
-    "semantic_hash": ""
+    "mtime": 1795855018.2736585,
+    "seen": 1796105917.758281,
+    "ast_hash": "997d4b3d10f5e578df1d9f0acc03f3c7",
+    "semantic_hash": "997d4b3d10f5e578df1d9f0acc03f3c7"
   },
   "Source/Nagara/Nagara.Build.cs": {
-    "mtime": 1795803732.6670096,
-    "seen": 1795841622.760744,
-    "ast_hash": "60597540320f555805cc614e6c024774",
-    "semantic_hash": ""
+    "mtime": 1796059320.698169,
+    "seen": 1796105917.758335,
+    "ast_hash": "437bd4948e5e8ea73fe27e9b50c82da2",
+    "semantic_hash": "437bd4948e5e8ea73fe27e9b50c82da2"
   },
   "Source/Nagara/Nagara.cpp": {
     "mtime": 1794409932.6367767,
@@ -156,16 +156,16 @@
     "semantic_hash": "fb4dbfc6fe98193b40ea9c50530e0580"
   },
   "Source/Nagara/NagaraCharacter.cpp": {
-    "mtime": 1795754808.8621979,
-    "seen": 1795841622.7607498,
-    "ast_hash": "7b015c0a10afe5cc6762a06a4b99ad12",
-    "semantic_hash": ""
+    "mtime": 1796060726.5455391,
+    "seen": 1796105917.7587945,
+    "ast_hash": "ba6bcf0c091ceb18123e12a0e1b172f2",
+    "semantic_hash": "ba6bcf0c091ceb18123e12a0e1b172f2"
   },
   "Source/Nagara/NagaraCharacter.h": {
-    "mtime": 1795754606.8499641,
-    "seen": 1795841622.7607512,
-    "ast_hash": "f4329251c41b56bcae0397c2710e4d31",
-    "semantic_hash": ""
+    "mtime": 1796022073.815852,
+    "seen": 1796105917.7587981,
+    "ast_hash": "ecea7f352b448257ba8b5eda275e2921",
+    "semantic_hash": "ecea7f352b448257ba8b5eda275e2921"
   },
   "Source/Nagara/NagaraGameMode.cpp": {
     "mtime": 1794941346.8960726,
@@ -180,16 +180,16 @@
     "semantic_hash": "ba0b2e94ab49b60a0ee2f323f19a2e61"
   },
   "Source/Nagara/NagaraHeroAnimInstance.cpp": {
-    "mtime": 1795754775.9789326,
-    "seen": 1795841622.7607565,
-    "ast_hash": "3fcab5481a36fd7eb789cf55f13a058d",
-    "semantic_hash": ""
+    "mtime": 1796106317.4029617,
+    "seen": 1796239848.1400108,
+    "ast_hash": "feed67ec2951a301ebf66ce84c86a83f",
+    "semantic_hash": "feed67ec2951a301ebf66ce84c86a83f"
   },
   "Source/Nagara/NagaraHeroAnimInstance.h": {
-    "mtime": 1795754610.7739127,
-    "seen": 1795841622.7607582,
-    "ast_hash": "6a0fc6b7647ff5ae050c9420480a46ae",
-    "semantic_hash": ""
+    "mtime": 1796106416.2207892,
+    "seen": 1796239848.1400127,
+    "ast_hash": "d7aa1395ac1497f084104d3c6819c397",
+    "semantic_hash": "d7aa1395ac1497f084104d3c6819c397"
   },
   "Source/Nagara/NagaraMovementTuning.h": {
     "mtime": 1794450988.5925188,
@@ -198,16 +198,16 @@
     "semantic_hash": "c20a8f83ba3263a87d357335adc86952"
   },
   "Source/Nagara/NagaraPlayerController.cpp": {
-    "mtime": 1795666112.3827534,
-    "seen": 1795841622.7607617,
-    "ast_hash": "0f5786e49a8a0bd6d99f73e1d61157cc",
-    "semantic_hash": ""
+    "mtime": 1795991966.2870452,
+    "seen": 1796105917.75949,
+    "ast_hash": "a7bf99d9bbe7ffdf7106027167e91d0d",
+    "semantic_hash": "a7bf99d9bbe7ffdf7106027167e91d0d"
   },
   "Source/Nagara/NagaraPlayerController.h": {
-    "mtime": 1795666105.0674748,
-    "seen": 1795841622.7607636,
-    "ast_hash": "9576ef53e29a3092445dbe67aa8d6806",
-    "semantic_hash": ""
+    "mtime": 1795991966.2870452,
+    "seen": 1796105917.7594938,
+    "ast_hash": "30c01f1c60b6c72c9433df1fd4bd37e3",
+    "semantic_hash": "30c01f1c60b6c72c9433df1fd4bd37e3"
   },
   "Source/Nagara/Physics/NagaraBoulderSpawner.cpp": {
     "mtime": 1794453857.3358629,
@@ -235,15 +235,15 @@
   },
   "Source/Nagara/Physics/NagaraGate.cpp": {
     "mtime": 1795671353.5557365,
-    "seen": 1795841622.7607713,
+    "seen": 1796105917.7604353,
     "ast_hash": "1205aa9f0f4c7435cc5d5b5419bf7ec7",
-    "semantic_hash": ""
+    "semantic_hash": "1205aa9f0f4c7435cc5d5b5419bf7ec7"
   },
   "Source/Nagara/Physics/NagaraGate.h": {
     "mtime": 1795671350.7335234,
-    "seen": 1795841622.7607732,
+    "seen": 1796105917.7604399,
     "ast_hash": "b0d957b196d9814fd823ddbac39fce6c",
-    "semantic_hash": ""
+    "semantic_hash": "b0d957b196d9814fd823ddbac39fce6c"
   },
   "Source/Nagara/Physics/NagaraPhysicsBenchmark.cpp": {
     "mtime": 1794455481.8898785,
@@ -307,9 +307,9 @@
   },
   "Source/Nagara/Physics/NagaraPhysicsProp.cpp": {
     "mtime": 1795644652.5905547,
-    "seen": 1795841622.760791,
+    "seen": 1796105917.7625937,
     "ast_hash": "b7dd51b8050074fdbbbfea264527ad8b",
-    "semantic_hash": ""
+    "semantic_hash": "b7dd51b8050074fdbbbfea264527ad8b"
   },
   "Source/Nagara/Physics/NagaraPhysicsProp.h": {
     "mtime": 1794453103.052724,
@@ -343,15 +343,15 @@
   },
   "Source/Nagara/Physics/NagaraPushableBlock.cpp": {
     "mtime": 1795358744.639589,
-    "seen": 1795841622.7608008,
+    "seen": 1796105917.7634635,
     "ast_hash": "50bb95de437c134cea077ec0feef8dbb",
-    "semantic_hash": ""
+    "semantic_hash": "50bb95de437c134cea077ec0feef8dbb"
   },
   "Source/Nagara/Physics/NagaraPushableBlock.h": {
     "mtime": 1795358744.2804458,
-    "seen": 1795841622.7608023,
+    "seen": 1796105917.7634668,
     "ast_hash": "537920e59aa0de54d143a0853de81e54",
-    "semantic_hash": ""
+    "semantic_hash": "537920e59aa0de54d143a0853de81e54"
   },
   "Source/Nagara/Physics/NagaraRagdollDummy.cpp": {
     "mtime": 1794453140.3616838,
@@ -390,10 +390,10 @@
     "semantic_hash": "ec8191bc06278c0b425aecfdea5c5df6"
   },
   "Source/Nagara/Tests/NagaraCombatTests.cpp": {
-    "mtime": 1794506625.1707501,
-    "seen": 1795134710.299045,
-    "ast_hash": "afb2d1c98c5d5d69f9ad60380886ce27",
-    "semantic_hash": "afb2d1c98c5d5d69f9ad60380886ce27"
+    "mtime": 1796059320.5748732,
+    "seen": 1796105917.7644384,
+    "ast_hash": "ab63c40747881125c4d3883f0cf5a0f5",
+    "semantic_hash": "ab63c40747881125c4d3883f0cf5a0f5"
   },
   "Source/Nagara/Tests/NagaraErosionTests.cpp": {
     "mtime": 1794733640.953027,
@@ -421,9 +421,9 @@
   },
   "Source/Nagara/Tests/NagaraSettingsTests.cpp": {
     "mtime": 1795803537.9463763,
-    "seen": 1795841622.7608223,
+    "seen": 1796105917.7650807,
     "ast_hash": "9b8869e8724e17a80306f7f53fbb8710",
-    "semantic_hash": ""
+    "semantic_hash": "9b8869e8724e17a80306f7f53fbb8710"
   },
   "Source/Nagara/Tests/NagaraShapeTests.cpp": {
     "mtime": 1794686691.0264072,
@@ -432,10 +432,10 @@
     "semantic_hash": "d45bc6f3bf0173a55bab1601e673636d"
   },
   "Source/Nagara/Tests/NagaraTerrainTests.cpp": {
-    "mtime": 1795798320.9732206,
-    "seen": 1795841622.760828,
-    "ast_hash": "54d8de5b169d3e43780329da45b95d55",
-    "semantic_hash": ""
+    "mtime": 1795842369.5755863,
+    "seen": 1796105917.7652419,
+    "ast_hash": "ab2a0d9f2eda1e7dae7b938790b8790c",
+    "semantic_hash": "ab2a0d9f2eda1e7dae7b938790b8790c"
   },
   "Source/Nagara/Tests/NagaraTestHelpers.h": {
     "mtime": 1794686691.0264072,
@@ -450,16 +450,16 @@
     "semantic_hash": "9842e95376525e3e85d5d9e1a8f23ce0"
   },
   "Source/Nagara/UI/NagaraButton.cpp": {
-    "mtime": 1795486093.160143,
-    "seen": 1795841622.7608385,
-    "ast_hash": "02aceb8b49ecf4e2f03c93db64e4ba25",
-    "semantic_hash": ""
+    "mtime": 1795992333.6643193,
+    "seen": 1796105917.7655725,
+    "ast_hash": "dfd3293f003ecb17398e9d2564596ebf",
+    "semantic_hash": "dfd3293f003ecb17398e9d2564596ebf"
   },
   "Source/Nagara/UI/NagaraButton.h": {
-    "mtime": 1794942608.1913676,
-    "seen": 1795134710.299057,
-    "ast_hash": "cc0638d1a63e3adf6c5748e661f5cec3",
-    "semantic_hash": "cc0638d1a63e3adf6c5748e661f5cec3"
+    "mtime": 1795992333.6643193,
+    "seen": 1796105917.765575,
+    "ast_hash": "2ee197eb8355eedd2093625d9d9cfa78",
+    "semantic_hash": "2ee197eb8355eedd2093625d9d9cfa78"
   },
   "Source/Nagara/UI/NagaraConfirmDialog.cpp": {
     "mtime": 1794941346.1647785,
@@ -487,15 +487,15 @@
   },
   "Source/Nagara/UI/NagaraGameUserSettings.cpp": {
     "mtime": 1795628585.3685682,
-    "seen": 1795841622.760853,
+    "seen": 1796105917.766201,
     "ast_hash": "bd8a88efad27a18e7ca708882d23e65f",
-    "semantic_hash": ""
+    "semantic_hash": "bd8a88efad27a18e7ca708882d23e65f"
   },
   "Source/Nagara/UI/NagaraGameUserSettings.h": {
-    "mtime": 1795628582.6127973,
-    "seen": 1795841622.7608545,
-    "ast_hash": "65696e633285ddb64268a270c6fc58f9",
-    "semantic_hash": ""
+    "mtime": 1796022073.816363,
+    "seen": 1796105917.7662032,
+    "ast_hash": "b8f1087e862d8c219a82ad831d197880",
+    "semantic_hash": "b8f1087e862d8c219a82ad831d197880"
   },
   "Source/Nagara/UI/NagaraMenuGameMode.cpp": {
     "mtime": 1794941346.2326772,
@@ -523,15 +523,15 @@
   },
   "Source/Nagara/UI/NagaraModeScreen.cpp": {
     "mtime": 1795803656.0890422,
-    "seen": 1795841622.7608654,
+    "seen": 1796105917.7668695,
     "ast_hash": "e583f7534aa5b9f663510246681822f4",
-    "semantic_hash": ""
+    "semantic_hash": "e583f7534aa5b9f663510246681822f4"
   },
   "Source/Nagara/UI/NagaraModeScreen.h": {
     "mtime": 1795803647.3734708,
-    "seen": 1795841622.7608674,
+    "seen": 1796105917.7668726,
     "ast_hash": "bef4e1b61d1b0f57c1185abdf50d0819",
-    "semantic_hash": ""
+    "semantic_hash": "bef4e1b61d1b0f57c1185abdf50d0819"
   },
   "Source/Nagara/UI/NagaraRootLayout.cpp": {
     "mtime": 1794941346.424612,
@@ -558,10 +558,10 @@
     "semantic_hash": "76f86e087fd0f2182d5a44df9c9b554f"
   },
   "Source/Nagara/UI/NagaraSettingsScreen.cpp": {
-    "mtime": 1794943198.3080873,
-    "seen": 1795134710.2990768,
-    "ast_hash": "7e9e71cd4fb2de8c0a11b24aad9660ee",
-    "semantic_hash": "7e9e71cd4fb2de8c0a11b24aad9660ee"
+    "mtime": 1796022073.8173602,
+    "seen": 1796105917.767495,
+    "ast_hash": "30c96ca2339c10b0bf2fdf12457cb24a",
+    "semantic_hash": "30c96ca2339c10b0bf2fdf12457cb24a"
   },
   "Source/Nagara/UI/NagaraSettingsScreen.h": {
     "mtime": 1794941346.2881036,
@@ -583,15 +583,15 @@
   },
   "Source/Nagara/UI/NagaraTitleScreen.cpp": {
     "mtime": 1795486093.1693277,
-    "seen": 1795841622.7608888,
+    "seen": 1796105917.7679534,
     "ast_hash": "d68863101b14cbf9a897cb5ea018b13d",
-    "semantic_hash": ""
+    "semantic_hash": "d68863101b14cbf9a897cb5ea018b13d"
   },
   "Source/Nagara/UI/NagaraTitleScreen.h": {
     "mtime": 1795665777.2990324,
-    "seen": 1795841622.7608905,
+    "seen": 1796105917.7679565,
     "ast_hash": "804c75efb641b6622970816fc2fc189c",
-    "semantic_hash": ""
+    "semantic_hash": "804c75efb641b6622970816fc2fc189c"
   },
   "Source/Nagara/UI/NagaraUIInputData.cpp": {
     "mtime": 1794941346.4622757,
@@ -607,15 +607,15 @@
   },
   "Source/Nagara/UI/NagaraUIManager.cpp": {
     "mtime": 1795665795.597118,
-    "seen": 1795841622.7608955,
+    "seen": 1796105917.7682707,
     "ast_hash": "bf31c1d22c2e90b23597a0cb1955a51a",
-    "semantic_hash": ""
+    "semantic_hash": "bf31c1d22c2e90b23597a0cb1955a51a"
   },
   "Source/Nagara/UI/NagaraUIManager.h": {
     "mtime": 1795665785.7603154,
-    "seen": 1795841622.760897,
+    "seen": 1796105917.7682738,
     "ast_hash": "a5ec26556271c5dae4801baa8e444874",
-    "semantic_hash": ""
+    "semantic_hash": "a5ec26556271c5dae4801baa8e444874"
   },
   "Source/Nagara/UI/NagaraUIStyle.cpp": {
     "mtime": 1794942608.1903667,
@@ -625,9 +625,9 @@
   },
   "Source/Nagara/UI/NagaraUIStyle.h": {
     "mtime": 1795486093.1780245,
-    "seen": 1795841622.7609005,
+    "seen": 1796105917.7684398,
     "ast_hash": "e842455a0fd419f9d717f37592f8e479",
-    "semantic_hash": ""
+    "semantic_hash": "e842455a0fd419f9d717f37592f8e479"
   },
   "Source/Nagara/Variant_Combat/AI/CombatAIController.cpp": {
     "mtime": 1794409932.7717087,
@@ -1087,27 +1087,27 @@
   },
   "Source/Nagara/World/NagaraBiome.cpp": {
     "mtime": 1795798349.604425,
-    "seen": 1795841622.7610242,
+    "seen": 1796105917.7823472,
     "ast_hash": "e93e8afd20acfc2dccd5073c7f8be9fa",
-    "semantic_hash": ""
+    "semantic_hash": "e93e8afd20acfc2dccd5073c7f8be9fa"
   },
   "Source/Nagara/World/NagaraBiome.h": {
-    "mtime": 1794800721.7009277,
-    "seen": 1795134710.2991858,
-    "ast_hash": "31d8b9a81560f9000524c7e222fbe8e5",
-    "semantic_hash": "31d8b9a81560f9000524c7e222fbe8e5"
+    "mtime": 1796634869.3333013,
+    "seen": 1796749677.330203,
+    "ast_hash": "e924e6e27ab4a73851f10cc8af582ee9",
+    "semantic_hash": "e924e6e27ab4a73851f10cc8af582ee9"
   },
   "Source/Nagara/World/NagaraEncounter.cpp": {
     "mtime": 1795666164.5236347,
-    "seen": 1795841622.7610312,
+    "seen": 1796105917.7823591,
     "ast_hash": "80afe2157803a6a4331a74493672caf9",
-    "semantic_hash": ""
+    "semantic_hash": "80afe2157803a6a4331a74493672caf9"
   },
   "Source/Nagara/World/NagaraEncounter.h": {
     "mtime": 1795666159.779891,
-    "seen": 1795841622.761033,
+    "seen": 1796105917.7823622,
     "ast_hash": "e416513be17500093384a1302f33314c",
-    "semantic_hash": ""
+    "semantic_hash": "e416513be17500093384a1302f33314c"
   },
   "Source/Nagara/World/NagaraGreatTree.cpp": {
     "mtime": 1794609575.327002,
@@ -1122,16 +1122,16 @@
     "semantic_hash": "c99bb4af33015b2b37c7cd8af81ffb44"
   },
   "Source/Nagara/World/NagaraMapGenerator.cpp": {
-    "mtime": 1795803492.4225333,
-    "seen": 1795841622.7610416,
-    "ast_hash": "8e9fe1fd1b6c1a8601b395d76aff3752",
-    "semantic_hash": ""
+    "mtime": 1796673616.7224576,
+    "seen": 1796749677.3302379,
+    "ast_hash": "cceb594466ac53e169f7bbbfacecc014",
+    "semantic_hash": "cceb594466ac53e169f7bbbfacecc014"
   },
   "Source/Nagara/World/NagaraMapGenerator.h": {
-    "mtime": 1795803492.417459,
-    "seen": 1795841622.7610433,
-    "ast_hash": "fb7011d8c63cb9a27cd852ad98cbe7f8",
-    "semantic_hash": ""
+    "mtime": 1796673616.724966,
+    "seen": 1796749677.3302402,
+    "ast_hash": "7fc9107084f89ea8c1dc136b9f3c2636",
+    "semantic_hash": "7fc9107084f89ea8c1dc136b9f3c2636"
   },
   "Source/Nagara/World/NagaraMapLayout.cpp": {
     "mtime": 1794551417.1156342,
@@ -1152,16 +1152,16 @@
     "semantic_hash": "cac63e86ba39fc20b11c35984f1381e0"
   },
   "Source/Nagara/World/NagaraPickup.cpp": {
-    "mtime": 1795714285.6329107,
-    "seen": 1795841622.7610497,
-    "ast_hash": "fdcd358a9c21dce8998e48fc1e75da06",
-    "semantic_hash": ""
+    "mtime": 1795845152.7549477,
+    "seen": 1796105917.7832475,
+    "ast_hash": "2593ef4e09b4e70e9083b2d9edf4e578",
+    "semantic_hash": "2593ef4e09b4e70e9083b2d9edf4e578"
   },
   "Source/Nagara/World/NagaraPickup.h": {
-    "mtime": 1795666167.3928375,
-    "seen": 1795841622.7610512,
-    "ast_hash": "b299512e2f239d7dfee543fed3356f7d",
-    "semantic_hash": ""
+    "mtime": 1795845130.0318298,
+    "seen": 1796105917.7832503,
+    "ast_hash": "c90c72362697ab8b50bacb4ab9458194",
+    "semantic_hash": "c90c72362697ab8b50bacb4ab9458194"
   },
   "Source/Nagara/World/NagaraRoomModule.cpp": {
     "mtime": 1794511353.3196526,
@@ -1177,21 +1177,21 @@
   },
   "Source/Nagara/World/NagaraRouteCheck.cpp": {
     "mtime": 1795358419.0072243,
-    "seen": 1795841622.7610562,
+    "seen": 1796105917.7835608,
     "ast_hash": "ca2983a19c7f3e3f0d3ecbc980470c8a",
-    "semantic_hash": ""
+    "semantic_hash": "ca2983a19c7f3e3f0d3ecbc980470c8a"
   },
   "Source/Nagara/World/NagaraRouteCheck.h": {
     "mtime": 1795348694.3393035,
-    "seen": 1795841622.7610579,
+    "seen": 1796105917.7835646,
     "ast_hash": "f6b588579e4bea2d350017d9461c48b8",
-    "semantic_hash": ""
+    "semantic_hash": "f6b588579e4bea2d350017d9461c48b8"
   },
   "Source/Nagara/World/NagaraRouteGoal.cpp": {
     "mtime": 1795666460.0211878,
-    "seen": 1795841622.7610593,
+    "seen": 1796105917.7835674,
     "ast_hash": "1103f5804c2d3d20977b5d69ffdb7171",
-    "semantic_hash": ""
+    "semantic_hash": "1103f5804c2d3d20977b5d69ffdb7171"
   },
   "Source/Nagara/World/NagaraRouteGoal.h": {
     "mtime": 1794524141.5739372,
@@ -1201,15 +1201,15 @@
   },
   "Source/Nagara/World/NagaraRouteSubsystem.cpp": {
     "mtime": 1795665559.3511589,
-    "seen": 1795841622.7610624,
+    "seen": 1796105917.7837276,
     "ast_hash": "202fb11842c5c851da71d668d47b61fb",
-    "semantic_hash": ""
+    "semantic_hash": "202fb11842c5c851da71d668d47b61fb"
   },
   "Source/Nagara/World/NagaraRouteSubsystem.h": {
     "mtime": 1795665556.4992135,
-    "seen": 1795841622.761064,
+    "seen": 1796105917.7837312,
     "ast_hash": "71774292e687cdcb4f0d5b7a06fc01b6",
-    "semantic_hash": ""
+    "semantic_hash": "71774292e687cdcb4f0d5b7a06fc01b6"
   },
   "Source/Nagara/World/NagaraRunGenerator.cpp": {
     "mtime": 1794926854.0,
@@ -1236,40 +1236,40 @@
     "semantic_hash": "d0a58086ceeb288cab62204aeb6a69c8"
   },
   "Source/Nagara/World/NagaraRunSubsystem.cpp": {
-    "mtime": 1795803647.3931687,
-    "seen": 1795841622.7610722,
-    "ast_hash": "4245d9ed88b8ef8e8e1c085f6f682e48",
-    "semantic_hash": ""
+    "mtime": 1795845023.8298726,
+    "seen": 1796105917.7843347,
+    "ast_hash": "c17d2de8e85fe468354a1c8cf8a7febe",
+    "semantic_hash": "c17d2de8e85fe468354a1c8cf8a7febe"
   },
   "Source/Nagara/World/NagaraRunSubsystem.h": {
-    "mtime": 1795803647.3798585,
-    "seen": 1795841622.7610736,
-    "ast_hash": "f643779f6f9002fa38728577d938d72a",
-    "semantic_hash": ""
+    "mtime": 1795845014.7929566,
+    "seen": 1796105917.7843375,
+    "ast_hash": "ab2829f371c6c83fa683ec45506e4323",
+    "semantic_hash": "ab2829f371c6c83fa683ec45506e4323"
   },
   "Source/Nagara/World/NagaraTerrain.cpp": {
-    "mtime": 1795798788.0284908,
-    "seen": 1795841622.7610862,
-    "ast_hash": "b59ccc2f7fbf8c99648bbf6554eddefc",
-    "semantic_hash": ""
+    "mtime": 1796150157.5873797,
+    "seen": 1796239848.1403906,
+    "ast_hash": "adf2b9fe2e3235a4b0cfa4e03a769d47",
+    "semantic_hash": "adf2b9fe2e3235a4b0cfa4e03a769d47"
   },
   "Source/Nagara/World/NagaraTerrain.h": {
-    "mtime": 1795841327.7752168,
-    "seen": 1795841622.7610874,
-    "ast_hash": "a86150b59ecfd463c15b9fed443699a5",
-    "semantic_hash": ""
+    "mtime": 1796114899.7099788,
+    "seen": 1796239848.1403923,
+    "ast_hash": "d215b9fe1b7f8a3e8e8eb953f16abcdb",
+    "semantic_hash": "d215b9fe1b7f8a3e8e8eb953f16abcdb"
   },
   "Source/Nagara/World/NagaraTerrainActor.cpp": {
-    "mtime": 1795786644.2331676,
-    "seen": 1795841622.761089,
-    "ast_hash": "25ec51ac3a8f94dd4d1b297754f79fb1",
-    "semantic_hash": ""
+    "mtime": 1796661845.800787,
+    "seen": 1796749677.3303142,
+    "ast_hash": "032f1532df690b3852b6fdd65e437d99",
+    "semantic_hash": "032f1532df690b3852b6fdd65e437d99"
   },
   "Source/Nagara/World/NagaraTerrainActor.h": {
-    "mtime": 1795786641.3682387,
-    "seen": 1795841622.7610908,
-    "ast_hash": "26708a60fa5324b00f7c4e6e57395c7f",
-    "semantic_hash": ""
+    "mtime": 1796590201.8530073,
+    "seen": 1796749677.3303163,
+    "ast_hash": "ba135ff32e0489c9c6b3b7abdc86b31a",
+    "semantic_hash": "ba135ff32e0489c9c6b3b7abdc86b31a"
   },
   "Source/Nagara/World/NagaraTerrainErosion.cpp": {
     "mtime": 1794731676.6257343,
@@ -1278,28 +1278,28 @@
     "semantic_hash": "b9b601579032d57144ca3343b9c4718c"
   },
   "Source/Nagara/World/NagaraTerrainHills.cpp": {
-    "mtime": 1794718089.669197,
-    "seen": 1795134710.2992177,
-    "ast_hash": "51b34e6ba697d352868331b0ed34e835",
-    "semantic_hash": "51b34e6ba697d352868331b0ed34e835"
+    "mtime": 1795929002.46075,
+    "seen": 1796105917.784524,
+    "ast_hash": "ee067a40b81d80bf6109b08d001432dd",
+    "semantic_hash": "ee067a40b81d80bf6109b08d001432dd"
   },
   "Source/Nagara/World/NagaraTerrainLandforms.cpp": {
-    "mtime": 1795696991.364749,
-    "seen": 1795841622.7610958,
-    "ast_hash": "2a313f1bd7d984cfba22f452d95b03e2",
-    "semantic_hash": ""
+    "mtime": 1795902750.319733,
+    "seen": 1796105917.7845268,
+    "ast_hash": "ff0e136232cf589570173c40849b431a",
+    "semantic_hash": "ff0e136232cf589570173c40849b431a"
   },
   "Source/Nagara/World/NagaraTerrainShape.cpp": {
-    "mtime": 1795793921.8486817,
-    "seen": 1795841622.761099,
-    "ast_hash": "7d13b0118dd1e5522782fbbb19687e95",
-    "semantic_hash": ""
+    "mtime": 1795893698.6252217,
+    "seen": 1796105917.784536,
+    "ast_hash": "c819624b6d04224c7015d209d3500e03",
+    "semantic_hash": "c819624b6d04224c7015d209d3500e03"
   },
   "Source/Nagara/World/NagaraTerrainValidate.cpp": {
-    "mtime": 1794733630.7494092,
-    "seen": 1795134710.2992208,
-    "ast_hash": "6c2dc5e3dbdd710af89afa6227eaa680",
-    "semantic_hash": "6c2dc5e3dbdd710af89afa6227eaa680"
+    "mtime": 1795915650.2396352,
+    "seen": 1796105917.7845411,
+    "ast_hash": "9aee2a7dbcc50ffec5e52aa02df37b74",
+    "semantic_hash": "9aee2a7dbcc50ffec5e52aa02df37b74"
   },
   "Source/Nagara/World/NagaraTraps.cpp": {
     "mtime": 1794524141.5739372,
@@ -1380,10 +1380,10 @@
     "semantic_hash": "c1c5fc6bc31f1d70f9effdce05e839c5"
   },
   "Tools/Python/gb_hero_locomotion.py": {
-    "mtime": 1794926720.0,
-    "seen": 1795134710.299235,
-    "ast_hash": "b94c8a519141865bd21897f1dfa7061c",
-    "semantic_hash": "b94c8a519141865bd21897f1dfa7061c"
+    "mtime": 1796027816.9225168,
+    "seen": 1796105917.7866583,
+    "ast_hash": "3081cb1591cd1c040cb6c24b4d2d4b74",
+    "semantic_hash": "3081cb1591cd1c040cb6c24b4d2d4b74"
   },
   "Tools/Python/hero_astra_unwire.py": {
     "mtime": 1794978252.2706263,
@@ -1417,15 +1417,15 @@
   },
   "Tools/Python/hero_lock_root.py": {
     "mtime": 1795398729.950347,
-    "seen": 1795841622.7611735,
+    "seen": 1796105917.7876894,
     "ast_hash": "84e2343cca0141852bf6121421de9d1a",
-    "semantic_hash": ""
+    "semantic_hash": "84e2343cca0141852bf6121421de9d1a"
   },
   "Tools/Python/hero_material.py": {
     "mtime": 1795627660.1707003,
-    "seen": 1795841622.7611752,
+    "seen": 1796105917.787692,
     "ast_hash": "a9adcf8cf11113d2bf3806b3cd19445a",
-    "semantic_hash": ""
+    "semantic_hash": "a9adcf8cf11113d2bf3806b3cd19445a"
   },
   "Tools/Python/hero_open.py": {
     "mtime": 1794907909.3851044,
@@ -1435,9 +1435,9 @@
   },
   "Tools/Python/hero_player_swap.py": {
     "mtime": 1795754414.7909565,
-    "seen": 1795841622.7611783,
+    "seen": 1796105917.787846,
     "ast_hash": "6b15ce1bda64f31ce858a59f8cb0140d",
-    "semantic_hash": ""
+    "semantic_hash": "6b15ce1bda64f31ce858a59f8cb0140d"
   },
   "Tools/Python/hero_qa_shots.py": {
     "mtime": 1794978252.2786722,
@@ -1518,10 +1518,10 @@
     "semantic_hash": "8eaad17633e8c30906276bbe20fdd02e"
   },
   "Tools/Python/part2_ground_material.py": {
-    "mtime": 1795754141.3564248,
-    "seen": 1795841622.7612174,
-    "ast_hash": "8508b892b14fbad749356127dc3b987a",
-    "semantic_hash": ""
+    "mtime": 1796590168.4323308,
+    "seen": 1796749677.3305984,
+    "ast_hash": "90554e28cbaf7e8081bfb6edef913605",
+    "semantic_hash": "90554e28cbaf7e8081bfb6edef913605"
   },
   "Tools/Python/phase1_input_setup.py": {
     "mtime": 1794451327.0577078,
@@ -1537,21 +1537,21 @@
   },
   "Tools/Python/phase3_combat_setup.py": {
     "mtime": 1795594843.4590392,
-    "seen": 1795841622.7612221,
+    "seen": 1796105917.7901428,
     "ast_hash": "d0e10730880610789506b039b16786a2",
-    "semantic_hash": ""
+    "semantic_hash": "d0e10730880610789506b039b16786a2"
   },
   "Tools/Python/phase4_forest_route.py": {
     "mtime": 1795666462.8760858,
-    "seen": 1795841622.7612238,
+    "seen": 1796105917.7901475,
     "ast_hash": "9d2280233bd2dfad21fb98a51b20579a",
-    "semantic_hash": ""
+    "semantic_hash": "9d2280233bd2dfad21fb98a51b20579a"
   },
   "Tools/Python/phase5_blender_assets.py": {
     "mtime": 1795714355.8226318,
-    "seen": 1795841622.761225,
+    "seen": 1796105917.7901506,
     "ast_hash": "60eaa1d8e5cb4768ee03f3ca8fb6f03e",
-    "semantic_hash": ""
+    "semantic_hash": "60eaa1d8e5cb4768ee03f3ca8fb6f03e"
   },
   "Tools/Python/phase5_great_tree_map.py": {
     "mtime": 1794609288.6665301,
@@ -1585,27 +1585,27 @@
   },
   "Tools/Python/phase5_textures.py": {
     "mtime": 1795753770.6828923,
-    "seen": 1795841622.7612352,
+    "seen": 1796105917.7909343,
     "ast_hash": "ee8ec54cc9edb4d023964457f5ce3d14",
-    "semantic_hash": ""
+    "semantic_hash": "ee8ec54cc9edb4d023964457f5ce3d14"
   },
   "Tools/Python/phase5_world_map.py": {
     "mtime": 1795753819.9051282,
-    "seen": 1795841622.761237,
+    "seen": 1796105917.7909377,
     "ast_hash": "36f98cd83f7f11c300402560e63ad417",
-    "semantic_hash": ""
+    "semantic_hash": "36f98cd83f7f11c300402560e63ad417"
   },
   "Tools/Python/phase6_astras.py": {
     "mtime": 1795672807.1143782,
-    "seen": 1795841622.7612383,
+    "seen": 1796105917.7909405,
     "ast_hash": "a7cafca3778ed99bcfcb2bfd835974ea",
-    "semantic_hash": ""
+    "semantic_hash": "a7cafca3778ed99bcfcb2bfd835974ea"
   },
   "Tools/Python/ui_import_art.py": {
-    "mtime": 1794942504.5271902,
-    "seen": 1795134710.2992752,
-    "ast_hash": "bbda0bfc6d04f8fe8f6a92489cc2f3a5",
-    "semantic_hash": "bbda0bfc6d04f8fe8f6a92489cc2f3a5"
+    "mtime": 1795844843.4384224,
+    "seen": 1796105917.790959,
+    "ast_hash": "4b851e23ae3a045263127b975bd49096",
+    "semantic_hash": "4b851e23ae3a045263127b975bd49096"
   },
   "Tools/Python/ui_setup_assets.py": {
     "mtime": 1794941346.5506184,
@@ -1638,16 +1638,16 @@
     "semantic_hash": "452decb52c84d29477f0ba212d36bf67"
   },
   "Tools/build_and_test.ps1": {
-    "mtime": 1794551605.9811273,
-    "seen": 1795134710.2992814,
-    "ast_hash": "b11715151f9806350e6cbb290ecece18",
-    "semantic_hash": "b11715151f9806350e6cbb290ecece18"
+    "mtime": 1796676174.9188726,
+    "seen": 1796749677.3306725,
+    "ast_hash": "0e3e8ec50f9bca38624bd2568f4444a8",
+    "semantic_hash": "0e3e8ec50f9bca38624bd2568f4444a8"
   },
   "Tools/hero_qa.ps1": {
-    "mtime": 1795594585.9319134,
-    "seen": 1795841622.7612615,
-    "ast_hash": "4c4b9a1547052c06eb8407c78dde4e87",
-    "semantic_hash": ""
+    "mtime": 1796676174.9345126,
+    "seen": 1796749677.3306742,
+    "ast_hash": "3bac6c7b81ff4c4165baf1ddc8443d9e",
+    "semantic_hash": "3bac6c7b81ff4c4165baf1ddc8443d9e"
   },
   "Tools/hero_qa_check.py": {
     "mtime": 1794925718.952518,
@@ -1656,603 +1656,2913 @@
     "semantic_hash": "9f14dbb9afc49808bfdbc9a4afdd7d2b"
   },
   "Tools/run_game.ps1": {
-    "mtime": 1794586141.505411,
-    "seen": 1795134710.2992842,
-    "ast_hash": "1af3cd3247433d37bf5c5cd96ed6435a",
-    "semantic_hash": "1af3cd3247433d37bf5c5cd96ed6435a"
+    "mtime": 1796676174.9661899,
+    "seen": 1796749677.330681,
+    "ast_hash": "ac61baf036be60471913dd1ec4b7ca43",
+    "semantic_hash": "ac61baf036be60471913dd1ec4b7ca43"
   },
   ".claude/agent-memory/ux-designer/MEMORY.md": {
     "mtime": 1794862310.3656301,
-    "seen": 1795841622.7612698,
+    "seen": 1796239848.1406646,
     "ast_hash": "13fcab0427f099771b1656a97e599beb",
-    "semantic_hash": ""
+    "semantic_hash": "13fcab0427f099771b1656a97e599beb"
   },
   ".claude/agent-memory/ux-designer/feedback-aaa-look.md": {
     "mtime": 1794862309.414976,
-    "seen": 1795841622.7612712,
+    "seen": 1796239848.140667,
     "ast_hash": "c0fd634267ce87ac44d0bf69094a03e8",
-    "semantic_hash": ""
+    "semantic_hash": "c0fd634267ce87ac44d0bf69094a03e8"
   },
   ".claude/skills/nagara-hero-animation/SKILL.md": {
     "mtime": 1794978252.4462883,
-    "seen": 1795841622.761273,
+    "seen": 1796239848.1407974,
     "ast_hash": "f6e8030fd5e90d15868855477458f5a1",
-    "semantic_hash": ""
+    "semantic_hash": "f6e8030fd5e90d15868855477458f5a1"
   },
   "Docs/HeroAnim/IMPLEMENTATION.md": {
     "mtime": 1794978252.3844275,
-    "seen": 1795841622.761274,
+    "seen": 1796105917.7922888,
     "ast_hash": "bcaec3a4d00e10f518caf0d2756138a6",
-    "semantic_hash": ""
+    "semantic_hash": "bcaec3a4d00e10f518caf0d2756138a6"
   },
   "Docs/HeroAnim/qa-checklist.md": {
     "mtime": 1794978252.403666,
-    "seen": 1795841622.7612753,
+    "seen": 1796105917.7922928,
     "ast_hash": "4c5e172cb047ae8cf5b0936985a73e64",
-    "semantic_hash": ""
+    "semantic_hash": "4c5e172cb047ae8cf5b0936985a73e64"
   },
   "Docs/HeroAnim/subagent1-hero-animation-report.md": {
     "mtime": 1794978252.3634434,
-    "seen": 1795841622.761277,
+    "seen": 1796105917.7922978,
     "ast_hash": "3ca77831bd2380a10116e17638388b2c",
-    "semantic_hash": ""
+    "semantic_hash": "3ca77831bd2380a10116e17638388b2c"
   },
   "Narrative/NAGARA_Master_Story_Bible_Claude_Code.md": {
-    "mtime": 1794805463.3171713,
-    "seen": 1795841622.7612805,
-    "ast_hash": "3f1d40282bcba526b88443237b5452b9",
-    "semantic_hash": ""
+    "mtime": 1796064753.7779045,
+    "seen": 1796105917.792312,
+    "ast_hash": "3185093a851e2cee0df828ade6bf143b",
+    "semantic_hash": "3185093a851e2cee0df828ade6bf143b"
   },
   "Narrative/PHASE_A_KINGDOM_DECISIONS.md": {
     "mtime": 1794523520.9078207,
-    "seen": 1795841622.7612822,
+    "seen": 1796105917.7923162,
     "ast_hash": "a22305cb8fc93881c2f1bb4936d74c4b",
-    "semantic_hash": ""
+    "semantic_hash": "a22305cb8fc93881c2f1bb4936d74c4b"
   },
   "Nagara_ The Forest Kingdom Map.png": {
     "mtime": 1794589299.4361064,
-    "seen": 1795138813.668512,
+    "seen": 1796239848.1410098,
     "ast_hash": "148a0cacf3c4a2f1af37427d12bf014a",
-    "semantic_hash": ""
+    "semantic_hash": "148a0cacf3c4a2f1af37427d12bf014a"
   },
   "Sunlit Elven City Beneath the Great Tree.png": {
     "mtime": 1794589270.2550964,
-    "seen": 1795138813.6685135,
+    "seen": 1796239848.1410131,
     "ast_hash": "096d36d093aea2feb8e07140470bb471",
-    "semantic_hash": ""
+    "semantic_hash": "096d36d093aea2feb8e07140470bb471"
   },
   "Tools/UIArt/T_UI_Backdrop.png": {
     "mtime": 1794942504.1568968,
-    "seen": 1795138813.6685154,
+    "seen": 1796239848.1410367,
     "ast_hash": "71c47b102eb0eae44dbc22a43e1cc291",
-    "semantic_hash": ""
+    "semantic_hash": "71c47b102eb0eae44dbc22a43e1cc291"
   },
   "Tools/UIArt/T_UI_BtnBack.png": {
     "mtime": 1794942504.266674,
-    "seen": 1795138813.668517,
+    "seen": 1796239848.1410384,
     "ast_hash": "07153bfb41b26cf24bc23cab2445405a",
-    "semantic_hash": ""
+    "semantic_hash": "07153bfb41b26cf24bc23cab2445405a"
   },
   "Tools/UIArt/T_UI_BtnFocus.png": {
     "mtime": 1794943047.8950646,
-    "seen": 1795138813.668519,
+    "seen": 1796239848.14104,
     "ast_hash": "9fa6cde436fe01fd833aefb9e081574d",
-    "semantic_hash": ""
+    "semantic_hash": "9fa6cde436fe01fd833aefb9e081574d"
   },
   "Tools/UIArt/T_UI_BtnIdle.png": {
     "mtime": 1794943047.9112036,
-    "seen": 1795138813.6685197,
+    "seen": 1796239848.141042,
     "ast_hash": "0034c54684f724aa4eeab7ad32adce4b",
-    "semantic_hash": ""
+    "semantic_hash": "0034c54684f724aa4eeab7ad32adce4b"
   },
   "Tools/UIArt/T_UI_SettingsFrame.png": {
     "mtime": 1794942504.3010316,
-    "seen": 1795138813.668521,
+    "seen": 1796239848.1410434,
     "ast_hash": "b3ca743c0790445ea5dff2439698a9f9",
-    "semantic_hash": ""
+    "semantic_hash": "b3ca743c0790445ea5dff2439698a9f9"
   },
   "Tools/UIArt/T_UI_TabActive.png": {
     "mtime": 1794942504.194201,
-    "seen": 1795138813.668522,
+    "seen": 1796239848.1410453,
     "ast_hash": "aef58dd562557d05acc0eb0276395aa0",
-    "semantic_hash": ""
+    "semantic_hash": "aef58dd562557d05acc0eb0276395aa0"
   },
   "Tools/UIArt/T_UI_TabIdle.png": {
     "mtime": 1794942504.2307136,
-    "seen": 1795138813.668523,
+    "seen": 1796239848.1410468,
     "ast_hash": "0f37806446d10f646db01e767ff185c8",
-    "semantic_hash": ""
+    "semantic_hash": "0f37806446d10f646db01e767ff185c8"
   },
   "Tools/UIArt/T_UI_TitleFrame.png": {
     "mtime": 1794942504.0428126,
-    "seen": 1795138813.6685243,
+    "seen": 1796239848.1410487,
     "ast_hash": "c9a949c37518e92fa5f8183bed344077",
-    "semantic_hash": ""
+    "semantic_hash": "c9a949c37518e92fa5f8183bed344077"
   },
   "Tools/T_EW_DetailNormal.png": {
     "mtime": 1795140051.1293266,
-    "seen": 1795140688.6688719,
+    "seen": 1796239848.141015,
     "ast_hash": "3424f795f4477c0021fb668215955c0b",
-    "semantic_hash": ""
+    "semantic_hash": "3424f795f4477c0021fb668215955c0b"
   },
   "Source/Nagara/Combat/NagaraHitSparks.cpp": {
     "mtime": 1795754804.9583917,
-    "seen": 1795841622.7607405,
+    "seen": 1796105917.7582917,
     "ast_hash": "7f7dcd1da80ce355ef3453d92bbfb179",
-    "semantic_hash": ""
+    "semantic_hash": "7f7dcd1da80ce355ef3453d92bbfb179"
   },
   "Source/Nagara/Combat/NagaraHitSparks.h": {
     "mtime": 1795754801.439054,
-    "seen": 1795841622.7607422,
+    "seen": 1796105917.7582958,
     "ast_hash": "7e6cff43145c7b22ea92ad43ee16bb9e",
-    "semantic_hash": ""
+    "semantic_hash": "7e6cff43145c7b22ea92ad43ee16bb9e"
   },
   "Source/Nagara/World/NagaraTerrainRoute.cpp": {
     "mtime": 1795779742.568636,
-    "seen": 1795841622.7610972,
+    "seen": 1796105917.7845328,
     "ast_hash": "007317347531fed7ebbcf62aebbd6c59",
-    "semantic_hash": ""
+    "semantic_hash": "007317347531fed7ebbcf62aebbd6c59"
   },
   "Source/Nagara/World/NagaraTutorial.cpp": {
     "mtime": 1795359294.643938,
-    "seen": 1795841622.761106,
+    "seen": 1796105917.78485,
     "ast_hash": "68356f7302aff19f703ade65f854e306",
-    "semantic_hash": ""
+    "semantic_hash": "68356f7302aff19f703ade65f854e306"
   },
   "Source/Nagara/World/NagaraTutorial.h": {
     "mtime": 1795359273.6228726,
-    "seen": 1795841622.7611074,
+    "seen": 1796105917.7848532,
     "ast_hash": "1cdc1f00689f2221db207e337b22d3f6",
-    "semantic_hash": ""
+    "semantic_hash": "1cdc1f00689f2221db207e337b22d3f6"
   },
   "Tools/Blender/build_sword_anims.py": {
     "mtime": 1795755413.1492474,
-    "seen": 1795841622.7611227,
+    "seen": 1796105917.7857058,
     "ast_hash": "31c9d8969664c11cb77c58956d97b8af",
-    "semantic_hash": ""
+    "semantic_hash": "31c9d8969664c11cb77c58956d97b8af"
   },
   "Tools/Python/costume_import.py": {
     "mtime": 1795403064.2848012,
-    "seen": 1795841622.7611384,
+    "seen": 1796105917.786342,
     "ast_hash": "23bdd294ed5a7424cca8c9d161a9d41c",
-    "semantic_hash": ""
+    "semantic_hash": "23bdd294ed5a7424cca8c9d161a9d41c"
   },
   "Tools/Python/hero_check_skirt_anim.py": {
     "mtime": 1795399219.4530969,
-    "seen": 1795841622.7611606,
+    "seen": 1796105917.787314,
     "ast_hash": "403f121b49ad5b0193184c99729a7722",
-    "semantic_hash": ""
+    "semantic_hash": "403f121b49ad5b0193184c99729a7722"
   },
   "Tools/Python/hero_find_refs.py": {
     "mtime": 1795402720.5021715,
-    "seen": 1795841622.7611625,
+    "seen": 1796105917.7873237,
     "ast_hash": "2c320de6c30940f3749f7684bdfe9827",
-    "semantic_hash": ""
+    "semantic_hash": "2c320de6c30940f3749f7684bdfe9827"
   },
   "Tools/Python/hero_import_placeholder_sword.py": {
     "mtime": 1795402521.0118563,
-    "seen": 1795841622.7611673,
+    "seen": 1796105917.7876775,
     "ast_hash": "246eb9a642e82f478538980e208bae81",
-    "semantic_hash": ""
+    "semantic_hash": "246eb9a642e82f478538980e208bae81"
   },
   "Tools/Python/hero_import_skirtfix.py": {
     "mtime": 1795399023.737445,
-    "seen": 1795841622.7611687,
+    "seen": 1796105917.7876809,
     "ast_hash": "820a8c9c0a548e7e6cb498b8dbdcb8aa",
-    "semantic_hash": ""
+    "semantic_hash": "820a8c9c0a548e7e6cb498b8dbdcb8aa"
   },
   "Tools/Python/hero_import_sword_anims.py": {
     "mtime": 1795760349.456736,
-    "seen": 1795841622.7611704,
+    "seen": 1796105917.7876842,
     "ast_hash": "a498210688cdf2aee031f7d822c75daa",
-    "semantic_hash": ""
+    "semantic_hash": "a498210688cdf2aee031f7d822c75daa"
   },
   "Tools/Python/hero_list_mannequin.py": {
     "mtime": 1795402774.0224614,
-    "seen": 1795841622.7611723,
+    "seen": 1796105917.7876868,
     "ast_hash": "d82f8f803925f48e0151570fbc1d2dfd",
-    "semantic_hash": ""
+    "semantic_hash": "d82f8f803925f48e0151570fbc1d2dfd"
   },
   "Tools/Python/hero_save_placeholder_sword.py": {
     "mtime": 1795402541.7977629,
-    "seen": 1795841622.7611928,
+    "seen": 1796105917.7890453,
     "ast_hash": "dd895616c8197b8befa697ebb24cd910",
-    "semantic_hash": ""
+    "semantic_hash": "dd895616c8197b8befa697ebb24cd910"
   },
   "Tools/Python/hero_save_skirtfix.py": {
     "mtime": 1795399179.649679,
-    "seen": 1795841622.7611942,
+    "seen": 1796105917.7890487,
     "ast_hash": "31da8c50bdb82cb06893e9a24f21aa60",
-    "semantic_hash": ""
+    "semantic_hash": "31da8c50bdb82cb06893e9a24f21aa60"
   },
   "Tools/Python/hero_swap_template.py": {
     "mtime": 1795402947.6097794,
-    "seen": 1795841622.7612004,
+    "seen": 1796105917.7894952,
     "ast_hash": "54684a24608d63064cec80994e709a58",
-    "semantic_hash": ""
+    "semantic_hash": "54684a24608d63064cec80994e709a58"
   },
   "Tools/Python/hero_swap_to_mannequin.py": {
     "mtime": 1795402802.2148151,
-    "seen": 1795841622.761202,
+    "seen": 1796105917.7894988,
     "ast_hash": "2b8d4426fd2fac74fea785c15443fdbb",
-    "semantic_hash": ""
+    "semantic_hash": "2b8d4426fd2fac74fea785c15443fdbb"
   },
   "Tools/Python/hero_which_pawn.py": {
     "mtime": 1795402923.8213823,
-    "seen": 1795841622.7612054,
+    "seen": 1796105917.7896514,
     "ast_hash": "ec9872e90a9a9219541c5fc4ba85ccbc",
-    "semantic_hash": ""
+    "semantic_hash": "ec9872e90a9a9219541c5fc4ba85ccbc"
   },
   "Tools/Python/manny_check_hand.py": {
     "mtime": 1795420285.246475,
-    "seen": 1795841622.761207,
+    "seen": 1796105917.7896647,
     "ast_hash": "ed3f48936a00536ff1c6905dde506efe",
-    "semantic_hash": ""
+    "semantic_hash": "ed3f48936a00536ff1c6905dde506efe"
   },
   "Tools/Python/mission1_create_map.py": {
     "mtime": 1795396113.1517546,
-    "seen": 1795841622.7612088,
+    "seen": 1796105917.7896674,
     "ast_hash": "92c67cf2a49ee12938512ced8a4da964",
-    "semantic_hash": ""
+    "semantic_hash": "92c67cf2a49ee12938512ced8a4da964"
   },
   "Tools/Python/mission1_place_tutorial.py": {
     "mtime": 1795398502.2726882,
-    "seen": 1795841622.7612107,
+    "seen": 1796105917.78967,
     "ast_hash": "23fa4006f424512fbdd7a5862709f2d6",
-    "semantic_hash": ""
+    "semantic_hash": "23fa4006f424512fbdd7a5862709f2d6"
   },
   "Tools/Python/mission1_read_flag.py": {
     "mtime": 1795396731.6146238,
-    "seen": 1795841622.761212,
+    "seen": 1796105917.7896729,
     "ast_hash": "c7d5cbd5deee3246312187e44ff62976",
-    "semantic_hash": ""
+    "semantic_hash": "c7d5cbd5deee3246312187e44ff62976"
   },
   "Tools/Python/mission1_set_fixed_route.py": {
     "mtime": 1795399826.323634,
-    "seen": 1795841622.7612138,
+    "seen": 1796105917.7896762,
     "ast_hash": "394656ae2fc5e8b0351c7660b846dedc",
-    "semantic_hash": ""
+    "semantic_hash": "394656ae2fc5e8b0351c7660b846dedc"
   },
   "Tools/Python/sword_set_attach.py": {
     "mtime": 1795421862.4993553,
-    "seen": 1795841622.7612417,
+    "seen": 1796105917.790953,
     "ast_hash": "9fdf11c91ba04814a95f0f9e0e38c7e6",
-    "semantic_hash": ""
+    "semantic_hash": "9fdf11c91ba04814a95f0f9e0e38c7e6"
   },
   ".agents/skills/nagara-hero-animation/SKILL.md": {
     "mtime": 1795588814.7364273,
-    "seen": 1795841622.7612667,
+    "seen": 1796105917.7922807,
     "ast_hash": "bff772797b8cbcd64a6f825aeb2dbc52",
-    "semantic_hash": ""
+    "semantic_hash": "bff772797b8cbcd64a6f825aeb2dbc52"
   },
   ".agents/skills/nagara-ue5-workflow/SKILL.md": {
     "mtime": 1795588816.9964201,
-    "seen": 1795841622.7612681,
+    "seen": 1796105917.7922852,
     "ast_hash": "a11957af19f57fe2ea2bac02e491d6d0",
-    "semantic_hash": ""
+    "semantic_hash": "a11957af19f57fe2ea2bac02e491d6d0"
   },
   "Content/Characters/Reference_Images/Enemis/The Forsaken_weapon.jpg": {
     "mtime": 1795178163.542765,
-    "seen": 1795619563.8353236,
+    "seen": 1796239848.1409922,
     "ast_hash": "c062fe44819ef2589732185cefa6b31e",
-    "semantic_hash": ""
+    "semantic_hash": "c062fe44819ef2589732185cefa6b31e"
   },
   "Content/Characters/Reference_Images/Enemis/The Silent Blade.jpg": {
     "mtime": 1795178269.9854891,
-    "seen": 1795619563.835325,
+    "seen": 1796239848.1409945,
     "ast_hash": "e0dafa0f0a54b8662c6a7ec4df880530",
-    "semantic_hash": ""
+    "semantic_hash": "e0dafa0f0a54b8662c6a7ec4df880530"
   },
   "Content/Characters/Reference_Images/Enemis/Undead Archer The Forsaken.jpg": {
     "mtime": 1795178013.7667937,
-    "seen": 1795619563.8353262,
+    "seen": 1796239848.1409965,
     "ast_hash": "196ec86c0ee097387d9611f5591222ba",
-    "semantic_hash": ""
+    "semantic_hash": "196ec86c0ee097387d9611f5591222ba"
   },
   "Content/Characters/Reference_Images/maincharecte/Weapon 2.jpg": {
     "mtime": 1794749597.7214458,
-    "seen": 1795619563.8353276,
+    "seen": 1796239848.1410048,
     "ast_hash": "dc9c1d104fbfa8608d05de2e97eae6b9",
-    "semantic_hash": ""
+    "semantic_hash": "dc9c1d104fbfa8608d05de2e97eae6b9"
   },
   "Content/Characters/Reference_Images/maincharecte/Weapon.jpg": {
     "mtime": 1794749520.1573012,
-    "seen": 1795619563.8353293,
+    "seen": 1796239848.1410062,
     "ast_hash": "fb45234bd92f18f7c22a21c73328a644",
-    "semantic_hash": ""
+    "semantic_hash": "fb45234bd92f18f7c22a21c73328a644"
   },
   "Content/Characters/Reference_Images/maincharecte/weapon_3.jpg": {
     "mtime": 1794749629.339077,
-    "seen": 1795619563.8353307,
+    "seen": 1796239848.141008,
     "ast_hash": "b3252e8d2853a6153b4fccc58d5beca4",
-    "semantic_hash": ""
+    "semantic_hash": "b3252e8d2853a6153b4fccc58d5beca4"
   },
   "Source/Nagara/Combat/NagaraCLI.h": {
     "mtime": 1795798483.6750386,
-    "seen": 1795841622.7607121,
+    "seen": 1796105917.7580018,
     "ast_hash": "f6788a806ef229fdbd6668dd930b6608",
-    "semantic_hash": ""
+    "semantic_hash": "f6788a806ef229fdbd6668dd930b6608"
   },
   "Source/Nagara/Combat/NagaraEnemyCoordinatorSubsystem.cpp": {
     "mtime": 1795644650.1304493,
-    "seen": 1795841622.760732,
+    "seen": 1796105917.7582662,
     "ast_hash": "1be282c67df2dbec411e644ae9bb9834",
-    "semantic_hash": ""
+    "semantic_hash": "1be282c67df2dbec411e644ae9bb9834"
   },
   "Source/Nagara/Combat/NagaraEnemyCoordinatorSubsystem.h": {
     "mtime": 1795644647.1672785,
-    "seen": 1795841622.7607334,
+    "seen": 1796105917.7582707,
     "ast_hash": "2354aa26daf883ba43535d25f4172d6d",
-    "semantic_hash": ""
+    "semantic_hash": "2354aa26daf883ba43535d25f4172d6d"
   },
   "Source/Nagara/Combat/NagaraEnemyRules.h": {
-    "mtime": 1795644644.9473271,
-    "seen": 1795841622.760735,
-    "ast_hash": "0c7b21dbd612d1f5b95c0670d1b90c66",
-    "semantic_hash": ""
+    "mtime": 1796022073.8143055,
+    "seen": 1796105917.7582743,
+    "ast_hash": "a8753f27e48f11ff94148fb56a1e20ae",
+    "semantic_hash": "a8753f27e48f11ff94148fb56a1e20ae"
   },
   "Source/Nagara/Tests/NagaraStoryTests.cpp": {
     "mtime": 1795670101.8176093,
-    "seen": 1795841622.760826,
+    "seen": 1796105917.7652385,
     "ast_hash": "b6830a025bb15d45b215caf84cbad401",
-    "semantic_hash": ""
+    "semantic_hash": "b6830a025bb15d45b215caf84cbad401"
   },
   "Source/Nagara/UI/NagaraBoonScreen.cpp": {
     "mtime": 1795665968.3227854,
-    "seen": 1795841622.7608352,
+    "seen": 1796105917.765567,
     "ast_hash": "4100ffc02c1d9ad5c238a1a07f1627cf",
-    "semantic_hash": ""
+    "semantic_hash": "4100ffc02c1d9ad5c238a1a07f1627cf"
   },
   "Source/Nagara/UI/NagaraBoonScreen.h": {
     "mtime": 1795665938.465269,
-    "seen": 1795841622.7608368,
+    "seen": 1796105917.7655704,
     "ast_hash": "4f0db8863dd0bdd7be0c88cbaa707fa8",
-    "semantic_hash": ""
+    "semantic_hash": "4f0db8863dd0bdd7be0c88cbaa707fa8"
   },
   "Source/Nagara/UI/NagaraDeathScreen.cpp": {
-    "mtime": 1795665936.5690658,
-    "seen": 1795841622.7608495,
-    "ast_hash": "a306d6455ebe12daf331caeb45321e07",
-    "semantic_hash": ""
+    "mtime": 1795993630.28942,
+    "seen": 1796105917.766195,
+    "ast_hash": "6fd89c1e15e1cefc66b45c53d715ce4b",
+    "semantic_hash": "6fd89c1e15e1cefc66b45c53d715ce4b"
   },
   "Source/Nagara/UI/NagaraDeathScreen.h": {
     "mtime": 1795670253.094144,
-    "seen": 1795841622.7608511,
+    "seen": 1796105917.7661986,
     "ast_hash": "31a63ebfbec306854231c3734582bf70",
-    "semantic_hash": ""
+    "semantic_hash": "31a63ebfbec306854231c3734582bf70"
   },
   "Source/Nagara/UI/NagaraMovesScreen.cpp": {
-    "mtime": 1795665926.1202111,
-    "seen": 1795841622.760869,
-    "ast_hash": "17d6b00d7adbd6a51e683b7179a528a3",
-    "semantic_hash": ""
+    "mtime": 1796022073.8168042,
+    "seen": 1796105917.766876,
+    "ast_hash": "13844091312a3ef761b9d89880e731ae",
+    "semantic_hash": "13844091312a3ef761b9d89880e731ae"
   },
   "Source/Nagara/UI/NagaraMovesScreen.h": {
     "mtime": 1795665924.1664262,
-    "seen": 1795841622.7608712,
+    "seen": 1796105917.7668784,
     "ast_hash": "c5a9c4bb5baa1fa75aae6883f13f306b",
-    "semantic_hash": ""
+    "semantic_hash": "c5a9c4bb5baa1fa75aae6883f13f306b"
   },
   "Source/Nagara/UI/NagaraPauseScreen.cpp": {
-    "mtime": 1795665930.923786,
-    "seen": 1795841622.7608726,
-    "ast_hash": "b24ff6680aa392067b68c96f9b5422ff",
-    "semantic_hash": ""
+    "mtime": 1795993649.9739163,
+    "seen": 1796105917.7668808,
+    "ast_hash": "a958ac77ee2b72d0b2586070f31fb9c6",
+    "semantic_hash": "a958ac77ee2b72d0b2586070f31fb9c6"
   },
   "Source/Nagara/UI/NagaraPauseScreen.h": {
-    "mtime": 1795665928.8284857,
-    "seen": 1795841622.760874,
-    "ast_hash": "4ccc49659462d88f811113144968adf0",
-    "semantic_hash": ""
+    "mtime": 1795991966.2936137,
+    "seen": 1796105917.766883,
+    "ast_hash": "d8a912c24ab339d420f238b554fa91b1",
+    "semantic_hash": "d8a912c24ab339d420f238b554fa91b1"
   },
   "Source/Nagara/World/NagaraCheckpoint.cpp": {
     "mtime": 1795714283.1779907,
-    "seen": 1795841622.761028,
+    "seen": 1796105917.7823536,
     "ast_hash": "b1c4570e21c097b4049d299156ca90ad",
-    "semantic_hash": ""
+    "semantic_hash": "b1c4570e21c097b4049d299156ca90ad"
   },
   "Source/Nagara/World/NagaraCheckpoint.h": {
     "mtime": 1795666027.6083736,
-    "seen": 1795841622.76103,
+    "seen": 1796105917.7823563,
     "ast_hash": "3a476a02419520ed9623f15882682cd2",
-    "semantic_hash": ""
+    "semantic_hash": "3a476a02419520ed9623f15882682cd2"
   },
   "Source/Nagara/World/NagaraInteractable.cpp": {
-    "mtime": 1795714167.8347852,
-    "seen": 1795841622.7610385,
-    "ast_hash": "53c5761c7f0f0e252b69ead6506e4a91",
-    "semantic_hash": ""
+    "mtime": 1796135545.2692232,
+    "seen": 1796239848.1403313,
+    "ast_hash": "72b4b73e226f04650585bde7ffa454ed",
+    "semantic_hash": "72b4b73e226f04650585bde7ffa454ed"
   },
   "Source/Nagara/World/NagaraInteractable.h": {
-    "mtime": 1795698397.7069416,
-    "seen": 1795841622.76104,
-    "ast_hash": "0774635b71c6e6190140904b484efa7a",
-    "semantic_hash": ""
+    "mtime": 1795993630.2889001,
+    "seen": 1796105917.7827094,
+    "ast_hash": "772d919f50d8aae7da4ecf84559979d5",
+    "semantic_hash": "772d919f50d8aae7da4ecf84559979d5"
   },
   "Source/Nagara/World/NagaraStoryCheck.cpp": {
     "mtime": 1795671198.3177307,
-    "seen": 1795841622.7610753,
+    "seen": 1796105917.7843406,
     "ast_hash": "ad87cee6af351923fd04fe8aaf415786",
-    "semantic_hash": ""
+    "semantic_hash": "ad87cee6af351923fd04fe8aaf415786"
   },
   "Source/Nagara/World/NagaraStoryCheck.h": {
     "mtime": 1795670195.1889074,
-    "seen": 1795841622.7610767,
+    "seen": 1796105917.7843437,
     "ast_hash": "6a6152f594eb595ebdb3e5b93a88f879",
-    "semantic_hash": ""
+    "semantic_hash": "6a6152f594eb595ebdb3e5b93a88f879"
   },
   "Source/Nagara/World/NagaraStorySubsystem.cpp": {
     "mtime": 1795644690.4322145,
-    "seen": 1795841622.7610784,
+    "seen": 1796105917.784347,
     "ast_hash": "807b0adc3b986c436b2ba8e4e5e15d0d",
-    "semantic_hash": ""
+    "semantic_hash": "807b0adc3b986c436b2ba8e4e5e15d0d"
   },
   "Source/Nagara/World/NagaraStorySubsystem.h": {
     "mtime": 1795644687.798516,
-    "seen": 1795841622.76108,
+    "seen": 1796105917.7843494,
     "ast_hash": "9d587aeeb99039befa3435554ae89d27",
-    "semantic_hash": ""
+    "semantic_hash": "9d587aeeb99039befa3435554ae89d27"
   },
   "Source/Nagara/World/NagaraStoryTrigger.cpp": {
     "mtime": 1795666035.3200173,
-    "seen": 1795841622.7610815,
+    "seen": 1796105917.7843523,
     "ast_hash": "74c3acd2d90b030ef4d4bead6d60878e",
-    "semantic_hash": ""
+    "semantic_hash": "74c3acd2d90b030ef4d4bead6d60878e"
   },
   "Source/Nagara/World/NagaraStoryTrigger.h": {
     "mtime": 1795666033.2560742,
-    "seen": 1795841622.7610831,
+    "seen": 1796105917.7843554,
     "ast_hash": "afa6509b20226f0f3101c492c978802f",
-    "semantic_hash": ""
+    "semantic_hash": "afa6509b20226f0f3101c492c978802f"
   },
   "Source/Nagara/World/NagaraStoryTypes.h": {
     "mtime": 1795644685.8645651,
-    "seen": 1795841622.7610846,
+    "seen": 1796105917.7843583,
     "ast_hash": "9bad7f106421a36482550dd13fcf1a80",
-    "semantic_hash": ""
+    "semantic_hash": "9bad7f106421a36482550dd13fcf1a80"
   },
   "Tools/Python/story_setup.py": {
     "mtime": 1795666497.9276514,
-    "seen": 1795841622.7612398,
+    "seen": 1796105917.79095,
     "ast_hash": "84dfc3354d0ae58b968aba6008365e44",
-    "semantic_hash": ""
+    "semantic_hash": "84dfc3354d0ae58b968aba6008365e44"
   },
   "Tools/Python/update_crack_decal.py": {
     "mtime": 1795673649.5286374,
-    "seen": 1795841622.7612486,
+    "seen": 1796105917.791114,
     "ast_hash": "b0a29ebfb594414d1f9bea4293f99182",
-    "semantic_hash": ""
+    "semantic_hash": "b0a29ebfb594414d1f9bea4293f99182"
   },
   "Tools/Blender/build_handcraft_kit.py": {
     "mtime": 1795753774.5331469,
-    "seen": 1795841622.7611191,
+    "seen": 1796105917.7855353,
     "ast_hash": "b8ce37e67fcf3f435ced0eff134bfd7a",
-    "semantic_hash": ""
+    "semantic_hash": "b8ce37e67fcf3f435ced0eff134bfd7a"
   },
   "Tools/Blender/prep_ed_assets.py": {
     "mtime": 1795773213.8052356,
-    "seen": 1795841622.7611282,
+    "seen": 1796105917.7860227,
     "ast_hash": "aa965cfedd2cc4d8781294ac3fe9d567",
-    "semantic_hash": ""
+    "semantic_hash": "aa965cfedd2cc4d8781294ac3fe9d567"
   },
   "Tools/Blender/prep_fab_world_assets.py": {
     "mtime": 1795690100.5656102,
-    "seen": 1795841622.7611315,
+    "seen": 1796105917.7860289,
     "ast_hash": "0006f33aecbc80f0e461d5cb4bb104fd",
-    "semantic_hash": ""
+    "semantic_hash": "0006f33aecbc80f0e461d5cb4bb104fd"
   },
   "Tools/Python/ed_export_curated.py": {
     "mtime": 1795773204.559276,
-    "seen": 1795841622.7611399,
+    "seen": 1796105917.7863448,
     "ast_hash": "f2a2ba26ef20f7b0bb2abd011f292c71",
-    "semantic_hash": ""
+    "semantic_hash": "f2a2ba26ef20f7b0bb2abd011f292c71"
   },
   "Tools/Python/ed_import_curated.py": {
     "mtime": 1795782543.8574977,
-    "seen": 1795841622.761142,
+    "seen": 1796105917.7863472,
     "ast_hash": "fc3b98c0abc3d65fbc5c135e6c79931a",
-    "semantic_hash": ""
+    "semantic_hash": "fc3b98c0abc3d65fbc5c135e6c79931a"
   },
   "Tools/Python/fab_import_handcraft.py": {
     "mtime": 1795753778.262033,
-    "seen": 1795841622.7611434,
+    "seen": 1796105917.7863498,
     "ast_hash": "b0f1fd54b778c6cb96fbf45905742a2a",
-    "semantic_hash": ""
+    "semantic_hash": "b0f1fd54b778c6cb96fbf45905742a2a"
   },
   "Tools/Python/fab_import_world.py": {
-    "mtime": 1795790231.9729576,
-    "seen": 1795841622.761147,
-    "ast_hash": "30747908869f9bbecb2fccdb5f07e429",
-    "semantic_hash": ""
+    "mtime": 1796676174.9051082,
+    "seen": 1796749677.3304718,
+    "ast_hash": "0cd33f12ba5cb6664d4bf3fc86a20171",
+    "semantic_hash": "0cd33f12ba5cb6664d4bf3fc86a20171"
   },
   "Tools/Python/fab_update_maps.py": {
-    "mtime": 1795798532.7295258,
-    "seen": 1795841622.7611492,
-    "ast_hash": "e407bac04156e2b927b9e72443103210",
-    "semantic_hash": ""
+    "mtime": 1796676174.9188726,
+    "seen": 1796749677.3304765,
+    "ast_hash": "46db7a304277c312c0d75cc6e352883c",
+    "semantic_hash": "46db7a304277c312c0d75cc6e352883c"
   },
   "Source/Nagara/Tests/NagaraWorldsTests.cpp": {
-    "mtime": 1795803510.0698266,
-    "seen": 1795841622.760833,
-    "ast_hash": "bf8e02641ffc804e1ec9a65e82f4bbd2",
-    "semantic_hash": ""
+    "mtime": 1795979098.8362408,
+    "seen": 1796105917.765564,
+    "ast_hash": "2775e4ca866af10451d65cb18668f3e0",
+    "semantic_hash": "2775e4ca866af10451d65cb18668f3e0"
   },
   "Source/Nagara/UI/NagaraLoadingScreen.cpp": {
     "mtime": 1795803731.881842,
-    "seen": 1795841622.760856,
+    "seen": 1796105917.7662106,
     "ast_hash": "9bba6c53446fe3c5adfb49d74146258c",
-    "semantic_hash": ""
+    "semantic_hash": "9bba6c53446fe3c5adfb49d74146258c"
   },
   "Source/Nagara/UI/NagaraLoadingScreen.h": {
     "mtime": 1795803682.5386403,
-    "seen": 1795841622.7608576,
+    "seen": 1796105917.7662137,
     "ast_hash": "d27b01d9357ed07915b310de6543bf46",
-    "semantic_hash": ""
+    "semantic_hash": "d27b01d9357ed07915b310de6543bf46"
   },
   "Source/Nagara/World/NagaraWorlds.cpp": {
-    "mtime": 1795803972.6482682,
-    "seen": 1795841622.7611127,
-    "ast_hash": "10d5d911e4febb0d57adedb3bdb1a9dc",
-    "semantic_hash": ""
+    "mtime": 1796640636.7010217,
+    "seen": 1796749677.330356,
+    "ast_hash": "1b3fe5e55bc2026df3b019756f936101",
+    "semantic_hash": "1b3fe5e55bc2026df3b019756f936101"
   },
   "Source/Nagara/World/NagaraWorlds.h": {
-    "mtime": 1795803440.3207006,
-    "seen": 1795841622.7611141,
-    "ast_hash": "2ec261a45bac8c3066152bd3c5042b39",
-    "semantic_hash": ""
+    "mtime": 1796634869.3333013,
+    "seen": 1796749677.3303578,
+    "ast_hash": "fb1e403f79bcaa120b6c9133817fbd76",
+    "semantic_hash": "fb1e403f79bcaa120b6c9133817fbd76"
   },
   "Tools/Blender/prep_fab_rock_kit.py": {
     "mtime": 1795793021.144566,
-    "seen": 1795841622.7611294,
+    "seen": 1796105917.786026,
     "ast_hash": "b84a31057a5bc529adb782cb6439d366",
-    "semantic_hash": ""
+    "semantic_hash": "b84a31057a5bc529adb782cb6439d366"
   },
   "Tools/Blender/probe_fab_rock_kit.py": {
     "mtime": 1795792884.5530117,
-    "seen": 1795841622.7611332,
+    "seen": 1796105917.7860317,
     "ast_hash": "3d7be595536241082ca15c1fca6a26be",
-    "semantic_hash": ""
+    "semantic_hash": "3d7be595536241082ca15c1fca6a26be"
   },
   "Tools/Python/fab_import_kit.py": {
     "mtime": 1795793090.6012998,
-    "seen": 1795841622.7611454,
+    "seen": 1796105917.7863524,
     "ast_hash": "7f8611855a727a48f920228664fb412a",
-    "semantic_hash": ""
+    "semantic_hash": "7f8611855a727a48f920228664fb412a"
   },
   "Tools/Python/trees_island.py": {
     "mtime": 1795798526.435263,
-    "seen": 1795841622.761243,
+    "seen": 1796105917.7909563,
     "ast_hash": "2b01f5530de6b666363d304c06719b9f",
-    "semantic_hash": ""
+    "semantic_hash": "2b01f5530de6b666363d304c06719b9f"
   },
   "Tools/Python/water_material.py": {
     "mtime": 1795790205.2854083,
-    "seen": 1795841622.761252,
+    "seen": 1796105917.7912662,
     "ast_hash": "63e12cc2a44414663776c9b07a2dddd7",
-    "semantic_hash": ""
+    "semantic_hash": "63e12cc2a44414663776c9b07a2dddd7"
   },
   "Tools/Python/world_looks.py": {
-    "mtime": 1795804078.6821113,
-    "seen": 1795841622.7612534,
-    "ast_hash": "b753d9197cd1b05089037383704c6b06",
-    "semantic_hash": ""
+    "mtime": 1796588047.727785,
+    "seen": 1796749677.3306603,
+    "ast_hash": "30a197040281f4bbeda9a660f5daaaef",
+    "semantic_hash": "30a197040281f4bbeda9a660f5daaaef"
   },
   "HANDOFF_CLAUDE_CODE.md": {
     "mtime": 1795787371.6229854,
-    "seen": 1795841622.7612786,
+    "seen": 1796105917.7923026,
     "ast_hash": "1b00eb408439bae53a446491fd278fcb",
-    "semantic_hash": ""
+    "semantic_hash": "1b00eb408439bae53a446491fd278fcb"
   },
   "Content/Characters/Reference_Images/MAP/1.jpeg": {
     "mtime": 1795707007.3045218,
-    "seen": 1795841622.7612886,
+    "seen": 1796239848.140998,
     "ast_hash": "ef04e283a716b9ff41d52438463a8474",
-    "semantic_hash": ""
+    "semantic_hash": "ef04e283a716b9ff41d52438463a8474"
   },
   "Content/Characters/Reference_Images/MAP/egealEYE.jpeg": {
     "mtime": 1795706970.8538873,
-    "seen": 1795841622.7612903,
+    "seen": 1796239848.1410015,
     "ast_hash": "cfcd471999285aaa9cff17a139c2c9cc",
-    "semantic_hash": ""
+    "semantic_hash": "cfcd471999285aaa9cff17a139c2c9cc"
+  },
+  ".claude/hooks/yaml-helper.sh": {
+    "mtime": 1794547189.1945848,
+    "seen": 1796105917.749773,
+    "ast_hash": "73ca9bb2c8355b5bf977877f9e7dac16",
+    "semantic_hash": "73ca9bb2c8355b5bf977877f9e7dac16"
+  },
+  ".claude/scripts/adr-dep-graph.sh": {
+    "mtime": 1794547189.1989174,
+    "seen": 1796105917.7497878,
+    "ast_hash": "b587ea861bc1f44bb55d9e7472d04d12",
+    "semantic_hash": "b587ea861bc1f44bb55d9e7472d04d12"
+  },
+  ".claude/scripts/adr-status.sh": {
+    "mtime": 1794547189.1989174,
+    "seen": 1796105917.7497942,
+    "ast_hash": "977d81fba685119e90f0c6f88dad075f",
+    "semantic_hash": "977d81fba685119e90f0c6f88dad075f"
+  },
+  ".claude/scripts/agent-check.sh": {
+    "mtime": 1794547189.1999953,
+    "seen": 1796105917.7497983,
+    "ast_hash": "2648ecd7966173c30279780aa3d72afa",
+    "semantic_hash": "2648ecd7966173c30279780aa3d72afa"
+  },
+  ".claude/scripts/artifact-check.sh": {
+    "mtime": 1794547189.1999953,
+    "seen": 1796105917.7498016,
+    "ast_hash": "775076f63ca596bfb289447f2d4636dc",
+    "semantic_hash": "775076f63ca596bfb289447f2d4636dc"
+  },
+  ".claude/scripts/asset-scan.sh": {
+    "mtime": 1794547189.1999953,
+    "seen": 1796105917.749805,
+    "ast_hash": "90769637deb968b554e5a98551623f0e",
+    "semantic_hash": "90769637deb968b554e5a98551623f0e"
+  },
+  ".claude/scripts/bug-stats.sh": {
+    "mtime": 1794547189.1999953,
+    "seen": 1796105917.7498083,
+    "ast_hash": "4b3f9af16388094de5153a7a06ebaaef",
+    "semantic_hash": "4b3f9af16388094de5153a7a06ebaaef"
+  },
+  ".claude/scripts/code-markers.sh": {
+    "mtime": 1794547189.2011,
+    "seen": 1796105917.7498116,
+    "ast_hash": "624a3905a0764610719858d06f94ed11",
+    "semantic_hash": "624a3905a0764610719858d06f94ed11"
+  },
+  ".claude/scripts/compat-inventory.sh": {
+    "mtime": 1794547189.2011,
+    "seen": 1796105917.7498145,
+    "ast_hash": "e3bd7d2b71d6694e1e70f8f5b071b90e",
+    "semantic_hash": "e3bd7d2b71d6694e1e70f8f5b071b90e"
+  },
+  ".claude/scripts/config-set.sh": {
+    "mtime": 1794547189.2011,
+    "seen": 1796105917.7498178,
+    "ast_hash": "9229301474b8685123f1686c7a726d58",
+    "semantic_hash": "9229301474b8685123f1686c7a726d58"
+  },
+  ".claude/scripts/content-count.sh": {
+    "mtime": 1794547189.2011,
+    "seen": 1796105917.749821,
+    "ast_hash": "a39989a2f75fbd418f5a0d65bb85e3b1",
+    "semantic_hash": "a39989a2f75fbd418f5a0d65bb85e3b1"
+  },
+  ".claude/scripts/cut-apply.sh": {
+    "mtime": 1794547189.2011,
+    "seen": 1796105917.749824,
+    "ast_hash": "deef75ad0db5f2c3312dc40bd0313365",
+    "semantic_hash": "deef75ad0db5f2c3312dc40bd0313365"
+  },
+  ".claude/scripts/cut-read.sh": {
+    "mtime": 1794547189.2031054,
+    "seen": 1796105917.7498271,
+    "ast_hash": "b03499366ec466e92c42b4151d8a7f95",
+    "semantic_hash": "b03499366ec466e92c42b4151d8a7f95"
+  },
+  ".claude/scripts/debt-register.sh": {
+    "mtime": 1794547189.2031054,
+    "seen": 1796105917.7498298,
+    "ast_hash": "1b1bfffda7ea6a61206bcdf8b599893d",
+    "semantic_hash": "1b1bfffda7ea6a61206bcdf8b599893d"
+  },
+  ".claude/scripts/door-in.sh": {
+    "mtime": 1794547189.2031054,
+    "seen": 1796105917.7498324,
+    "ast_hash": "f34645d40a39f51f024760ed22a68e02",
+    "semantic_hash": "f34645d40a39f51f024760ed22a68e02"
+  },
+  ".claude/scripts/flaky-stats.sh": {
+    "mtime": 1794547189.2031054,
+    "seen": 1796105917.7498355,
+    "ast_hash": "2001258c4924de04a70981de55bf2668",
+    "semantic_hash": "2001258c4924de04a70981de55bf2668"
+  },
+  ".claude/scripts/game-read.sh": {
+    "mtime": 1794547189.2031054,
+    "seen": 1796105917.749838,
+    "ast_hash": "18bc2a34cb5a4436a305051da9781866",
+    "semantic_hash": "18bc2a34cb5a4436a305051da9781866"
+  },
+  ".claude/scripts/gdd-structure-check.sh": {
+    "mtime": 1794547189.2031054,
+    "seen": 1796105917.7498412,
+    "ast_hash": "cd480cd98b5a28e8179f191067c26803",
+    "semantic_hash": "cd480cd98b5a28e8179f191067c26803"
+  },
+  ".claude/scripts/hook-input.sh": {
+    "mtime": 1794547189.2051105,
+    "seen": 1796105917.7498448,
+    "ast_hash": "53c91e9cf2d2770a7f20f145a9447205",
+    "semantic_hash": "53c91e9cf2d2770a7f20f145a9447205"
+  },
+  ".claude/scripts/inputs-check.sh": {
+    "mtime": 1794547189.2051105,
+    "seen": 1796105917.749848,
+    "ast_hash": "104b03f97a3d0d38ff1911776cc6d80f",
+    "semantic_hash": "104b03f97a3d0d38ff1911776cc6d80f"
+  },
+  ".claude/scripts/itch-zip.sh": {
+    "mtime": 1794547189.2051105,
+    "seen": 1796105917.7498505,
+    "ast_hash": "c4e4cec4c26af51bbce665a2efd7796e",
+    "semantic_hash": "c4e4cec4c26af51bbce665a2efd7796e"
+  },
+  ".claude/scripts/md-section.sh": {
+    "mtime": 1794547189.2051105,
+    "seen": 1796105917.7498534,
+    "ast_hash": "1dfab5453ce00bf2a63ac4e9be99a3b8",
+    "semantic_hash": "1dfab5453ce00bf2a63ac4e9be99a3b8"
+  },
+  ".claude/scripts/migrate-v1-config.sh": {
+    "mtime": 1794547189.2051105,
+    "seen": 1796105917.749856,
+    "ast_hash": "6d770b0eec9506b0c47de2778ee99a0a",
+    "semantic_hash": "6d770b0eec9506b0c47de2778ee99a0a"
+  },
+  ".claude/scripts/one-shot-check.sh": {
+    "mtime": 1794547189.2071164,
+    "seen": 1796105917.749859,
+    "ast_hash": "28d390399653a43299782ce5b400549b",
+    "semantic_hash": "28d390399653a43299782ce5b400549b"
+  },
+  ".claude/scripts/one-shot-driver.js": {
+    "mtime": 1794547189.2071164,
+    "seen": 1796105917.749862,
+    "ast_hash": "827e1bc0fd32b7d62825890b00f02f5c",
+    "semantic_hash": "827e1bc0fd32b7d62825890b00f02f5c"
+  },
+  ".claude/scripts/one-shot-grow.sh": {
+    "mtime": 1794547189.2071164,
+    "seen": 1796105917.7498648,
+    "ast_hash": "83e86d8ba467462785b15c1e7237d6c2",
+    "semantic_hash": "83e86d8ba467462785b15c1e7237d6c2"
+  },
+  ".claude/scripts/one-shot-new.sh": {
+    "mtime": 1794547189.2071164,
+    "seen": 1796105917.7498674,
+    "ast_hash": "91b4f2227376894be32ae518976c184f",
+    "semantic_hash": "91b4f2227376894be32ae518976c184f"
+  },
+  ".claude/scripts/one-shot-run.sh": {
+    "mtime": 1794547189.2071164,
+    "seen": 1796105917.7498705,
+    "ast_hash": "2d335926d48a45bb57cc98a96c5c2a43",
+    "semantic_hash": "2d335926d48a45bb57cc98a96c5c2a43"
+  },
+  ".claude/scripts/one-shot-share.sh": {
+    "mtime": 1794547189.2091231,
+    "seen": 1796105917.7498734,
+    "ast_hash": "cbc7b0c7eb483f691fad964f49912b07",
+    "semantic_hash": "cbc7b0c7eb483f691fad964f49912b07"
+  },
+  ".claude/scripts/one-shot-tune.sh": {
+    "mtime": 1794547189.2091231,
+    "seen": 1796105917.7498763,
+    "ast_hash": "068e891d4577c6d261dbf4cc9ce8c9ee",
+    "semantic_hash": "068e891d4577c6d261dbf4cc9ce8c9ee"
+  },
+  ".claude/scripts/page-shot.sh": {
+    "mtime": 1794547189.2091231,
+    "seen": 1796105917.7498791,
+    "ast_hash": "757217a1d2837658cac3692950883e8d",
+    "semantic_hash": "757217a1d2837658cac3692950883e8d"
+  },
+  ".claude/scripts/plan-math.sh": {
+    "mtime": 1794547189.2091231,
+    "seen": 1796105917.7498817,
+    "ast_hash": "de0c483fa7e691e0e8e86c03b7351bf5",
+    "semantic_hash": "de0c483fa7e691e0e8e86c03b7351bf5"
+  },
+  ".claude/scripts/project-coherence.sh": {
+    "mtime": 1794547189.2091231,
+    "seen": 1796105917.7498846,
+    "ast_hash": "62eba0c3b4a8d7c78bd4da6901d8f285",
+    "semantic_hash": "62eba0c3b4a8d7c78bd4da6901d8f285"
+  },
+  ".claude/scripts/project-state.sh": {
+    "mtime": 1794547189.2091231,
+    "seen": 1796105917.749888,
+    "ast_hash": "b2aa97ee16e267df52e2b180281fcf17",
+    "semantic_hash": "b2aa97ee16e267df52e2b180281fcf17"
+  },
+  ".claude/scripts/read-guard.sh": {
+    "mtime": 1794547189.2091231,
+    "seen": 1796105917.749891,
+    "ast_hash": "9d5994f1f4ed765bb72b21fb7ab2187b",
+    "semantic_hash": "9d5994f1f4ed765bb72b21fb7ab2187b"
+  },
+  ".claude/scripts/references-save.sh": {
+    "mtime": 1794547189.211385,
+    "seen": 1796105917.749894,
+    "ast_hash": "a3a79f3f99da1c0783e464f8c726da5b",
+    "semantic_hash": "a3a79f3f99da1c0783e464f8c726da5b"
+  },
+  ".claude/scripts/registry.sh": {
+    "mtime": 1794547189.211385,
+    "seen": 1796105917.7498968,
+    "ast_hash": "05140935fec3cace6ff6284210cd87bd",
+    "semantic_hash": "05140935fec3cace6ff6284210cd87bd"
+  },
+  ".claude/scripts/review-receipts.sh": {
+    "mtime": 1794547189.211385,
+    "seen": 1796105917.7499,
+    "ast_hash": "bd0532a18f25e6e2098f7c72975f7d77",
+    "semantic_hash": "bd0532a18f25e6e2098f7c72975f7d77"
+  },
+  ".claude/scripts/review-scope.sh": {
+    "mtime": 1794547189.211385,
+    "seen": 1796105917.7499034,
+    "ast_hash": "40be9d474a91a7ddc2c2910f18c7a59a",
+    "semantic_hash": "40be9d474a91a7ddc2c2910f18c7a59a"
+  },
+  ".claude/scripts/rotate-session-state.sh": {
+    "mtime": 1794547189.2123916,
+    "seen": 1796105917.7499058,
+    "ast_hash": "a2696a47ff0b44dd59f9c7e36dc3e886",
+    "semantic_hash": "a2696a47ff0b44dd59f9c7e36dc3e886"
+  },
+  ".claude/scripts/session-state.sh": {
+    "mtime": 1794547189.2123916,
+    "seen": 1796105917.7499087,
+    "ast_hash": "928a245498dc104f790d1dc6d69bb7e0",
+    "semantic_hash": "928a245498dc104f790d1dc6d69bb7e0"
+  },
+  ".claude/scripts/set-stage.sh": {
+    "mtime": 1794547189.2133982,
+    "seen": 1796105917.749912,
+    "ast_hash": "a3337f54ebe09bb0da0013e8c8a2db92",
+    "semantic_hash": "a3337f54ebe09bb0da0013e8c8a2db92"
+  },
+  ".claude/scripts/skill-lint.sh": {
+    "mtime": 1794547189.2133982,
+    "seen": 1796105917.749915,
+    "ast_hash": "c0c82f0c2101d394fcbe018e36bd8854",
+    "semantic_hash": "c0c82f0c2101d394fcbe018e36bd8854"
+  },
+  ".claude/scripts/story-facts.sh": {
+    "mtime": 1794547189.2133982,
+    "seen": 1796105917.7499177,
+    "ast_hash": "2f173e4babf799e849d68a19a26320a4",
+    "semantic_hash": "2f173e4babf799e849d68a19a26320a4"
+  },
+  ".claude/scripts/story-status.sh": {
+    "mtime": 1794547189.2133982,
+    "seen": 1796105917.7499206,
+    "ast_hash": "da1310de6d5399ad4ab522457ff84dd3",
+    "semantic_hash": "da1310de6d5399ad4ab522457ff84dd3"
+  },
+  ".claude/scripts/test-run.sh": {
+    "mtime": 1794547189.214666,
+    "seen": 1796105917.749923,
+    "ast_hash": "97639971aaf6d96d845981eaf689e0fc",
+    "semantic_hash": "97639971aaf6d96d845981eaf689e0fc"
+  },
+  ".claude/scripts/test-scaffold.sh": {
+    "mtime": 1794547189.214666,
+    "seen": 1796105917.7499259,
+    "ast_hash": "4fdbb8caa16d803e193bea8dcba5ec72",
+    "semantic_hash": "4fdbb8caa16d803e193bea8dcba5ec72"
+  },
+  ".claude/scripts/vendor-three.sh": {
+    "mtime": 1794547189.214666,
+    "seen": 1796105917.7499285,
+    "ast_hash": "3a88181d93e856acd2597a572ebfcbd2",
+    "semantic_hash": "3a88181d93e856acd2597a572ebfcbd2"
+  },
+  ".claude/scripts/web-detect.sh": {
+    "mtime": 1794547189.214666,
+    "seen": 1796105917.749931,
+    "ast_hash": "aa05fdc9398fd665efbfc9261b5f0a39",
+    "semantic_hash": "aa05fdc9398fd665efbfc9261b5f0a39"
+  },
+  ".claude/scripts/web-scaffold.sh": {
+    "mtime": 1794547189.2159889,
+    "seen": 1796105917.7499337,
+    "ast_hash": "b152cc8bd534b9013534699dbcb4348d",
+    "semantic_hash": "b152cc8bd534b9013534699dbcb4348d"
+  },
+  ".claude/scripts/write-guard.sh": {
+    "mtime": 1794547189.2159889,
+    "seen": 1796105917.7499363,
+    "ast_hash": "f6df11997266eb5e542d6592f53a9a84",
+    "semantic_hash": "f6df11997266eb5e542d6592f53a9a84"
+  },
+  "Plugins/Untitleddd764f0e7d49V5/Source/ModularWeaponTrailsLite/ModularWeaponTrailsLite.Build.cs": {
+    "mtime": 1796047524.4871578,
+    "seen": 1796105917.75647,
+    "ast_hash": "ce84faf3511d9d4a969d16f213654b1a",
+    "semantic_hash": "ce84faf3511d9d4a969d16f213654b1a"
+  },
+  "Plugins/Untitleddd764f0e7d49V5/Source/ModularWeaponTrailsLite/Private/AnimNotifyState_WeaponTrailLite.cpp": {
+    "mtime": 1796047524.49598,
+    "seen": 1796105917.756473,
+    "ast_hash": "71b3e9d242930c2b1472733a7bc0e8d3",
+    "semantic_hash": "71b3e9d242930c2b1472733a7bc0e8d3"
+  },
+  "Plugins/Untitleddd764f0e7d49V5/Source/ModularWeaponTrailsLite/Private/ModularWeaponTrailsLite.cpp": {
+    "mtime": 1796047524.4984941,
+    "seen": 1796105917.756476,
+    "ast_hash": "fd565aae6cb0ef0f60e4757e5ef72f81",
+    "semantic_hash": "fd565aae6cb0ef0f60e4757e5ef72f81"
+  },
+  "Plugins/Untitleddd764f0e7d49V5/Source/ModularWeaponTrailsLite/Private/WeaponTrailLiteComponent.cpp": {
+    "mtime": 1796047524.4984941,
+    "seen": 1796105917.7564785,
+    "ast_hash": "51b8895f3eb6422898fbde5bc63ae678",
+    "semantic_hash": "51b8895f3eb6422898fbde5bc63ae678"
+  },
+  "Plugins/Untitleddd764f0e7d49V5/Source/ModularWeaponTrailsLite/Private/WeaponTrailLiteGeometry.cpp": {
+    "mtime": 1796047524.4984941,
+    "seen": 1796105917.7564812,
+    "ast_hash": "c4d08585fd907a6a044e0d269be9dd6b",
+    "semantic_hash": "c4d08585fd907a6a044e0d269be9dd6b"
+  },
+  "Plugins/Untitleddd764f0e7d49V5/Source/ModularWeaponTrailsLite/Private/WeaponTrailLiteLibrary.cpp": {
+    "mtime": 1796047524.49598,
+    "seen": 1796105917.756484,
+    "ast_hash": "bcfcf2fea32f4e898a56e7385ef6c1b8",
+    "semantic_hash": "bcfcf2fea32f4e898a56e7385ef6c1b8"
+  },
+  "Plugins/Untitleddd764f0e7d49V5/Source/ModularWeaponTrailsLite/Private/WeaponTrailLiteLog.h": {
+    "mtime": 1796047524.4984941,
+    "seen": 1796105917.7564871,
+    "ast_hash": "dde48f0a078d5238d098b09578803e5e",
+    "semantic_hash": "dde48f0a078d5238d098b09578803e5e"
+  },
+  "Plugins/Untitleddd764f0e7d49V5/Source/ModularWeaponTrailsLite/Private/WeaponTrailLiteProjectSettings.cpp": {
+    "mtime": 1796047524.4984941,
+    "seen": 1796105917.75649,
+    "ast_hash": "7758139ebb52fca5bb9512d2a582bb96",
+    "semantic_hash": "7758139ebb52fca5bb9512d2a582bb96"
+  },
+  "Plugins/Untitleddd764f0e7d49V5/Source/ModularWeaponTrailsLite/Private/WeaponTrailLiteSubsystem.cpp": {
+    "mtime": 1796047524.4984941,
+    "seen": 1796105917.7564929,
+    "ast_hash": "5fe0123da81cad7addbd712ab2c7edcd",
+    "semantic_hash": "5fe0123da81cad7addbd712ab2c7edcd"
+  },
+  "Plugins/Untitleddd764f0e7d49V5/Source/ModularWeaponTrailsLite/Public/AnimNotifyState_WeaponTrailLite.h": {
+    "mtime": 1796047524.49598,
+    "seen": 1796105917.7564957,
+    "ast_hash": "dbb9cfd2c9d7c143da0963afd7999458",
+    "semantic_hash": "dbb9cfd2c9d7c143da0963afd7999458"
+  },
+  "Plugins/Untitleddd764f0e7d49V5/Source/ModularWeaponTrailsLite/Public/WeaponTrailLiteComponent.h": {
+    "mtime": 1796047524.499499,
+    "seen": 1796105917.7564983,
+    "ast_hash": "c9cbad334873d5291163fc579f677613",
+    "semantic_hash": "c9cbad334873d5291163fc579f677613"
+  },
+  "Plugins/Untitleddd764f0e7d49V5/Source/ModularWeaponTrailsLite/Public/WeaponTrailLiteGeometry.h": {
+    "mtime": 1796047524.499499,
+    "seen": 1796105917.7565014,
+    "ast_hash": "54313e3f618a309f1576d562991605b5",
+    "semantic_hash": "54313e3f618a309f1576d562991605b5"
+  },
+  "Plugins/Untitleddd764f0e7d49V5/Source/ModularWeaponTrailsLite/Public/WeaponTrailLiteLibrary.h": {
+    "mtime": 1796047524.499499,
+    "seen": 1796105917.7565043,
+    "ast_hash": "cc2ee8505666a6d973eba9f0967b3fae",
+    "semantic_hash": "cc2ee8505666a6d973eba9f0967b3fae"
+  },
+  "Plugins/Untitleddd764f0e7d49V5/Source/ModularWeaponTrailsLite/Public/WeaponTrailLitePreset.h": {
+    "mtime": 1796047524.4984941,
+    "seen": 1796105917.7565074,
+    "ast_hash": "acc48007db42dbbd47d595cebf811b12",
+    "semantic_hash": "acc48007db42dbbd47d595cebf811b12"
+  },
+  "Plugins/Untitleddd764f0e7d49V5/Source/ModularWeaponTrailsLite/Public/WeaponTrailLiteProjectSettings.h": {
+    "mtime": 1796047524.49598,
+    "seen": 1796105917.7565103,
+    "ast_hash": "0bf10b96125c8ed3d25c797979f8d1b4",
+    "semantic_hash": "0bf10b96125c8ed3d25c797979f8d1b4"
+  },
+  "Plugins/Untitleddd764f0e7d49V5/Source/ModularWeaponTrailsLite/Public/WeaponTrailLiteSubsystem.h": {
+    "mtime": 1796047524.4984941,
+    "seen": 1796105917.756513,
+    "ast_hash": "147988f04912d866adfa748ea7108bf8",
+    "semantic_hash": "147988f04912d866adfa748ea7108bf8"
+  },
+  "Plugins/Untitleddd764f0e7d49V5/Source/ModularWeaponTrailsLite/Public/WeaponTrailLiteTypes.h": {
+    "mtime": 1796047524.4984941,
+    "seen": 1796105917.7565155,
+    "ast_hash": "f97235cc1bf390423d45220ef2c8d473",
+    "semantic_hash": "f97235cc1bf390423d45220ef2c8d473"
+  },
+  "Source/Nagara/Combat/NagaraBloodBurst.cpp": {
+    "mtime": 1796022073.8094704,
+    "seen": 1796105917.7579923,
+    "ast_hash": "93623b7b021f3555086971f7102bb2af",
+    "semantic_hash": "93623b7b021f3555086971f7102bb2af"
+  },
+  "Source/Nagara/Combat/NagaraBloodBurst.h": {
+    "mtime": 1796022073.8094704,
+    "seen": 1796105917.7579968,
+    "ast_hash": "a2228e5b8319b2b47a61db94eb348b4b",
+    "semantic_hash": "a2228e5b8319b2b47a61db94eb348b4b"
+  },
+  "Source/Nagara/Combat/NagaraCastPose.cpp": {
+    "mtime": 1796036764.276557,
+    "seen": 1796105917.7580056,
+    "ast_hash": "9e7c8e2432c65e27d56d40d1430781bf",
+    "semantic_hash": "9e7c8e2432c65e27d56d40d1430781bf"
+  },
+  "Source/Nagara/Combat/NagaraCastPose.h": {
+    "mtime": 1796033842.8492894,
+    "seen": 1796105917.7580092,
+    "ast_hash": "3114e73c9d5ff7a4ca79a2f27f206353",
+    "semantic_hash": "3114e73c9d5ff7a4ca79a2f27f206353"
+  },
+  "Source/Nagara/Combat/NagaraHUDArt.cpp": {
+    "mtime": 1796146461.9553182,
+    "seen": 1796239848.1399655,
+    "ast_hash": "c73e3c04a3a6ce4c0562746e76d93f40",
+    "semantic_hash": "c73e3c04a3a6ce4c0562746e76d93f40"
+  },
+  "Source/Nagara/Combat/NagaraHUDPalette.h": {
+    "mtime": 1795863948.3915808,
+    "seen": 1796105917.7582874,
+    "ast_hash": "00eeacaa12148490264b9d3afd07b1a8",
+    "semantic_hash": "00eeacaa12148490264b9d3afd07b1a8"
+  },
+  "Source/Nagara/Combat/NagaraItems.cpp": {
+    "mtime": 1795844972.7839322,
+    "seen": 1796105917.7582989,
+    "ast_hash": "47688d8e02368e66269febcba6dd5e1f",
+    "semantic_hash": "47688d8e02368e66269febcba6dd5e1f"
+  },
+  "Source/Nagara/Combat/NagaraItems.h": {
+    "mtime": 1795844972.5442493,
+    "seen": 1796105917.7583175,
+    "ast_hash": "468825a406a2c8c61aea3458bf46107e",
+    "semantic_hash": "468825a406a2c8c61aea3458bf46107e"
+  },
+  "Source/Nagara/Combat/NagaraLoot.cpp": {
+    "mtime": 1796135453.406168,
+    "seen": 1796239848.1399784,
+    "ast_hash": "86456fa5c786f27ec30c9676d91a194d",
+    "semantic_hash": "86456fa5c786f27ec30c9676d91a194d"
+  },
+  "Source/Nagara/Combat/NagaraLoot.h": {
+    "mtime": 1796135433.0165112,
+    "seen": 1796239848.1399808,
+    "ast_hash": "543452ccd61c7bb1cb82b437e0daf764",
+    "semantic_hash": "543452ccd61c7bb1cb82b437e0daf764"
+  },
+  "Source/Nagara/Combat/NagaraProfileSave.cpp": {
+    "mtime": 1795994213.2527735,
+    "seen": 1796105917.7583277,
+    "ast_hash": "ada8d91aec3fd7af4a5e5c6fd05c8b9d",
+    "semantic_hash": "ada8d91aec3fd7af4a5e5c6fd05c8b9d"
+  },
+  "Source/Nagara/Combat/NagaraProfileSave.h": {
+    "mtime": 1795993917.1057334,
+    "seen": 1796105917.7583313,
+    "ast_hash": "c5ee99ed059cc306ae4ccf6f4dd895d8",
+    "semantic_hash": "c5ee99ed059cc306ae4ccf6f4dd895d8"
+  },
+  "Source/Nagara/NagaraEditorLibrary.cpp": {
+    "mtime": 1796050551.0878992,
+    "seen": 1796105917.7588017,
+    "ast_hash": "aa6ef06f05c57b761622d349f1515125",
+    "semantic_hash": "aa6ef06f05c57b761622d349f1515125"
+  },
+  "Source/Nagara/NagaraEditorLibrary.h": {
+    "mtime": 1796050551.0813541,
+    "seen": 1796105917.758805,
+    "ast_hash": "1a6bd7eb0d2fc3ee9d49b01179e915eb",
+    "semantic_hash": "1a6bd7eb0d2fc3ee9d49b01179e915eb"
+  },
+  "Source/Nagara/NagaraFootLock.cpp": {
+    "mtime": 1796031954.4038332,
+    "seen": 1796105917.7588081,
+    "ast_hash": "85552b5394456e2dbde6989e65fee768",
+    "semantic_hash": "85552b5394456e2dbde6989e65fee768"
+  },
+  "Source/Nagara/NagaraFootLock.h": {
+    "mtime": 1796032374.2716975,
+    "seen": 1796105917.7588115,
+    "ast_hash": "83beaa0cecb7f062fc95bbf61a4eae77",
+    "semantic_hash": "83beaa0cecb7f062fc95bbf61a4eae77"
+  },
+  "Source/Nagara/NagaraReachMatch.cpp": {
+    "mtime": 1796042176.9079654,
+    "seen": 1796105917.759497,
+    "ast_hash": "a0a564843127883a3259e09f8377c0c7",
+    "semantic_hash": "a0a564843127883a3259e09f8377c0c7"
+  },
+  "Source/Nagara/NagaraReachMatch.h": {
+    "mtime": 1796042176.9074624,
+    "seen": 1796105917.7595003,
+    "ast_hash": "cf1cc27ae332a27aa4aae648c41182ed",
+    "semantic_hash": "cf1cc27ae332a27aa4aae648c41182ed"
+  },
+  "Source/Nagara/Tests/NagaraCastPoseTests.cpp": {
+    "mtime": 1796033876.9094608,
+    "seen": 1796105917.7644346,
+    "ast_hash": "44369350622004005b39a6b0ad582685",
+    "semantic_hash": "44369350622004005b39a6b0ad582685"
+  },
+  "Source/Nagara/Tests/NagaraFootLockTests.cpp": {
+    "mtime": 1796031889.2777271,
+    "seen": 1796105917.7645988,
+    "ast_hash": "54a339f9cfef6dc61d2c84b02edc099e",
+    "semantic_hash": "54a339f9cfef6dc61d2c84b02edc099e"
+  },
+  "Source/Nagara/Tests/NagaraItemsTests.cpp": {
+    "mtime": 1795845003.2716486,
+    "seen": 1796105917.7647567,
+    "ast_hash": "cb953c195bfd30eb2467fe2a2ef011cf",
+    "semantic_hash": "cb953c195bfd30eb2467fe2a2ef011cf"
+  },
+  "Source/Nagara/Tests/NagaraLandPlanTests.cpp": {
+    "mtime": 1796546307.5411901,
+    "seen": 1796749677.3299062,
+    "ast_hash": "8f78f0e69d832ac6ddce0b5b6ba908c2",
+    "semantic_hash": "8f78f0e69d832ac6ddce0b5b6ba908c2"
+  },
+  "Source/Nagara/Tests/NagaraLootTests.cpp": {
+    "mtime": 1796135583.4830875,
+    "seen": 1796239848.1400964,
+    "ast_hash": "554caa0016655d15a70585b08d37b7d0",
+    "semantic_hash": "554caa0016655d15a70585b08d37b7d0"
+  },
+  "Source/Nagara/Tests/NagaraMissionSitesTests.cpp": {
+    "mtime": 1795905914.787906,
+    "seen": 1796105917.7647653,
+    "ast_hash": "fae3ec3354fd573132794b5d2082b43d",
+    "semantic_hash": "fae3ec3354fd573132794b5d2082b43d"
+  },
+  "Source/Nagara/Tests/NagaraProfileTests.cpp": {
+    "mtime": 1795993909.1332376,
+    "seen": 1796105917.7650745,
+    "ast_hash": "831d81f363eeea569ff035a4cfb3dee9",
+    "semantic_hash": "831d81f363eeea569ff035a4cfb3dee9"
+  },
+  "Source/Nagara/Tests/NagaraReachMatchTests.cpp": {
+    "mtime": 1796042176.9079654,
+    "seen": 1796105917.7650774,
+    "ast_hash": "aefa8ccede9c491113dee9ed6aa41f25",
+    "semantic_hash": "aefa8ccede9c491113dee9ed6aa41f25"
+  },
+  "Source/Nagara/Tests/NagaraTrailsTests.cpp": {
+    "mtime": 1795935655.1839778,
+    "seen": 1796105917.7654006,
+    "ast_hash": "d800cff8a6ed72514d44bcf0aed851f9",
+    "semantic_hash": "d800cff8a6ed72514d44bcf0aed851f9"
+  },
+  "Source/Nagara/UI/NagaraGearScreen.cpp": {
+    "mtime": 1796135557.8546712,
+    "seen": 1796239848.1401408,
+    "ast_hash": "502f7df39f3853f5987ca11f6a025f60",
+    "semantic_hash": "502f7df39f3853f5987ca11f6a025f60"
+  },
+  "Source/Nagara/UI/NagaraGearScreen.h": {
+    "mtime": 1795994450.6662154,
+    "seen": 1796105917.766208,
+    "ast_hash": "529e334cb300c5a10e47ed9f3792fcb3",
+    "semantic_hash": "529e334cb300c5a10e47ed9f3792fcb3"
+  },
+  "Source/Nagara/World/NagaraLandPlan.h": {
+    "mtime": 1796136027.1495316,
+    "seen": 1796239848.1403341,
+    "ast_hash": "17768a28c8531444c2edc3aa70d08baf",
+    "semantic_hash": "17768a28c8531444c2edc3aa70d08baf"
+  },
+  "Source/Nagara/World/NagaraLootDrop.cpp": {
+    "mtime": 1795998602.2283373,
+    "seen": 1796105917.7827146,
+    "ast_hash": "a1bc6fb30bbcd40b8e4577513d74d1ac",
+    "semantic_hash": "a1bc6fb30bbcd40b8e4577513d74d1ac"
+  },
+  "Source/Nagara/World/NagaraLootDrop.h": {
+    "mtime": 1795998602.2283373,
+    "seen": 1796105917.782717,
+    "ast_hash": "f4fdfa19fcdbbd9e2d1d0b44e2097644",
+    "semantic_hash": "f4fdfa19fcdbbd9e2d1d0b44e2097644"
+  },
+  "Source/Nagara/World/NagaraMissionSites.cpp": {
+    "mtime": 1795882024.1404965,
+    "seen": 1796105917.7830846,
+    "ast_hash": "d7cfba6c87674dbf825bf9187a1115a4",
+    "semantic_hash": "d7cfba6c87674dbf825bf9187a1115a4"
+  },
+  "Source/Nagara/World/NagaraMissionSites.h": {
+    "mtime": 1795881978.1552985,
+    "seen": 1796105917.7830873,
+    "ast_hash": "c9d420692cfed9ccbf024b621e395314",
+    "semantic_hash": "c9d420692cfed9ccbf024b621e395314"
+  },
+  "Source/Nagara/World/NagaraTerrainPlan.cpp": {
+    "mtime": 1795896170.222212,
+    "seen": 1796105917.7845294,
+    "ast_hash": "6f19511407ad388cc601f769006d2622",
+    "semantic_hash": "6f19511407ad388cc601f769006d2622"
+  },
+  "Source/Nagara/World/NagaraTerrainTrails.cpp": {
+    "mtime": 1796114899.7152114,
+    "seen": 1796239848.14041,
+    "ast_hash": "14f7d525af167e367e2a402a2d664983",
+    "semantic_hash": "14f7d525af167e367e2a402a2d664983"
+  },
+  "Source/Nagara/World/NagaraWorldPlans.cpp": {
+    "mtime": 1796136027.1495316,
+    "seen": 1796239848.1404216,
+    "ast_hash": "573c463e71ec774cb8bd75558e352bbd",
+    "semantic_hash": "573c463e71ec774cb8bd75558e352bbd"
+  },
+  "Tools/Audio/gen_loot_sounds.py": {
+    "mtime": 1795998555.1820247,
+    "seen": 1796105917.7851846,
+    "ast_hash": "8dd2f5c5115dd19881576c9d2c9c6cf3",
+    "semantic_hash": "8dd2f5c5115dd19881576c9d2c9c6cf3"
+  },
+  "Tools/Blender/bake_and_pack_ue5.py": {
+    "mtime": 1796063728.066914,
+    "seen": 1796105917.785187,
+    "ast_hash": "56d6859224d7861dcb58292f6a8e1643",
+    "semantic_hash": "56d6859224d7861dcb58292f6a8e1643"
+  },
+  "Tools/Blender/build_highland_kit.py": {
+    "mtime": 1796063555.6041596,
+    "seen": 1796105917.785538,
+    "ast_hash": "904a82134722b0b4fc0d7e3bc6ddfe22",
+    "semantic_hash": "904a82134722b0b4fc0d7e3bc6ddfe22"
+  },
+  "Tools/Blender/build_nagara_materials.py": {
+    "mtime": 1796062963.2373676,
+    "seen": 1796105917.785541,
+    "ast_hash": "1135a04a394ce1ee87ed8ce665b7d7db",
+    "semantic_hash": "1135a04a394ce1ee87ed8ce665b7d7db"
+  },
+  "Tools/Blender/build_poi_keep.py": {
+    "mtime": 1795980066.3240373,
+    "seen": 1796105917.7855434,
+    "ast_hash": "dd55f28f70c9a4731e398485930904a9",
+    "semantic_hash": "dd55f28f70c9a4731e398485930904a9"
+  },
+  "Tools/Blender/build_poi_proof.py": {
+    "mtime": 1795953581.4613848,
+    "seen": 1796105917.785545,
+    "ast_hash": "6cb303ebeb9cd834d659202698a1cb9c",
+    "semantic_hash": "6cb303ebeb9cd834d659202698a1cb9c"
+  },
+  "Tools/Blender/build_poi_raider_props.py": {
+    "mtime": 1795983311.4837637,
+    "seen": 1796105917.785548,
+    "ast_hash": "5f791cf7a848b1adc5aa6c27f1d48aa0",
+    "semantic_hash": "5f791cf7a848b1adc5aa6c27f1d48aa0"
+  },
+  "Tools/Blender/build_poi_temple.py": {
+    "mtime": 1796112528.8299363,
+    "seen": 1796239848.1404536,
+    "ast_hash": "18041fb061ba15e0503561a0abc46ef9",
+    "semantic_hash": "18041fb061ba15e0503561a0abc46ef9"
+  },
+  "Tools/Blender/poi_check.py": {
+    "mtime": 1796545514.974359,
+    "seen": 1796749677.3304102,
+    "ast_hash": "2322219e1424976ccabe805c57fb1ce2",
+    "semantic_hash": "2322219e1424976ccabe805c57fb1ce2"
+  },
+  "Tools/Blender/poi_fort.py": {
+    "mtime": 1795979993.4017203,
+    "seen": 1796105917.7860124,
+    "ast_hash": "67558a60f9f5516460ad4a815831168a",
+    "semantic_hash": "67558a60f9f5516460ad4a815831168a"
+  },
+  "Tools/Blender/poi_kit.py": {
+    "mtime": 1796111674.568889,
+    "seen": 1796239848.140471,
+    "ast_hash": "02b8751687263f382d2d2bde2f65142d",
+    "semantic_hash": "02b8751687263f382d2d2bde2f65142d"
+  },
+  "Tools/Blender/poi_render.py": {
+    "mtime": 1796111818.4279475,
+    "seen": 1796239848.140473,
+    "ast_hash": "15399df9cb0eae2650811d02327d00fe",
+    "semantic_hash": "15399df9cb0eae2650811d02327d00fe"
+  },
+  "Tools/Blender/poi_run.py": {
+    "mtime": 1796136082.1613717,
+    "seen": 1796239848.1404746,
+    "ast_hash": "64a37dbd106f7c62aab232ec8dc39aa6",
+    "semantic_hash": "64a37dbd106f7c62aab232ec8dc39aa6"
+  },
+  "Tools/Blender/rig_ets.py": {
+    "mtime": 1796041877.1125207,
+    "seen": 1796105917.7860336,
+    "ast_hash": "a2568872b9672e7c6b71b7bd3ef6eb65",
+    "semantic_hash": "a2568872b9672e7c6b71b7bd3ef6eb65"
+  },
+  "Tools/Blender/run_poi.ps1": {
+    "mtime": 1796136082.178198,
+    "seen": 1796239848.1404862,
+    "ast_hash": "a2f415e88248a03ccc63ae109ac61581",
+    "semantic_hash": "a2f415e88248a03ccc63ae109ac61581"
+  },
+  "Tools/Python/blood_materials.py": {
+    "mtime": 1796022073.8178802,
+    "seen": 1796105917.7860389,
+    "ast_hash": "5ff181433b6f6a6f2834d7ee7798aea0",
+    "semantic_hash": "5ff181433b6f6a6f2834d7ee7798aea0"
+  },
+  "Tools/Python/combat_hitreacts.py": {
+    "mtime": 1796022073.8178802,
+    "seen": 1796105917.7863383,
+    "ast_hash": "f7b339e59309c31dd52467b3d4d737b8",
+    "semantic_hash": "f7b339e59309c31dd52467b3d4d737b8"
+  },
+  "Tools/Python/fab_inventory.py": {
+    "mtime": 1796047885.2509086,
+    "seen": 1796105917.786357,
+    "ast_hash": "a9aa858e4063b7bc85c512e18ca6e795",
+    "semantic_hash": "a9aa858e4063b7bc85c512e18ca6e795"
+  },
+  "Tools/Python/ground_w1_tune.py": {
+    "mtime": 1796596788.6975584,
+    "seen": 1796749677.330487,
+    "ast_hash": "0383d6151947efd40e92cfeb920754cc",
+    "semantic_hash": "0383d6151947efd40e92cfeb920754cc"
+  },
+  "Tools/Python/hero_ets_import.py": {
+    "mtime": 1796039684.220785,
+    "seen": 1796105917.7873192,
+    "ast_hash": "48269f91bdaeb02efccad3cb5e2a26fc",
+    "semantic_hash": "48269f91bdaeb02efccad3cb5e2a26fc"
+  },
+  "Tools/Python/hero_gait_fix.py": {
+    "mtime": 1796026314.2244375,
+    "seen": 1796105917.7875044,
+    "ast_hash": "7b67f2175af42d04841847c8d984ae4d",
+    "semantic_hash": "7b67f2175af42d04841847c8d984ae4d"
+  },
+  "Tools/Python/hero_gait_speeds.py": {
+    "mtime": 1796026808.5410953,
+    "seen": 1796105917.7875078,
+    "ast_hash": "9536fca4bf65183d786ab29687f27dc4",
+    "semantic_hash": "9536fca4bf65183d786ab29687f27dc4"
+  },
+  "Tools/Python/highland_kit_import.py": {
+    "mtime": 1796063144.209224,
+    "seen": 1796105917.7896545,
+    "ast_hash": "d63b96f4fccc2f0340f874714418d6d1",
+    "semantic_hash": "d63b96f4fccc2f0340f874714418d6d1"
+  },
+  "Tools/Python/list_input_mappings.py": {
+    "mtime": 1795847518.765689,
+    "seen": 1796105917.7896569,
+    "ast_hash": "3d68df08498330ef4dfa310737526f31",
+    "semantic_hash": "3d68df08498330ef4dfa310737526f31"
+  },
+  "Tools/Python/loot_materials.py": {
+    "mtime": 1795991117.0361104,
+    "seen": 1796105917.789659,
+    "ast_hash": "1777eb1908e06d51a3f605d5f1f026df",
+    "semantic_hash": "1777eb1908e06d51a3f605d5f1f026df"
+  },
+  "Tools/Python/loot_sounds_import.py": {
+    "mtime": 1795998555.2575881,
+    "seen": 1796105917.7896614,
+    "ast_hash": "e83e2d6cf4ff38c5b949b1a4561a15ee",
+    "semantic_hash": "e83e2d6cf4ff38c5b949b1a4561a15ee"
+  },
+  "Tools/Python/poi_import.py": {
+    "mtime": 1796673718.437354,
+    "seen": 1796749677.3306322,
+    "ast_hash": "7c626c561effc2df3dc1474821d79e67",
+    "semantic_hash": "7c626c561effc2df3dc1474821d79e67"
+  },
+  "Tools/Python/poi_preview_map.py": {
+    "mtime": 1796545730.8060555,
+    "seen": 1796749677.3306348,
+    "ast_hash": "4c709f96222640885b3ac2c8957fd8eb",
+    "semantic_hash": "4c709f96222640885b3ac2c8957fd8eb"
+  },
+  "Tools/Python/poi_shot_editor.py": {
+    "mtime": 1796545716.75222,
+    "seen": 1796749677.3306367,
+    "ast_hash": "cb72348f13ee161b0005601263149a6c",
+    "semantic_hash": "cb72348f13ee161b0005601263149a6c"
+  },
+  "Tools/UIArt/src/hud_art.py": {
+    "mtime": 1795846734.2763832,
+    "seen": 1796105917.7912722,
+    "ast_hash": "a1703ffd145719ebcb0f47f3bfbd9b7a",
+    "semantic_hash": "a1703ffd145719ebcb0f47f3bfbd9b7a"
+  },
+  "Tools/record_clip.ps1": {
+    "mtime": 1796037637.525066,
+    "seen": 1796105917.7920818,
+    "ast_hash": "72212eb2cae42132fa556449d9152065",
+    "semantic_hash": "72212eb2cae42132fa556449d9152065"
+  },
+  "Narrative/2026-12-01-characters-and-story-PROPOSED.md": {
+    "mtime": 1796135604.1747391,
+    "seen": 1796239848.140978,
+    "ast_hash": "6238900735f3db5653d358717e0a2b5d",
+    "semantic_hash": "6238900735f3db5653d358717e0a2b5d"
+  },
+  "Tools/Audio/S_Loot_Drop.wav": {
+    "mtime": 1795998556.036466,
+    "seen": 1796105917.7923195,
+    "ast_hash": "90bbfeaac09ed5af244fddd4b51ef300",
+    "semantic_hash": "90bbfeaac09ed5af244fddd4b51ef300"
+  },
+  "Tools/Audio/S_Loot_Legendary.wav": {
+    "mtime": 1795998556.4566476,
+    "seen": 1796105917.7923234,
+    "ast_hash": "5cf1c0ce604123ece94e73c6381174e1",
+    "semantic_hash": "5cf1c0ce604123ece94e73c6381174e1"
+  },
+  "Tools/Audio/S_Loot_Pickup.wav": {
+    "mtime": 1795998556.4704776,
+    "seen": 1796105917.7923267,
+    "ast_hash": "9f65a11c0e1b008d1885187e9027b11a",
+    "semantic_hash": "9f65a11c0e1b008d1885187e9027b11a"
+  },
+  "Source/Nagara/World/NagaraCityCommands.cpp": {
+    "mtime": 1796114899.758981,
+    "seen": 1796239848.1403203,
+    "ast_hash": "23dba4c81a199a1aed9f039357aa7b70",
+    "semantic_hash": "23dba4c81a199a1aed9f039357aa7b70"
+  },
+  "Source/Nagara/World/NagaraCityLayout.cpp": {
+    "mtime": 1796546197.7750301,
+    "seen": 1796749677.330213,
+    "ast_hash": "90eb3317a16c2fc7fd0243c7775c6cf0",
+    "semantic_hash": "90eb3317a16c2fc7fd0243c7775c6cf0"
+  },
+  "Source/Nagara/World/NagaraCityLayout.h": {
+    "mtime": 1796546197.7457147,
+    "seen": 1796749677.3302152,
+    "ast_hash": "54ddb331fa0a58c75b8671a9e32867a8",
+    "semantic_hash": "54ddb331fa0a58c75b8671a9e32867a8"
+  },
+  "Source/Nagara/World/NagaraTerrainCity.cpp": {
+    "mtime": 1796135024.2663338,
+    "seen": 1796239848.1403975,
+    "ast_hash": "d8be2361446c8b974d9d64091f9ac6a0",
+    "semantic_hash": "d8be2361446c8b974d9d64091f9ac6a0"
+  },
+  "Source/Nagara/World/NagaraTraits.h": {
+    "mtime": 1796135473.2908723,
+    "seen": 1796239848.1404138,
+    "ast_hash": "1004031fc26ca6bb36a81feb02167268",
+    "semantic_hash": "1004031fc26ca6bb36a81feb02167268"
+  },
+  "Tools/Blender/build_poi_city_kit.py": {
+    "mtime": 1796112175.910284,
+    "seen": 1796239848.140443,
+    "ast_hash": "50eda86ec4f9e633db3925ae2ee481b6",
+    "semantic_hash": "50eda86ec4f9e633db3925ae2ee481b6"
+  },
+  "Tools/Blender/build_poi_city_layout.py": {
+    "mtime": 1796545579.4196846,
+    "seen": 1796749677.3303854,
+    "ast_hash": "40d751e72481612af85f40e5ae5b756e",
+    "semantic_hash": "40d751e72481612af85f40e5ae5b756e"
+  },
+  "Tools/Blender/city_layout_data.py": {
+    "mtime": 1796545286.6227272,
+    "seen": 1796749677.3304038,
+    "ast_hash": "e2c26bd164f4f9c35668fabd5539e4f5",
+    "semantic_hash": "e2c26bd164f4f9c35668fabd5539e4f5"
+  },
+  "Tools/Blender/poi_city_kit.py": {
+    "mtime": 1796112259.8963907,
+    "seen": 1796239848.1404653,
+    "ast_hash": "1eba46e6c865a4831844035ccd51f464",
+    "semantic_hash": "1eba46e6c865a4831844035ccd51f464"
+  },
+  "Tools/Blender/poi_city_lineup.py": {
+    "mtime": 1796110702.8938568,
+    "seen": 1796239848.1404672,
+    "ast_hash": "22e24638dc55936d6d3b958165f18074",
+    "semantic_hash": "22e24638dc55936d6d3b958165f18074"
+  },
+  "Tools/Python/megaplant_export_prep.py": {
+    "mtime": 1796149737.3086684,
+    "seen": 1796239848.1405895,
+    "ast_hash": "83a4813e2081bd74858ee20ffff9c5ea",
+    "semantic_hash": "83a4813e2081bd74858ee20ffff9c5ea"
+  },
+  "Tools/Python/megaplant_export_probe.py": {
+    "mtime": 1796149713.0710244,
+    "seen": 1796239848.140591,
+    "ast_hash": "0f630804813454a902fdf5b03a5421c1",
+    "semantic_hash": "0f630804813454a902fdf5b03a5421c1"
+  },
+  "Tools/Python/megaplant_probe.py": {
+    "mtime": 1796147208.6776452,
+    "seen": 1796239848.1405923,
+    "ast_hash": "1e87df71df2325b84e14a3d03da74ae8",
+    "semantic_hash": "1e87df71df2325b84e14a3d03da74ae8"
+  },
+  "Tools/Python/poi_city_import.py": {
+    "mtime": 1796136132.172748,
+    "seen": 1796239848.1406257,
+    "ast_hash": "7afab1c675ea8a13b914f47169a10e25",
+    "semantic_hash": "7afab1c675ea8a13b914f47169a10e25"
+  },
+  ".claude/skills/adopt/SKILL.md": {
+    "mtime": 1795843658.579325,
+    "seen": 1796239848.1406684,
+    "ast_hash": "b1b749647f60fe4c2ab54a1668328515",
+    "semantic_hash": "b1b749647f60fe4c2ab54a1668328515"
+  },
+  ".claude/skills/adopt/references/1-detect.md": {
+    "mtime": 1794887904.2704258,
+    "seen": 1796239848.1406696,
+    "ast_hash": "daeba727c41ef36dd2e729042dd84e3a",
+    "semantic_hash": "daeba727c41ef36dd2e729042dd84e3a"
+  },
+  ".claude/skills/adopt/references/2-format-audit.md": {
+    "mtime": 1794887904.2704258,
+    "seen": 1796239848.1406715,
+    "ast_hash": "6d8a28314a87362f89533eda0c836daf",
+    "semantic_hash": "6d8a28314a87362f89533eda0c836daf"
+  },
+  ".claude/skills/adopt/references/3-classify.md": {
+    "mtime": 1794887904.271939,
+    "seen": 1796239848.1406727,
+    "ast_hash": "8381c25f8287b44b4454fc3c274026de",
+    "semantic_hash": "8381c25f8287b44b4454fc3c274026de"
+  },
+  ".claude/skills/adopt/references/4-migration-plan.md": {
+    "mtime": 1794887904.2729487,
+    "seen": 1796239848.140674,
+    "ast_hash": "10877b7a03498cf36f51645c7404f3b5",
+    "semantic_hash": "10877b7a03498cf36f51645c7404f3b5"
+  },
+  ".claude/skills/adopt/references/5-summary.md": {
+    "mtime": 1794887904.2734592,
+    "seen": 1796239848.1406755,
+    "ast_hash": "cc7945e631e6334d29bec3fcff055769",
+    "semantic_hash": "cc7945e631e6334d29bec3fcff055769"
+  },
+  ".claude/skills/adopt/references/6-write.md": {
+    "mtime": 1794887904.2744684,
+    "seen": 1796239848.140677,
+    "ast_hash": "b370381be1d008528833f26d7688ced5",
+    "semantic_hash": "b370381be1d008528833f26d7688ced5"
+  },
+  ".claude/skills/adopt/references/7-first-action.md": {
+    "mtime": 1794887904.2755585,
+    "seen": 1796239848.140678,
+    "ast_hash": "86bc9ac4fb237ee05863356e9e2811f6",
+    "semantic_hash": "86bc9ac4fb237ee05863356e9e2811f6"
+  },
+  ".claude/skills/architecture-decision/CONTRACT.md": {
+    "mtime": 1794887904.276562,
+    "seen": 1796239848.14068,
+    "ast_hash": "10b284ad64a90c394dee13f8b5f61b2f",
+    "semantic_hash": "10b284ad64a90c394dee13f8b5f61b2f"
+  },
+  ".claude/skills/architecture-decision/SKILL.md": {
+    "mtime": 1795843658.6108203,
+    "seen": 1796239848.1406817,
+    "ast_hash": "2b18fce237d49e9240d46fa9cc396269",
+    "semantic_hash": "2b18fce237d49e9240d46fa9cc396269"
+  },
+  ".claude/skills/architecture-decision/references/0-accept.md": {
+    "mtime": 1794887904.279136,
+    "seen": 1796239848.140683,
+    "ast_hash": "2a98cf742f43fe2d91c9c06a4e4d9000",
+    "semantic_hash": "2a98cf742f43fe2d91c9c06a4e4d9000"
+  },
+  ".claude/skills/architecture-decision/references/0-retrofit.md": {
+    "mtime": 1794887904.279136,
+    "seen": 1796239848.1406844,
+    "ast_hash": "02762426d47e5b83932813dbeb45f2cf",
+    "semantic_hash": "02762426d47e5b83932813dbeb45f2cf"
+  },
+  ".claude/skills/architecture-decision/references/1-engine-context.md": {
+    "mtime": 1794887904.2806625,
+    "seen": 1796239848.1406858,
+    "ast_hash": "e54015d4f1a19c0c5caa7d8e631297a8",
+    "semantic_hash": "e54015d4f1a19c0c5caa7d8e631297a8"
+  },
+  ".claude/skills/architecture-decision/references/3-gather-context.md": {
+    "mtime": 1794887904.2816708,
+    "seen": 1796239848.140687,
+    "ast_hash": "231675c6b759e13236ea0f8c06a82e5f",
+    "semantic_hash": "231675c6b759e13236ea0f8c06a82e5f"
+  },
+  ".claude/skills/architecture-decision/references/4-decide.md": {
+    "mtime": 1794887904.282671,
+    "seen": 1796239848.1406887,
+    "ast_hash": "86585336c124d52f319d5e6936ffddb4",
+    "semantic_hash": "86585336c124d52f319d5e6936ffddb4"
+  },
+  ".claude/skills/architecture-decision/references/5-generate.md": {
+    "mtime": 1794887904.282671,
+    "seen": 1796239848.1406898,
+    "ast_hash": "b23ab0f2f66c4f0ef451866fa7f1f408",
+    "semantic_hash": "b23ab0f2f66c4f0ef451866fa7f1f408"
+  },
+  ".claude/skills/architecture-review/SKILL.md": {
+    "mtime": 1795843658.6260552,
+    "seen": 1796239848.1406913,
+    "ast_hash": "ff9ae2f7b2488afda1a8684f89850c5f",
+    "semantic_hash": "ff9ae2f7b2488afda1a8684f89850c5f"
+  },
+  ".claude/skills/architecture-review/references/1-load.md": {
+    "mtime": 1794887904.2846725,
+    "seen": 1796239848.1406925,
+    "ast_hash": "78c6fef6042ad2fb73c847e82ede84af",
+    "semantic_hash": "78c6fef6042ad2fb73c847e82ede84af"
+  },
+  ".claude/skills/architecture-review/references/2-extract-requirements.md": {
+    "mtime": 1794887904.2861717,
+    "seen": 1796239848.1406934,
+    "ast_hash": "a57b163d2a36513400c0c4ffbf70c0b2",
+    "semantic_hash": "a57b163d2a36513400c0c4ffbf70c0b2"
+  },
+  ".claude/skills/architecture-review/references/3-traceability.md": {
+    "mtime": 1794887904.2871716,
+    "seen": 1796239848.140695,
+    "ast_hash": "7fa540503bbc7db4b6166fce9be38f77",
+    "semantic_hash": "7fa540503bbc7db4b6166fce9be38f77"
+  },
+  ".claude/skills/architecture-review/references/4-conflicts.md": {
+    "mtime": 1794887904.2881708,
+    "seen": 1796239848.1406963,
+    "ast_hash": "69f1b6a2d4c56625d970d7f93b90a108",
+    "semantic_hash": "69f1b6a2d4c56625d970d7f93b90a108"
+  },
+  ".claude/skills/architecture-review/references/5-engine.md": {
+    "mtime": 1794887904.2881708,
+    "seen": 1796239848.1406977,
+    "ast_hash": "066034b8808ec17e08bb6d194f79bc7c",
+    "semantic_hash": "066034b8808ec17e08bb6d194f79bc7c"
+  },
+  ".claude/skills/architecture-review/references/6-document-coverage.md": {
+    "mtime": 1794887904.2900624,
+    "seen": 1796239848.1406996,
+    "ast_hash": "6742c6906ad590dcd2d6152ba2bc0fc5",
+    "semantic_hash": "6742c6906ad590dcd2d6152ba2bc0fc5"
+  },
+  ".claude/skills/architecture-review/references/7-report.md": {
+    "mtime": 1794887904.2910776,
+    "seen": 1796239848.1407013,
+    "ast_hash": "d7146b2e49b2fa5298ad730645020c4e",
+    "semantic_hash": "d7146b2e49b2fa5298ad730645020c4e"
+  },
+  ".claude/skills/architecture-review/references/8-write.md": {
+    "mtime": 1794887904.292078,
+    "seen": 1796239848.140703,
+    "ast_hash": "74d318e9246845ca92f3a0baa07d4465",
+    "semantic_hash": "74d318e9246845ca92f3a0baa07d4465"
+  },
+  ".claude/skills/architecture-review/references/9-handoff.md": {
+    "mtime": 1794887904.292078,
+    "seen": 1796239848.1407049,
+    "ast_hash": "60d014d92ac98b5851be3b238eee414b",
+    "semantic_hash": "60d014d92ac98b5851be3b238eee414b"
+  },
+  ".claude/skills/art-bible/SKILL.md": {
+    "mtime": 1795843658.6487744,
+    "seen": 1796239848.1407063,
+    "ast_hash": "595764fca3813e53bb01bd8b11954b88",
+    "semantic_hash": "595764fca3813e53bb01bd8b11954b88"
+  },
+  ".claude/skills/asset-audit/SKILL.md": {
+    "mtime": 1795843658.6649098,
+    "seen": 1796239848.1407075,
+    "ast_hash": "f6657d4c55705bab698025d341f0bafc",
+    "semantic_hash": "f6657d4c55705bab698025d341f0bafc"
+  },
+  ".claude/skills/asset-spec/SKILL.md": {
+    "mtime": 1795843658.688788,
+    "seen": 1796239848.1407094,
+    "ast_hash": "3f219cb05ec4e9753a240aacae44c0dd",
+    "semantic_hash": "3f219cb05ec4e9753a240aacae44c0dd"
+  },
+  ".claude/skills/balance-check/SKILL.md": {
+    "mtime": 1795843658.704953,
+    "seen": 1796239848.140711,
+    "ast_hash": "7235c2d7182d408651c3b69b5b53a2f4",
+    "semantic_hash": "7235c2d7182d408651c3b69b5b53a2f4"
+  },
+  ".claude/skills/brainstorm/SKILL.md": {
+    "mtime": 1795843658.7109704,
+    "seen": 1796239848.140713,
+    "ast_hash": "6c967848dfb4cd9617549963e3872c3b",
+    "semantic_hash": "6c967848dfb4cd9617549963e3872c3b"
+  },
+  ".claude/skills/brainstorm/references/full-concept.md": {
+    "mtime": 1794887904.3022127,
+    "seen": 1796239848.1407146,
+    "ast_hash": "8162b8552e3fbe780c7e9777553d4a02",
+    "semantic_hash": "8162b8552e3fbe780c7e9777553d4a02"
+  },
+  ".claude/skills/bug-report/SKILL.md": {
+    "mtime": 1795843658.735772,
+    "seen": 1796239848.1407163,
+    "ast_hash": "6eea55ffb4a48740fe25282010268f27",
+    "semantic_hash": "6eea55ffb4a48740fe25282010268f27"
+  },
+  ".claude/skills/bug-triage/SKILL.md": {
+    "mtime": 1795843658.7554948,
+    "seen": 1796239848.1407177,
+    "ast_hash": "e9a5d8dfcb7353e042854ee56e558f26",
+    "semantic_hash": "e9a5d8dfcb7353e042854ee56e558f26"
+  },
+  ".claude/skills/changelog/SKILL.md": {
+    "mtime": 1795843658.7703252,
+    "seen": 1796239848.1407197,
+    "ast_hash": "6fd38422f7c8d5259dc8a08af464e4db",
+    "semantic_hash": "6fd38422f7c8d5259dc8a08af464e4db"
+  },
+  ".claude/skills/consistency-check/SKILL.md": {
+    "mtime": 1795843658.8111036,
+    "seen": 1796239848.140721,
+    "ast_hash": "f05e40b43e0cd4d701bf4e8e8bf97ac8",
+    "semantic_hash": "f05e40b43e0cd4d701bf4e8e8bf97ac8"
+  },
+  ".claude/skills/content-audit/SKILL.md": {
+    "mtime": 1795843658.8280778,
+    "seen": 1796239848.1407228,
+    "ast_hash": "dce9ae7caa9dafd0dd08da2cdf2c81e8",
+    "semantic_hash": "dce9ae7caa9dafd0dd08da2cdf2c81e8"
+  },
+  ".claude/skills/create-architecture/SKILL.md": {
+    "mtime": 1795843658.847783,
+    "seen": 1796239848.1407242,
+    "ast_hash": "cfe2a1ace04e9ce96143544a9e919689",
+    "semantic_hash": "cfe2a1ace04e9ce96143544a9e919689"
+  },
+  ".claude/skills/create-architecture/references/0-load-context.md": {
+    "mtime": 1794887904.3206933,
+    "seen": 1796239848.1407256,
+    "ast_hash": "91f19744a5d5448c3c61364bda89c5b7",
+    "semantic_hash": "91f19744a5d5448c3c61364bda89c5b7"
+  },
+  ".claude/skills/create-architecture/references/1-layers.md": {
+    "mtime": 1794887904.321692,
+    "seen": 1796239848.1407268,
+    "ast_hash": "7103fc36efdff389ed1b9484f6f8653a",
+    "semantic_hash": "7103fc36efdff389ed1b9484f6f8653a"
+  },
+  ".claude/skills/create-architecture/references/2-module-ownership.md": {
+    "mtime": 1794887904.322693,
+    "seen": 1796239848.1407282,
+    "ast_hash": "78306fa8f365b7db93805a5252c0792d",
+    "semantic_hash": "78306fa8f365b7db93805a5252c0792d"
+  },
+  ".claude/skills/create-architecture/references/3-data-flow.md": {
+    "mtime": 1794887904.3236947,
+    "seen": 1796239848.14073,
+    "ast_hash": "39af69df90ff523b4fec85737de042c6",
+    "semantic_hash": "39af69df90ff523b4fec85737de042c6"
+  },
+  ".claude/skills/create-architecture/references/4-api-boundaries.md": {
+    "mtime": 1794887904.324692,
+    "seen": 1796239848.140731,
+    "ast_hash": "0eb6bbc7df8fe9e27d6601a27d000161",
+    "semantic_hash": "0eb6bbc7df8fe9e27d6601a27d000161"
+  },
+  ".claude/skills/create-architecture/references/5-adr-audit.md": {
+    "mtime": 1794887904.324692,
+    "seen": 1796239848.1407325,
+    "ast_hash": "f3ca26273a0d536fa5de896f3b0a2625",
+    "semantic_hash": "f3ca26273a0d536fa5de896f3b0a2625"
+  },
+  ".claude/skills/create-architecture/references/6-missing-adrs.md": {
+    "mtime": 1794887904.3256912,
+    "seen": 1796239848.1407342,
+    "ast_hash": "770de5f09dfdb319fcd1a2a284977964",
+    "semantic_hash": "770de5f09dfdb319fcd1a2a284977964"
+  },
+  ".claude/skills/create-architecture/references/7-write.md": {
+    "mtime": 1794887904.3256912,
+    "seen": 1796239848.1407354,
+    "ast_hash": "0188202eb823baeb85616cf6384e7970",
+    "semantic_hash": "0188202eb823baeb85616cf6384e7970"
+  },
+  ".claude/skills/create-architecture/references/8-handoff.md": {
+    "mtime": 1794887904.3272119,
+    "seen": 1796239848.1407373,
+    "ast_hash": "d0b1da412b86160222216464bae8c237",
+    "semantic_hash": "d0b1da412b86160222216464bae8c237"
+  },
+  ".claude/skills/create-control-manifest/SKILL.md": {
+    "mtime": 1795843658.8743696,
+    "seen": 1796239848.1407387,
+    "ast_hash": "2037fba03da8dfb99eb867e152bd1486",
+    "semantic_hash": "2037fba03da8dfb99eb867e152bd1486"
+  },
+  ".claude/skills/create-epics/CONTRACT.md": {
+    "mtime": 1794887904.3302844,
+    "seen": 1796239848.1407404,
+    "ast_hash": "a0e7c89a83c403ddf1eed785812ea9fe",
+    "semantic_hash": "a0e7c89a83c403ddf1eed785812ea9fe"
+  },
+  ".claude/skills/create-epics/SKILL.md": {
+    "mtime": 1795843658.8979163,
+    "seen": 1796239848.1407418,
+    "ast_hash": "b092d40def455ee4fc6944a931895eef",
+    "semantic_hash": "b092d40def455ee4fc6944a931895eef"
+  },
+  ".claude/skills/create-epics/references/pr-epic-gate.md": {
+    "mtime": 1794887904.3321798,
+    "seen": 1796239848.1407433,
+    "ast_hash": "230f97bb2f505c4fd66aee1b6c69052c",
+    "semantic_hash": "230f97bb2f505c4fd66aee1b6c69052c"
+  },
+  ".claude/skills/create-stories/CONTRACT.md": {
+    "mtime": 1794887904.3341944,
+    "seen": 1796239848.1407447,
+    "ast_hash": "ca36ae3e4e48e7c392dad090ebff6d3c",
+    "semantic_hash": "ca36ae3e4e48e7c392dad090ebff6d3c"
+  },
+  ".claude/skills/create-stories/SKILL.md": {
+    "mtime": 1795843658.925998,
+    "seen": 1796239848.1407464,
+    "ast_hash": "244624b1e6b00a0453ab45931839e24e",
+    "semantic_hash": "244624b1e6b00a0453ab45931839e24e"
+  },
+  ".claude/skills/create-stories/references/qa-lead-gate.md": {
+    "mtime": 1794887904.336331,
+    "seen": 1796239848.1407478,
+    "ast_hash": "e048443b7464b3bb2a0d3aebfbfdaa7b",
+    "semantic_hash": "e048443b7464b3bb2a0d3aebfbfdaa7b"
+  },
+  ".claude/skills/day-one-patch/SKILL.md": {
+    "mtime": 1795843658.9386272,
+    "seen": 1796239848.1407492,
+    "ast_hash": "40fb0548c825ceb50cca388ac1cfeb7e",
+    "semantic_hash": "40fb0548c825ceb50cca388ac1cfeb7e"
+  },
+  ".claude/skills/design-review/SKILL.md": {
+    "mtime": 1795843658.9677153,
+    "seen": 1796239848.1407511,
+    "ast_hash": "91f147a678335369b9ae535b95e5f077",
+    "semantic_hash": "91f147a678335369b9ae535b95e5f077"
+  },
+  ".claude/skills/design-system/SKILL.md": {
+    "mtime": 1795843658.983654,
+    "seen": 1796239848.1407526,
+    "ast_hash": "b5eba56103883b66e2fd845a0721b3c3",
+    "semantic_hash": "b5eba56103883b66e2fd845a0721b3c3"
+  },
+  ".claude/skills/design-system/references/1-parse-arguments.md": {
+    "mtime": 1794887904.3430054,
+    "seen": 1796239848.1407547,
+    "ast_hash": "443ba63f89bc8dc2b4c7c3dbcd27318c",
+    "semantic_hash": "443ba63f89bc8dc2b4c7c3dbcd27318c"
+  },
+  ".claude/skills/design-system/references/2-gather-context.md": {
+    "mtime": 1794887904.3440835,
+    "seen": 1796239848.140756,
+    "ast_hash": "7cdd8a7d6c9014bd974686b6a20913a8",
+    "semantic_hash": "7cdd8a7d6c9014bd974686b6a20913a8"
+  },
+  ".claude/skills/design-system/references/3-file-skeleton.md": {
+    "mtime": 1794887904.3440835,
+    "seen": 1796239848.1407576,
+    "ast_hash": "0e87f6ed713ef69d324eb001b8c483a6",
+    "semantic_hash": "0e87f6ed713ef69d324eb001b8c483a6"
+  },
+  ".claude/skills/design-system/references/4-section-design.md": {
+    "mtime": 1794887904.3461394,
+    "seen": 1796239848.140759,
+    "ast_hash": "b0421241ff83aaaf396192a3c7f3f854",
+    "semantic_hash": "b0421241ff83aaaf396192a3c7f3f854"
+  },
+  ".claude/skills/design-system/references/5-post-design.md": {
+    "mtime": 1794887904.3471498,
+    "seen": 1796239848.1407607,
+    "ast_hash": "ce5fbe1df9e3c76d2c3431f8b61b83f4",
+    "semantic_hash": "ce5fbe1df9e3c76d2c3431f8b61b83f4"
+  },
+  ".claude/skills/dev-story/CONTRACT.md": {
+    "mtime": 1794887904.3486693,
+    "seen": 1796239848.140762,
+    "ast_hash": "44c4693c63634775ae35844ca503a40e",
+    "semantic_hash": "44c4693c63634775ae35844ca503a40e"
+  },
+  ".claude/skills/dev-story/SKILL.md": {
+    "mtime": 1795843659.0073802,
+    "seen": 1796239848.1407638,
+    "ast_hash": "c4602a31a008c2e9dbada3cae92372c4",
+    "semantic_hash": "c4602a31a008c2e9dbada3cae92372c4"
+  },
+  ".claude/skills/dev-story/references/engine-checks.md": {
+    "mtime": 1794887904.3506708,
+    "seen": 1796239848.1407652,
+    "ast_hash": "6327b0ea528259fecb1f19ff7bd56251",
+    "semantic_hash": "6327b0ea528259fecb1f19ff7bd56251"
+  },
+  ".claude/skills/dev-story/references/version-mismatch.md": {
+    "mtime": 1794887904.3516722,
+    "seen": 1796239848.1407666,
+    "ast_hash": "4699089196135ea74f52879212a38a0d",
+    "semantic_hash": "4699089196135ea74f52879212a38a0d"
+  },
+  ".claude/skills/estimate/SKILL.md": {
+    "mtime": 1795843659.0152473,
+    "seen": 1796239848.1407683,
+    "ast_hash": "31baf1b39e3aae76b89ee95beac7b3b5",
+    "semantic_hash": "31baf1b39e3aae76b89ee95beac7b3b5"
+  },
+  ".claude/skills/gate-check/CONTRACT.md": {
+    "mtime": 1794887904.3556705,
+    "seen": 1796239848.1407695,
+    "ast_hash": "5b62161e8dd1b20a1254132a3008cc49",
+    "semantic_hash": "5b62161e8dd1b20a1254132a3008cc49"
+  },
+  ".claude/skills/gate-check/SKILL.md": {
+    "mtime": 1795843659.0399666,
+    "seen": 1796239848.1407707,
+    "ast_hash": "c952b0b99a428d252393ae3de224356d",
+    "semantic_hash": "c952b0b99a428d252393ae3de224356d"
+  },
+  ".claude/skills/gate-check/references/2b-workflow-tier.md": {
+    "mtime": 1794887904.358672,
+    "seen": 1796239848.140772,
+    "ast_hash": "c5b9ec6f73b1c52f66cb52b37e3fed0e",
+    "semantic_hash": "c5b9ec6f73b1c52f66cb52b37e3fed0e"
+  },
+  ".claude/skills/gate-check/references/3-run-gate-check.md": {
+    "mtime": 1794887904.359672,
+    "seen": 1796239848.1407735,
+    "ast_hash": "21e0228f5da66d8a8f75782e8f3f6e0c",
+    "semantic_hash": "21e0228f5da66d8a8f75782e8f3f6e0c"
+  },
+  ".claude/skills/gate-check/references/4-assessment.md": {
+    "mtime": 1794887904.3606718,
+    "seen": 1796239848.1407752,
+    "ast_hash": "99328fc874675ebccd83c7c8df7fa84c",
+    "semantic_hash": "99328fc874675ebccd83c7c8df7fa84c"
+  },
+  ".claude/skills/gate-check/references/5-verdict.md": {
+    "mtime": 1794887904.3616724,
+    "seen": 1796239848.1407766,
+    "ast_hash": "ef8b2f8cb538fc6f31fef9ce8e3dfaf6",
+    "semantic_hash": "ef8b2f8cb538fc6f31fef9ce8e3dfaf6"
+  },
+  ".claude/skills/gate-check/references/6-update-stage.md": {
+    "mtime": 1794887904.3626711,
+    "seen": 1796239848.140778,
+    "ast_hash": "65fb12b0edcfa27dcb90811a1c17e451",
+    "semantic_hash": "65fb12b0edcfa27dcb90811a1c17e451"
+  },
+  ".claude/skills/gate-check/references/7-next-steps.md": {
+    "mtime": 1794887904.3631802,
+    "seen": 1796239848.1407793,
+    "ast_hash": "59b8c189210f94a3124a4314977d76e6",
+    "semantic_hash": "59b8c189210f94a3124a4314977d76e6"
+  },
+  ".claude/skills/gate-check/references/gate-polish.md": {
+    "mtime": 1794887904.3646927,
+    "seen": 1796239848.1407802,
+    "ast_hash": "5a07676dab7d324106a973841e1ff5f2",
+    "semantic_hash": "5a07676dab7d324106a973841e1ff5f2"
+  },
+  ".claude/skills/gate-check/references/gate-pre-production.md": {
+    "mtime": 1794887904.3652108,
+    "seen": 1796239848.140782,
+    "ast_hash": "e24f3e2124540b5a4f68ea9d54f9730d",
+    "semantic_hash": "e24f3e2124540b5a4f68ea9d54f9730d"
+  },
+  ".claude/skills/gate-check/references/gate-production.md": {
+    "mtime": 1794887904.366215,
+    "seen": 1796239848.1407835,
+    "ast_hash": "489d1517eb91df94e0d3f11c7567d070",
+    "semantic_hash": "489d1517eb91df94e0d3f11c7567d070"
+  },
+  ".claude/skills/gate-check/references/gate-release.md": {
+    "mtime": 1794887904.3675318,
+    "seen": 1796239848.1407852,
+    "ast_hash": "927ebb13303f8ed9131f4ab474b0446e",
+    "semantic_hash": "927ebb13303f8ed9131f4ab474b0446e"
+  },
+  ".claude/skills/gate-check/references/gate-systems-design.md": {
+    "mtime": 1794887904.3685303,
+    "seen": 1796239848.1407862,
+    "ast_hash": "70120895cf6c49048ae4b07be7148782",
+    "semantic_hash": "70120895cf6c49048ae4b07be7148782"
+  },
+  ".claude/skills/gate-check/references/gate-technical-setup.md": {
+    "mtime": 1794887904.3695314,
+    "seen": 1796239848.140788,
+    "ast_hash": "2bb01c5f21afd619e60f48da6600902a",
+    "semantic_hash": "2bb01c5f21afd619e60f48da6600902a"
+  },
+  ".claude/skills/hotfix/SKILL.md": {
+    "mtime": 1795843659.0904624,
+    "seen": 1796239848.1407893,
+    "ast_hash": "8555c1902db5eadd915f65ea8e651f3f",
+    "semantic_hash": "8555c1902db5eadd915f65ea8e651f3f"
+  },
+  ".claude/skills/launch-checklist/SKILL.md": {
+    "mtime": 1795843659.1262455,
+    "seen": 1796239848.1407905,
+    "ast_hash": "9912c4001e51fdcf45045e6c49fa8579",
+    "semantic_hash": "9912c4001e51fdcf45045e6c49fa8579"
+  },
+  ".claude/skills/localize/SKILL.md": {
+    "mtime": 1795843659.1418157,
+    "seen": 1796239848.1407924,
+    "ast_hash": "b0f49c625ae608c099e3b0f30b02a5db",
+    "semantic_hash": "b0f49c625ae608c099e3b0f30b02a5db"
+  },
+  ".claude/skills/map-systems/SKILL.md": {
+    "mtime": 1795843659.158868,
+    "seen": 1796239848.1407938,
+    "ast_hash": "4a2a11e314d2c9e5e2c62a0a68182f8f",
+    "semantic_hash": "4a2a11e314d2c9e5e2c62a0a68182f8f"
+  },
+  ".claude/skills/milestone-review/SKILL.md": {
+    "mtime": 1795843659.1749482,
+    "seen": 1796239848.1407957,
+    "ast_hash": "a7d593419c08b54a88605249e6f51c31",
+    "semantic_hash": "a7d593419c08b54a88605249e6f51c31"
+  },
+  ".claude/skills/onboard/SKILL.md": {
+    "mtime": 1795843659.1895041,
+    "seen": 1796239848.1407988,
+    "ast_hash": "5e3ad7136fc83dbeeef25950bce0dcad",
+    "semantic_hash": "5e3ad7136fc83dbeeef25950bce0dcad"
+  },
+  ".claude/skills/patch-notes/SKILL.md": {
+    "mtime": 1795843659.1927898,
+    "seen": 1796239848.1408002,
+    "ast_hash": "f404130d3cb30cd01483fa67dd37c827",
+    "semantic_hash": "f404130d3cb30cd01483fa67dd37c827"
+  },
+  ".claude/skills/perf-profile/SKILL.md": {
+    "mtime": 1795843659.2085092,
+    "seen": 1796239848.1408012,
+    "ast_hash": "d04c476e410fe84ebe75c067c2688397",
+    "semantic_hash": "d04c476e410fe84ebe75c067c2688397"
+  },
+  ".claude/skills/playtest-report/SKILL.md": {
+    "mtime": 1795843659.2252755,
+    "seen": 1796239848.1408024,
+    "ast_hash": "c0aa70a26f38c90b0d6935d87bfd7547",
+    "semantic_hash": "c0aa70a26f38c90b0d6935d87bfd7547"
+  },
+  ".claude/skills/project-stage-detect/SKILL.md": {
+    "mtime": 1795843659.2418914,
+    "seen": 1796239848.1408038,
+    "ast_hash": "0d95fe51f2e51b2ad626aa631136afcc",
+    "semantic_hash": "0d95fe51f2e51b2ad626aa631136afcc"
+  },
+  ".claude/skills/propagate-design-change/SKILL.md": {
+    "mtime": 1795843659.2588277,
+    "seen": 1796239848.1408055,
+    "ast_hash": "5bcd242eb28559ffbe41f611d23ec561",
+    "semantic_hash": "5bcd242eb28559ffbe41f611d23ec561"
+  },
+  ".claude/skills/prototype/SKILL.md": {
+    "mtime": 1795843659.2731078,
+    "seen": 1796239848.1408074,
+    "ast_hash": "8922e332f070ef7fbc06107da74a1554",
+    "semantic_hash": "8922e332f070ef7fbc06107da74a1554"
+  },
+  ".claude/skills/prototype/references/1-question.md": {
+    "mtime": 1794887904.3950126,
+    "seen": 1796239848.140809,
+    "ast_hash": "65b62027d17ca8a0d1c0d9195dae8ef2",
+    "semantic_hash": "65b62027d17ca8a0d1c0d9195dae8ef2"
+  },
+  ".claude/skills/prototype/references/2-load-context.md": {
+    "mtime": 1794887904.3960457,
+    "seen": 1796239848.1408103,
+    "ast_hash": "95fc127d5219b4cc98d501042dd48770",
+    "semantic_hash": "95fc127d5219b4cc98d501042dd48770"
+  },
+  ".claude/skills/prototype/references/3-choose-path.md": {
+    "mtime": 1794887904.3980649,
+    "seen": 1796239848.1408117,
+    "ast_hash": "b63418f2d02d0f151c87122a24ab3763",
+    "semantic_hash": "b63418f2d02d0f151c87122a24ab3763"
+  },
+  ".claude/skills/prototype/references/4-plan.md": {
+    "mtime": 1794887904.3990786,
+    "seen": 1796239848.140813,
+    "ast_hash": "48065678aafe271fba1ea6a72435620a",
+    "semantic_hash": "48065678aafe271fba1ea6a72435620a"
+  },
+  ".claude/skills/prototype/references/5-implement.md": {
+    "mtime": 1794887904.40008,
+    "seen": 1796239848.140815,
+    "ast_hash": "1862f2b186e29697f4c4ffad7326dd2d",
+    "semantic_hash": "1862f2b186e29697f4c4ffad7326dd2d"
+  },
+  ".claude/skills/prototype/references/6-debrief.md": {
+    "mtime": 1794887904.402081,
+    "seen": 1796239848.1408165,
+    "ast_hash": "b01fbacd91ab0240fbe0c8b5a6f9ce68",
+    "semantic_hash": "b01fbacd91ab0240fbe0c8b5a6f9ce68"
+  },
+  ".claude/skills/prototype/references/7-report.md": {
+    "mtime": 1794887904.4030814,
+    "seen": 1796239848.1408176,
+    "ast_hash": "fb53cf122a3a748bfb2c2968b2f9aed9",
+    "semantic_hash": "fb53cf122a3a748bfb2c2968b2f9aed9"
+  },
+  ".claude/skills/prototype/references/8-cd-review.md": {
+    "mtime": 1794887904.40408,
+    "seen": 1796239848.1408188,
+    "ast_hash": "dfe4a07d391d082e28713397feb7ba20",
+    "semantic_hash": "dfe4a07d391d082e28713397feb7ba20"
+  },
+  ".claude/skills/prototype/references/9-summary.md": {
+    "mtime": 1794887904.4050794,
+    "seen": 1796239848.1408205,
+    "ast_hash": "a471cf82941841dceeccd4b92bcc6415",
+    "semantic_hash": "a471cf82941841dceeccd4b92bcc6415"
+  },
+  ".claude/skills/prototype/references/spike-mode.md": {
+    "mtime": 1794887904.4060829,
+    "seen": 1796239848.1408215,
+    "ast_hash": "85b0820c00c941a8d8a771fdb70cc826",
+    "semantic_hash": "85b0820c00c941a8d8a771fdb70cc826"
+  },
+  ".claude/skills/qa-plan/SKILL.md": {
+    "mtime": 1795843659.29507,
+    "seen": 1796239848.1408224,
+    "ast_hash": "f5d06f86946856dd3e013d670b7822d7",
+    "semantic_hash": "f5d06f86946856dd3e013d670b7822d7"
+  },
+  ".claude/skills/quick-design/SKILL.md": {
+    "mtime": 1795843659.30978,
+    "seen": 1796239848.1408243,
+    "ast_hash": "ef50ede74c680529967760a29da4741c",
+    "semantic_hash": "ef50ede74c680529967760a29da4741c"
+  },
+  ".claude/skills/regression-suite/SKILL.md": {
+    "mtime": 1795843659.326527,
+    "seen": 1796239848.1408253,
+    "ast_hash": "b3402469045c42da7abe4c950ef62e82",
+    "semantic_hash": "b3402469045c42da7abe4c950ef62e82"
+  },
+  ".claude/skills/release-checklist/SKILL.md": {
+    "mtime": 1795843659.3481684,
+    "seen": 1796239848.140827,
+    "ast_hash": "ebba5ba71aa9693d61908348b0659994",
+    "semantic_hash": "ebba5ba71aa9693d61908348b0659994"
+  },
+  ".claude/skills/retrospective/SKILL.md": {
+    "mtime": 1795843659.366059,
+    "seen": 1796239848.1408284,
+    "ast_hash": "3b621f39fe2b4f64fad0e647d25b76c2",
+    "semantic_hash": "3b621f39fe2b4f64fad0e647d25b76c2"
+  },
+  ".claude/skills/reverse-document/SKILL.md": {
+    "mtime": 1795843659.379663,
+    "seen": 1796239848.14083,
+    "ast_hash": "924bb3f677cba4a0f9004d75737b100e",
+    "semantic_hash": "924bb3f677cba4a0f9004d75737b100e"
+  },
+  ".claude/skills/review-all-gdds/SKILL.md": {
+    "mtime": 1795843659.3931634,
+    "seen": 1796239848.1408315,
+    "ast_hash": "505c879aea9a300c783259749c48f0e6",
+    "semantic_hash": "505c879aea9a300c783259749c48f0e6"
+  },
+  ".claude/skills/review-all-gdds/references/1-load.md": {
+    "mtime": 1794887904.4212666,
+    "seen": 1796239848.1408331,
+    "ast_hash": "1523c667dbf330748efe8f336fe326da",
+    "semantic_hash": "1523c667dbf330748efe8f336fe326da"
+  },
+  ".claude/skills/review-all-gdds/references/2-consistency.md": {
+    "mtime": 1794887904.4222686,
+    "seen": 1796239848.1408346,
+    "ast_hash": "dc3caf88c80b9a738380a941910c0d5b",
+    "semantic_hash": "dc3caf88c80b9a738380a941910c0d5b"
+  },
+  ".claude/skills/review-all-gdds/references/3-design-holism.md": {
+    "mtime": 1794887904.4262693,
+    "seen": 1796239848.1408358,
+    "ast_hash": "2c5aa9afbe7c0b0116503ce85c9996e8",
+    "semantic_hash": "2c5aa9afbe7c0b0116503ce85c9996e8"
+  },
+  ".claude/skills/review-all-gdds/references/4-scenarios.md": {
+    "mtime": 1794887904.4262693,
+    "seen": 1796239848.1408372,
+    "ast_hash": "fbce07e33383c1f7fa7441d3ab83abe8",
+    "semantic_hash": "fbce07e33383c1f7fa7441d3ab83abe8"
+  },
+  ".claude/skills/review-all-gdds/references/5-report.md": {
+    "mtime": 1794887904.4272704,
+    "seen": 1796239848.1408384,
+    "ast_hash": "5f25f56133d33fc5d07d07a849b03626",
+    "semantic_hash": "5f25f56133d33fc5d07d07a849b03626"
+  },
+  ".claude/skills/review-all-gdds/references/6-write.md": {
+    "mtime": 1794887904.4282699,
+    "seen": 1796239848.14084,
+    "ast_hash": "b76425b7dbfcc19e3afe782e59692f61",
+    "semantic_hash": "b76425b7dbfcc19e3afe782e59692f61"
+  },
+  ".claude/skills/review-all-gdds/references/7-handoff.md": {
+    "mtime": 1794887904.4282699,
+    "seen": 1796239848.1408415,
+    "ast_hash": "7bb7768bd082d190927123d60373199a",
+    "semantic_hash": "7bb7768bd082d190927123d60373199a"
+  },
+  ".claude/skills/scope-check/SKILL.md": {
+    "mtime": 1795843659.4110715,
+    "seen": 1796239848.140843,
+    "ast_hash": "fb0d077074dae65ff304891d9f15f1ac",
+    "semantic_hash": "fb0d077074dae65ff304891d9f15f1ac"
+  },
+  ".claude/skills/security-audit/SKILL.md": {
+    "mtime": 1795843659.4279728,
+    "seen": 1796239848.1408448,
+    "ast_hash": "a4f4df38f3eae50347f642475e66fbac",
+    "semantic_hash": "a4f4df38f3eae50347f642475e66fbac"
+  },
+  ".claude/skills/settings/SKILL.md": {
+    "mtime": 1795843659.4493098,
+    "seen": 1796239848.1408463,
+    "ast_hash": "d18cf8643af519777d3b18b5c96d669b",
+    "semantic_hash": "d18cf8643af519777d3b18b5c96d669b"
+  },
+  ".claude/skills/setup-engine/SKILL.md": {
+    "mtime": 1795843659.4646027,
+    "seen": 1796239848.1408477,
+    "ast_hash": "dba9f42dc81d3ed2e51ba539420fa75c",
+    "semantic_hash": "dba9f42dc81d3ed2e51ba539420fa75c"
+  },
+  ".claude/skills/setup-engine/references/11-upgrade.md": {
+    "mtime": 1794887904.4353273,
+    "seen": 1796239848.140849,
+    "ast_hash": "ef315190650f7677640e9c23929f3774",
+    "semantic_hash": "ef315190650f7677640e9c23929f3774"
+  },
+  ".claude/skills/setup-engine/references/12-output-summary.md": {
+    "mtime": 1794887904.4363258,
+    "seen": 1796239848.1408508,
+    "ast_hash": "1800933290f25ee2aa122363eae4ebe8",
+    "semantic_hash": "1800933290f25ee2aa122363eae4ebe8"
+  },
+  ".claude/skills/setup-engine/references/2-guided-mode.md": {
+    "mtime": 1794887904.4373298,
+    "seen": 1796239848.140852,
+    "ast_hash": "48e1283c7c734fb2d7922d14d0ee0653",
+    "semantic_hash": "48e1283c7c734fb2d7922d14d0ee0653"
+  },
+  ".claude/skills/setup-engine/references/3-version.md": {
+    "mtime": 1794887904.4383276,
+    "seen": 1796239848.1408536,
+    "ast_hash": "1aad3282e58b550569ce139186cf4f01",
+    "semantic_hash": "1aad3282e58b550569ce139186cf4f01"
+  },
+  ".claude/skills/setup-engine/references/4-claude-md-stack.md": {
+    "mtime": 1794887904.4398363,
+    "seen": 1796239848.1408558,
+    "ast_hash": "94a82b8eb619345e24645269653cd3ca",
+    "semantic_hash": "94a82b8eb619345e24645269653cd3ca"
+  },
+  ".claude/skills/setup-engine/references/5-technical-preferences.md": {
+    "mtime": 1794887904.4408488,
+    "seen": 1796239848.1408577,
+    "ast_hash": "ddf5a82059b2934252eb83f443f7bf09",
+    "semantic_hash": "ddf5a82059b2934252eb83f443f7bf09"
+  },
+  ".claude/skills/setup-engine/references/5.5-project-yaml.md": {
+    "mtime": 1794887904.4428482,
+    "seen": 1796239848.1408596,
+    "ast_hash": "c0adaff1f2661bfe77143e738a478469",
+    "semantic_hash": "c0adaff1f2661bfe77143e738a478469"
+  },
+  ".claude/skills/setup-engine/references/6-knowledge-gap.md": {
+    "mtime": 1794887904.443996,
+    "seen": 1796239848.140861,
+    "ast_hash": "8d745068cbf7cfb6578100cefc36c69a",
+    "semantic_hash": "8d745068cbf7cfb6578100cefc36c69a"
+  },
+  ".claude/skills/setup-engine/references/7-reference-docs.md": {
+    "mtime": 1794887904.4449954,
+    "seen": 1796239848.1408627,
+    "ast_hash": "905b301271141785a9fd7f302939c6e1",
+    "semantic_hash": "905b301271141785a9fd7f302939c6e1"
+  },
+  ".claude/skills/setup-engine/references/7.5-scaffold.md": {
+    "mtime": 1794887904.4449954,
+    "seen": 1796239848.140864,
+    "ast_hash": "2f5a022c193b5123d60a5c82ff8c641a",
+    "semantic_hash": "2f5a022c193b5123d60a5c82ff8c641a"
+  },
+  ".claude/skills/setup-engine/references/8-verify.md": {
+    "mtime": 1794887904.4470465,
+    "seen": 1796239848.1408658,
+    "ast_hash": "62254498b85068274c980af3746cdf80",
+    "semantic_hash": "62254498b85068274c980af3746cdf80"
+  },
+  ".claude/skills/setup-engine/references/godot-language-config.md": {
+    "mtime": 1794887904.4480605,
+    "seen": 1796239848.1408672,
+    "ast_hash": "c906047b219d8946e89055f04c6298d3",
+    "semantic_hash": "c906047b219d8946e89055f04c6298d3"
+  },
+  ".claude/skills/skill-improve/SKILL.md": {
+    "mtime": 1795843659.4773872,
+    "seen": 1796239848.1408691,
+    "ast_hash": "a0addc5688d25a87759bfce58d956fd8",
+    "semantic_hash": "a0addc5688d25a87759bfce58d956fd8"
+  },
+  ".claude/skills/skill-test/SKILL.md": {
+    "mtime": 1795843659.5064275,
+    "seen": 1796239848.1408708,
+    "ast_hash": "73718adaeeb0d4c4cda6158f1c45a5df",
+    "semantic_hash": "73718adaeeb0d4c4cda6158f1c45a5df"
+  },
+  ".claude/skills/smoke-check/SKILL.md": {
+    "mtime": 1795843659.5166438,
+    "seen": 1796239848.1408727,
+    "ast_hash": "7843d3ca2d56d29c3b1433e99d131f7e",
+    "semantic_hash": "7843d3ca2d56d29c3b1433e99d131f7e"
+  },
+  ".claude/skills/smoke-check/references/1-detect-setup.md": {
+    "mtime": 1794887904.4561124,
+    "seen": 1796239848.140874,
+    "ast_hash": "ddd245644349e9ff417de1327428122d",
+    "semantic_hash": "ddd245644349e9ff417de1327428122d"
+  },
+  ".claude/skills/smoke-check/references/2-run-tests.md": {
+    "mtime": 1794887904.4571133,
+    "seen": 1796239848.1408753,
+    "ast_hash": "e3afa018a29b4615fa93789914fd1d94",
+    "semantic_hash": "e3afa018a29b4615fa93789914fd1d94"
+  },
+  ".claude/skills/smoke-check/references/3-coverage.md": {
+    "mtime": 1794887904.458111,
+    "seen": 1796239848.1408765,
+    "ast_hash": "4a9184d96c4397f1a3bd22a6aaf8c1e4",
+    "semantic_hash": "4a9184d96c4397f1a3bd22a6aaf8c1e4"
+  },
+  ".claude/skills/smoke-check/references/4-manual-checks.md": {
+    "mtime": 1794887904.4591117,
+    "seen": 1796239848.1408777,
+    "ast_hash": "4b93e973dd9c186f2163ca0deede23a8",
+    "semantic_hash": "4b93e973dd9c186f2163ca0deede23a8"
+  },
+  ".claude/skills/smoke-check/references/5-report.md": {
+    "mtime": 1794887904.460114,
+    "seen": 1796239848.1408794,
+    "ast_hash": "441cc5eddb469ae46ea412fcbd486178",
+    "semantic_hash": "441cc5eddb469ae46ea412fcbd486178"
+  },
+  ".claude/skills/smoke-check/references/6-write-gate.md": {
+    "mtime": 1794887904.4611168,
+    "seen": 1796239848.1408803,
+    "ast_hash": "c0fce8f1cf18e1cc868c1577016618c0",
+    "semantic_hash": "c0fce8f1cf18e1cc868c1577016618c0"
+  },
+  ".claude/skills/soak-test/SKILL.md": {
+    "mtime": 1795843659.5381851,
+    "seen": 1796239848.140882,
+    "ast_hash": "b5d5e87af0c50daaf46eecaecda3bf35",
+    "semantic_hash": "b5d5e87af0c50daaf46eecaecda3bf35"
+  },
+  ".claude/skills/sprint-plan/SKILL.md": {
+    "mtime": 1795843659.5582294,
+    "seen": 1796239848.1408832,
+    "ast_hash": "50123aaca9b07e9c16f977fb5fd8de62",
+    "semantic_hash": "50123aaca9b07e9c16f977fb5fd8de62"
+  },
+  ".claude/skills/sprint-status/SKILL.md": {
+    "mtime": 1795843659.5789044,
+    "seen": 1796239848.1408856,
+    "ast_hash": "ab8473d6a5a59608d62a58b51fd44a3d",
+    "semantic_hash": "ab8473d6a5a59608d62a58b51fd44a3d"
+  },
+  ".claude/skills/start/SKILL.md": {
+    "mtime": 1795843659.5949843,
+    "seen": 1796239848.1408868,
+    "ast_hash": "12ae793a326b9229e5491a5138a664ca",
+    "semantic_hash": "12ae793a326b9229e5491a5138a664ca"
+  },
+  ".claude/skills/story-done/CONTRACT.md": {
+    "mtime": 1794887904.4692698,
+    "seen": 1796239848.1408882,
+    "ast_hash": "a3214ad430dfeca5df8b8881424c6ce0",
+    "semantic_hash": "a3214ad430dfeca5df8b8881424c6ce0"
+  },
+  ".claude/skills/story-done/SKILL.md": {
+    "mtime": 1795843659.6335,
+    "seen": 1796239848.1408896,
+    "ast_hash": "58f9f9673655f1407b1f566a2e4006c7",
+    "semantic_hash": "58f9f9673655f1407b1f566a2e4006c7"
+  },
+  ".claude/skills/story-done/references/review-gates.md": {
+    "mtime": 1794887904.472268,
+    "seen": 1796239848.1408913,
+    "ast_hash": "801213b62dc72492763be70f9ed854ac",
+    "semantic_hash": "801213b62dc72492763be70f9ed854ac"
+  },
+  ".claude/skills/story-done/references/sprint-next.md": {
+    "mtime": 1794887904.4732687,
+    "seen": 1796239848.1408927,
+    "ast_hash": "c7d18379adc6b42ad7226bb3a9f75540",
+    "semantic_hash": "c7d18379adc6b42ad7226bb3a9f75540"
+  },
+  ".claude/skills/story-done/references/tech-debt-row.md": {
+    "mtime": 1794887904.4752698,
+    "seen": 1796239848.1408942,
+    "ast_hash": "596913347ee5b9d0a655dea5cc97e3ce",
+    "semantic_hash": "596913347ee5b9d0a655dea5cc97e3ce"
+  },
+  ".claude/skills/story-readiness/CONTRACT.md": {
+    "mtime": 1794887904.4772704,
+    "seen": 1796239848.1408956,
+    "ast_hash": "8e981331a3b8dc4a15957a7823493ece",
+    "semantic_hash": "8e981331a3b8dc4a15957a7823493ece"
+  },
+  ".claude/skills/story-readiness/SKILL.md": {
+    "mtime": 1795843659.6495175,
+    "seen": 1796239848.140897,
+    "ast_hash": "c5f55f94462244b359a7442047a22347",
+    "semantic_hash": "c5f55f94462244b359a7442047a22347"
+  },
+  ".claude/skills/story-readiness/references/qa-lead-gate.md": {
+    "mtime": 1794887904.4797757,
+    "seen": 1796239848.1409261,
+    "ast_hash": "812ca31d8947ec40ccd67cf3067bda86",
+    "semantic_hash": "812ca31d8947ec40ccd67cf3067bda86"
+  },
+  ".claude/skills/studio-code-review/SKILL.md": {
+    "mtime": 1795843669.7783086,
+    "seen": 1796239848.1409278,
+    "ast_hash": "832b6fa1c07869e74ada6dd3237506f0",
+    "semantic_hash": "832b6fa1c07869e74ada6dd3237506f0"
+  },
+  ".claude/skills/studio-help/SKILL.md": {
+    "mtime": 1795843669.8036218,
+    "seen": 1796239848.1409292,
+    "ast_hash": "e2e5925e8d6649128b43d17beb528aad",
+    "semantic_hash": "e2e5925e8d6649128b43d17beb528aad"
+  },
+  ".claude/skills/team-audio/SKILL.md": {
+    "mtime": 1795843659.6689024,
+    "seen": 1796239848.140931,
+    "ast_hash": "7b333e70b6e69493387d0d0e47fecce7",
+    "semantic_hash": "7b333e70b6e69493387d0d0e47fecce7"
+  },
+  ".claude/skills/team-combat/SKILL.md": {
+    "mtime": 1795843659.6974761,
+    "seen": 1796239848.140932,
+    "ast_hash": "cb468acd3656b2b54760afff4dae0c03",
+    "semantic_hash": "cb468acd3656b2b54760afff4dae0c03"
+  },
+  ".claude/skills/team-level/SKILL.md": {
+    "mtime": 1795843659.7181473,
+    "seen": 1796239848.1409335,
+    "ast_hash": "21ad4611c2dc7b90325146aab10875d5",
+    "semantic_hash": "21ad4611c2dc7b90325146aab10875d5"
+  },
+  ".claude/skills/team-live-ops/SKILL.md": {
+    "mtime": 1795843659.7319312,
+    "seen": 1796239848.1409354,
+    "ast_hash": "d03c6be29b550be9d447f431589ffeed",
+    "semantic_hash": "d03c6be29b550be9d447f431589ffeed"
+  },
+  ".claude/skills/team-narrative/SKILL.md": {
+    "mtime": 1795843659.7487483,
+    "seen": 1796239848.140938,
+    "ast_hash": "0caed9ca261c2889925cd29ace440f38",
+    "semantic_hash": "0caed9ca261c2889925cd29ace440f38"
+  },
+  ".claude/skills/team-polish/SKILL.md": {
+    "mtime": 1795843659.7658482,
+    "seen": 1796239848.1409392,
+    "ast_hash": "16743252d68ff0555295bc57ba93cf49",
+    "semantic_hash": "16743252d68ff0555295bc57ba93cf49"
+  },
+  ".claude/skills/team-qa/SKILL.md": {
+    "mtime": 1795843659.828696,
+    "seen": 1796239848.140941,
+    "ast_hash": "535997b7786fbcf1435e0c30acbabbb6",
+    "semantic_hash": "535997b7786fbcf1435e0c30acbabbb6"
+  },
+  ".claude/skills/team-release/SKILL.md": {
+    "mtime": 1795843659.8473794,
+    "seen": 1796239848.1409428,
+    "ast_hash": "a17f938d239bae6a07b97f416aa9fdf3",
+    "semantic_hash": "a17f938d239bae6a07b97f416aa9fdf3"
+  },
+  ".claude/skills/team-ui/SKILL.md": {
+    "mtime": 1795843659.867776,
+    "seen": 1796239848.140945,
+    "ast_hash": "9a9451506d580f4ee3bcdf77b223e423",
+    "semantic_hash": "9a9451506d580f4ee3bcdf77b223e423"
+  },
+  ".claude/skills/tech-debt/SKILL.md": {
+    "mtime": 1795843659.8875124,
+    "seen": 1796239848.1409466,
+    "ast_hash": "c231f33bcd9cdbb0763ba10fe9791905",
+    "semantic_hash": "c231f33bcd9cdbb0763ba10fe9791905"
+  },
+  ".claude/skills/test-evidence-review/SKILL.md": {
+    "mtime": 1795843659.9020412,
+    "seen": 1796239848.140948,
+    "ast_hash": "60c5e88ef76a8834d1c235d7e2ac2727",
+    "semantic_hash": "60c5e88ef76a8834d1c235d7e2ac2727"
+  },
+  ".claude/skills/test-flakiness/SKILL.md": {
+    "mtime": 1795843659.9171357,
+    "seen": 1796239848.1409495,
+    "ast_hash": "ece28b1758c577c822c2e95bc8535646",
+    "semantic_hash": "ece28b1758c577c822c2e95bc8535646"
+  },
+  ".claude/skills/test-helpers/SKILL.md": {
+    "mtime": 1795843659.9392385,
+    "seen": 1796239848.1409507,
+    "ast_hash": "5bad57f1d4b836834658c1c9bcb6c8fe",
+    "semantic_hash": "5bad57f1d4b836834658c1c9bcb6c8fe"
+  },
+  ".claude/skills/test-setup/SKILL.md": {
+    "mtime": 1795843659.9487479,
+    "seen": 1796239848.1409526,
+    "ast_hash": "de3aeb9a04fa8d2d79f42032ad53736c",
+    "semantic_hash": "de3aeb9a04fa8d2d79f42032ad53736c"
+  },
+  ".claude/skills/test-setup/references/1-detect.md": {
+    "mtime": 1794887904.5065222,
+    "seen": 1796239848.1409538,
+    "ast_hash": "0c301444324f87ef809174e3216ab0d1",
+    "semantic_hash": "0c301444324f87ef809174e3216ab0d1"
+  },
+  ".claude/skills/test-setup/references/2-plan.md": {
+    "mtime": 1794887904.507526,
+    "seen": 1796239848.1409552,
+    "ast_hash": "923b69e50397c0e7f7292505a5210a80",
+    "semantic_hash": "923b69e50397c0e7f7292505a5210a80"
+  },
+  ".claude/skills/test-setup/references/3-directories.md": {
+    "mtime": 1794887904.5090342,
+    "seen": 1796239848.1409566,
+    "ast_hash": "3c08c290e1e4664ac150ef38c4310c67",
+    "semantic_hash": "3c08c290e1e4664ac150ef38c4310c67"
+  },
+  ".claude/skills/test-setup/references/4-ci.md": {
+    "mtime": 1794887904.5100496,
+    "seen": 1796239848.140958,
+    "ast_hash": "d5cc54277ee7f49ca0cd24ba2ac9aaf5",
+    "semantic_hash": "d5cc54277ee7f49ca0cd24ba2ac9aaf5"
+  },
+  ".claude/skills/test-setup/references/5-smoke-seed.md": {
+    "mtime": 1794887904.5110488,
+    "seen": 1796239848.1409595,
+    "ast_hash": "6819c9965eedb14c57f5626cc245606b",
+    "semantic_hash": "6819c9965eedb14c57f5626cc245606b"
+  },
+  ".claude/skills/test-setup/references/6-summary.md": {
+    "mtime": 1794887904.5120513,
+    "seen": 1796239848.1409607,
+    "ast_hash": "5b443399a23f459e42966ccfe545de6f",
+    "semantic_hash": "5b443399a23f459e42966ccfe545de6f"
+  },
+  ".claude/skills/ux-design/SKILL.md": {
+    "mtime": 1795843659.9709125,
+    "seen": 1796239848.1409626,
+    "ast_hash": "adab37e99f54f6973e84117efcc851c5",
+    "semantic_hash": "adab37e99f54f6973e84117efcc851c5"
+  },
+  ".claude/skills/ux-design/references/2-gather-context.md": {
+    "mtime": 1794887904.515582,
+    "seen": 1796239848.1409638,
+    "ast_hash": "c6cc04f82895391dbd607422392a66ef",
+    "semantic_hash": "c6cc04f82895391dbd607422392a66ef"
+  },
+  ".claude/skills/ux-design/references/3-file-skeleton.md": {
+    "mtime": 1794887904.5170982,
+    "seen": 1796239848.1409655,
+    "ast_hash": "5cf138bdc7d3a3e333da22ef1218fa59",
+    "semantic_hash": "5cf138bdc7d3a3e333da22ef1218fa59"
+  },
+  ".claude/skills/ux-design/references/4-authoring.md": {
+    "mtime": 1794887904.518117,
+    "seen": 1796239848.1409671,
+    "ast_hash": "4490da30a536a74713e5d2123d3e39a3",
+    "semantic_hash": "4490da30a536a74713e5d2123d3e39a3"
+  },
+  ".claude/skills/ux-design/references/5-crossref-handoff.md": {
+    "mtime": 1794887904.5201163,
+    "seen": 1796239848.1409686,
+    "ast_hash": "7e589cb5258e8d3b6558ccca5d37f424",
+    "semantic_hash": "7e589cb5258e8d3b6558ccca5d37f424"
+  },
+  ".claude/skills/ux-design/references/sections-hud.md": {
+    "mtime": 1794887904.5211146,
+    "seen": 1796239848.1409698,
+    "ast_hash": "180c4243f273cd6272a785b11b707d33",
+    "semantic_hash": "180c4243f273cd6272a785b11b707d33"
+  },
+  ".claude/skills/ux-design/references/sections-patterns.md": {
+    "mtime": 1794887904.5221157,
+    "seen": 1796239848.1409714,
+    "ast_hash": "9cccb9ac74910840c9ff339d06df8c88",
+    "semantic_hash": "9cccb9ac74910840c9ff339d06df8c88"
+  },
+  ".claude/skills/ux-design/references/sections-ux-spec.md": {
+    "mtime": 1794887904.5231147,
+    "seen": 1796239848.140973,
+    "ast_hash": "d5357ea2a91d629e3c95257ad734c6de",
+    "semantic_hash": "d5357ea2a91d629e3c95257ad734c6de"
+  },
+  ".claude/skills/ux-review/SKILL.md": {
+    "mtime": 1795843660.0005734,
+    "seen": 1796239848.1409745,
+    "ast_hash": "278319c1135a47f2db163cfeb4bdc493",
+    "semantic_hash": "278319c1135a47f2db163cfeb4bdc493"
+  },
+  ".claude/skills/vertical-slice/SKILL.md": {
+    "mtime": 1795843660.0679953,
+    "seen": 1796239848.1409764,
+    "ast_hash": "b6b8e06cc7bf830e2c592e365414950a",
+    "semantic_hash": "b6b8e06cc7bf830e2c592e365414950a"
+  },
+  "Plugins/Untitleddd764f0e7d49V5/Docs/1_QuickStart.txt": {
+    "mtime": 1796047524.3700516,
+    "seen": 1796239848.1409802,
+    "ast_hash": "ddd4f0720e8b76f2147506d07a663d92",
+    "semantic_hash": "ddd4f0720e8b76f2147506d07a663d92"
+  },
+  "Plugins/Untitleddd764f0e7d49V5/Docs/2_WeaponAndEndpoints.txt": {
+    "mtime": 1796047524.3857875,
+    "seen": 1796239848.1409814,
+    "ast_hash": "972cdf76e2177e16c936b8638a85c414",
+    "semantic_hash": "972cdf76e2177e16c936b8638a85c414"
+  },
+  "Plugins/Untitleddd764f0e7d49V5/Docs/3_Appearance.txt": {
+    "mtime": 1796047524.3857875,
+    "seen": 1796239848.1409833,
+    "ast_hash": "05872fd9cc4029f02f73ef882bcd3b18",
+    "semantic_hash": "05872fd9cc4029f02f73ef882bcd3b18"
+  },
+  "Plugins/Untitleddd764f0e7d49V5/Docs/4_BlueprintAndCpp.txt": {
+    "mtime": 1796047524.3832538,
+    "seen": 1796239848.1409845,
+    "ast_hash": "1bc570606b46163dd4f3a97c04ca64ae",
+    "semantic_hash": "1bc570606b46163dd4f3a97c04ca64ae"
+  },
+  "Plugins/Untitleddd764f0e7d49V5/Docs/5_Reference.txt": {
+    "mtime": 1796047524.3783598,
+    "seen": 1796239848.1409862,
+    "ast_hash": "ce2b4feb47c166798830047714382580",
+    "semantic_hash": "ce2b4feb47c166798830047714382580"
+  },
+  "Plugins/Untitleddd764f0e7d49V5/Docs/Changelog.txt": {
+    "mtime": 1796047524.3857875,
+    "seen": 1796239848.1409874,
+    "ast_hash": "fa46b0cf42557c0bf1f069647e1611fb",
+    "semantic_hash": "fa46b0cf42557c0bf1f069647e1611fb"
+  },
+  "Plugins/Untitleddd764f0e7d49V5/README.txt": {
+    "mtime": 1796047524.486151,
+    "seen": 1796239848.1409886,
+    "ast_hash": "59f913bbb014252ce9305510819b29b9",
+    "semantic_hash": "59f913bbb014252ce9305510819b29b9"
+  },
+  "graphify-out/memory/query_20261201_142516_15f2f974_use_graphify_and_get_the_complete_understanding_of.md": {
+    "mtime": 1796135116.888923,
+    "seen": 1796239848.1409905,
+    "ast_hash": "b24f17208ad6c1493494df6b504f30c0",
+    "semantic_hash": "b24f17208ad6c1493494df6b504f30c0"
+  },
+  "Content/Characters/Reference_Images/MAP/dunden_ reffrence .png": {
+    "mtime": 1795843378.7337174,
+    "seen": 1796239848.1409993,
+    "ast_hash": "3c08af8914f755bf708f9646499f65b1",
+    "semantic_hash": "3c08af8914f755bf708f9646499f65b1"
+  },
+  "Content/Characters/Reference_Images/MAP/inside caves .png": {
+    "mtime": 1795843454.383994,
+    "seen": 1796239848.1410034,
+    "ast_hash": "43d9bcb0e0684cebe7923a827a6fa029",
+    "semantic_hash": "43d9bcb0e0684cebe7923a827a6fa029"
+  },
+  "Plugins/Untitleddd764f0e7d49V5/Resources/Icon128.png": {
+    "mtime": 1796047524.4782813,
+    "seen": 1796239848.1410115,
+    "ast_hash": "e42ef82621665f8db522b5e084dcaf90",
+    "semantic_hash": "e42ef82621665f8db522b5e084dcaf90"
+  },
+  "Tools/UIArt/HUD/T_HUD_AstraDiamond.png": {
+    "mtime": 1795846735.83691,
+    "seen": 1796239848.1410165,
+    "ast_hash": "a81edfb9a78d213e3c794e58c70eea45",
+    "semantic_hash": "a81edfb9a78d213e3c794e58c70eea45"
+  },
+  "Tools/UIArt/HUD/T_HUD_Chevrons.png": {
+    "mtime": 1795846735.762426,
+    "seen": 1796239848.1410184,
+    "ast_hash": "832c4911aded928eb66776cdeab284f4",
+    "semantic_hash": "832c4911aded928eb66776cdeab284f4"
+  },
+  "Tools/UIArt/HUD/T_HUD_CompassBar.png": {
+    "mtime": 1795846735.7831614,
+    "seen": 1796239848.1410198,
+    "ast_hash": "18ad08e8d1e30bc686f7ce96087b9b74",
+    "semantic_hash": "18ad08e8d1e30bc686f7ce96087b9b74"
+  },
+  "Tools/UIArt/HUD/T_HUD_HealthFill.png": {
+    "mtime": 1795846735.8328848,
+    "seen": 1796239848.1410215,
+    "ast_hash": "b35dcff8702ddab65da02004a66aa693",
+    "semantic_hash": "b35dcff8702ddab65da02004a66aa693"
+  },
+  "Tools/UIArt/HUD/T_HUD_HealthTip.png": {
+    "mtime": 1795846735.8328848,
+    "seen": 1796239848.1410227,
+    "ast_hash": "4300a409f7cf10652fe2af1280ca028d",
+    "semantic_hash": "4300a409f7cf10652fe2af1280ca028d"
+  },
+  "Tools/UIArt/HUD/T_HUD_ItemAstraElixir.png": {
+    "mtime": 1795846735.8051627,
+    "seen": 1796239848.141024,
+    "ast_hash": "9ba9f6d3ca36144dde9a4dbbe81de072",
+    "semantic_hash": "9ba9f6d3ca36144dde9a4dbbe81de072"
+  },
+  "Tools/UIArt/HUD/T_HUD_ItemHealthPotion.png": {
+    "mtime": 1795846735.7986448,
+    "seen": 1796239848.1410253,
+    "ast_hash": "49a586e891b55907dd96963f117c2407",
+    "semantic_hash": "49a586e891b55907dd96963f117c2407"
+  },
+  "Tools/UIArt/HUD/T_HUD_ItemHerbPouch.png": {
+    "mtime": 1795846735.8091853,
+    "seen": 1796239848.1410263,
+    "ast_hash": "fe8e5a5552af4f54428ec2fb4e97af5e",
+    "semantic_hash": "fe8e5a5552af4f54428ec2fb4e97af5e"
+  },
+  "Tools/UIArt/HUD/T_HUD_ItemRation.png": {
+    "mtime": 1795846735.81321,
+    "seen": 1796239848.1410277,
+    "ast_hash": "2371f5b845d8479a22121b1250964538",
+    "semantic_hash": "2371f5b845d8479a22121b1250964538"
+  },
+  "Tools/UIArt/HUD/T_HUD_KeyTab.png": {
+    "mtime": 1795846735.8389215,
+    "seen": 1796239848.1410286,
+    "ast_hash": "6ea29d5c8fb8125918fdcd93ffee05e9",
+    "semantic_hash": "6ea29d5c8fb8125918fdcd93ffee05e9"
+  },
+  "Tools/UIArt/HUD/T_HUD_MinimapRing.png": {
+    "mtime": 1795846735.8308692,
+    "seen": 1796239848.1410298,
+    "ast_hash": "a799baf852821fc81ac3c233dba673c2",
+    "semantic_hash": "a799baf852821fc81ac3c233dba673c2"
+  },
+  "Tools/UIArt/HUD/T_HUD_ObjectiveFrame.png": {
+    "mtime": 1795846735.7604165,
+    "seen": 1796239848.1410313,
+    "ast_hash": "f1fec796e22b955aecfc3639ee14b582",
+    "semantic_hash": "f1fec796e22b955aecfc3639ee14b582"
+  },
+  "Tools/UIArt/HUD/T_HUD_SmallFill.png": {
+    "mtime": 1795846735.8348985,
+    "seen": 1796239848.1410325,
+    "ast_hash": "79d3b4f6fb7b678a4cf946bed7aa4c5d",
+    "semantic_hash": "79d3b4f6fb7b678a4cf946bed7aa4c5d"
+  },
+  "Tools/UIArt/HUD/T_HUD_VitalsFrame.png": {
+    "mtime": 1795846735.792515,
+    "seen": 1796239848.141034,
+    "ast_hash": "70fee781bee3ac6e4a6274ef13f5b6a5",
+    "semantic_hash": "70fee781bee3ac6e4a6274ef13f5b6a5"
+  },
+  "Tools/UIArt/HUD/_hud_contact.png": {
+    "mtime": 1795846735.90899,
+    "seen": 1796239848.1410356,
+    "ast_hash": "9c2f30fff48772492260020c866e842b",
+    "semantic_hash": "9c2f30fff48772492260020c866e842b"
+  },
+  "Source/Nagara/World/NagaraTempleDoor.cpp": {
+    "mtime": 1796673540.40137,
+    "seen": 1796749677.3303053,
+    "ast_hash": "144aa26465ec3fcd252fad70eba53ced",
+    "semantic_hash": "144aa26465ec3fcd252fad70eba53ced"
+  },
+  "Source/Nagara/World/NagaraTempleDoor.h": {
+    "mtime": 1796546197.8054662,
+    "seen": 1796749677.3303075,
+    "ast_hash": "bb7d478733596c1e40f0897d5c84a262",
+    "semantic_hash": "bb7d478733596c1e40f0897d5c84a262"
+  },
+  "Tools/Blender/boss_hall_kit.py": {
+    "mtime": 1796675136.429788,
+    "seen": 1796749677.3303645,
+    "ast_hash": "668ffbb1f0b2b5a54d8f675ffb885a5b",
+    "semantic_hash": "668ffbb1f0b2b5a54d8f675ffb885a5b"
+  },
+  "Tools/Blender/boss_hall_lineup.py": {
+    "mtime": 1796675197.8758585,
+    "seen": 1796749677.3303661,
+    "ast_hash": "4332db3c935c78b06646464892f424b8",
+    "semantic_hash": "4332db3c935c78b06646464892f424b8"
+  },
+  "Tools/Blender/build_boss_hall_kit.py": {
+    "mtime": 1796675142.2866275,
+    "seen": 1796749677.330368,
+    "ast_hash": "84c3d63098786f41bb1a896b992a5e78",
+    "semantic_hash": "84c3d63098786f41bb1a896b992a5e78"
+  },
+  "Tools/Blender/cards_build.py": {
+    "mtime": 1796649744.5414107,
+    "seen": 1796749677.3304014,
+    "ast_hash": "8c595080f1069f41a54a0e616e4e2f81",
+    "semantic_hash": "8c595080f1069f41a54a0e616e4e2f81"
+  },
+  "Tools/Python/ambientcg_damp_floor_bake.py": {
+    "mtime": 1796596541.7363017,
+    "seen": 1796749677.3304389,
+    "ast_hash": "99d13ebd4493edb5f7dca36a7a10d190",
+    "semantic_hash": "99d13ebd4493edb5f7dca36a7a10d190"
+  },
+  "Tools/Python/ambientcg_ground_import.py": {
+    "mtime": 1796595359.5811741,
+    "seen": 1796749677.3304408,
+    "ast_hash": "0c23d59907c91ff9228a0dd03115dc4e",
+    "semantic_hash": "0c23d59907c91ff9228a0dd03115dc4e"
+  },
+  "Tools/Python/boss_flame_material.py": {
+    "mtime": 1796674646.0442374,
+    "seen": 1796749677.3304446,
+    "ast_hash": "08ecacd09eb8907e3589a69026d183df",
+    "semantic_hash": "08ecacd09eb8907e3589a69026d183df"
+  },
+  "Tools/Python/boss_fungus_material.py": {
+    "mtime": 1796675175.5961504,
+    "seen": 1796749677.3304462,
+    "ast_hash": "2f9f0f843049b5d3061596616ba3fd4c",
+    "semantic_hash": "2f9f0f843049b5d3061596616ba3fd4c"
+  },
+  "Tools/Python/boss_hall_preview_map.py": {
+    "mtime": 1796674585.873768,
+    "seen": 1796749677.3304482,
+    "ast_hash": "9fcb30e2a6eae062c8c141d25c1b6e58",
+    "semantic_hash": "9fcb30e2a6eae062c8c141d25c1b6e58"
+  },
+  "Tools/Python/cards_import.py": {
+    "mtime": 1796650264.998103,
+    "seen": 1796749677.3304546,
+    "ast_hash": "0ced70dd0633490e5ddee8a81fa77141",
+    "semantic_hash": "0ced70dd0633490e5ddee8a81fa77141"
+  },
+  "Tools/Python/cards_probe.py": {
+    "mtime": 1796649580.187894,
+    "seen": 1796749677.3304563,
+    "ast_hash": "8fcbd56f7f419fc1cf7d8e73da20441b",
+    "semantic_hash": "8fcbd56f7f419fc1cf7d8e73da20441b"
+  },
+  "Tools/Python/ground_stats.py": {
+    "mtime": 1796593887.0405226,
+    "seen": 1796749677.330485,
+    "ast_hash": "ea1bf57f53c39d269ceaa45eed0bad2f",
+    "semantic_hash": "ea1bf57f53c39d269ceaa45eed0bad2f"
+  },
+  "Tools/Python/material_stats.py": {
+    "mtime": 1796586963.4716973,
+    "seen": 1796749677.330578,
+    "ast_hash": "b6c2cbdedc2c518f52ae04d23cc47b55",
+    "semantic_hash": "b6c2cbdedc2c518f52ae04d23cc47b55"
+  },
+  "Tools/Python/poi_boss_import.py": {
+    "mtime": 1796675175.6567893,
+    "seen": 1796749677.330628,
+    "ast_hash": "e830fbdcf6ccc38492444111ec26c9fb",
+    "semantic_hash": "e830fbdcf6ccc38492444111ec26c9fb"
+  },
+  "Tools/Python/round10_looks.py": {
+    "mtime": 1796662243.1864626,
+    "seen": 1796749677.3306391,
+    "ast_hash": "dedca15f8be11937fe956d6e1df0def8",
+    "semantic_hash": "dedca15f8be11937fe956d6e1df0def8"
+  },
+  "Tools/Python/tex_stream_unused.py": {
+    "mtime": 1796590320.629064,
+    "seen": 1796749677.3306453,
+    "ast_hash": "958eb77999961b79a69cea70336953e3",
+    "semantic_hash": "958eb77999961b79a69cea70336953e3"
+  },
+  "Tools/VisualQA/shot_score.py": {
+    "mtime": 1796591009.2163024,
+    "seen": 1796749677.3306706,
+    "ast_hash": "d04a7f2a405fc3dc35dce0c7cff053a0",
+    "semantic_hash": "d04a7f2a405fc3dc35dce0c7cff053a0"
   }
 }

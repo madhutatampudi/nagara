@@ -1,0 +1,61 @@
+MODULAR WEAPON TRAILS LITE - QUICK START
+Xae Game Systems. Free plugin. Support: https://xaegamesystems.com/support/
+
+1. PRODUCT OVERVIEW
+-------------------
+Modular Weapon Trails Lite draws the surface a weapon sweeps through during an attack: the region between two points
+of the weapon (for example the base and the tip of a blade), sampled from the weapon's real movement every frame.
+It works with swords, axes, daggers, spears and anything else with two points that move with the swing.
+
+You add one Anim Notify State, ANS_WeaponTrailLite, to an attack montage or sequence. No component, character class,
+weapon class, controller, game mode, GAS or code is needed, and your animation logic does not change.
+
+Included:
+  - ANS_WeaponTrailLite (C++ Anim Notify State)
+  - Static Mesh and Skeletal Mesh weapons; weapon attached to the character or the character mesh itself
+  - Endpoints from sockets, bones or local offsets
+  - Steel Motion: a clean silver-white trail with a cool edge highlight
+  - Color, width, opacity, lifetime, fade and material override per notify
+  - Blueprint / C++ functions to start and stop a trail without animations
+  - A playable example level (Content/Demo/Maps/L_WeaponTrailsLite_Demo)
+
+The trail is visual only. It does not detect hits or deal damage.
+
+2. INSTALLATION
+---------------
+1. Install the plugin from Fab for your engine version (5.4, 5.5, 5.6, 5.7 or 5.8).
+2. Open your project, Edit > Plugins, search "Weapon Trails", tick Modular Weapon Trails Lite, restart the editor.
+That is all. Nothing else in the project changes.
+
+To see the content in the Content Browser: Settings (top right of the Content Browser) > Show Plugin Content.
+
+3. QUICK START (FIRST TRAIL)
+---------------------------
+Assumes a character that already plays an attack montage and holds a weapon mesh.
+
+1. Open the attack Animation Montage (or Animation Sequence).
+2. In a Notifies track, right-click at the start of the swing > Add Notify State > ANS_WeaponTrailLite.
+   Drag the end of the notify to where the swing ends. (On the timeline it is shown as "Weapon Trail".)
+3. Press Play. With the default settings nothing else is needed:
+   - Weapon Source: Attached Weapon Component finds the weapon attached to the character's hand.
+   - Fit Blade Automatically: a weapon without sockets is measured by itself; the trail runs along its longest side,
+     from a quarter of the way up from the grip (the end nearest to the hand) to the tip.
+   - A weapon with sockets named TrailStart (blade base) and TrailEnd (blade tip) uses them instead.
+4. Only if the trail is not where you want it: tick Advanced > Debug Endpoints, then either add the two sockets to the
+   weapon mesh, or type the blade base and tip into Start / End Local Offset (cm, in the weapon mesh's own space).
+   Typed offsets always replace automatic fitting; the socket names can stay as they are.
+
+The animation editor preview shows no weapon unless you add one (Skeleton tree > right-click the hand socket > Add
+Preview Asset); until then it writes a short explanation above the character. In Play the character's own weapon is used.
+
+The trail appears during the notify window and fades out afterwards.
+
+Try the example level: Plugins > Modular Weapon Trails Lite Content > Demo > Maps > L_WeaponTrailsLite_Demo, Play.
+It shows a sword, an axe, a skeletal mesh weapon with a moving bone, color, width, lifetime and a montage that is
+interrupted mid-swing. It uses its own game mode, so it does not depend on your project's classes.
+
+Next: 2_WeaponAndEndpoints.txt (weapon selection, sockets, offsets), 3_Appearance.txt (look and materials),
+4_BlueprintAndCpp.txt, 5_Reference.txt (limitations, troubleshooting, performance, versions).
+
+If Weapon Trails Lite has been useful in your project, a rating or review on Fab helps other developers decide.
+Honest feedback of any kind is welcome, and nothing is expected in return.

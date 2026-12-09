@@ -8,6 +8,8 @@
 #include "NagaraCharacter.h"
 #include "NagaraCombatComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "NagaraCastPose.h"
+#include "NagaraReachMatch.h"
 
 FVector4 UNagaraHeroAnimInstance::GetHumanizeDebug()
 {
@@ -31,6 +33,45 @@ FVector4 UNagaraHeroAnimInstance::GetMeleeDebug()
 {
 	const FNagaraHeroAnimProxy& P = GetProxyOnGameThread<FNagaraHeroAnimProxy>();
 	return FVector4(P.AttackW, P.DebugFollow, P.BlockW, P.DebugSink);
+}
+
+FVector4 UNagaraHeroAnimInstance::GetFootLockDebug()
+{
+	const FNagaraHeroAnimProxy& P = GetProxyOnGameThread<FNagaraHeroAnimProxy>();
+	return FVector4(P.DebugFootLockL, P.DebugFootLockR, P.FootLock[0].Locks + P.FootLock[1].Locks, P.FootLock[0].Breaks + P.FootLock[1].Breaks);
+}
+
+FVector4 UNagaraHeroAnimInstance::GetCastPoseDebug()
+{
+	const FNagaraHeroAnimProxy& P = GetProxyOnGameThread<FNagaraHeroAnimProxy>();
+	return FVector4(P.CastW, P.DebugCastHand.Z, P.DebugCastHand.X, P.DebugCastBlade.Z);
+}
+
+FVector UNagaraHeroAnimInstance::GetCastHand()
+{
+	return GetProxyOnGameThread<FNagaraHeroAnimProxy>().DebugCastHand;
+}
+
+float UNagaraHeroAnimInstance::GetCastPoseEvalTime()
+{
+	return GetProxyOnGameThread<FNagaraHeroAnimProxy>().DebugCastEvalTime;
+}
+
+FNagaraFootLockState UNagaraHeroAnimInstance::GetFootLockState(int32 Foot)
+{
+	return GetProxyOnGameThread<FNagaraHeroAnimProxy>().FootLock[FMath::Clamp(Foot, 0, 1)];
+}
+
+FVector2D UNagaraHeroAnimInstance::GetArmInsideDebug()
+{
+	const FNagaraHeroAnimProxy& P = GetProxyOnGameThread<FNagaraHeroAnimProxy>();
+	return FVector2D(P.DebugArmInsideL, P.DebugArmInsideR);
+}
+
+FVector2D UNagaraHeroAnimInstance::GetArmFinalDebug()
+{
+	const FNagaraHeroAnimProxy& P = GetProxyOnGameThread<FNagaraHeroAnimProxy>();
+	return FVector2D(P.DebugArmFinalL, P.DebugArmFinalR);
 }
 
 float UNagaraHeroAnimInstance::GetClothPush()
@@ -69,6 +110,8 @@ void UNagaraHeroAnimInstance::NativeUpdateAnimation(float DeltaSeconds)
 	// combat state: a new swing starts when attacking begins or the combo step changes
 	I.bAttacking = false;
 	I.bBlocking = false;
+	I.bDodging = false;
+	I.bCasting = false;
 	if (const ANagaraCharacter* Hero = Cast<ANagaraCharacter>(Char))
 	{
 		if (const UNagaraCombatComponent* Combat = Hero->GetCombat())
@@ -76,6 +119,19 @@ void UNagaraHeroAnimInstance::NativeUpdateAnimation(float DeltaSeconds)
 			const ENagaraCombatState St = Combat->GetState();
 			I.bAttacking = St == ENagaraCombatState::Attacking;
 			I.bBlocking = St == ENagaraCombatState::Blocking;
+			I.bDodging = St == ENagaraCombatState::Dodging;
+			if (St == ENagaraCombatState::CastingAstra)
+			{
+				I.CastType = Combat->GetCastingAstra();
+				I.CastElapsed = Combat->GetAstraCastElapsed();
+				if (const FNagaraAstraSpec* Spec = Combat->FindAstraSpec(I.CastType))
+				{
+					I.bCasting = I.CastElapsed >= 0.f;
+					I.CastTime = Spec->CastTime;
+					I.CastBlendIn = Spec->BlendIn;
+					I.CastBlendOut = Spec->BlendOut;
+				}
+			}
 			const FName Step = I.bAttacking ? Combat->GetCurrentStepName() : NAME_None;
 			if (I.bAttacking && (!bWasAttacking || Step != LastStepName))
 			{
@@ -108,6 +164,12 @@ void FNagaraHeroAnimProxy::PreUpdate(UAnimInstance* InAnimInstance, float DeltaS
 	{
 		In = Inst->HumanizeInputs;
 		Settings = Inst->Humanize;
+		// -NagaraNoFootLock: the foot lock off, to compare against (before/after recordings and checks)
+		static const bool bNoFootLock = FParse::Param(FCommandLine::Get(), TEXT("NagaraNoFootLock"));
+		if (bNoFootLock) { Settings.bFootLock = false; }
+		// -NagaraNoCastPoses: the Astra casts with only their placeholder clips, to compare against
+		static const bool bNoCastPoses = FParse::Param(FCommandLine::Get(), TEXT("NagaraNoCastPoses"));
+		if (bNoCastPoses) { Settings.bCastPoses = false; }
 	}
 	Dt = FMath::Clamp(DeltaSeconds, 0.f, 0.1f);
 }
@@ -160,6 +222,7 @@ void FNagaraHeroAnimProxy::EnsureBoneCache(const FBoneContainer& BC)
 	BoneCache.HandR = Resolve(TEXT("hand_r"));
 	BoneCache.ThighL = Resolve(TEXT("thigh_l"));
 	BoneCache.CalfL = Resolve(TEXT("calf_l"));
+	BoneCache.ClavR = Resolve(TEXT("clavicle_r"));
 	BoneCache.FootL = Resolve(TEXT("foot_l"));
 	BoneCache.ThighR = Resolve(TEXT("thigh_r"));
 	BoneCache.CalfR = Resolve(TEXT("calf_r"));
@@ -218,9 +281,9 @@ void FNagaraHeroAnimProxy::ApplyHumanize(FPoseContext& Output)
 	const float VarR = 1.f + Settings.CycleVariation * FMath::PerlinNoise1D(Cycles * 0.59f + Seed + 41.f);
 
 	// 0) idle life: slow, seeded weight shift between the legs and breathing (feet stay planted via the leg IK below)
-	const bool bStill = In.Speed < 10.f && In.MontageWeight < 0.05f && In.bGrounded && !In.bBlocking && !In.bAttacking;
+	const bool bStill = In.Speed < 10.f && In.MontageWeight < 0.05f && In.bGrounded && !In.bBlocking && !In.bAttacking && !In.bCasting;
 	StillTime = bStill ? StillTime + Dt : 0.f;
-	IdleW = Ease(IdleW, (Settings.bIdleLife && In.bGrounded && !In.bBlocking && !In.bAttacking) ? (1.f - MoveW) * NotMontage : 0.f, Dt, 2.5f);
+	IdleW = Ease(IdleW, (Settings.bIdleLife && In.bGrounded && !In.bBlocking && !In.bAttacking && !In.bCasting) ? (1.f - MoveW) * NotMontage : 0.f, Dt, 2.5f);
 	IdleTime += Dt;
 	const float Breath = FMath::Sin(2.f * PI * Settings.BreathRate * IdleTime);
 	const float BreathW = Settings.bIdleLife ? FMath::Lerp(Settings.BreathWhileMoving, 1.f, IdleW) * NotMontage : 0.f;
@@ -307,29 +370,60 @@ void FNagaraHeroAnimProxy::ApplyHumanize(FPoseContext& Output)
 	// 4c) torso clearance: a hand closer than ArmClearanceRadius to the pelvis->spine_03 line (measured across the torso)
 	// is inside the armour/cloak, so the upper arm swings away from the body at the shoulder until it clears. Runs before
 	// the sword carry and hand-on-sword IK, so their goals start from a hand that is already outside the body.
+	const FVector TorsoA = CS.GetComponentSpaceTransform(Pelvis).GetLocation();
+	const FVector TorsoB = CS.GetComponentSpaceTransform(Spine3).GetLocation();
+	const FVector Axis = (TorsoB - TorsoA).GetSafeNormal();
+	auto Across = [&](const FVector& P) { const FVector D = P - TorsoA; return D - Axis * FVector::DotProduct(D, Axis); };
+	// 2026-11-30: the body is an ellipse across the torso line (side radius ArmClearanceRadius, front/back radius
+	// ArmClearanceDepth, per body), and the forearm's middle is checked as well as the hand: the second hero's hands sank
+	// into his flared hip plates when walking and his forearms crossed into his chest when jogging
+	auto Deficit = [&](const FVector& P)
 	{
-		const FVector TorsoA = CS.GetComponentSpaceTransform(Pelvis).GetLocation();
-		const FVector TorsoB = CS.GetComponentSpaceTransform(Spine3).GetLocation();
-		const FVector Axis = (TorsoB - TorsoA).GetSafeNormal();
+		const FVector D = Across(P);
+		const float X = FVector::DotProduct(D, R), Y = FVector::DotProduct(D, F);
+		// side radius by height: ArmClearanceHipRadius at and below the pelvis, easing to ArmClearanceRadius halfway up the spine
+		const float Up = FVector::DotProduct(P - TorsoA, Axis);
+		const float Half = FMath::Max(0.5f * float(FVector::Dist(TorsoA, TorsoB)), 1.f);
+		const float W = FMath::Max(FMath::Lerp(Settings.ArmClearanceHipRadius, Settings.ArmClearanceRadius, FMath::SmoothStep(0.f, 1.f, Up / Half)), 1.f);
+		const float Dp = FMath::Max(Settings.ArmClearanceDepth, 1.f);
+		const float N = FMath::Sqrt(FMath::Square(X / W) + FMath::Square(Y / Dp));
+		const float Len = D.Size();
+		return N < 1.f ? (Len / FMath::Max(N, 0.01f)) - Len : 0.f;   // how far inside the ellipse, along this direction (cm)
+	};
+	// how far an arm's hand or forearm is inside the body in the pose as it stands now (cm; the hand only above BelowPelvis)
+	auto ArmInside = [&](FCompactPoseBoneIndex Lower, FCompactPoseBoneIndex Hand) -> float
+	{
+		if (Lower.GetInt() == INDEX_NONE || Hand.GetInt() == INDEX_NONE) { return 0.f; }
+		const FVector Hp = CS.GetComponentSpaceTransform(Hand).GetLocation();
+		const FVector Fm = (CS.GetComponentSpaceTransform(Lower).GetLocation() + Hp) * 0.5f;
+		const bool bLowEnough = FVector::DotProduct(Hp - TorsoA, Axis) < -Settings.ArmClearanceBelowPelvis;
+		return FMath::Max(bLowEnough ? 0.f : Deficit(Hp), Settings.bArmClearanceForearm ? Deficit(Fm) : 0.f);
+	};
+	{
 		const float Wclr = (Settings.bArmClearance && !In.bBlocking) ? NotMontage : 0.f;
-		auto Across = [&](const FVector& P) { const FVector D = P - TorsoA; return D - Axis * FVector::DotProduct(D, Axis); };
-		auto Clear = [&](FCompactPoseBoneIndex Upper, FCompactPoseBoneIndex Hand, float& EasedDeg, float& DebugDist)
+		auto Clear = [&](FCompactPoseBoneIndex Upper, FCompactPoseBoneIndex Lower, FCompactPoseBoneIndex Hand, float& EasedDeg, float& DebugDist, float& DebugInside)
 		{
 			if (Hand.GetInt() == INDEX_NONE) { EasedDeg = 0.f; return; }
 			const FVector Sh = CS.GetComponentSpaceTransform(Upper).GetLocation();
 			const FVector Hp = CS.GetComponentSpaceTransform(Hand).GetLocation();
+			const FVector El = Lower.GetInt() != INDEX_NONE ? CS.GetComponentSpaceTransform(Lower).GetLocation() : (Sh + Hp) * 0.5f;
+			const FVector Fm = (El + Hp) * 0.5f;   // the forearm's middle
 			DebugDist = Across(Hp).Size();
 			float TargetDeg = 0.f;
 			FVector RotAxis = FVector::ZeroVector;
 			const FVector Out = Across(Sh).GetSafeNormal();          // from the torso line out to this shoulder
 			const FVector Arm = Hp - Sh;
 			const bool bLowEnough = FVector::DotProduct(Hp - TorsoA, Axis) < -Settings.ArmClearanceBelowPelvis;
-			if (Wclr > 0.f && !bLowEnough && !Out.IsNearlyZero() && Arm.SizeSquared() > 1.f)
+			const float DefHand = bLowEnough ? 0.f : Deficit(Hp);
+			const float DefFore = Settings.bArmClearanceForearm ? Deficit(Fm) : 0.f;
+			DebugInside = FMath::Max(DefHand, DefFore);
+			if (Wclr > 0.f && !Out.IsNearlyZero() && Arm.SizeSquared() > 1.f)
 			{
-				const float Deficit = Settings.ArmClearanceRadius - DebugDist;
-				if (Deficit > 0.f)
+				// the swing that clears the deeper point: a point at distance L from the shoulder moves ~L*angle
+				const float Need = FMath::Max(DefHand / FMath::Max(Arm.Size(), 1.f), DefFore / FMath::Max(float(FVector::Dist(Sh, Fm)), 1.f));
+				if (Need > 0.f)
 				{
-					TargetDeg = FMath::Min(FMath::RadiansToDegrees(Deficit / Arm.Size()), Settings.ArmClearanceMaxDeg) * Wclr;
+					TargetDeg = FMath::Min(FMath::RadiansToDegrees(Need), Settings.ArmClearanceMaxDeg) * Wclr;
 				}
 			}
 			EasedDeg = Ease(EasedDeg, TargetDeg, Dt, Settings.ArmClearanceSpeed);
@@ -341,8 +435,8 @@ void FNagaraHeroAnimProxy::ApplyHumanize(FPoseContext& Output)
 				SetCS(CS, { FBoneTransform(Upper, T) });
 			}
 		};
-		Clear(UpperL, HandL, ClearDegL, DebugHandDistL);
-		Clear(UpperR, HandR, ClearDegR, DebugHandDistR);
+		Clear(UpperL, LowerL, HandL, ClearDegL, DebugHandDistL, DebugArmInsideL);
+		Clear(UpperR, LowerR, HandR, ClearDegR, DebugHandDistR, DebugArmInsideR);
 	}
 
 	// 4a) sword carry: while moving, the sword hand follows a smoothed version of its clip pose (relative to the chest),
@@ -356,7 +450,7 @@ void FNagaraHeroAnimProxy::ApplyHumanize(FPoseContext& Output)
 		if (!bCarryInit) { CarryPos = Rel.GetLocation(); CarryRot = Rel.GetRotation(); bCarryInit = true; }
 		CarryPos = FMath::Lerp(CarryPos, Rel.GetLocation(), A);
 		CarryRot = FQuat::Slerp(CarryRot, Rel.GetRotation(), A).GetNormalized();
-		const float Wc = Settings.SwordCarryDamp * MoveW * NotMontage * (In.bAttacking || In.bBlocking ? 0.f : 1.f);
+		const float Wc = Settings.SwordCarryDamp * MoveW * NotMontage * (In.bAttacking || In.bBlocking || In.bCasting ? 0.f : 1.f);
 		CarryW = Ease(CarryW, Wc, Dt, 6.f);
 		if (CarryW > 0.001f)
 		{
@@ -371,24 +465,76 @@ void FNagaraHeroAnimProxy::ApplyHumanize(FPoseContext& Output)
 	}
 
 	// 4b) hand on sword: after standing a moment, the left hand comes to rest on the grip just below the sword hand
-	HandW = Ease(HandW, (StillTime > Settings.HandOnSwordDelay) ? Settings.HandOnSword * IdleW : 0.f, Dt, 3.f);
+	// only with the sword in the hand: at rest it hangs on the back, and the left hand reached across the body to an empty
+	// right hand (2026-11-30, through the second hero's tabard)
+	HandW = Ease(HandW, (StillTime > Settings.HandOnSwordDelay && In.bSwordInHand) ? Settings.HandOnSword * IdleW : 0.f, Dt, 3.f);
 	if (HandW > 0.001f && LowerL.GetInt() != INDEX_NONE && HandL.GetInt() != INDEX_NONE && HandR.GetInt() != INDEX_NONE)
 	{
 		FTransform A = CS.GetComponentSpaceTransform(UpperL), B = CS.GetComponentSpaceTransform(LowerL), C = CS.GetComponentSpaceTransform(HandL);
 		const FVector Grip = CS.GetComponentSpaceTransform(HandR).GetLocation() - U * 7.f - R * 2.5f + F * 2.f;
-		const FVector Goal = FMath::Lerp(C.GetLocation(), Grip, HandW);
-		const FVector Pole = B.GetLocation() - R * 25.f - F * 10.f;
+		FVector Goal = FMath::Lerp(C.GetLocation(), Grip, HandW);
+		// 2026-12-01: this IK runs after the clearance guard (4c), and its goal pulled the left hand and forearm 17.5 cm into
+		// the second hero's hip. Keep both outside the clearance ellipse: push the goal out, and the elbow bows forward
+		// (it bowed back, into the body), then re-solve while the forearm's middle is still inside.
+		const float Margin = Settings.bArmClearance ? Settings.HandOnSwordClearMargin : -1.f;
+		auto PushOut = [&](const FVector& P, bool bHand) -> FVector
+		{
+			if (Margin < 0.f) { return FVector::ZeroVector; }
+			if (bHand && FVector::DotProduct(P - TorsoA, Axis) < -Settings.ArmClearanceBelowPelvis) { return FVector::ZeroVector; }
+			const float D = Deficit(P);
+			if (D <= 0.f) { return FVector::ZeroVector; }
+			FVector Dir = Across(P).GetSafeNormal();
+			if (Dir.IsNearlyZero()) { Dir = F; }
+			return Dir * (D + Margin);
+		};
+		Goal += PushOut(Goal, true);
+		const FVector Pole = B.GetLocation() - R * 25.f + F * 15.f;
 		const FQuat HandRot = C.GetRotation();
+		const FTransform A0 = A, B0 = B, C0 = C;
 		AnimationCore::SolveTwoBoneIK(A, B, C, Pole, Goal, false, 1.f, 1.f);
+		for (int32 Pass = 0; Pass < 4; ++Pass)
+		{
+			// the deeper of the solved hand (it can fall short of the goal) and the forearm's middle
+			const FVector PushF = PushOut((B.GetLocation() + C.GetLocation()) * 0.5f, false);
+			const FVector PushH = PushOut(C.GetLocation(), true);
+			const FVector Push = PushF.SizeSquared() >= PushH.SizeSquared() ? PushF : PushH;
+			if (Push.IsNearlyZero()) { break; }
+			Goal += Push;
+			A = A0; B = B0; C = C0;
+			AnimationCore::SolveTwoBoneIK(A, B, C, Pole, Goal, false, 1.f, 1.f);
+		}
 		C.SetRotation(HandRot);
 		SetCS(CS, { FBoneTransform(UpperL, A), FBoneTransform(LowerL, B), FBoneTransform(HandL, C) });
 	}
+	// the arms as they finally stand (after the guard, the carry and the hand on the sword), for checks
+	DebugArmFinalL = ArmInside(LowerL, HandL);
+	DebugArmFinalR = ArmInside(LowerR, HandR);
 
 	// 6) melee and block layers (before the leg IK, so the feet stay planted through sink and drive)
 	ApplyMeleeAndGuard(CS, BC, F, R, U);
 
-	// 5) legs: two-bone IK back to the clip's foot positions, so the pelvis shift never slides the feet
-	if (Settings.bLegIK)
+	// 5a) foot lock: a foot that is down holds where it landed in the world (NagaraFootLock), so the leg IK below targets
+	// that spot instead of the clip's sliding foot. Off in the air and during dodges.
+	FVector TargetL = FootLPos, TargetR = FootRPos;
+	if (Settings.bFootLock)
+	{
+		FNagaraFootLockParams LP;
+		LP.Band = Settings.FootLockBand;
+		LP.Forget = Settings.FootLockForget;
+		LP.StillSpeed = Settings.FootLockStillSpeed;
+		LP.StillSpeedPerBody = Settings.FootLockStillSpeedPerBody;
+		LP.Release = Settings.FootLockRelease;
+		LP.HoldLow = Settings.FootLockHoldLow;
+		LP.MaxOffset = Settings.FootLockMaxOffset;
+		const bool bLockActive = In.bGrounded && !In.bDodging;
+		TargetL = NagaraFootLock::Update(FootLock[0], FootLPos, In.ComponentToWorld, Dt, bLockActive, LP);
+		TargetR = NagaraFootLock::Update(FootLock[1], FootRPos, In.ComponentToWorld, Dt, bLockActive, LP);
+		DebugFootLockL = FootLock[0].Offset.Size();
+		DebugFootLockR = FootLock[1].Offset.Size();
+	}
+
+	// 5) legs: two-bone IK back to the clip's foot positions (or the locked spots), so the pelvis shift never slides the feet
+	if (Settings.bLegIK || Settings.bFootLock)
 	{
 		auto Leg = [&](FCompactPoseBoneIndex Thigh, FCompactPoseBoneIndex Calf, FCompactPoseBoneIndex Foot, const FVector& Target, const FQuat& FootRot, const FVector& Knee)
 		{
@@ -398,8 +544,10 @@ void FNagaraHeroAnimProxy::ApplyHumanize(FPoseContext& Output)
 			C.SetRotation(FootRot);
 			SetCS(CS, { FBoneTransform(Thigh, A), FBoneTransform(Calf, B), FBoneTransform(Foot, C) });
 		};
-		Leg(ThighL, CalfL, FootL, FootLPos, FootLRot, KneeL);
-		Leg(ThighR, CalfR, FootR, FootRPos, FootRRot, KneeR);
+		Leg(ThighL, CalfL, FootL, TargetL, FootLRot, KneeL);
+		Leg(ThighR, CalfR, FootR, TargetR, FootRRot, KneeR);
+		FootLock[0].DebugEvalWorld = In.ComponentToWorld.TransformPosition(CS.GetComponentSpaceTransform(FootL).GetLocation());
+		FootLock[1].DebugEvalWorld = In.ComponentToWorld.TransformPosition(CS.GetComponentSpaceTransform(FootR).GetLocation());
 	}
 
 	if (Settings.bClothChains)
@@ -413,7 +561,7 @@ void FNagaraHeroAnimProxy::ApplyHumanize(FPoseContext& Output)
 void FNagaraHeroAnimProxy::ApplyMeleeAndGuard(FCSPose<FCompactPose>& CS, const FBoneContainer& BC, const FVector& F, const FVector& R, const FVector& U)
 {
 	EnsureBoneCache(BC);
-	const FCompactPoseBoneIndex Pelvis = BoneCache.Pelvis, Spine1 = BoneCache.Spine1, Spine3 = BoneCache.Spine3,
+	const FCompactPoseBoneIndex Pelvis = BoneCache.Pelvis, Spine1 = BoneCache.Spine1, Spine2 = BoneCache.Spine2, Spine3 = BoneCache.Spine3,
 		Neck = BoneCache.Neck, UpperL = BoneCache.UpperL, UpperR = BoneCache.UpperR,
 		LowerL = BoneCache.LowerL, LowerR = BoneCache.LowerR, HandL = BoneCache.HandL, HandR = BoneCache.HandR,
 		Weapon = BoneCache.Weapon;
@@ -471,6 +619,53 @@ void FNagaraHeroAnimProxy::ApplyMeleeAndGuard(FCSPose<FCompactPose>& CS, const F
 		if (Neck.GetInt() != INDEX_NONE) { Rot(Neck, AxisAngle(U, -Follow * 0.5f) * AxisAngle(R, -Pitch * 0.6f)); }
 	}
 
+	// ---- reach matching: the sword hand follows the reference arm's hand (relative to this body's shoulder) during swings ----
+	DebugReachGap = 0.f;
+	if (Settings.bAttackReachMatch && AttackW > 0.001f)
+	{
+		const USkeleton* Skel = BC.GetSkeletonAsset();
+		const int32 SkUpper = BC.GetSkeletonIndex(UpperR);
+		const int32 SkLower = BC.GetSkeletonIndex(LowerR);
+		const int32 SkHand = BC.GetSkeletonIndex(HandR);
+		const FCompactPoseBoneIndex ClavR = BoneCache.ClavR;
+		if (Skel && SkUpper != INDEX_NONE && SkLower != INDEX_NONE && SkHand != INDEX_NONE)
+		{
+			const TArray<FTransform>& SkelRef = Skel->GetReferenceSkeleton().GetRefBonePose();
+			FTransform A = CS.GetComponentSpaceTransform(UpperR), B = CS.GetComponentSpaceTransform(LowerR), C = CS.GetComponentSpaceTransform(HandR);
+			// the reference shoulder: forward kinematics from this body's pelvis up the spine and clavicle with the reference
+			// lengths (2026-11-30: from this body's own shoulder, then clavicle, the grip still ran ~5 cm high and back: his torso
+			// is a few cm longer, and the rising slash grazed over the target)
+			FVector RefShoulder = A.GetLocation();
+			const FCompactPoseBoneIndex Chain[] = { Pelvis, Spine1, Spine2, Spine3, ClavR, UpperR };
+			bool bChain = true;
+			for (const FCompactPoseBoneIndex& Bn : Chain) { bChain &= Bn.GetInt() != INDEX_NONE && BC.GetSkeletonIndex(Bn) != INDEX_NONE; }
+			if (bChain)
+			{
+				FVector P = CS.GetComponentSpaceTransform(Pelvis).GetLocation();
+				for (int32 i = 1; i < int32(UE_ARRAY_COUNT(Chain)); ++i)
+				{
+					P += CS.GetComponentSpaceTransform(Chain[i - 1]).GetRotation().RotateVector(SkelRef[BC.GetSkeletonIndex(Chain[i])].GetTranslation());
+				}
+				RefShoulder = P;
+			}
+			const FVector RefHand = RefShoulder + NagaraReachMatch::ReferenceHandFromShoulder(A.GetRotation(), B.GetRotation(),
+				SkelRef[SkLower].GetTranslation(), SkelRef[SkHand].GetTranslation());
+			DebugReachGap = float(FVector::Dist(RefHand, C.GetLocation()));
+			if (DebugReachGap > 0.5f)
+			{
+				const FQuat HandRot = C.GetRotation();
+				const FVector Goal = FMath::Lerp(C.GetLocation(), RefHand, AttackW * Settings.AttackReachMatch);
+				// keep the elbow bending the way the clip bends it
+				const FVector Mid = (A.GetLocation() + C.GetLocation()) * 0.5f;
+				const FVector Bend = (B.GetLocation() - Mid).GetSafeNormal();
+				const FVector Pole = B.GetLocation() + (Bend.IsNearlyZero() ? R : Bend) * 30.f;
+				AnimationCore::SolveTwoBoneIK(A, B, C, Pole, Goal, false, 1.f, 1.f);
+				C.SetRotation(HandRot);
+				SetCS(CS, { FBoneTransform(UpperR, A), FBoneTransform(LowerR, B), FBoneTransform(HandR, C) });
+			}
+		}
+	}
+
 	// ---- block guard ----
 	const bool bGuard = Settings.bGuardPose && In.bBlocking && In.MontageWeight < 0.25f;
 	BlockW = Ease(BlockW, bGuard ? 1.f : 0.f, Dt, bGuard ? Settings.GuardRaiseSpeed : Settings.GuardLowerSpeed);
@@ -522,6 +717,64 @@ void FNagaraHeroAnimProxy::ApplyMeleeAndGuard(FCSPose<FCompactPose>& CS, const F
 			SetCS(CS, { FBoneTransform(UpperL, A), FBoneTransform(LowerL, B), FBoneTransform(HandL, C) });
 		}
 	}
+
+	// ---- Astra cast poses: hand-keyed (NagaraCastPose), reached with the same arm IK as the guard. The hero's data gives
+	// the four Astras reused placeholder clips (two light attacks, a heavy, a landing); the keyed pose plays on top of them:
+	// the clip keeps the legs and weight shift, the keys take the arms, the blade and the torso. ----
+	CastW = (Settings.bCastPoses && In.bCasting)
+		? NagaraCastPose::Weight(In.CastElapsed, In.CastTime, In.CastBlendIn, In.CastBlendOut) : 0.f;
+	DebugCastEvalTime = CastW > 0.001f ? In.CastElapsed : -1.f;
+	if (CastW > 0.001f)
+	{
+		const FNagaraCastPoseSample Pose = NagaraCastPose::Sample(NagaraCastPose::KeysFor(In.CastType), In.CastElapsed);
+		FTransform P = CS.GetComponentSpaceTransform(Pelvis);
+		P.AddToTranslation(-U * Pose.Sink * CastW);
+		SetCS(CS, { FBoneTransform(Pelvis, P) });
+		Rot(Spine1, AxisAngle(U, Pose.Twist * 0.4f * CastW) * AxisAngle(R, Pose.Pitch * 0.5f * CastW));
+		Rot(Spine3, AxisAngle(U, Pose.Twist * 0.6f * CastW) * AxisAngle(R, Pose.Pitch * 0.5f * CastW));
+		if (Neck.GetInt() != INDEX_NONE) { Rot(Neck, AxisAngle(U, -Pose.Twist * 0.5f * CastW) * AxisAngle(R, -Pose.Pitch * 0.6f * CastW)); }
+
+		const FVector Chest = CS.GetComponentSpaceTransform(Spine3).GetLocation();
+		const FVector HandGoal = Chest + F * Pose.Hand.X + R * Pose.Hand.Y + U * Pose.Hand.Z;
+		const FVector BladeDir = (F * Pose.Blade.X + R * Pose.Blade.Y + U * Pose.Blade.Z).GetSafeNormal();
+		const FCompactPoseBoneIndex BladeBone = Weapon.GetInt() != INDEX_NONE ? Weapon : HandR;
+		{
+			FTransform A = CS.GetComponentSpaceTransform(UpperR), B = CS.GetComponentSpaceTransform(LowerR), C = CS.GetComponentSpaceTransform(HandR);
+			const FQuat HandRot = C.GetRotation();
+			const FVector Goal = FMath::Lerp(C.GetLocation(), HandGoal, CastW);
+			const FVector Pole = B.GetLocation() + R * 25.f - U * 15.f;
+			AnimationCore::SolveTwoBoneIK(A, B, C, Pole, Goal, false, 1.f, 1.f);
+			C.SetRotation(HandRot);
+			SetCS(CS, { FBoneTransform(UpperR, A), FBoneTransform(LowerR, B), FBoneTransform(HandR, C) });
+			const FVector CurBlade = CS.GetComponentSpaceTransform(BladeBone).GetRotation().RotateVector(In.BladeLocal).GetSafeNormal();
+			if (!CurBlade.IsNearlyZero() && !BladeDir.IsNearlyZero())
+			{
+				const FQuat Turn = FQuat::Slerp(FQuat::Identity, FQuat::FindBetweenNormals(CurBlade, BladeDir), CastW);
+				FTransform HC = CS.GetComponentSpaceTransform(HandR);
+				HC.SetRotation(Turn * HC.GetRotation());
+				SetCS(CS, { FBoneTransform(HandR, HC) });
+			}
+		}
+		// two-handed keys: the off hand takes the hilt just below the sword hand
+		if (Pose.OffHand > 0.01f)
+		{
+			const FTransform WB = CS.GetComponentSpaceTransform(BladeBone);
+			const FVector Blade = WB.GetRotation().RotateVector(In.BladeLocal).GetSafeNormal();
+			const FVector Grip = CS.GetComponentSpaceTransform(HandR).GetLocation() - Blade * Settings.CastOffHandGrip;
+			FTransform A = CS.GetComponentSpaceTransform(UpperL), B = CS.GetComponentSpaceTransform(LowerL), C = CS.GetComponentSpaceTransform(HandL);
+			const FQuat HandRot = C.GetRotation();
+			const FVector Goal = FMath::Lerp(C.GetLocation(), Grip, CastW * Pose.OffHand);
+			const FVector Pole = B.GetLocation() - R * 25.f - U * 15.f;
+			AnimationCore::SolveTwoBoneIK(A, B, C, Pole, Goal, false, 1.f, 1.f);
+			C.SetRotation(HandRot);
+			SetCS(CS, { FBoneTransform(UpperL, A), FBoneTransform(LowerL, B), FBoneTransform(HandL, C) });
+		}
+		// what was reached, relative to the chest (for the cast clip checks)
+		const FVector HandNow = CS.GetComponentSpaceTransform(HandR).GetLocation() - CS.GetComponentSpaceTransform(Spine3).GetLocation();
+		DebugCastHand = FVector(FVector::DotProduct(HandNow, F), FVector::DotProduct(HandNow, R), FVector::DotProduct(HandNow, U));
+		const FVector BladeNow = CS.GetComponentSpaceTransform(BladeBone).GetRotation().RotateVector(In.BladeLocal).GetSafeNormal();
+		DebugCastBlade = FVector(FVector::DotProduct(BladeNow, F), FVector::DotProduct(BladeNow, R), FVector::DotProduct(BladeNow, U));
+	}
 }
 
 void FNagaraHeroAnimProxy::SimulateCloth(FCSPose<FCompactPose>& CS, const FBoneContainer& BC)
@@ -532,8 +785,15 @@ void FNagaraHeroAnimProxy::SimulateCloth(FCSPose<FCompactPose>& CS, const FBoneC
 		const int32 I = Ref.FindBoneIndex(FName(*Name));
 		return I == INDEX_NONE ? FCompactPoseBoneIndex(INDEX_NONE) : BC.MakeCompactPoseIndex(FMeshPoseBoneIndex(I));
 	};
+	// the chains hold compact bone indices: rebuild them when the bone layout changes (a body swap, LOD change), as the bone
+	// cache does; 2026-11-30 the second hero's body crashed on the Eternal Warrior's stale indices
+	if (Chains.Num() > 0 && ChainSerial != BC.GetSerialNumber())
+	{
+		Chains.Reset();
+	}
 	if (Chains.Num() == 0)
 	{
+		ChainSerial = BC.GetSerialNumber();
 		const TCHAR* Prefix[] = { TEXT("cape_c_"), TEXT("cape_l_"), TEXT("cape_r_"), TEXT("skirt_f_") };
 		for (const TCHAR* P : Prefix)
 		{

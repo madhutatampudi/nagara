@@ -1,0 +1,85 @@
+MODULAR WEAPON TRAILS LITE - REFERENCE
+
+11. KNOWN LIMITATIONS
+---------------------
+- Visual only, client side: dedicated servers draw nothing; every client draws its own trails from the animation it
+  plays. Nothing is replicated.
+- One look per notify. Multiple layered trails, speed-driven looks and similar features are not part of Lite.
+- The trail is a single strip between two points. A weapon that should leave two separate trails (double-bladed
+  staff) needs two notifies with different endpoints (offsets or sockets on each blade; Fit Blade does not fit a staff
+  held in the middle).
+- A hidden weapon (Visible off or Hidden In Game) leaves no trail. First-person setups that play the attack on both the
+  arms and an owner-hidden body: put the notify only on the montage the arms play (or use separate montages), otherwise
+  the hidden body's weapon draws a second trail.
+- A sudden jump of the weapon (teleport, respawn, camera cut moving the character) restarts the trail instead of
+  drawing a streak across the level.
+- Between two frames the blade is assumed to turn around a point on its own line (hilt, wrist). Swings that pivot far
+  away (a whole arm turning at the shoulder at very low frame rates) are approximated: in our checks at 40 degrees per
+  frame around a shoulder 60 cm away, the tip stayed within 1.4% of its true arc.
+- Sockets are looked up when a trail starts. Replacing the mesh asset of a weapon mid-swing keeps the old endpoints
+  until the next notify.
+- The level editor viewport does not draw trails (no actor is ever added to a level you are editing); this includes
+  Sequencer playback and scrubbing in the editor. Trails show in Play In Editor, Simulate, packaged games, Movie Render
+  Queue renders of a running game and the animation editor preview.
+- In the animation editor preview the weapon has to be visible there (for example as a preview attachment on the
+  skeleton, right-click a socket > Add Preview Asset), otherwise Attached Weapon Component finds nothing to draw on;
+  the preview then shows the reason above the character.
+- Fit Blade Automatically assumes a straight weapon modelled along its longest side; curved or wide weapons need
+  sockets or offsets.
+- Trails with very long lifetimes are limited by Max Trail Segments; the sample rate is lowered automatically so the
+  whole lifetime fits.
+
+12. TROUBLESHOOTING
+-------------------
+Nothing appears
+  - Read the Output Log (filter LogWeaponTrailLite). Setup problems are explained there and, in development builds,
+    on screen (Project Settings > Plugins > Weapon Trails Lite > Show Setup Errors On Screen).
+  - "no mesh attached ... has the sockets": add the sockets, tag the weapon component, or clear the socket names and
+    use local offsets.
+  - "several weapon meshes are attached": tag the weapon component with WeaponTrailSource.
+  - The notify window must overlap the swing. Montages interrupted or blending out stop emitting immediately
+    (Advanced > Stop When Montage Blends Out).
+  - Characters that are not rendered may not update their animation (Visibility Based Anim Tick Option); their trails
+    only appear once they are visible.
+The trail is offset or rotated
+  - Tick Debug Endpoints. Offsets are in the weapon mesh's local space (or the socket's space when a socket is set).
+The trail draws with a checkerboard / grey default material in a packaged game
+  - Your custom material needs "Used with Static Mesh" ticked.
+The trail looks too bright / too dim
+  - Lower Trail Opacity, or duplicate MI_WeaponTrail_SteelMotion and adjust BodyIntensity / EdgeIntensity.
+Too many trails at once
+  - Project Settings > Plugins > Weapon Trails Lite > Max Active Trails (default 64 per world). When a new trail
+    would exceed it, the oldest fading trail is removed first, then the oldest emitting one.
+
+13. SUPPORTED ENGINE VERSIONS
+-----------------------------
+Unreal Engine 5.4, 5.5, 5.6, 5.7 and 5.8, Windows (Win64). One download per engine version; the assets in each download are
+saved by that engine version.
+
+14. PERFORMANCE NOTES
+---------------------
+- No tick while idle: a trail ticks only while it is emitting or fading and is destroyed when it has faded. The
+  world subsystem has no tick of its own.
+- The weapon is looked up once per trail, never every frame. One material instance per trail, created at start.
+- Geometry is bounded by Max Trail Segments (default 128) and rebuilt only while the trail changes; GPU buffers are
+  allocated once per trail (at most about 13 KiB at the default limit) and rewritten only when the trail changed.
+- No collision, physics or overlap work.
+- Profiling: Unreal Insights shows WeaponTrailLite_Tick, WeaponTrailLite_UploadVertices and the notify scopes; the
+  CSV profiler records WeaponTrailsLite/TrailTick and WeaponTrailsLite/RenderUpload.
+
+Measured (UE 5.6, Development, game window 1920x1080, Intel i7-13620H, NVIDIA RTX 4060 Laptop GPU; 20 armed rigs
+attacking every 1.5 s, mean per frame):
+  1 trail            game thread 0.004 ms, render update 0.004 ms
+  5 trails           game thread 0.011 ms, render update 0.011 ms
+  20 trails          game thread 0.034 ms, render update 0.041 ms, translucency GPU pass +0.03 ms vs no trails
+  20, lifetime 1.1 s game thread 0.111 ms, render update 0.107 ms, translucency GPU pass +0.06 ms
+  20 skeletal weapons game thread 0.045 ms, render update 0.044 ms
+Your numbers depend on hardware, screen coverage and settings; measure in your own project with the scopes above.
+
+15. UPGRADING TO PRO (FUTURE)
+-----------------------------
+A separate paid product, Modular Weapon Trails Pro, may be released later. It is not required, and Lite stays free
+and complete. If it is released it will be its own plugin with its own names, so both can be installed side by side
+and you can move notifies over at your own pace. Lite's concepts (a notify with a weapon source, two endpoints,
+a preset and per-notify color, width, opacity and timing) are meant to carry over; the exact steps will be documented
+with Pro. No automatic conversion is promised.

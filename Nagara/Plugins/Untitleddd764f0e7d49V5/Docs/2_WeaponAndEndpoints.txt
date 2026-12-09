@@ -1,0 +1,54 @@
+MODULAR WEAPON TRAILS LITE - WEAPON MESH AND ENDPOINTS
+
+4. WEAPON MESH SELECTION
+------------------------
+The notify plays on the character's Skeletal Mesh Component, but the weapon is usually another mesh. Weapon Source
+decides which mesh carries the two trail points. The mesh is found once when the notify starts, never every frame.
+
+Attached Weapon Component (default)
+  Looks at the Static Mesh and Skeletal Mesh Components attached below the animated mesh, including the meshes of a
+  weapon actor attached to it. In this order:
+  1. A weapon set from Blueprint or C++ with Set Weapon Trail Source on this actor (see 4_BlueprintAndCpp.txt).
+  2. The one mesh whose component has the tag in Weapon Component Tag (default: WeaponTrailSource).
+     Add the tag in the weapon component's Details > Tags > Component Tags.
+  3. The one mesh attached to a socket or bone of the character that has both endpoint sockets; if none has them
+     (Fit Blade Automatically, or local offsets), the one mesh attached to a socket or bone. "Attached to a socket"
+     includes a weapon in the hand socket of a follower body part (modular or MetaHuman characters).
+  If nothing matches, or more than one mesh matches, no trail is drawn and the Output Log (and the screen, in
+  development builds) says why and how to fix it. Nothing is guessed.
+
+Notified Mesh
+  Uses the animated character mesh itself. Use it when the weapon is part of the character's skeleton (a weapon bone),
+  or for unarmed trails between two bones (for example lowerarm_r and hand_r).
+
+Several weapons on one character (dual wield, sheathed swords): tag the one each notify should use, or use two notifies
+with two different tags, or call Set Weapon Trail Source before the attack.
+
+FIT BLADE AUTOMATICALLY (default)
+When the weapon has neither of the two sockets and no offsets are typed, the notify measures the mesh: the trail runs along its longest side
+(after the component's scale), from a quarter of the way up from the grip to the tip. The grip is the end nearest to the
+socket the weapon is attached to. This fits most swords, axes, spears and daggers modelled along one axis. It does not
+fit curved or wide weapons whose longest side is not the blade (a wide shield-axe, a sickle), nor staffs held in the
+middle: use sockets or offsets there. It is never applied in Notified Mesh mode.
+
+5. USING SOCKETS
+----------------
+Sockets are the most robust endpoints because they move with the weapon wherever it is attached.
+- Static Mesh: open the mesh, Socket Manager > Create Socket, name it TrailStart (blade base) and add TrailEnd (tip).
+- Skeletal Mesh: open the Skeleton or mesh, right-click a bone > Add Socket. Sockets on moving bones are followed.
+- Bones work as endpoints too: type a bone name into Start / End Socket Name.
+- Different names: type yours into Start Socket Name and End Socket Name.
+- Start / End Local Offset still apply, in the socket's space (useful to push the tip point a little further out).
+
+6. USING LOCAL OFFSETS
+----------------------
+No sockets needed, so you never have to modify your weapon assets.
+1. Type Start Local Offset = blade base and End Local Offset = blade tip, in centimeters in the weapon mesh's own space
+   (the space you see in the Static Mesh editor, before any scale on the component; component scale is applied).
+2. Tick Debug Endpoints (Advanced) and play: a blue sphere marks the start, an orange sphere the end.
+When the weapon has no sockets with the names in Start / End Socket Name, the offsets are measured from the mesh origin
+(you do not need to clear the names). When the sockets exist, the offsets move the points from the sockets.
+
+Typical values: a sword modelled along +Z with the grip at the origin: Start (0,0,15), End (0,0,95).
+
+Width Multiplier keeps the End point and moves the Start point along the blade: 1 = full span, 0.5 = outer half.

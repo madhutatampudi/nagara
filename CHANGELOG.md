@@ -1,4 +1,1088 @@
-# NAGARA â€” Change Log
+# NAGARA — Change Log
+
+## 2026-12-09 (Claude Code) - Commit editor-written EngineWire settings and two map resaves (NOT TESTED)
+
+- `Config/DefaultGame.ini`: `[/Script/EngineWire.EngineWireSettings]` block written by the editor (loopback-only listener on 8090/8091, capability token required, render/take-recorder limits). Owner: commit as is.
+- `Lvl_ForestWorld.umap` (old chunk map) and `Lvl_Mission1.umap`: editor resaves, content changes unknown.
+- **Not verified:** no build, tests or checks run; this commit only records the files.
+- Texture round 6 review page (online, 110 shots, before vs rounds 5-10b) linked from OpenChecks C96: https://claude.ai/artifact/YUcbvkADQSL8Jt3S3jX3mR
+
+## 2026-12-09 (Claude Code) - M2 step 1: hard target lock, per-attack enemy data, elite finisher share (BUILT, COMBAT CHECKED)
+
+- **Hard lock** (boss doc section 8): toggle on middle mouse or right-stick click (`IA_LockOn` in `IMC_Default`, wired by `Tools/Python/lockon_setup.py`). Picks the nearest live enemy within 20 m in a 100° cone around the camera; keeps its chest 40% down the screen; the hero faces it when attacking; breaks on death, beyond 25 m, or after 1.5 s without line of sight. Soft lock unchanged when not locked. Gold bracket marker on the HUD. Rules `NagaraCombat::HardLockHolds` / `LockCameraPitch` are pure.
+- **Per-attack data:** `FNagaraEnemyAttackSpec` (tell, active, recovery, damage, guard break, tokens) and `ANagaraEnemy::Attacks`. Empty = today's two attacks (tell 0.36 / 0.56 s, tokens 1 / 2), so enemies behave as before.
+- **Finisher share:** wardens (elites) now take 50% of max HP from a finisher instead of dying (`ApplyEliteTuning`, called by both spawners); normal enemies still die; a boss will set 0.15.
+- Also fixed: a C4459 shadowing error in `UI/NagaraLoadingScreen.cpp` that broke the game target under `-DisableAdaptiveUnity`.
+- **Verified:** both targets build; `Nagara.Combat` unit tests 17/17 (incl. `Finisher.Rules`). CombatCheck new stages: lock acquires on the elite at 8 m, holds a target running 9 m/s for 7 s (chest 41% down the screen, x 45-55%), hero faces within 0-8°, elite finisher took 110 of 220 HP and it lived, normal finisher kills, toggle off, range break at 28 m, death break. Runs after fixing the check's setup (the elite parked "behind" was still picked): 49/49, 48/49 (AstraBreaker), 49/49, 49/49; one more run crashed at startup in engine Slate code while another editor was open. World 1 map check 23/25 (Layout flake; VideoMem over a low 2054 MB budget, game use unchanged at about 2.3 GB).
+- **Not verified:** the lock by hand and the HUD marker by eye; the watch-it-fail flags; the packaged exe (not re-packaged). LightCombo failed once in an earlier batch of 3. See OpenChecks C101.
+
+## 2026-12-09 (Claude Code) - M0: packaged UE 5.9 build (BUILT, PACKAGED MAP CHECK 24/25)
+
+- **Scope:** owner: "lets just build the world 1". World 1 slice work starts with M0 (design round file 02).
+- **Fix 1:** the game target `Nagara.Target.cs` now uses `BuildSettingsVersion.V8`. In 5.9, V7 keeps `Tests/` folders in the game build, which the shared UnrealGame environment refuses (UBT: "Nagara modifies the values of properties: IncludeTestsFolder"). V8 changes only that. The editor target stays V7 and still builds the tests; the scripted checks live outside `Tests/`.
+- **Fix 2:** the `DefaultGame.ini` cook list gains 6 folders the code loads by path: `/Game/World/City` (without it the packaged game had **no hill city or temple**), `/Game/Characters/EmeraldThornSovereign` (main hero body), `/Game/Free_Magic/VFX_Niagara`, `/Game/World/Loot`, `/Game/StylizedBarrierShader/Materials`, `/ModularWeaponTrailsLite/Presets`.
+- **Verified:** the package succeeds (about 6 min, 2.3 GB). Packaged map check world 1 seed 1234: 24/25. City, temple hall, climb fight and back door pass; 30 fps at start, middle and goal; City walk 29 fps average; video memory peak 2672 MB, 0 over budget (the November package was 500 MB over). The only FAIL is Layout (first build 5822 ms, the known warm-up flake). The exe with no arguments loads `Lvl_Title` and runs.
+- **Not verified:** a 20-minute hand play through the menus, the blade trail in the package (its preset is still not cooked: the plugin is marked 5.8), seeds 7 and 42 packaged. See OpenChecks C100.
+
+## 2026-12-09 (Claude Code) - Design round and Meshy asset bible (DESIGN ONLY, nothing built)
+
+- **Design round** (`Docs/Design/2026-12-08-design-round/`, commit 120374b): a game-director agent and a story-director agent wrote the next plan, gameplay systems, side-quest mechanics and stories, story development, and the Grave-Claw Scuttler boss fight and origin. Review and merged side-quest list: file 20.
+- **Owner delegation** ("choose whichever is best"), recorded in `Docs/Decisions.md` 2026-12-09:
+  - slice-first build order;
+  - boss origin "the Owing One";
+  - a boss second wind;
+  - the release cut list;
+  - fixed world order;
+  - the fall = C;
+  - sealed doors and looter adds.
+- **Meshy asset bible** (`Docs/Design/2026-12-09-meshy-asset-bible/`): 180 asset rows (hero, boss, enemies, NPCs, items, props). Each has a Meshy text prompt, a detailed image prompt, a polycount and UE notes. Generation order and credit budget are in file 08. No images or models were generated: the owner waits for the Meshy subscription.
+- **Owner answers to the asset bible** (same day): keep the current hero for the slice, camp in the slice, the rest by recommendation. File 08 updated (P1 78, P2 91, P3 11; wave 4 is now the camp); recorded in `Docs/Decisions.md`.
+- **Scope (same day):** owner: build world 1 only, the other worlds later. World 2 Meshy rows moved to "W2 (later)"; `Docs/Decisions.md` updated.
+- **Verified:** documents only. No banned AI-cliché words in the story files. Side-quest places match between files 04 and 11.
+- **Not verified:** Meshy facts and several cross-checks, listed in OpenChecks C99.
+
+## 2026-12-08 (Claude Code) - UE 5.9 port, branch `ue59`: PARTIAL, blocked on project plugins
+
+- **Done:** `EngineAssociation` "5.9"; tool scripts, Play bats and CLAUDE.md commands point at `D:\UE\UE_5.9`; `VERSION.md` and `breaking-changes.md` (5.8 -> 5.9) updated; the one break in our code fixed (`NagaraHUD.cpp`: `FMath::RoundToInt` is now int64, Printf `%d` is a compile error).
+- **Verified:** NAGARA's module builds on 5.9 in a scratch copy (`NagaraEditor`, 176 actions, 0 warnings) with only the ModularWeaponTrailsLite plugin.
+- **NOT verified / blocked (see Update below):** the real project build fails in third-party plugins (MCPAuto EngineWire: Cascade `Particles/*.h` gone; NVIDIA DLSS and StreamlineCore: `%d` format-string asserts). Not patched, uproject not changed (owner decision). So no editor launch, unit tests, Blueprint compile, map checks, shots or CVar check on 5.9 yet. Details and resume steps: `.superpowers/sdd/2026-12-08-ue59-port/progress.md`.
+
+- **Update (same day):** owner parked MCPAuto and NVIDIA (`Downloads/Plugins_parked_5.8`); the project then builds on 5.9 (Succeeded, 1 third-party warning). Verified: Python probe, warm-up world 1 map check 24/25 (Layout flake 5873 ms; City, CityFight, CityBackDoor pass; VideoMem 2356 / 2165 MB), the five VRAM CVars apply, unit tests 142/143 (World1ClearLight stale since round 9b), CompileAllBlueprints (only the two known third-party packs). NOT verified: map checks seeds 7/42/world 2/repeat (hung on the 5.8-plugin dialog, then reaped for low memory), Combat/Story/Route checks, title launch, shots. See OpenChecks C98.
+
+- **Update 2 (same day), 5.9 verified:** map checks world 1 seeds 7, 42, 1234 (again): 25/25 each (Layout 4044 / 3864 / 4783 ms, City walk 31.7 s, VideoMem peak 2352 / 2384 / 2351 MB, 30 fps held, CityFight and CityBackDoor pass); world 2 seed 1234: 16/16 (2173 / 2242 MB). CombatCheck 40/40, RouteCheck 17/17, StoryCheck 6/6; `Lvl_Title` loads to the title screen. Shots City_Hall, TempleDoor, TargetTemple and Loop1_middle compared with after11 / after10: no visible difference. Not verified: the editor opened by hand, a packaged build, `World1ClearLight` (stale since round 9b, owed), 7 plugins that `-unattended` leaves unloaded. See OpenChecks C98.
+
+## 2026-12-08 (Claude Code) - Temple stone materials, back-door command, CityFight and CityBackDoor checks (BUILT, MAP CHECKED, LOOKED AT)
+
+- **Cause of the white speckled hall floor:** `SM_POI_GrandTemple` shared `MI_POI_Stone` / `MI_POI_StoneTrim` with every other POI; their `lichen_rock` texture carries white lichen (and a 160 cm tile made tiny near-black bricks). With the city sets the master's sparse-lichen term (`LichenAmount`, grey-green on up faces) read as white blotches in the hall light, so it is off in the temple MIs.
+- **Materials:** temple-only `MI_Temple_Stone` (mossy_stone_wall, TileSize 420, macro variation, moss at the foot and in joints, brightness 0.85) and `MI_Temple_StoneTrim` (dark_rock_02). Same 2K sets the city already loads, so no new texture memory. `poi_import.py` with `POI_SKIP_MESHES=1` builds them and re-points the temple's slots (`POI_TEMPLE_STOCK=1` reverts). Gold and Door slots unchanged.
+- **Back door:** PLACEHOLDER console command `nagara.OpenBackDoor` (`NagaraTempleDoor.cpp`); normal play keeps it closed.
+- **Map-check stages (world 1, case 20):** `CityBackDoor` (hero-wide sweep through the doorway: blocked closed, clear after the command) and `CityFight` (hero on street point 9 of 23, 10 m from the climb-spawn centre, enemies forced awake, hero health topped up with the loss counted, hero swings after an enemy hit or 8 s of contact).
+- **Verified:** build clean; Nagara.World.Plan 12/12; map check world 1 seed 1234 24/25 (Layout, known 5.7 s timing), seed 7 24/25 (Layout 5.0 s), seed 42 24/25 (VideoMem over budget 260 MB on this run although peak was 2335 MB: the GPU budget swings with other apps). CityFight passes 3 of 3: closest approach 0.7 m each, hero took 24 / 21 / 12 damage, enemies took 79 / 152 / 82, 1 of 2 killed after 12.8 / 22.8 / 12.9 s. CityBackDoor 3 of 3. VideoMem peaks 2377 / 2325 / 2335 MB (before 2388-2393). City walk 31.7 s, 34.3 ms average capped.
+- **Looked at** (`Saved/Review/city_tex/after11`, before in `after10`): hall walls now read as stone blocks (were a near-black uniform brick) but are still dark; the hall floor changed from snow-white speckle to dark flagstone with pale stones, still high contrast; the stair is much mossier and lighter (closer to Screenshot_1.png) but its pale blocks are a bit bright. Walls are still a small-stone texture, not large ashlar.
+- **Not done:** hall braziers, pilasters and kit pieces (owner moved the hall dressing to a separate pass with new assets); world 2 check (no shared MI was changed in value); a separate floor look (floor and walls share the Stone slot); the 22/21/12-damage fight numbers are from 3 seeds, not 3 runs of one seed.
+
+## 2026-12-07 (Claude Code) - Round 10b: stair moss and weeds, glare, ford, gate view (BUILT, MAP CHECKED, LOOKED AT)
+
+- **Glare blob (TargetGate, Gate):** the round 10 stair fills at street points 11/15/19 put a 42,000 light 3.8 m above the road, which lit the gravel seen through the arch. Fills now sit over the stair only (points 15/18/21 of 23), 24,000 at 5.2 m above the GROUND (`Terrain->GroundZAt`; `CityStreet.Z` is 14 m off on the stair). `MI_City_Stone` roughness drop reverted, `MI_City_Rock` -0.3 -> -0.08.
+- **Stair moss (TargetTemple):** city moss tint (0.26, 0.36, 0.12) at brightness 0.6 (round 10's 0.20,0.32,0.12 x 0.7 lost it; 9b lime was 0.44,0.60,0.34 x 1.0), threshold 0.44, `MossTop` 0.45-0.5, `MossJoint` 0.9. Weeds: 80 grass cards 32-58 cm tall on the last 8 street segments at ground + 90 cm (a trace after the flush found no hits, a second flush crashed the GPU, so the height is estimated: hero feet 3432, ground 3330 at point 19). They show as small green tufts, still few at 1280x720.
+- **Ford (Loop1_Ford):** the pale blob was the plunge-pool foam ring: foam (0.11, 0.20, 0.22), water (0.01, 0.07, 0.09), no glow, via `round10_looks.py`; `MI_Water_Highland` colour (0.015, 0.075, 0.075), opacity 0.7, foam 0.10. The foam ring MIs are shared by all worlds; the other three river MIs were restored to their pre-round 10 state. World 1 wet band: `WetMask` spread 3 x 0.6 -> 4 x 0.8 (terrain-wide). A ring of 16-22 shore rocks with fern clumps 2.5-9 m round the wade point (same search as the Ford check), own random stream.
+- **Gate view (TargetGate):** fern carpets (13 per side), boulders and fern rings 4-24 m inside the arch, 4.5-15 m either side of the road, own random stream. Tried framing trunks: they read as thin yellow poles, removed.
+- **Street (new):** nothing grows within 3.2 m of the city street centre line (`AddPlantCluster`); a grass clump by the lens had shown as giant yellow blades in the Midclimb shot.
+- **Forest density:** shade fern clumps x2 (min 9); instances about 972,000 on seed 1234.
+- **Verified:** build clean; Nagara.World.Plan 12/12; map check world 1 seed 1234 22/23 (only Layout, 5120 ms, the known timing fail), seed 7 23/23, seed 42 23/23, world 2 seed 1234 15/16 (Layout 5062 ms, known). VideoMem peaks 2388 / 2392 / 2393 MB (world 2: 2172 loop 1, 2186 loop 2). Uncapped world 1 seed 1234 city walk 12.4 ms average (81 fps), Perf 83-94 fps. Shots: `Saved/Review/ground_w1/after10b`, `_s7`, `_s42`, `_w2`.
+- **Not fixed:** the stair is still more grey than Screenshot_1's heavily moss-covered one; weeds are small; the view out of the arch is greener but still thin; thin yellow streaks of a grass clump still show at the right edge of Midclimb.
+
+## 2026-12-07 (Claude Code) - Round 10 steps 3-4: crossed-card ferns and grass, camera-framed dressing (BUILT, MAP CHECKED, LOOKED AT)
+
+- **Decision:** owner keeps the shadow cut (VSM pages 1024); OpenChecks C97 now says so (flicker / Nanite pop-in in motion still to be looked at by the owner).
+- **Cards (step 3):** `Tools/Blender/cards_build.py` builds 5 bent-card meshes (SM_Card_LadyFern_A-C, SM_Card_WildGrass_A-B, 36-38 triangles) UV'd into the Fab lady_fern / wild_grass atlases (frond and tuft boxes found from the alpha channel); `Tools/Python/cards_import.py` imports them to `/Game/World/Cards`, builds `M_CardFoliage` (masked, two-sided foliage, per-instance tint, dithered distance fade 18-23 m through a Custom node because the stock dither node is not exposed to Python) with `MI_Card_Fern` / `MI_Card_Grass`, and sets world 1's plant list to them. Cards cull at 24 m. Names keep `LadyFern` / `WildGrass` so the existing world 1 filters still pick them. Density: shade fern clumps x1.5, grass tufts 1/2 (was 1/3). Instances 525,589 -> about 750,000 (seed 1234).
+- **Dressing (step 4):** gate: boulders (1.9-3.4 m) with fern rings and fern carpets 1.5-7.5 m outside the arch, 2.3-5.2 m either side of the road; stair: three softer wide fills (42,000 at 3.8 m above the GROUND, radius 32 m; street point Z is 14 m above the hero on the stair, so lights use `Terrain->GroundZAt`), 75 grass tufts along the last 15 street points, moss tint (0.20, 0.32, 0.12) and brightness 0.7 (was lime), macro grime 0.45 -> 0.7, obsidian (`MI_City_Rock`) RoughnessAdd -0.3, `MI_City_Stone` -0.1; ford: waterfall foam and chute MIs toned (grey-teal foam, no glow), river `FoamAmount` 0.10, world 1 wet band (`W_Roughness` 0.15, `W_Darken` 0.5), 130-150 bank rocks with fern clumps along river courses (`NAGARA_BANK`).
+- **Verified:** build clean; Nagara.World.Plan 12/12; map check world 1 seed 1234 23/23 (VideoMem peak 2388 MB, was 2392), seed 7 22/23 first run (LootDrop: bag 0 -> 2 instead of 1) and 23/23 on the rerun (intermittent, peak 2388-2393), seed 42 23/23 (2394), world 2 seed 1234 16/16 (2182). Uncapped, world 1 seed 1234: city walk 10.8 ms average (93 fps), Perf 89-98 fps; capped 33.6 ms.
+- **Looked at (Saved/Review/ground_w1/after10, city_tex/after10, `_s7`, `_s42`, `_w2`):** ferns read as ferns, deep green, a carpet at Loop1_middle and Loop1_Camp; the temple stair is lit wide and soft, moss olive, stone has a sheen; the ford is dark teal water, no white blob. Not matching the references: the TargetGate frame still shows mostly the dark arch, ferns only in the bottom corners and no boulders in frame; the stair weeds are too small to see at 1280x720; Loop1_middle ground is still sunlit orange earth, not the dark mossy floor of entrence.png; no bank rocks in the Ford frame.
+- **Not done:** the old LadyFern / BeechFern meshes are still in the project (unused by world 1); other worlds keep their plant lists. `world_looks.py` still lists the old plants: re-running it would undo the cards (rerun `cards_import.py` after).
+
+## 2026-12-07 (Claude Code) - Round 9b: four project-wide VRAM cuts, stair and gate light, city hitch cause (BUILT, MAP CHECKED, LOOKED AT)
+
+- **Cuts (owner-approved, all in `Nagara/Config/DefaultEngine.ini` [SystemSettings], one commit each):** (1) `fx.GPUSimulationTextureSizeX/Y` 1024 -> 512; (2) `r.Shadow.Virtual.MaxPhysicalPages` 1024: the startup log shows High scalability already replaced the Epic 4096 with 2048 (pool = 2 layers x pages x 64 KB = 256 MB), so the approved 4096 -> 2048 was already in effect and this went one step lower (128 MB); (3) `r.LumenScene.SurfaceCache.AtlasSize` 3584 -> 3072; (4) `r.Nanite.Streaming.StreamingPoolSize` 512 -> 256. World 1 seed 1234 unflagged peak: 2,919 -> 2,851 -> 2,709 -> 2,713 (the Lumen cut shows only in the fixed figure, 706 -> 647 MB, and at Ford, 2,706 -> 2,647) -> 2,394 MB.
+- **Visual cost:** stills before/after for shadows (From300m, Loop1_middle), Lumen (Hall, Camp) and Nanite (Midclimb, Wall): no visible change except a slightly dimmer left hall wall at the smaller atlas. `stat NaniteStreaming` at the City stage: 1,472 streaming pages in use, 36% of the 512 MB pool and 72% of the 256 MB pool, so no thrash. Moving pop-in and shadow flicker cannot be judged from stills: owner to look in play.
+- **Light (world 1 and city only):** two warm shadowless fills above the upper temple stair (`BuildHillCity`), so steps and moss read; world 1 mist: fog colour (0.15, 0.23, 0.31), sun shafts 3.4 -> 1.6, sun glow cool (0.12, 0.16, 0.18). Gate mist is now grey-teal, still a little green over the grass; shade elsewhere unchanged.
+- **Hitch cause:** the three 130-145 ms frames of the street walk are the check's own screenshot captures (Midclimb, Summit and TargetTemple, point 19 twice) and the first frame after the teleport. The same frames at 512 and 256 MB Nanite, so not the pool. The walk itself holds 33.4 ms worst at the 30 fps cap; uncapped (seed 1234) it averages 10.7 ms (93 fps) with a worst of 43.3 ms. The log now prints `NAGARA_HITCH` lines and `worst without the screenshot and teleport frames`; `-NagaraStatCmd=stat_NaniteStreaming` runs a console command for the city shots.
+- **Verified:** build clean, Nagara.World.Plan 12/12. Map check `-NagaraWorld=1` unflagged peaks: seed 1234 2,392 MB, 7 2,454, 42 2,457 (22/23 each: Layout build 5.0-5.8 s over its 5 s limit, timing only); world 2 seed 1234 16/16, 2,185 MB. Shots: `Saved/Review/ground_w1/after9b`, `city_tex/after9b`.
+
+## 2026-12-07 (Claude Code) - Round 9 steps 1-2: VRAM audit and a contrast pass on world 1 (BUILT, MAP CHECKED, LOOKED AT; VRAM TARGET MISSED)
+
+- **VRAM audit** (`-NagaraMemReport` now dumps `rhi.DumpResourceMemory`, render target pool, `ListTextures`, `memreport -full` at City_Gate and Loop1_middle). Non-transient resident resources at the City gate, 1280x720, seed 1234, before: Nanite streaming pool 541 MB, streamed textures 358, virtual shadow maps 344 (page pool 256), Lumen 325 (3584 px surface cache atlases), global distance field 178, mesh distance fields 170, GPUScene 48, Cascade GPU particle state 56 (unused), mesh vertex buffers about 62, TSR 27. Total non-transient 2,310 MB; GPU used 2,925 MB.
+- **Cut 1 (committed):** shadowless plants (`bShadow` false) no longer affect distance field lighting. Mesh distance field buffers 170 -> 69 MB; flagged runs: Ford 2,953 -> 2,854, City 2,925 -> 2,825 MB. Loop1_middle before and after look the same. Caveat: runs with `-NagaraMemReport` read about 60-90 MB lower at the City stage than runs without it, so only unflagged runs give real peaks.
+- **Cut tried and dropped:** nulling the sky light's DaylightAmbientCubemap (16 MB) did not remove it from the resource list.
+- **Not under 2,800 MB:** unflagged peaks 2,883-2,918 MB at the City stage (seed 1234). The Windows budget for this process moves between 2,770 and 2,990 MB because about 1.3 GB of the 4 GB card is used by other apps (browsers, Discord, Blender); red warnings in shots come from that.
+- **Lighting (world 1 look only, `MakeClearWorld1`, plus hall lights):** sun 17 -> 14 deg, colour (1.0, 0.76, 0.46), intensity 6.0; sky light 1.3 -> 1.1; AO 0.65 -> 1.0; sun contact shadows 0.05; film slope 0.90 / toe 0.60; contrast 1.18; sky haze 1.5 -> 1.0; fog teal (0.08, 0.14, 0.16); two warm rim lights in the hall and two by the temple door. New look fields restore the map's own tone curve and contact shadow length for other worlds.
+- **Rounds:** r1 rejected (exposure floor -1.2, bias 0, sky 0.85: everything black); r2 sun/contrast kept; r3 haze and fog hue. Looked at against the two references: shade and sun patches are deeper and warmer (Loop1_middle), the beige wash through the gate is gone, the hall wall and floor catch warm highlights. Not like the references: TargetTemple stair is now too dark to read, and the distance through the gate has an olive-green cast, not the references' teal mist; the obsidian stays matte (material change needed for real specular).
+- **Verified:** build clean, Nagara.World.Plan 12/12. Map check `-NagaraWorld=1`, final build, unflagged: seed 1234 peak 2,918 MB (round 8: 2,955), seed 7 2,922 (3,019), seed 42 2,918 (2,959); each 21/23 (Layout over its build-time limit at 5.3-5.5 s on a loaded machine, VideoMem against the budget that other apps shrink); 30 fps held; street walk worst frame 150-165 ms. Uncapped (seed 1234): Loop1_middle 80 fps (12.5 ms), City walk average 15.2 ms (66 fps), worst 227 ms. Shots: `Saved/Review/ground_w1/after9`, `final_*`, `r1`, `r2`, `before9`, `cut1`.
+
+## 2026-12-07 (Claude Code) - Texture pass round 8: streaming pool, fern-only world 1, gate dressing (BUILT, MAP CHECKED x3 + world 2, TARGETS PARTLY MISSED)
+
+- **Task 1 pool:** `Nagara/Config/DefaultEngine.ini` `[SystemSettings] r.Streaming.PoolSize=1100` (was the engine default 800; the log showed 1000 then 800 with `LimitPoolSizeToVRAM 1`; no project file set it). Owner-approved. A/B at 608k instances: peak 3,127 MB at pool 800 vs 3,124 MB at 1100. Streamed textures are 501 MB at the City stage, under either pool, so the pool is not the limit: the GPU's reported budget (adapter 3,962 MB dedicated, engine budget 2,893-3,046 MB) is. The 3.9 GB figure cannot be reached before the engine warns.
+- **Task 2/3 plants (`AddPlantCluster`, `AddLowMeadowCluster`, world 1):** shade takes only LadyFern_A and SilverLadyFern_01 (BeechFern_A/B, ED_Fern_01 and poppy rosettes read as banana leaves or lettuce), size 0.7-1.6 x, random yaw, sun grass count / 3. Instances 525k (round 7: 500k).
+- **Task 4 gate:** fern-only clusters (7-10) along the faces and 3 fern clumps tucked round each of the 12 boulders (none within 2 m of the street): 63 clusters. No moss mesh exists: moss is the stone shader only.
+- **Verified:** build clean, `Nagara.World.Plan` 12/12, map check `-NagaraWorld=1`: seed 1234 23/23 (peak 2,955 MB), 42 23/23 (2,959), 7 22/23 (VideoMem 3,019 MB, 37 MB over the budget at the City stage); world 2 seed 1234 16/16 (2,762 MB, no warning). 30 fps, street walk worst stall 0.4 s, layout 4.6-4.9 s. Shots in `Saved/Review/ground_w1/after8`, `city_tex/after8`.
+- **Not met:** 100 MB spare at the City stage (23-56 MB, seed 7 negative); Loop1_middle lawn 0.264 (target <0.20; ferns count as flat green) and detail_ground 0.228 (>0.30); broad leaves still show in the camp and gate foreground (the remaining LadyFern meshes; which one is unidentified).
+
+## 2026-12-07 (Claude Code) - Texture pass round 7: damp leafy forest floor, fern carpet, instance budget (video-memory warning gone), gate dressing (BUILT, MAP CHECKED x3, TARGETS PARTLY MISSED)
+
+- **Task 1 floor:** `Tools/Python/ambientcg_damp_floor_bake.py` (plain Python) bakes layer B `ac_damp_floor` from Ground038 + ScatteredLeaves009 leaf patches + Ground037 moss in hollows (tileable noise masks, height-blended), darker and damper. It replaces layer B's texture pair: no master change, no new sample pair, shader instruction count unchanged (459 ps). Imported by `ambientcg_ground_import.py`; `ground_w1_tune.py` PHASE7 (B_Tint, B_Tile 170, NormalStrength 2.2); `NAGARA_GROUND_W1=p6` restores round 6.
+- **Task 2 ferns (`AddPlantCluster`, world 1):** shade takes only BeechFern/LadyFern (the broad-leaf plants are out), drawn 1.5x larger with random 0.8-1.25 size, clump radius x0.7 so they overlap, count x5/6 (was x1.875); sun takes WildGrass/GrassClump/Poppy only, count x3/4. No dither fade (not implemented; plants end at 32 m).
+- **Task 3 video memory:** bigger-but-fewer plants cut instances 966k -> 500k. Peak 3,140 -> 2,943-2,972 MB, engine over-budget 0 on all stages (seed 1234 and 42 checked VideoMem PASS; seed 7 over budget 0). Layout build 4.7-4.9 s (seed 7 once 6.9 s).
+- **Task 4 gate:** 12 spots per side and face at the main gate (ferns, mossy boulders, vine curtains, none within 2 m of the street): about 27 clusters, 12 boulders, 8 curtains.
+- **Verified:** build clean, `Nagara.World.Plan` 12/12, map check seeds 1234, 7, 42 (`-NagaraWorld=1`), Perf 30 fps, street walk worst stall 0.3-0.4 s. Shots in `Saved/Review/ground_w1/after7` and `city_tex/after7`.
+- **Not met:** Loop1_middle lawn 0.238 (target <0.20; was 0.276) and detail_ground 0.236 (>0.30); the fern carpet is still sparse in that frame; gate dressing is barely in the TargetGate framing; no fade.
+
+## 2026-12-07 (Claude Code) - Texture pass round 6: forest floor under the trees, ambientCG 2K sets, patchy stone moss, grey gravel, denser ground cover (BUILT, MAP CHECKED x3, TARGETS PARTLY MISSED)
+
+- **Why Loop1_middle was a lawn (task 1):** a debug tint (layer B painted red, `NAGARA_GROUND_W1=debug`) showed the canopy mask did reach the material; it was too small. `SetCanopy` radius 8 m -> 13 m (`CanopyReachCm`), CanopyLow -0.25 / CanopyHigh 0.25 (a clearing keeps a mottled share), HeightBlend 0.8.
+- **What:** `ambientcg_ground_import.py` packs ambientCG Ground038/037/081 and Gravel015 (2K, NormalDX) into DH/NRA and imports `ac_forest_floor`, `ac_moss`, `ac_packed_earth`, `ac_gravel` under `/Game/World/Fab/Textures/Ground`. World 1: layer B = ac_forest_floor (dark tint), layer E = ac_gravel (cool grey tint; it was the orange sand past the gate and the street cobble). Stone master: moss = Ground037 in patches (macro-noise gate), flat tops need more evidence (`MossTopPenalty`), joints and corners mossier. World 1 plants x1.25 per clump, grass and flowers cull at 32 m. `ground_w1_tune.py`: `new` = round 6, `p5` = round 5, `debug` = layer tint view.
+- **Verified:** build clean; `Nagara.World.Plan` 12/12; map check seeds 1234, 7, 42 with `-NagaraWorld=1`: 21/23 each (Layout and VideoMem fail), City stage PASS 31.7 s, worst stall 0.4 s, Perf 30/30/30 fps. VideoMem peak 3,140 MB (ceiling 3.9 GB); its own limit fails by 24-156 MB (was 0-24). Layout built in 5.8-6.9 s, 966k instances (was 729k). Instruction counts (full editor, `ground_stats.py`): M_NagaraGroundV2 ps=459 (unchanged, no master change), M_POIStone ps=475, 23 texture samples (before not measured). shot_score after5 -> after6 (seed 1234): Loop1_middle lawn 0.47 -> 0.28, detail_ground 0.18 -> 0.24; Camp lawn 0.28 -> 0.18; goal 0.18 -> 0.06; TargetTemple tiling 0.31 -> 0.18; TargetGate detail_ground 0.07 -> 0.13; tiling <= 0.12 except City_Gate 0.27 and TempleDoor 0.18. Shots: `Saved/Review/ground_w1/after6`, `city_tex/after6`.
+- **Not met / not done:** Loop1_middle lawn < 0.20 and detail_ground > 0.30 (0.28, 0.24); the forest floor reads dry and bare, plants are still rows of clumps, not a carpet. ScatteredLeaves009 (breakup in layer B) not used: it needs a second sample pair in the master. No grass-clump fade (plants end at their cull distance). The pale strip of ground far past the main gate is haze and sun, not the texture. Trails and camps are grey gravel now (not looked at). Instances +33% pushed the Layout build time and the check's own VideoMem limit further over. Packed M_POIStone before-count not taken. Per-commit progress messages were not sent (no channel).
+
+## 2026-12-07 (Claude Code) - Texture pass phase 5b: forest floor under the canopy, shade ferns, grey-brown cobble street, gate fill (BUILT, MAP CHECK RUN x3, LOOKED AT; TARGET METRICS NOT MET)
+- **Canopy mask (item 2):** `ANagaraTerrain::SetCanopy` turns the world 1 tree positions (about 7,000 trees after the city thinning) into a per-sample density (radius 8 m) carried in the ground's vertex ALPHA (it held the normalised height, which nothing read; the V2 ground master ignores it elsewhere). `M_NagaraGroundV2` gets `CanopyStrength` (default 0: other worlds unchanged), `CanopyLow`, `CanopyHigh`; `GroundBMask` puts layer B (forest floor) under the canopy and keeps the noise as breakup. `MI_Ground_World1` sets 1.0 / 0.06 / 0.42. Tiles already drawn are marked stale and `UpdateAround` redraws them nearest first, two per update (no start-up cost; far tiles refresh as the hero moves). `part2_ground_material.py` now parks and re-parents the world instances when it rebuilds the master (re-run `world_looks.py` and `ground_w1_tune.py` afterwards).
+- **Ground cover (item 3):** in world 1 `AddPlantCluster` picks ferns in the shade (denser, x1.5) and grass and flowers in the light, from the canopy mask; ferns fade by 32 m. Real fern meshes exist and are used (`SM_ED_Fern_01`, `SM_ED_SilverLadyFern_01`, Fab Beech and Lady ferns); the broad-leaf clumps in the old shots were the flowers' leaves, not ferns. No leaf-litter or twig clump mesh is imported (only `DeadwoodMeshes` and the Megaplant PVE branches, which are not static meshes): none was faked. 7,000 more plant instances (729k total).
+- **Street (item 4):** the earth layer (trails, camps, the city's street, market and court) is `gravel_on_soil` tinted grey-brown cool (0.46, 0.49, 0.53) in `MI_Ground_World1`; the gate floor now reads as dark grey cobble. A fill light inside the main gate (9,000, radius 18 m) lifts the shadowed entrance. The ambientCG sets in `Downloads/ambientCG` were not imported (time): the next step for the street and a leafier layer B.
+- **View-mode shots:** `-NagaraViewMode=<name>` (new) sets a view mode for a check run; `shadercomplexity` and `requiredtextureresolution` did not change the picture in a `-game` run (shots in `Saved/Review/ground_w1/viewmodes`, identical to the lit ones), so they show nothing; they need the editor viewport. Not done.
+- **Numbers:** map check VRAM peak (loop 1) seed 1234 3,092 MB, seed 7 3,094 MB (check's strict 0-over-budget limit fails by 8 MB), seed 42 3,125 MB, against 3,158 MB before phase 5; City stages pass on all three, street walk 31.7 s, worst stall 0.4 s. Uncapped (`-NagaraFrameCap=0`): 78 / 79 / 89 fps at start / middle / goal (12.8 / 12.7 / 11.2 ms per frame, CPU and GPU together); at the 30 fps cap no frame over 33 ms seen by the Perf stage. Not measured separately: GPU ms at the market, midclimb and summit (the check has no counter there).
+- **shot_score (after vs before vs the entrance reference):** Loop1_middle lawn 0.47 (ref 0.02; target under 0.20: NOT MET), detail_ground 0.18 (ref 0.39; target 0.30: NOT MET), tiling 0.10. Loop1_start lawn 0.20, Loop1_goal lawn 0.18 (was 0.36). TargetGate p50 0.109 (was 0.05; target 0.12: close), crushed 0.007 (target 0.08: met), detail_ground 0.07 (target 0.25: NOT MET), tiling 0.138 (over 0.12). The middle shot is mostly in the open light, so the canopy mask has little shade to work on; the open-ground layer is still the A grass.
+
+## 2026-12-07 (Claude Code) - Texture pass phase 5c: moss on upward faces and in the joints of the temple, stair and city stone (BUILT, MAP CHECK RUN, LOOKED AT)
+- **What:** `M_POIStone` gets `MossTop` (moss on upward-facing surfaces) and `MossJoint` (moss where the texture AO is low), both default 0; `MI_POI_Stone` and `MI_POI_StoneTrim` (the temple's roles) and the city stone/trim/rock instances use 0.3 / 0.5; rust and wood none. In `City_TargetTemple` the stair tops and wall tops are now mossy green and the treads still read as steps.
+- **Stone master instruction count (pixel / vertex / samplers / expressions):** before the texture pass 419 / 153 / 2 / 99; after phase 1 (macro, crevice, edge, damp base, lichen) 465 / 153 / 3 / 156 (+46); the moss terms add about 10 more (not re-read). The ground master `M_NagaraGroundV2` read 453 / 153 / 2 / 136 before phase 5 (the canopy term adds a few Custom-node instructions; see 5b). Read with `material_stats.py` in a rendering editor.
+- **Verified:** map check seed 1234: City stages pass; shots `Saved/Review/city_tex/after5`.
+
+## 2026-12-07 (Claude Code) - Texture pass phase 5a: the unused Eternal Warrior textures stream (BUILT, MAP CHECK RUN)
+- **Finding (corrects the "847 MB of non-streaming textures" reading):** `NAGARA_MEM`'s "fixed 847 MB" is not asset textures. A world 1 `ListTextures` (`-NagaraMapCheck -NagaraWorld=1 -NagaraMemReport`) lists 354 textures, 448 MB in memory, of which only **98 MB do not stream**, and 61 MB of those are the Eternal Warrior's 4K body and sword maps (usage count 0: the hero is the Emerald Thorn Sovereign), plus the engine's 16 MB sky cubemap and 4 MB blue noise. The rest of "fixed" is render targets, G-buffer, shadow, Lumen and Nanite buffers.
+- **What:** `tex_stream_unused.py` clears `NeverStream` on the nine `/Game/Characters/EternalWarrior/Textures` (reversible: `NAGARA_TEX_STREAM=old`). HUD textures (UI group, under 1 MB) and engine textures untouched; no project setting.
+- **Numbers:** textures in memory 448 -> 408 MB (360 listed after); map check VRAM peak seed 1234: 3,158 -> 3,079 MB (loop 2 2,876 MB).
+
+## 2026-12-07 (Claude Code) - Hill city texture pass, phase 4: world 1 ground layers (BUILT, MAP CHECK RUN, LOOKED AT; STILL SHORT OF THE TARGETS; OWNER LOOK OWED)
+- **What:** `ground_w1_tune.py` (reversible: `NAGARA_GROUND_W1=old` or `pre4` restores the state before this phase, `orig` the 2026-11-30 start) now also sets textures on `MI_Ground_World1`: layer B = `forest_floor` (soil, leaf litter, twigs) instead of golden `uncut_grass`, the wet layer = `moist_fallen_leaves`, lush grass tint for layer A, B tiled at 240 cm and a second macro scale of 14,000 cm. No change to `M_NagaraGroundV2` (the master already has a near-camera detail layer: the NRA normal of each layer inside `DetailCull`, so no micro-normal was added). World 1's plant list gained five ferns (`world_looks.py`, re-run: the map's world assets were re-saved), and world 1's ferns fade out by 40 m (`AddPlantCluster`; other plants and worlds keep their distances).
+- **Rounds (the plan's limit is 3, this took 4):** (1) threshold 0.20 and warm tints turned the meadow into dark red-brown dirt; the Fab `forest_path` set is orange-red and would not tint out, so the earth layer keeps `trampled_forest_path`. (2) threshold 0.30: still mostly forest floor. (3) threshold 0.40 changed nothing: I had the direction wrong (the B mask is `saturate((noise - threshold) / softness + 0.5)`, noise about 0.5, so a HIGHER threshold gives less B). (4) threshold 0.58 gives about a third forest floor, two thirds grass. The goal and middle shots read as grass in the light and soil in the open, not yet the dense fern and leaf-litter floor of the targets.
+- **Not done:** extra leaf-litter / twig scatter and shade-driven placement (the generator's plant scatter has no light mask: ferns are random species per clump, trail edges only get the existing verge density); the Fab `forest_path` for trails (orange); the `MossyGrass` Fab set was not tried.
+- **Verified:** map check seed 1234 after round 4 (and seeds 1234 / 7 / 42 after round 3): City stages pass, Perf 30 fps, VRAM peak 3,144-3,176 MB. Before / after shots: `Saved/Review/ground_w1/before` and `after`.
+
+## 2026-12-07 (Claude Code) - Hill city texture pass, phase 3: depth and light for world 1 (BUILT, MAP CHECK RUN, LOOKED AT; OWNER LOOK OWED)
+- **What (world 1's look only, `MakeClearWorld1` in `NagaraWorlds.cpp`; other worlds untouched):** fog density 0.020 -> 0.026, fog height falloff 0.28 -> 0.36 (lower, denser mist), volumetric thickness 1.1 -> 1.6, sun shafts 2.6 -> 3.4, contrast 1.04 -> 1.10, sky light 1.5 -> 1.3 (stronger shadow contrast). Existing height fog and volumetric fog only: no new light or fog actor. `world_looks.py` was not needed (light lives in C++).
+- **Targets:** the owner's images also want soft shafts through dense canopy, mist between the trunks and a green-teal tint in the shade; world 1's trees are the sparse island trees, so shafts and mist have little to cut through. Denser trees or a teal fog tint for the city area would be the next step (owner call).
+- **Verified:** Perf stage 30 fps at start, middle and goal on all three seeds; the City walk worst stall 0.3-0.4 s (no frame over the 33 ms cap seen by the check); shots looked at. **Not verified:** uncapped GPU time at the market, midclimb and summit (see the closing entry).
+
+## 2026-12-07 (Claude Code) - Hill city texture pass, phase 2: forest comes back, wall-base dressing, vine curtains (BUILT, MAP CHECK RUN x3, LOOKED AT; OWNER LOOK OWED)
+- **What:** T6 cleared about 9,300 forest instances inside the city footprint. `BuildHillCity` now thins them instead: 30% of trees (with their unseen trunk posts, one hash per 1 m cell) and 50% of plants and stones stay, except on the pieces' footprints (+2.5 m), within 2.5 m of the street, on the market square and the temple court (properties `CityForestKeepTrees`, `CityForestKeepPlants`, `CityKeepOutMargin`). New dressing from already imported meshes, no collision, short cull: plant clusters (ferns, weeds, grass), boulders, roots and hanging-vine curtains round the foot of every wall, gate, house, shrine, niche and the temple, 2 m off the street. Seed 1234 log: 636 plant clusters, 172 boulders, 87 roots, 118 vine curtains; about 8,300-8,800 forest instances were still removed (the keep-outs).
+- **Hanging ivy:** a hanging piece exists (`HangingVineMeshes`, top-pivoted vine meshes already in the generator); no new mesh was modelled. They hang on long wall faces, scaled to the wall height (cap 7 m). Whether they read as ivy curtains (the entrance target) is not judged yet: the shots show few of them from the street.
+- Check stage `City` also takes two target framings now: `City_TargetGate` (6.5 m outside the main gate, looking in) and `City_TargetTemple` (from the street below the temple stair); their old step ids were 10/11, which collide with the later hall steps, so they are 30/31.
+- **Verified:** same build and checks as phase 1 (the seeds' City stages pass, VRAM peak 3,144-3,176 MB); shots in `Saved/Review/city_tex/after3` and `after4`. **Not verified:** frame time uncapped (see the closing entry), the owner's look at the density of the returned forest.
+
+## 2026-12-07 (Claude Code) - Hill city texture pass, phase 1: packed-earth street, stone master upgrade, brighter hall fill (BUILT, MAP CHECK RUN x3, LOOKED AT; OWNER LOOK OWED)
+- **What:** `ANagaraTerrain::PaintDirtAfterBuild` (new; the trail painter is now the member `PaintRouteDirtMask`) paints the street (3 m half-width, 1.5 m soft edge), the market square and the temple court into the terrain dirt mask from `BuildHillCity`, so they read as packed earth, not lawn. `M_POIStone` (`stone_master` in `poi_import.py`) gained, all parameters default 0 so the POI instances are unchanged and `MI_City_*` turn them on: macro breakup (`T_GroundMacro` in world space at two scales: tint and roughness), crevice darkening (texture AO into the colour), subtle edge wear (screen-space change of the vertex normal), a damp grounded base (POI_Mask G darkens and grows moss) and sparse lichen on tops (pale grey-green); city moss tint is a richer green. Boss hall fill light 15,000 -> 70,000 (radius 4,200).
+- **Grounded base uses the vertex mask, not `DistanceToNearestSurface`:** mesh distance fields are on (`r.GenerateMeshDistanceFields=True`, Lumen) but a stone pixel is itself on a distance-field surface (reads about 0), and the terrain is a dynamic mesh component, which as far as I know adds no mesh distance field (not tested in the editor). POI_Mask G (dirt, fades 1.5 m above the base) already marks the foot of walls, gates and steps. The RockMask bank tweak was skipped (rock is already slope-driven).
+- **Instruction count `M_POIStone` (pixel / vertex / samplers / expressions):** before 419 / 153 / 2 / 99; after: see the phase 4 entry (read with `material_stats.py` in a rendering editor; `-nullrhi` gives 0).
+- **Verified:** build clean; `-NagaraMapCheck -NagaraWorld=1` on `Lvl_ForestWorldV2`, seeds 1234 / 7 / 42: City, CityHall, CityEnemies, CityWall PASS on all three (street walk 31.6-31.7 s, worst stall 0.3-0.4 s). `Layout` FAIL on 1234 and 42 (4.9-5.5 s vs 5.0 s: the known C94 baseline issue), VideoMem peak 3,144-3,176 MB against the 3,158 MB baseline (the check's own 0-over-budget limit still fails, as before the pass; the 3.9 GB ceiling holds). Shots looked at in `Saved/Review/city_tex/before` and `after3`.
+- **Not verified:** `Nagara.World.Plan` unit tests (not run); the checks ran on all four phases' combined build (phases 2-4 were built before the checks, the commits are split by hunk); an owner look.
+
+## 2026-12-06 (Claude Code) - Hill city placed in world 1: street, wall, temple, back door, climb enemies (task 6; BUILT, MAP CHECK PASS x3, OWNER PLAYTEST OWED = GATE 5)
+
+- **What:** `ANagaraMapGenerator::BuildHillCity` (world 1 when the plan has a city; `CityLayout` defaults to `/Game/World/City/DA_World1City`) places the 132 pieces from the layout asset through the instanced batches, clears forest instances inside the footprint (+3 m, about 9,300), spawns `ANagaraTempleDoor` (new; closed slab blocks body and navmesh, `Open()` walkable) at `door_back`, adds one soft fill light in the hall. 2-4 awake raiders spawn at `climb_spawn` points (run-seed pick, `NagaraCity::PickClimbSpawns`; the last of 3-4 is the elite) when the hero comes within 100 m of the market. Sites were already kept 15 m off the city and its band by task 3, so camps and encounters stay out. New map-check stage 20 after `Ford`: `City` (walk the street from the main gate at full input: 31.6-31.7 s, worst stall 0.4 s), `CityHall` (hall centre by navmesh), `CityEnemies` (2 spawn), `CityWall` (304 hero-wide sphere sweeps in from outside the wall: only gates and breaches open), plus review shots. `-NagaraNoCity` builds world 1 without it. `poi_import.py`: the stone/ivy masters now carry the instancing usage flag (without it the city drew the default material in game).
+- **Verified:** build clean; `Nagara.World.Plan.*` 12/12 incl. new `CitySpawns` (seeds 1-20); map check seeds 1234, 7, 42 with `-NagaraWorld=1`: City, CityHall, CityEnemies, CityWall PASS, 22/23 each (the one failure is `Layout`, see below), no usage-flag warnings left for city materials; 3 runs include the enemy-AI Camp stage, all PASS. Looked at in game (`Saved/Review/city_world/`): market gate, mid-climb, summit stairs and temple, hall floor, city from 300 m on the ridge.
+- **Not verified / found:** `VideoMem` peak +241 MB over the city-less run (budget +150): owner call, see OpenChecks C94. `Layout` fails with and without the city (5.0-5.4 s vs a 5,000 ms limit). Navmesh not re-baked. Climb enemies not fought; door never opened. Mist cards dropped. Owner has not played it (gate 5).
+
+## 2026-12-06 (Claude Code) - Hill city kit and temple imported to Unreal, city materials, layout data asset (task 5; BUILT, UNIT-TESTED, PREVIEW SHOTS LOOKED AT)
+
+- **What:** `poi_import.py` imports every `SM_City_*` (46) into `/Game/World/City/<Name>/` and builds city role materials `MI_City_Stone/StoneTrim/Rock/Wood/Cloth/Rust` (2K CC0 Poly Haven sets from `Downloads/PolyHaven/HillCity_2k`, only the 5 sets used are copied to `/Game/World/City/Textures`, 15 files; Rust is the new role). `UNagaraCityLayout` (`NagaraCityLayout.h/.cpp`, plus `NagaraCity::PickClimbSpawns`) and `poi_city_import.py` write `/Game/World/City/DA_World1City` from `world1_city_layout.json`. `poi_preview_map.py` shows the rebuilt temple and a kit lineup (`POICam_CityKit_*`); `poi_shot_editor.py` names those shots.
+- **Verified:** `POI_IMPORT DONE fails=0`; `POI_CITY_DA pieces=167 meshes=132 markers=35 fails=0` (equals the JSON); build clean; `Nagara.World.Plan` 12/12; `CompileAllBlueprints` finds only 2 failures, both in third-party packs (`/Game/PWL_Light_Manager/Blueprint/BP_Lighting_Manager`, `/Game/InGamePhotoMode/Widget/WBP_PhotoMode`), none in NAGARA content. Preview shots (temple door, hall, silhouette, kit houses, market, cart/Rust) in `Saved/Review/city_import/`: no checker or default material, temple draws whole, Rust reads orange-brown.
+- **Not verified / known:** the stand-ins have saturated green cart cushions and slightly orange iron (Meshy replaces the meshes; owner ruling: no polish loops); window light in the hall blows out in the editor preview. Texture memory vs the +150 MB budget is measured in task 6 (VideoMem).
+
+## 2026-12-06 (Claude Code) - Hill city laid out by hand on the real ground (task 4; CHECKS PASS, BLENDER RENDERS ONLY)
+
+- **What:** `Tools/Blender/city_layout_data.py` (the hand layout, Unreal city frame, metres; all names PLACEHOLDER) and `build_poi_city_layout.py` (loads `world1_city_heights.json` as ground, instances the kit and the temple, snaps each piece to the ground, writes `Downloads/Blender/POI/world1_city_layout.json`: 167 entries, 132 kit/temple instances plus street, climb_spawn, boss_add and door_back markers). Market at the main gate, a switchback street with 2 stair-flight turns onto the forecourt and the temple's own stair, 2 dead-end lanes, 26 houses, a ~610 m wall with 11 towers, 2 gates and 4 breaches, the temple on the summit (origin x 118, z 30.75: its first tread is one step above the forecourt) with shrines and niches from its sockets.
+- **Checks:** `poi_check.check_city` (`run_poi.ps1 -Build build_poi_city_layout.py -City`): street length, steps, 1:3 ground ramps, 1.5 m clearance and 4 m width, `wall_closed`, houses 20-30 with no same mesh+yaw neighbours, instances <= 3,000, every kit piece used, 6-8 climb spawns at turns, 4 boss adds in the hall. RED on the empty layout (8 FAILs), now **PASS**: street 149.7 m, steepest ground stretch 1:3.07, 26 houses, 132 instances, 2 gates + 4 breaches the only openings, 7 spawns, 4 adds. Two check refinements: a gate's vault overhead no longer counts as wall (hull normals tell inside from overhead); the street's side rays pass through walkable faces (a stair's tread ramp met diagonally at its toe; all 6 such hits were within 1.5 m of a toe, none on a cheek).
+- **Renders:** `Saved/Review/poi/city_layout/` market, mid-climb, summit, top, from 300 m, outside the back wall (Blender preview materials).
+- **Not verified:** nothing in Unreal yet (tasks 5-6). The street is 149.7 m, about 33 s at 450 cm/s: inside the 25-35 s window but near its top. Wall rubble outside the back wall can float up to ~0.5 m where the ground falls away past the wall (walls snap on their core strip so they keep blocking).
+
+## 2026-12-02 - Coreframe Cloud one-click Git/LFS sync scripts (ADDED; NOT RUN)
+
+- **What:** Added one-click `.bat` sync scripts for moving Nagara changes between the local PC (`D:\AI\Game`) and a Coreframe Cloud workstation (`N:\Game`) via Git + Git LFS (`origin`, branch `hill-city`):
+  - `D:\AI\1_Push_Nagara_To_Cloud.bat` and `D:\AI\2_Pull_Nagara_From_Cloud.bat` (local PC).
+  - `Tools/CloudSync/0_First_Time_Coreframe_Setup.bat`, `Tools/CloudSync/1_Push_Changes.bat`, and `Tools/CloudSync/2_Pull_Changes.bat` (inside repo for Coreframe).
+- **Verified:** Git (`2.56.1`) and Git LFS (`3.8.1`) confirmed installed; `.gitignore` and `.gitattributes` confirmed configured for Unreal/LFS. **Not verified:** scripts not executed yet (local repo currently has uncommitted work).
+
+## 2026-12-02 (Claude Code) - Hill city ground lengthened to 200 m so the grand temple sits whole (owner option A1; BUILT, UNIT-TESTED)
+
+- **Why:** task 4 found the rebuilt temple (22 m front stair + 87 m terrace and back steps) could not sit on the 68 m summit shelf without floating 3-11 m or crossing the wall line. The owner chose A1: a longer city.
+- **What:** `FNagaraCityTerrace` gained a per-terrace `Bank`. World 1 (`NagaraWorldPlans.cpp`): `CityBehindSummit` 3,500 -> 7,500 (footprint **200 m**, wall about 600 m); terraces market 0 (0-33 m), a 40 m hillside bank (about 1:2.1) to a **+18.75 m forecourt** at the temple stair's toe (73-82 m), a 22 m ramp under the stair, **summit +26 m from 104 m** (96 m deep; temple hall centre at 142 m). The market stays where it was (moving it 17 m down the axis sealed 86 walkable cells by the waterfall pool). Sites (camps etc.) now keep off the city footprint + band + 15 m (`NearPlannedLandmark`, `NagaraTerrain.cpp`): a site had landed in the new band. Design doc and plan amended with the new numbers.
+- **Verified:** build clean; `Nagara.World.Plan.*` + `Trails.*` + `Missions.*` **19/19**; `LandmarkSurvey` with 200 trail seeds: **0 fail**. Heights re-exported in game (`Lvl_ForestWorldV2 -NagaraWorld=1 -NagaraSeed=1234`): 261 x 171; along the axis 0.0 m at 0-20 m, 18.5-18.75 m at 73-80 m, 25.9 m at 104 m, 26.0 m to 198 m.
+- **Not verified:** map check not re-run since the change (C93); no screenshot of the new ground; nothing built on it yet (task 4).
+
+## 2026-12-01 - World 1 trees: Quixel Megaplants via the Procedural Vegetation Editor (IN PROGRESS; NOTHING VERIFIED)
+
+- **Why (owner):** world 1's island trees (Poly Haven, 1K) look low poly and blurry; use the Megaplants from Fab and UE's built-in procedural vegetation.
+- **What:** the `ProceduralVegetationEditor` plugin (engine, experimental) is enabled in `Nagara.uproject` (owner OK). `Tools/Python/world_looks.py` gives world 1 every static mesh found in `/Game/World/Trees/Megaplants`, and keeps the island trees while that folder is empty. Megaplants are skeletal (wind via bones); the owner chose static Nanite exports (no sway) over instanced skinned meshes.
+- **Owed:** the owner exports the 5 trees from their PVE graphs (the export is UI only, not scriptable); then run `world_looks.py`, play world 1 and look. The build with the plugin on succeeded. Extra Megaplants (Giant Bamboo, English Oak, Black Alder, Japanese Medlar, Japanese Cypress) come after the owner adds them in Fab.
+
+## 2026-12-01 - HUD: health and Astra bars swapped (BUILT; OWNER CHECKING IN GAME)
+
+- **What (owner):** in the bottom-left vitals, the Astra energy now fills the long bar and health fills the small bar under it (`Combat/NagaraHUDArt.cpp` `DrawVitals`). Health keeps its green fill, bright tip, red low-health pulse and white damage drain; Astra keeps its own fill. The STAGGERED label stays above the long bar.
+- **Verified:** build succeeded. **Not verified:** not looked at by Claude; the owner is checking it in world 1.
+
+## 2026-12-01 - "Play World 1.bat" launcher (BUILD STEP RUN; GAME NOT LAUNCHED)
+
+- **What:** `D:\AI\Game\Play World 1.bat` builds `NagaraEditor` (so uncommitted code is in), then opens `Lvl_ForestWorldV2` on world 1 (`-NagaraWorld=1 -NagaraSeed=1234`) in a 1600x900 window. `nobuild` skips the build; a number sets the seed. On a failed build it asks whether to play the last build.
+- **Verified:** the build step succeeded ("Target is up to date"). **Not verified:** the launch itself (opens a game window).
+
+## 2026-12-01 - Worn gear, legendary powers, Astra statuses and camp traits reach the fight (BUILT, UNIT-TESTED; NOT PLAYED)
+
+- **What:** Loot was rolling and saving, and the three legendary powers were words on the gear screen. They now change the fight. Worn damage, Astra damage, move speed, Astra charge, max health and potion healing apply through `UNagaraCombatComponent::RefreshWornGear`. Executioner's Oath pays on a landed execution (25% Astra, 8% heal). Breaker's Weight cuts light damage to 85% and raises heavy posture damage by 60%. Astra Weave makes an Astra free within 1 s of a perfect block, then waits 6 s. Vajra Breaker leaves an enemy Shaken (slower attacks for 3 s). Serpent's Reach leaves them Marked (+15% damage taken for 5 s).
+- **Makers (PLACEHOLDER):** each piece records who made it. A cache is kingdom craft, a boss is kingdom or Rootborn, a camp fight leans Salt Company, Ash Vow or Tollkeeper. Rootborn pieces never roll Astra affixes. The gear screen shows the maker and one story line. Names are not lore.
+- **Traits (PROPOSED):** Torvan, Maren, Ysa and Haddu each have one habit and one line (`World/NagaraTraits.h`). Torvan and Maren say theirs on the story route. Once reunited, Maren adds 15% potion healing and Torvan adds 10% heavy posture. Ysa and Haddu are not placed in the route yet.
+- **Story:** no approved canon changed. The cause of the fall, the loop, and the hero's identity stay open. The spoken lines are proposals recorded in `Narrative/2026-12-01-characters-and-story-PROPOSED.md` section 7.
+- **Checks:** scripted Combat, Map, Story and Run checks skip the gear refresh so a profile save cannot move their numbers.
+- **Verified:** `Nagara.Loot` 13/13, including `Rules.Fight` and `Rules.Traits`. Build succeeded.
+- **Not verified:** none of this has been played. A worn piece changing a real hit, the Shaken and Marked tells, and Torvan's and Maren's new lines are owed (C94). Scripted checks were not re-run.
+
+## 2026-12-01 (Claude Code) - Hill city in world 1's plan: terraced ground and the height export (plan task 3; BUILT, UNIT-TESTED)
+
+- **What:** `FNagaraPlannedCity` + `FNagaraCityTerrace` (`NagaraLandPlan.h`), `ENagaraLandmarkId::HillCity` (PLACEHOLDER). World 1's plan (`NagaraWorldPlans.cpp`): summit (temple centre) at **(0.72, -0.136)** on ridge 3's crest (moved 29 m south from (0.72, -0.16), which lay on the north flank), market (main gate) at **(0.72, -0.0318)**, 125 m due south; yaw -90 deg (axis to the north). Footprint 110 m across x **160 m** long (125 m + `CityBehindSummit` 35 m). Terraces: market 0 (level 35 m deep), +8 m at 46 m, +16 m at 69 m, summit **+26 m** from 92 m on (68 m deep); 11 m banks (`CityTerraceBank`); 30 m blend band. `HillCity` landmark: Spot = market, Approach 15 m south, footprint 9,000. New `World/NagaraTerrainCity.cpp`: `ApplyCityTerraces` (the **last** height pass in `Generate`, after the final pit filling), `IsInsideCity`, `CityLocalFrame`, `CityLength`, `IsCityTrailKeepOut`, `CityHeightsJson`. The trail planner now keeps off the footprint + band (except a 30 m-wide apron before the main gate), since the terraces regrade that ground after the trails and the wall will close it. Test-only `FNagaraTerrainSpec::bNoCityTerraces`. Console command **`nagara.ExportCityHeights [path]`** (`World/NagaraCityCommands.cpp`) writes `Downloads/Blender/POI/world1_city_heights.json` (city frame, world-cm origin, 100 cm cells).
+- **Natural ground:** the natural rise from the market to the summit is 25.1 m (flat for the first 50 m, then the ridge), so the summit is raised only 0.9 m; the two street shelves are mostly fill (up to ~10 m over the natural slope at the +16 m shelf), blended down at the sides over the 30 m band.
+- **Tests changed in the open:** `Plan.World1Data` now wants 140 m between the hill city and every other landmark (the approved design's spacing; the market is ~213 m from the waterfall), 400 m among the first three as before; HillCity added to its one-per-id check. `Plan.CityTerraces` compares against a build with `bNoCityTerraces` rather than the brief's `City.bSet = false`: with the trail keep-out, `bSet = false` also re-routes trails (and their grading) all over world 1. `Plan.LandmarkTrails` gained: a trail ends within 10 m of the market, and no trail point inside the footprint (seeds 1-50). `Plan.OthersUnchanged` gained: worlds 2-5 and story mode carry no city.
+- **Verified:** RED: `Plan.CityTerraces` FAIL (no city), `Plan.LandmarkTrails` FAIL (50/50 seeds: no trail end at the market), `Plan.World1Data` FAIL (no HillCity). First GREEN attempt without the trail keep-out: `LandmarkTrails` 11/50 seeds failed (trails crossing the terrace banks at 36-37 deg); with it, **all 11 `Nagara.World.Plan.*` pass** (CityTerraces: terraces level within 30 cm, summit - market 2,600 cm, market 35 m, 4,400 footprint samples all inside the outline and dry, 0 samples changed beyond the band, no site in the city or band). `BuildTime` median 3,270-3,320 ms before the change, 3,280-3,365 ms after (one run read 3,561 ms and tripped the 3,500 ms ceiling: machine noise, re-runs 3,304/3,282/3,365). `Nagara.World.Trails.*` 5/5 and `Nagara.World.Missions.*` 3/3 pass. Survey `NAGARA_LANDMARK_SURVEY=200`: **0 of 200 trail seeds fail**. The JSON frame is UE's left-handed one (see GAME_NOTES). Until a later task masks the footprint, the forest and slope scatter still land on the bare terraces. Export ran in the game (`Lvl_ForestWorldV2 -NagaraWorld=1 -NagaraSeed=1234`, trails valid, missions valid): JSON 221 x 171, summit - market **2,600 cm** (matches the test), origin world (113400, -2058.8, 1255.1), yaw -90.
+- **Map check** (once, `-NagaraMapCheck -NagaraWorld=1 -NagaraSeed=1234`): 17/19, **NavReach PASS 10/10** (city landmark included), Paths/Camp/Loot*/NextLevel/DeathLoop PASS. Two FAILs, the known marginal ones: Layout built in 5,051 ms (limit 5,000; earlier runs logged 5,502-6,114) and VideoMem 131.5 MB over (peak 2,912 MB vs 2,866-2,906 before). No baseline run today, so noise vs the city is not separated (the city adds no meshes yet).
+- **Not verified:** nothing is built on the terraces yet (bare ground until Tasks 4-5); no screenshot of the terraced ground; the full `Nagara.World.*` suite (~80 min). Owed: C93.
+
+## 2026-12-01 (Claude Code) - Grand temple rebuilt bigger with the boss hall (plan task 2; BUILT, CHECKED IN BLENDER; owner gate 2 next)
+
+- **What:** `Tools/Blender/build_poi_temple.py` rewritten (STAND-IN for Meshy art under the same name `SM_POI_GrandTemple`, PLACEHOLDER): tower top **43.3 m** above the temple floor (was ~31 m); the hall is now the boss arena: 30 x 30 m inside, a ring of 12 m pillars only round the edge, a **clear, level 25 x 25 m floor**, coffered ceiling at 12.6 m with a hanging lotus (lowest headroom over the square **10.2 m**); the front route kept at the new scale (36-step stair, 12 plinth steps, porch with torana, 7 m doorway now 5 m wide); a **back door opening** (4 x 6 m) in the hall's back wall at y 12.75 beside the sanctum, a back landing, 12 steps down to the terrace and 8 steps down through a gap in the back enclosure wall (the Unreal door actor goes in the opening later); two **side porches** (balcony wings open to the hall, parapet collision 3 m tall); sanctum behind the hall with its **EMPTY lotus pedestal**; more carving bands (hall x3, sanctum x3 + cornices) and two more rows of small towers in the shikhara cascade. Sockets as parented `SOCKET_*` empties exported in the FBX and written to `Downloads/Blender/POI/SM_POI_GrandTemple_sockets.json`: `HallCentre`, `BackDoor`, `BossAdd_1..4` (arena floor, +-9 m), `Niche_1..5`, `Shrine_1..3`. **780,428 triangles** (budget 800k). New kit pieces in `poi_city_kit.py`: `SM_City_Shrine_A/B/C` (4.8 m shrines: curved tower, stepped roof, broken stump; empty pedestals) and `SM_City_Niche_A/B` (empty statue niches), with `check_kit` size and footprint rules. `poi_check.py`: temple checks (tower 40-45 m; 25 m square level +-0.1 m, no hull in it, 8 m headroom over mesh and collision; walk from the front door through the hall past `SOCKET_BackDoor` and out the back gap; 4 boss-add sockets on the floor; sockets JSON matches the empties), size ranges updated, 800k triangle cap. `poi_kit.py`: `add_sockets`, sockets in `export_poi`, `band_ring(skip=)`, `platform`/`moulded_plinth(pave=)`. `poi_render.py`: `poi_preview_figures`. `poi_run.py` splits comma lists; `build_poi_city_kit.py` clears only `SM_City_*`.
+- **Verified:** RED: the old temple failed (X/Y/Z size, tower top 31.3 m < 38, no `SOCKET_HallCentre`); kit `-Check "SM_City_Shrine*,SM_City_Niche*"` -> no model matches. First new build: 1,020,014 tris and the back walk ran off the end of the last stair; bigger blocks, bigger paving, fewer vines -> 780k, walk fixed -> PASS. GREEN: `-Build "build_poi_temple.py,build_poi_city_kit.py" -Check "SM_POI_GrandTemple,SM_City_*"` -> temple PASS, **46/46** kit PASS, `BLENDER_EXIT 0`; `SM_POI_RaidersKeep` PASS. Mutations FAIL as they should (a 1.2 m hull in the arena, the back-door socket moved into the sanctum, a boss-add socket removed). FBX re-imported in a clean Blender: 14 `SOCKET_*` empties parented to the mesh, positions match the JSON (0.0 m), 120 `UCX_` hulls. Renders in `Nagara/Saved/Review/poi/temple2/` (front, three-quarter, back, top, hall with figures, sanctum) looked at; a probe found the -Y wing's roof slab spanning the whole hall at 9 m (sign bug, hidden by the 8 m rule): fixed, hall re-rendered and looked at (coffered ceiling and lotus now read).
+- **Not verified:** nothing in Unreal (import, Nanite, collision walk, sockets arriving as static mesh sockets, the back door actor); shrine and niche renders made (`temple2/kit/`) but not looked at (image budget); triangle margin is only 20k under 800k. Owed: C92.
+
+## 2026-12-01 (Claude Code) - Hill city kit: 41 stand-in pieces (plan task 1; BUILT, CHECKED IN BLENDER; owner gate 1 next)
+
+- **What:** `Tools/Blender/poi_city_kit.py` + `build_poi_city_kit.py` build and export 41 PLACEHOLDER pieces to `Downloads/Blender/POI/SM_City_<Family>_<Variant>.fbx` (with `UCX_` hulls): `House_S/M/L/XL` x Whole/HalfFallen/Roofless, `Stall_A/B/C`, `Awning_A/B`, `Cart_Whole/Broken`, `Scale_A`, `PotSet_A`, `Chains_A`, `Fountain_A`, `StreetStair_A` (8 x 0.25 m), `StreetRamp_A` (8 m run, 1 m rise), `TerraceWall_A/B` (2 m), `Paving_A/B` (5 x 5 m), `Wall_Straight_Whole/Stump/Cracked/Leaning`, `Wall_Slope_A/B` (2 m / 4 m rise, pivot at the low end), `Wall_Breach_A/B` (graded rubble ramp), `Wall_Tower_A/B`, `Gate_Main_A`, `Gate_Back_A`. Owner 2026-12-01: these are **stand-ins**; the final art comes from Meshy under the same names, so the contract is name, size, footprint, pivot, collision (values in `poi_city_kit.py`'s header). `poi_check.py`: new `check_kit` (60k tris, 6 slots from Stone/StoneTrim/Rock/Gold/Wood/Cloth/Ivy/Rust, Ivy and moss present, origin z 0 +- 0.05 and lowest point -0.35..0.05, convex `UCX_`; walls and gates: collision top >= 3 m every 0.5 m outside walk gaps; walk lines and stairs walked as stairs (rise <= 0.26 m, headroom, UCX under foot); houses: doorway walk-in 1.5-4 m); wildcards in `-Check`; `run_poi.ps1 -Kit`. `poi_kit.py`: `Rust` preview (brown-orange, rough, mossy). Lineups: `poi_city_lineup.py`.
+- **Verified:** RED: `-Build build_poi_city_kit.py -Check SM_City_*` before the scripts existed -> `BLENDER_EXIT 1`; `-Check SM_City_*` on an empty scene -> `FAIL no model matches`. First real run 38/41 (breach A rubble step 0.34 m, back gate walk blocked by fallen blocks 0.69 m, House XL 61,470 tris), then 40/41 (back gate wall span), then GREEN **41/41 PASS, `BLENDER_EXIT 0`**. Mutation: walk-in limit 3 m and a pivot at z 0.4 both FAIL on House XL. Regression: `SM_POI_GrandTemple` PASS, `SM_POI_RaidersKeep` PASS. Lineups (front + three-quarter, 1.8 m figures) in `Nagara/Saved/Review/poi/city_kit/`; looked at the five three-quarter sheets: framing bug fixed (stale matrices), street ramp kerb blocks were falling across the ramp (fixed, not re-looked at).
+- **Not verified:** nothing in Unreal (import is a later task: no `Rust` in `poi_import.py`'s role map yet; Unreal's `MI_POI_Cloth` is the raiders' crimson, so city awnings need a faded cloth instance; the lineup previews show Cloth faded ochre). Slope walls float on the flat preview ground (they are built for a slope). Stand-in detail is low by design (chains and the scale read small). Owed: C91.
+
+## 2026-12-01 (Claude Code) - Unused Fab packs and plugins kept out of git (owner option 1)
+
+- **What:** 20 content packs (incl. the dropped Highland kit), 12 plugins, the weapon-trails demo content, template-map leftovers and the graphify cache added to `.gitignore` (~30 GB; the largest: `MCPAutomd...` plugin 15 GB, Namaqualand 4.7 GB, Substance 3.2 GB). They stay on disk.
+- **Verified:** an asset-registry scan (hard + soft references, run in a commandlet) found **no** map, asset or external actor of ours using any of them; no code, config, `.uproject` or tool script names them (only `world_looks.py` names the Highland kit, behind `NAGARA_W1_KIT=new`). The scan was proven on `MI_Ground_World1` (found `Lvl_ForestWorldV2`). So nothing was committed from them; if one gets used, un-ignore it.
+
+## 2026-12-01 (Claude Code) - Hero: resting left hand kept out of the body (BUILT, CHECKED IN GAME)
+
+- **Problem:** when the hero stands with the sword drawn, the hand-on-sword IK (runs after the clearance guard) pulled the left hand/forearm 17.5 cm inside the second hero's hip ellipse for ~3 s.
+- **What:** `NagaraHeroAnimInstance` 4b: the hand goal is pushed out of the torso clearance ellipse, the elbow pole now bows forward (it bowed back, into the body), and up to 4 re-solves push the goal out again while the solved hand or forearm middle is still inside. New `Humanize.HandOnSwordClearMargin` (5 cm).
+- **Verified:** build clean. Hands-off idle clip on world 1 (`Lvl_ForestWorldV2 -NagaraWorld=1 -NagaraSeed=1234`): left arm during the hold **17.5 cm -> 1.9-2.7 cm** (both holds); every other moment 0.0; right arm unchanged (two 0.5 cm frames mid-swing). Front shot looked at: the left gauntlet rests on the hip outside the armour.
+- **Not verified:** the last ~2.5 cm did not move with a bigger margin (2 -> 5 cm), so the arm likely can't reach further out; left-side shot, jog and the Eternal Warrior body not run (C90).
+
+## 2026-12-01 (Claude Code) - Hero arm clearance: ellipse torso and forearm check; world ground and map saved (BUILT, CHECKED IN GAME; ONE GAP)
+
+- **What:**
+  - `NagaraHeroAnimInstance`: the torso clearance treats the body as an ellipse across the pelvis-spine line (side radius widening to `ArmClearanceHipRadius` at the hips, front/back `ArmClearanceDepth`), and checks the forearm's middle as well as the hand. Fixes the second hero's hands sinking into his hip plates and forearms crossing his chest. New `GetArmFinalDebug()`.
+  - The idle clip (`-NagaraIdleClip`) logs `swordInHand`, `armInL`, `armInR` and runs 21 s so the sheathe is seen.
+  - Committed the rebuilt `Lvl_ForestWorldV2` and `MI_Ground_World1-5` left from the map rebuild after the kit was dropped.
+- **Verified:** build clean (up to date). Idle clip on the world 1 build (`Lvl_ForestWorldV2 -NagaraWorld=1 -NagaraSeed=1234`, look `clear golden valley`, `MI_Ground_World1`): armIn 0.0 on both arms for all 21 s. A first run on the old chunk map `Lvl_ForestWorld` was the wrong map and is discarded.
+- **Hands-off rerun on V2 (same flags):** standing idle, the three swings and both sword-away moments all ran. Right arm: 0.0 throughout (two 0.5 cm frames mid-swing). Left arm: 0.0 except **while the left hand rests on the sword before it is put away** (hand-on-sword weight ~0.8): **17.4-17.7 cm inside the body for about 2.5-3 s, both times** (t=2.8-4.9 and t=16.0-19.2). The hand-on-sword IK runs after the clearance step, so it pulls the hand back in. Not yet known whether that is a real clip (hand into the hip plate) or the hilt simply sitting inside the hip ellipse: needs a screenshot. **Screenshots looked at** (`idle_front/side.png`, world 1 V2, at 4 s): from the front the left gauntlet rests on the hip outside the armour, no visible sinking; the side view hides the left hand. Read as a measuring artefact (the hip ellipse's 19 cm depth), not a visible clip; no code change. A shot from the hero's left is still owed (C90). The Eternal Warrior body not run.
+
+## 2026-12-01 (Claude Code) - Highland kit dropped by the owner; world 1 back on its previous set (CHECKED IN GAME)
+
+- **Owner:** "Drop the kit", after the in-game shots showed the boulders as cracked cubes.
+- **What:**
+  - `world_looks.py` now defaults to the previous scanned set (`NAGARA_W1_KIT=new` still rebuilds the kit for comparison);
+  - the map was rebuilt.
+  - The C++ `RuinArches`/`RuinColumns` fields stay; they are generic and empty for every world now.
+- **Verified:** MapCheck world 1 shows `arch SM_Kit_Arch` (the old set). 17/19 passed. The two fails:
+  - Layout build time 5152 ms against the 5000 limit (C85 drift);
+  - VideoMem in loop 2: peak 2884 MB, unchanged from earlier runs, but the budget was lower and it went 264 MB over.
+
+  The PC was in use during this run (other apps take video memory), which matches C85's machine-load pattern. Rerun with apps closed is owed (C85).
+
+## 2026-12-01 (Claude Code) - World 1 uses the Highland kit; NVIDIA DLSS and Reflex plugins installed (BUILT, CHECKED IN GAME; KIT LOOK NEEDS WORK)
+
+- **Highland kit in Unreal:**
+  - `highland_kit_import.py` imported all 9 pieces into `/Game/World/HighlandKit` (0 errors).
+  - `FNagaraWorldAssets` gains `RuinArches` and `RuinColumns`, swapped in during `BuildLevel` like the rocks; the `NAGARA_RUN world look` line now names the arch.
+  - `world_looks.py` set world 1 to the kit.
+- **Verified:**
+  - Build clean.
+  - World 1 MapCheck **19/19** with the kit (`world look 1 ... arch SM_HL_Obsidian_Arch`); 30 fps; video memory peak 2.9 GB.
+  - Trail tour shots in `Saved/Review/hlkit_w1/`, looked at: the **boulders read as grey-blue cubes with drawn-on black cracks** (boxy silhouette, a cell-network crack pattern). **Not acceptable as is.** The arch and pillars did not appear in the 9 tour stops (not seen yet).
+- **NVIDIA plugins** (owner OK 2026-12-01: "yes"):
+  - DLSS 4.5 UE 5.8 plugin v8.9.0 from developer.nvidia.com (`Downloads/NVIDIA/DLSS`). DLSS, StreamlineCore, StreamlineNGXCommon and StreamlineReflex are copied to `Nagara/Plugins/NVIDIA/`. They are git-ignored (~3 GB with debug files). Frame generation (DLSSG) is left out: it needs an RTX 40 card.
+  - Their prebuilt binaries matched the engine; the build was clean with nothing compiled.
+- **Verified in game (RTX 3050 Ti laptop):**
+  - `DlssAvailable = 1`, every DLSS quality mode supported;
+  - Reflex `lowLatencyAvailable=1`;
+  - DLSS-G disabled itself (unsupported hardware).
+  - MapCheck world 1 with the plugins: 18/19. The fail is **Layout build time 5348 ms** (limit 5000), the known machine-speed drift of C85, not the plugins. Video memory peak 2.9 GB, unchanged.
+- **Not done:** DLSS and Reflex are loaded but not switched on. They need a Settings option (queued with the menu pass). The kit's boulder look awaits the owner's call.
+
+## 2026-12-01 (Claude Code) - Enemy factions, characters and story, abilities, items and loot (DESIGN ONLY, PROPOSED)
+
+- **Owner:**
+  - picked enemy-origin option C: human factions plus forest-grown guardians;
+  - asked for enemy ideas with attributes, looks and backstories;
+  - asked for NPC backstories and a deeper story, improved in rounds;
+  - asked for abilities with VFX and animation detail, and items and loot with looks, story purpose and buffs/debuffs;
+  - said "don't build anything yet".
+- **Recorded (APPROVED):** option C in `Docs/Decisions.md` and Story Bible §2A.6, with what it leaves OPEN and two canon limits (the neighbours are not invaders; newcomers as a group are not enemies).
+- **Written (all PROPOSED, PLACEHOLDER names):**
+  - `Docs/Design/2026-12-01-enemy-factions-and-roster-PROPOSED.md`: four sides, the five roster enemies re-read for option C (why each looks the way it does), three named bosses with §12 profiles, twelve new enemies, faction-vs-faction encounters, seven owner decisions;
+  - `Nagara/Narrative/2026-12-01-characters-and-story-PROPOSED.md`: the spine ("who counts?"), a seven-chapter shape, full profiles for the camp NPCs and six new characters, a relationship map, and story round 1 (what the fall was, three options, recommending C);
+  - `Docs/Design/2026-12-01-abilities-vfx-animation-PROPOSED.md`: the four built Astras and nine new abilities, frame by frame, with VFX layers, a shared VFX library, a status catalogue (buffs and debuffs) and a clip list;
+  - `Docs/Design/2026-12-01-items-and-loot-PROPOSED.md`: items by maker, tier looks, bases per slot, four sets, eight legendaries (five tied to story choices), ten relics, consumables, faction materials for the camp NPCs, and asset and texture specs.
+- **Found:** the five roster enemies are not in code; only the generic grunt, elite and raider stats exist (used as the baseline). There is no stamina or ailment system yet.
+- **Not done:** nothing built. The owner's picks are owed on the decision lists in each document.
+
+## 2026-12-01 (Claude Code) - Highland kit bake fixed: each asset is baked alone (TESTED HEADLESS)
+
+- **Found:** the 2026-11-30 kit bake had stopped before `SM_HL_Pillar_Broken` and `SM_HL_Shrine_Pedestal`. Every piece's AO had also been baked with the other eight pieces stacked at the origin, so each was shadowed by the others (the broken pillar sat inside the intact one: mean AO 0.03).
+- **Fixed:**
+  - `Tools/Blender/bake_and_pack_ue5.py` hides every other mesh from render while each asset bakes, then restores them;
+  - `build_highland_kit.py` gained `--only=<name,...>` to finish a cut-off bake.
+- **Verified:** all 9 pieces rebaked on the GPU. Mean ORM red channel (AO) before and after: broken pillar 0.03 → 0.78, intact pillar 0.43 → 0.65, large boulder 0.22 → 0.68, shrine 0.24 → 0.43.
+- **Not verified:** the textures in Unreal (import pending the UE build).
+
+## 2026-11-30 (Claude Code) - Blender tools: procedural rock / basalt / obsidian materials and a UE5 bake-and-pack pipeline (BUILT, TESTED HEADLESS)
+
+- **Owner:** asked for Blender Python tools that make the textures for the highland rock kit, the waterfall cliffs and the obsidian shrine (concept sheets 12, 21, 34, 124), exporting only BC / N / ORM to Unreal.
+- **What:**
+  - `Tools/Blender/build_nagara_materials.py` builds three Cycles materials. Each is driven by one node group, with its tweakable inputs in panels and its sections in labelled frames:
+    - `MAT_Highland_Granite_Moss`: macro strata slabs, strata bands, jagged fractures and grit. Cracks appear only in patches, so the rock never reads as a cell network. Edge wear comes from Pointiness, crevices from an AO node (0.4 m). Olive moss grows only on faces sloping less than 45° (roughness 0.92).
+    - `MAT_Waterfall_Wet_Basalt`: Z-stretched columnar joints, patchy ledge breaks and rain gullies. The rock is wet in the lower part (by height) and in vertical streaks: 40% darker, roughness 0.08–0.22, against 0.65–0.80 dry. Dark wet moss sits on ledges and in cracks.
+    - `MAT_Obsidian_RoyalGold_Shrine`: conchoidal chips (smooth F1 dishes with lit rims), and dust in carvings from AO and concave Pointiness. Gold comes from a `GoldMask` colour attribute (#C89B3C, metallic 0.98, tarnished bronze in recesses).
+    - No emerald anywhere.
+  - `Tools/Blender/bake_and_pack_ue5.py` bakes each selected mesh to `T_<Asset>_BC` (sRGB), `_N` (tangent, -Y DirectX) and `_ORM` (AO, roughness and metallic packed with NumPy), and exports `SM_<Asset>.fbx` (scale 1.0, Face smoothing, Apply Transform, `FBX_SCALE_UNITS` as in `prep_fab_rock_kit.py`). How it works:
+    - Base colour and metallic are baked through an Emission override, because the Diffuse bake turns metallic gold black.
+    - It runs Smart UV Project (margin 0.02) when a mesh has no UVs.
+    - A `<name>_high` object is baked selected-to-active onto `<name>`.
+    - Resolution is 4K for cliff, wall, arch, shrine and waterfall names, 2K otherwise; a `nagara_bake_res` property overrides it.
+    - It uses the GPU (OptiX or CUDA) when one is found, otherwise the CPU; 64 samples, no denoise.
+- **Checked** headless in Blender 5.2 on a test boulder, cliff and shrine block, at 256 px on the CPU:
+  - all 9 maps and 3 FBX were written, and Smart UV Project ran on the boulder with no UVs;
+  - the normal maps are centred at (0.5, 0.5, 1);
+  - the ORM is right: rock rough and non-metal, wet basalt glossy, gold metallic with low roughness;
+  - a Cycles preview was looked at twice. The first version read as a turtle shell (the granite) and black plastic (the basalt); the cracks were then masked into patches and the wet zone reduced.
+- **Not checked:**
+  - Blender 4.x itself (written against the 4.x API, run on 5.2);
+  - the GPU path;
+  - 2K and 4K bakes;
+  - a `_high` source;
+  - the maps in Unreal;
+  - the node frames' layout in the node editor (not opened).
+
+## 2026-11-30 (Claude Code) - Sword swings draw a blade trail (owner's Modular Weapon Trails Lite) (BUILT, LOOKED AT IN GAME)
+
+- **Why:** next row of `Docs/Plans/2026-11-30-fab-assets-plan.md` (section 1, combat feel, row 2), after the Astra casts.
+- **What:**
+  - Each sword swing draws a trail from 0.2 s before its authored hit frame to 0.12 s after (`SwingTrailLead`/`SwingTrailTail`). The trail is drawn by the plugin's C++ API on the blade mesh (`BladeComp`), along the outer 45% of the blade.
+  - Three strengths, picked by the new pure rule `NagaraCombat::SwingTrailTier` from the blow's poise damage:
+    - light: steel, faint, 0.16 s;
+    - heavy (from 15 poise, or a guard break): warm steel;
+    - special (from 35 poise, and every finisher): gold, 0.3 s.
+  - While an Astra empowers the hero the trail is emerald.
+  - The trail has its own window, apart from the blade hit window, so Earthshaker (a slam) and executions get one. The charged heavy's release also sets one (it plays a charge-montage section and skips the step setup).
+  - The trail stops at the end of the window, on a new step, or when the sword jumps more than `BladeTeleportDistance` in a frame. It is removed when the player is removed.
+  - `nagara.SwingTrail 0` turns it off.
+  - The game module links `ModularWeaponTrailsLite`.
+  - The hit-frame lookup moved into `FindSectionHitTime`, which the hit window and the trail share.
+- **Tried and changed after looking:** the first look (width 0.75 of the 160 cm blade, opacity 0.45-0.9) drew solid grey and beige sheets. It is now narrower, more transparent (0.22/0.35/0.5) and shorter-lived. Videos: `Saved/Review/video/swing_trails.mp4` (before), `swing_trails2.mp4` (after).
+- **Verified:**
+  - Build clean.
+  - Unit tests `Nagara.Combat.BladeTrail.Tier` 1/1 and `HitTiming` 2/2.
+  - CombatCheck 40/40 twice (before and after the shared hit-frame refactor), with the default hero (Emerald Thorn Sovereign). `NAGARA_TRAIL` lines show a trail on every blade step, including Earthshaker, the charged heavy and every Execution.
+  - The sword clip, recorded and looked at.
+- **Not verified:**
+  - The owner's look.
+  - The Eternal Warrior's body (same sword; not recorded).
+  - The trail during hitstop.
+  - The Tier test was not seen failing first.
+  - Blueprints were not compiled, and no packaged build was made with the plugin linked.
+  - The trail is matte, because the plugin's Steel Motion material keeps one brightness in any light. A glowing (HDR) variant would need our own material instance.
+- **Git:** only the plugin's `.uplugin`, Source, Config, Resources, Docs, README, `Content/Materials` and `Content/Presets` are committed. Its demo content stays out.
+
+## 2026-11-30 (Claude Code) - Astra casts use the owner's Fab effects (BUILT, LOOKED AT IN GAME)
+
+- **Owner:** asked to use the Fab packs he added. Order picked from `Docs/Plans/2026-11-30-fab-assets-plan.md`: Astra casts, then combat feel, then loot, then world look.
+- **What:**
+  - Casting circles under the feet and an impact burst for each Astra, from **Free_Magic** (its Color parameters set to emerald, gold for the Storm). Set up in `UNagaraCombatComponent::AstraFabFX`.
+  - The **Divine Bastion** dome now uses the **Stylized Barrier Shader** (preset 01, emerald with a gold edge) instead of the flat green dome that washed the screen.
+  - `nagara.FabVFX 0` turns all of it off.
+  - The game module now links Niagara.
+  - `UNagaraEditorLibrary::DumpNiagaraUserParams` lists an effect's tint parameters.
+- **Tried and changed after looking** (cast clip videos in the lit arena):
+  - Free_Magic Area's mesh parts are big blue ice crystals: scaled to 0.
+  - The Vefects lightning has a fixed blue-purple colour curve: replaced by a gold burst.
+  - Circle2 carries an untintable blue ray: Circle1 is used instead.
+  - The barrier preset's secondary tints and refraction turned the hero inside blue-purple: set to 0 and 1.
+- **Checked:** the cast clip in the arena, once. All four casts spawned their effects (`NAGARA_FABFX` lines); shots and video `Saved/Review/video/casts_fabfx.mp4`. Per the owner's rule no full suites were run: unit tests, CombatCheck and MapCheck were not run for this.
+- **Git:** only the used parts of the two packs are committed (Free_Magic Materials/Mesh/Textures/VFX_Niagara; Barrier Materials/Textures, ~236 MB). Dependencies were checked in Unreal (35 packages). The demo folders and maps stay out.
+
+## 2026-11-30 (Claude Code) - Second hero: scaled to 1.76 m, attack reach matching; rising slash lands (CHECKED IN GAME)
+
+- **Why:** with the second hero the rising slash missed on every full CombatCheck. The blade logs (`-NagaraBladeLog`, new) showed his swing arc 15-19 cm higher at 1.90 m. His arms are also about 10 cm shorter than the Eternal Warrior's (35-39 cm against 48, measured on the mesh), so his grip ran behind and above the arc the hit timings were tuned for.
+- **What:**
+  - `rig_ets.py` scales him to 1.76 m, about the Eternal Warrior's 1.74 m that the reach, capsule and locomotion were tuned for.
+  - New `NagaraReachMatch` (pure, 2 unit tests): during attacks the sword hand reaches, by arm IK, where the shared skeleton's reference arm puts it. That is the Eternal Warrior's lengths run up from this body's pelvis through the spine, clavicle and arm with the same rotations.
+  - Reaching from his own shoulder, then from his clavicle, was not enough (the grip still ran ~5 cm high and back; his torso is a few cm longer). From the pelvis it lands.
+  - On the Eternal Warrior it does nothing: the gap is zero. Settings `Humanize.bAttackReachMatch` and `AttackReachMatch`.
+- **Verified:**
+  - CombatCheck with him 40/40 twice (rising slash contact 0.28 s, the Eternal Warrior's moment). The Eternal Warrior 40/40.
+  - Sword clip grip gap at most 3.7 cm; CastPose 4/4; Blueprints 0/0.
+  - Unit tests `Nagara.Hero.ReachMatch` 2/2.
+  - Videos re-recorded at his new size (`newhero_gait.mp4`, `newhero_casts.mp4`).
+- **Not verified:** the ReachMatch unit tests were not seen failing against a stub (the CombatCheck row was seen failing before the fix). The full unit suite is still owed.
+
+## 2026-11-30 (Claude Code) - Second hero "Emerald Thorn Sovereign" (Meshy, PLACEHOLDER name) is the player (BUILT, CHECKED IN GAME)
+
+- **Owner:** "use this for the main character ... perform the test" (the Meshy download `Meshy_AI_Emerald_Thorn_Sovereign_20261118_texture_remesh_tri_fbx.zip`).
+- **The model:** one mesh, 10,117 triangles, 1.90 m, T-pose, no rig, one material with base colour, normal, roughness and metallic maps. Dark armour with gold filigree, emerald gems and a long green tabard. No weapon: he carries the Eternal Warrior's sword.
+- **How** (the Eternal Warrior is kept):
+  - `Tools/Blender/rig_ets.py` rigs him on a copy of `EW_Rig`. It uses the same 44 bones, keeps each bone's axis convention, fits the joints to landmarks measured on the mesh, starts the cloth chains at the belt (no shoulder cape), applies automatic weights, and keeps cloth weights on cloth only. The working files are in `D:\AI\Blender\Meshy\EmeraldThornSovereign_work`, not in git.
+  - `Tools/Python/hero_ets_import.py` imports him onto `EW_Hero_Body_Skeleton` with `M_ETS_Body` (`Content/Characters/EmeraldThornSovereign`). It sets the skeleton's translation retargeting: top bone and root Animation, pelvis AnimationScaled, the rest Skeleton. That makes each mesh keep its own bone lengths (checked in the engine source: `BoneContainer` reads the mesh's reference pose).
+  - `nagara.Hero` (default 1) or `-NagaraHero=ew|ets` picks the body at spawn. He uses the same anim blueprint, animations, foot lock and cast poses.
+- **Fixed on the way:**
+  - The cloth chains cached bone indices and crashed after the body swap; they now rebuild when the bone layout changes.
+  - The first export put bone offsets in metres under a x100 armature node, where the Eternal Warrior's mesh has centimetres under an unscaled node. With Skeleton translation mode that shrank the body 100 times, so the bones are now stored in centimetres under a 0.01 object scale.
+  - The root bone is no longer re-aimed (its axes must match).
+  - The export keeps the non-deform sword sockets (`weapon_r`, `weapon_back`, `crown`).
+- **Verified in game (him as the player):**
+  - Idle in the arena: animated and textured, hands 40/37 cm from the torso.
+  - Gait, lock off then on: walk 8.71 -> 0.00 cm per plant; jog slip median 54 -> 2 cm/s (20 of 20 samples under 10).
+  - Sword clip: grip gap at most 3.7 cm (the Eternal Warrior's value), feet 0.22 cm average (one plant 4.67 cm).
+  - CastPose 4/4.
+  - MapCheck world 1: 18/19; only the known Layout build-time row failed (5103 ms).
+  - The Eternal Warrior (`-NagaraHero=ew`) still passes CombatCheck 40/40 with the new skeleton setting.
+  - Videos: `Saved/Review/video/newhero_gait.mp4`, `newhero_casts.mp4`.
+- **Failing or not verified:**
+  - **CombatCheck with him: 37/40, then 38/40.** `Hit_RisingSlash` fails both times: the blade never touches the target, reaching 209 cm against the Eternal Warrior's 217. Also failed once each, then passed: `CrowdFinisher`/`CrowdResumes` (run 1) and `GuardBreak` (run 2).
+  - Not done:
+    - the owner's look;
+    - the normal map's green channel (flipped, unchecked);
+    - the sword's angle on his back;
+    - the blend-space rows (257/481 cm/s) for his longer stride (the foot lock covers it today);
+    - the full unit suite (owed since the low-memory stop).
+
+## 2026-11-30 (Claude Code) - Hand-keyed Astra cast poses (BUILT, CHECKED IN GAME)
+
+- **Owner:** chose hand-made cast animation (no download) on 2026-11-30.
+- **Correction:** the four Astras were not without animation, as I said earlier. The code defaults set none, but the hero's data gives them reused placeholder clips: Breaker `EW_MM_Attack_02`, Serpent `EW_MM_Attack_01`, Bastion `EW_MM_Land` (a landing clip) and Storm `EW_MM_Attack_03`.
+- **What:**
+  - `Source/Nagara/Combat/NagaraCastPose.h/.cpp` (pure rules): each Astra's cast is a few keys written by hand. A key holds the sword hand relative to the chest, the blade direction, the off hand on the grip, the hips' sink, and the chest's pitch and twist.
+  - The hero anim layer eases between the keys and reaches them with the guard's arm IK, on top of the placeholder clip: the clip keeps the legs, the keys take the arms, blade and torso. Idle life and the sword carry stand down during a cast. `-NagaraNoCastPoses` shows the placeholders alone.
+  - The four casts:
+    - **Breaker:** a two-handed overhead slam into the ground.
+    - **Serpent:** a coil to the right and a flat sweep to the left.
+    - **Bastion:** the sword planted point-down, leaning over the hilt.
+    - **Storm:** the sword raised to the sky through the hover, then plunged point-down on landing.
+  - `UNagaraCombatComponent::GetAstraCastElapsed()` added.
+- **Checks:**
+  - Unit tests `Nagara.Combat.CastPose.*` (4): easing, the layer's weight, every cast ending at its spec's CastTime with a key on its ImpactDelay, and each pose reading as intended. All seen failing against a do-nothing stub.
+  - Cast clip `-NagaraCastClip` (run with `-UseFixedTimeStep -FPS=30`): the four Astras in turn, judging the pose that was reached. CastPose 4/4; 0/4 with `-NagaraNoCastPoses`.
+  - Breaker: hilt 43 cm over the chest, then hand 26 cm low with the blade down. Serpent: coiled 37 cm right, swept to 1 cm, blade flat. Bastion and Storm: blade planted point-down. Storm's sword reaches 64 cm above the chest.
+  - The Serpent check measures the sweep instead of a forward reach: keys past about 35 cm forward are beyond the hero's arm, and the first threshold (30 cm) was my guess before that was known.
+- **Lessons:**
+  - On a real-time clock, the 0.45 s it takes to save a still skipped the Breaker's slam. My first reading (an effects-loading hitch on first use) was wrong.
+  - The pose the game thread reads was evaluated a frame earlier, so the clip judges each pose at the cast time it was evaluated at.
+- **Verified:** CombatCheck 40/40, Blueprints 0 errors and 0 warnings, editor build clean. Videos: `Saved/Review/video/casts_placeholder.mp4`, `casts_keyed.mp4`, `casts_compare.mp4`. Stills: `Saved/Screenshots/Hero/cast_*.png`.
+- **Not verified:**
+  - The owner has not watched them.
+  - The full unit suite was not rerun (the earlier run was stopped for low memory).
+  - The block was left as it is: a procedural guard plus the `EW_MM_Block_Hit` and `EW_MM_Block_Deflect` reaction clips.
+- **Recorder:** `Tools/record_clip.ps1` now renumbers frames, because a clip that takes its own stills loses those frames.
+
+## 2026-11-30 (Claude Code) - Hero foot lock; game-only clip recorder; reference video reviewed (BUILT, CHECKED IN GAME)
+
+- **Owner:** approved the foot lock on 2026-11-30, after the play-rate fix left a slide at jog. The owner also asked for the free tools from the reference video (Clydiie, `youtube.com/watch?v=rAht11qJka0`).
+- **Foot lock** (`Source/Nagara/NagaraFootLock.h/.cpp`, pure rules; used by the hero anim layer's leg IK):
+  - While a foot is down, it holds where it landed in the world.
+  - "Down" means low (within 3 cm of its lowest recent height) **and** nearly still over the ground: under 100 cm/s plus 0.3 times the body's speed. A foot still swinging forward never locks.
+  - A lifted foot eases back to the clip (0.08 s). A foot let go while still on the ground keeps its correction for up to 0.35 s, so it is not dragged along the ground.
+  - The lock lets go at once if the body gets more than 18 cm from the spot; it then waits for the foot to lift. It is off in the air and during dodges.
+  - Settings are in `Humanize` (FootLock category). `-NagaraNoFootLock` turns it off for comparisons.
+- **Unit tests** `Nagara.Hero.FootLock.*` (5):
+  - `HoldsPlantedFoot`, `LetsGoWhenTooFar` and `OffInTheAir` were seen failing against a do-nothing stub; `OffInTheAir` also against a version that ignored "in the air".
+  - `WaitsForTouchDown` and `NoSlideOnRelease` were each written after a failure seen in game, and seen failing before the fix.
+  - `LetsGoWhenTooFar` was split into a jump case and a slow-drift case. A one-frame 60 cm jump now ends the lock through the speed rule, not the distance rule, so the drift case now tests the distance rule.
+- **Measuring fix:** the gait and sword clips' foot logs (`NAGARA_FOOT`, `NAGARA_SLIP`) now use the foot position the animation computed, not `GetSocketLocation`. The actor ticks after movement and before the animation update, so the socket pairs this frame's movement with last frame's pose. That read as a fake slide of up to one frame of motion (6.7 cm at 202 cm/s) while the hero sped up. Inside the animation, a locked foot sits 0.0 cm from its spot on every frame (trace `NAGARA_STEP`, 1.9-2.6 s).
+- **Verified in game** (world 1, seed 1234, same clip with `-NagaraNoFootLock` and without):
+  - Walk (202 cm/s): slide per plant fell from 3.97 cm average (worst 5.09; 10 of 12 over 2 cm) to 0.20 cm (worst 1.83; 0 of 12 over 2 cm). Locks that broke: 0.
+  - First step from standing: 0.00 cm.
+  - Jog (450 cm/s): slowest foot speed while down fell from 13-90 cm/s to 0-4 cm/s in 8 of 10 half-second windows. In 2 windows the right foot did not lock (71-77 cm/s).
+  - Attacks (sword clip): slide per plant fell from 0.93 cm average (worst 4.51; 2 over 2 cm) to 0.00 cm (worst 0.09; 0 over).
+  - CombatCheck 40/40; Blueprints 0 errors, 0 warnings; editor build clean. Full unit suite: stopped by the system for low memory after 74 of 132 tests: 74 passed, 0 failed (all 5 foot-lock tests). The other 58 (world and terrain) were not run on this build.
+- **Recorder (free, no install):** the stand-in for the OBS recording in the reference video.
+  - `-NagaraRecord=<name>` saves the game's own rendered frames (never the desktop). `Tools/record_clip.ps1` runs a clip at a fixed 1/30 s step and ffmpeg encodes an MP4.
+  - Videos: `Saved/Review/video/footlock_off.mp4`, `footlock_on.mp4`, and side by side `footlock_compare.mp4` (walk, then jog).
+  - `-benchmark` crashed the GPU on the second frame twice (page fault, video memory 2773 of 3027 MB). The recorder uses `-UseFixedTimeStep -FPS=30` instead.
+- **Reference video review:** every asset on his cost list is paid, about $1,796 in total (Combat Fury, the Weaponmaster anim packs, Ultra Dynamic Sky, Easy Atmos, Dissolve Any Mesh, Realistic Blood VFX, MeshBlend, sound packs, Claude/ChatGPT/Epidemic Sound subscriptions). The only free tool is OBS (recording); the recorder above covers it. His free ideas went to the brainstorm (`Docs/Design/2026-11-30-loot-and-mechanics-brainstorm.md`, section 10, PROPOSED).
+- **Not verified:**
+  - Sprint and the stop after it: the gait clip's 2.5 s sprint includes a running jump, and runs differ in timing, so the windows are not comparable. Lock-off runs also show large slips there.
+  - Strafing and walking backwards.
+  - The owner has not watched the videos. In them the camera is behind the hero in the dark clearing and grass hides the feet; a side view on open, lit ground would show more.
+
+## 2026-11-30 (Claude Code) - Hero foot sliding: walk and jog clips placed at their real speed (APPLIED, CHECKED IN GAME; PARTLY FIXED)
+
+- **Owner:** approved the play-rate fix on 2026-11-30 (diagnosis: `Docs/Research/2026-11-30-hero-animation-diagnosis.md`).
+- **What:**
+  - Measured each locomotion clip's real ground speed from its planted feet with `Nagara/Tools/Python/hero_gait_speeds.py` (read only). Walk is about 257 cm/s and jog about 481 cm/s. The blend space `EW_BS_Idle_Walk_Run1` had placed them at 300 and 600.
+  - `Nagara/Tools/Python/hero_gait_fix.py` moves the walk row to 257 and the jog row to 481.1. It also gives the side and back clips a small speed correction (0.92 to 1.08). The Speed axis now ends at 481.1, so sprint (700 cm/s) plays the jog 1.46 times faster instead of clamping. Snap to grid is off on the Speed axis.
+  - New `UNagaraEditorLibrary::RebuildBlendSpace` (editor only). The engine rebuilds a blend space only from its editor window, so the script calls this after moving samples. The script refuses to save if any sample becomes invalid (27 of 27 valid).
+  - Gait clip (`-NagaraGaitClip`): stills at walk, jog and sprint (`Saved/Screenshots/Hero/gait_<cam>_<walk|jog|sprint>.png`), and a `NAGARA_SLIP` line every half second. The line gives each foot's slowest speed while it is down, and the speed the anim blueprint feeds the blend space.
+- **Verified** (world 1, seed 1234, side camera, the same run before and after):
+  - Walk (202 cm/s): slide per plant fell from 7.2 cm average (worst 8.0) to 4.0 cm (worst 5.3). It is still over the 2 cm limit on 10 of 12 plants.
+  - Walk slip speed fell from about 20-30 cm/s, always forward, to about 5-18 cm/s.
+  - Jog (450) and sprint (700): the slide no longer always goes one way, but its size is about the same (jog about 40-60 cm/s), and no planted foot is detected yet. Likely cause: inside the retargeted jog clip, the planted foot itself moves unevenly (404 to 591 cm/s within one step), so no single playback speed can hold it still. That spread counts every frame within 3 cm of the foot's lowest point, heel strike and toe-off included, so it is an upper bound; the humanize layer's leg IK was not ruled out.
+  - The anim blueprint feeds the real capsule speed (`GroundSpeed` 202 / 450 / 700) and uses `EW_BS_Idle_Walk_Run1` (asset registry).
+  - Stills: the walk and jog poses are intact (`Saved/Screenshots/Hero/after_gaitfix/`; before in `before_gaitfix/`).
+  - Editor build clean; Blueprints 0 errors, 0 warnings.
+- **Not verified:**
+  - Unit tests were not rerun after this change. The C++ change is only the gait-clip debug block and the new editor helper.
+  - The owner has not watched it in motion.
+  - Strafing and walking backwards were not measured.
+- **Next (needs the owner):** a foot lock (IK holds a planted foot still) for the slide left over, or GASP's locomotion clips (download approved; waiting on the owner's Fab sign-in).
+- **Rollback:** `git checkout` the blend space asset.
+
+## 2026-11-30 (Claude Code) - Merge `combat-souls` into `world1-places` (MERGED, CHECKED IN GAME)
+
+- **Owner:** approved the merge on 2026-11-30.
+- **What:**
+  - Merge commit 0ff7fff brings in blade-timed hits, executions, directional hit reactions, blood and the Blood setting.
+  - Only `CHANGELOG.md` and `GAME_NOTES.md` conflicted. Both keep every entry from both branches.
+  - The copy of the combat work that sat uncommitted in this tree matched `combat-souls` file for file. It is kept in `git stash` ("combat copy in world1-places tree...") and can be dropped.
+- **Verified:**
+  - Editor build clean; unit tests 127/127; Blueprints 0 errors, 0 warnings.
+  - CombatCheck 40/40; StoryCheck 6/6.
+  - MapCheck world 2 (seed 192511744): 15/15.
+  - MapCheck world 1 (seed 192511744): 18/19, then 19/19. The one fail was the known `Layout` build-time row: 5083 ms against 5000, then 4648 ms on the rerun (OpenChecks C85 item 2).
+- **Not verified:** the standalone build (C83); the owner's look at combat and blood.
+
+## 2026-11-30 (Claude Code) - Combat: Settings > Gameplay > Blood (BUILT, CHECKED IN GAME; branch `combat-souls`)
+
+- **What:**
+  - A **Blood** toggle on the Settings Gameplay tab (`UNagaraGameUserSettings::bBlood`, saved with the other settings). It joins `nagara.Blood` and `bBloodOnHit` as a way to turn blood off.
+  - Removed a duplicate `IConsoleManager.h` include that the blood slice had added to the combat check.
+- **Check:** new CombatCheck row `BloodSetting`: with Settings > Blood off, a landed blow must lay no droplets and no splat.
+- **Verified:**
+  - `BloodSetting` seen failing with the setting ignored.
+  - CombatCheck 40/40 twice.
+- **Not verified:** the new row on the Settings screen was not seen. The `-NagaraUIShot` run photographs only the first tab.
+
+## 2026-11-30 (Claude Code) - Combat: blows draw blood (procedural, no download) (BUILT, CHECKED IN GAME; branch `combat-souls`)
+
+- **Why:** owner priority (2026-11-29): blood splashes, after finishers and hit timing. The Fab "Free Blood VFX" pack in the owner's library would need their sign-in and OK; this is made in code instead.
+- **What:**
+  - **`Combat/NagaraBloodBurst`:** one persistent, pooled effect actor per combat component, on the Astra effect base.
+    - Each blow that lands on an enemy throws red droplets (sphere instances stretched along their flight) away from the attacker. They arc up over the shoulders, because players see blows from behind the hero.
+    - A splat decal fades in where they land (after 0.28 s), stays about 8 s, then fades out. Splats are rate-limited to one per 0.12 s.
+    - Heavier blows bleed more: strength = damage / 10 (light 1, heavy 1.8, charged 2.5).
+    - Every number is an editable property.
+  - **`Tools/Python/blood_materials.py`:**
+    - `M_BloodDrop`: lit, flagged for instanced meshes.
+    - `M_BloodSplat`: a deferred decal with a world-noise ragged edge, faded by the decal lifetime.
+  - **`UNagaraCombatComponent`:** `bBloodOnHit`, `PlayBloodFX`, `GetBloodBurst`. Console `nagara.Blood 0` turns blood off.
+- **Check:** new CombatCheck stages.
+  - **`Blood`:** a light blow on a raider. It needs damage, live droplets and a splat laid. Shots: `Saved/Review/blood/NagaraCombat_Blood_{Drops,Splat}.png`.
+  - **`BloodOff`:** the same blow with `nagara.Blood 0` must lay no droplets and no splat.
+- **Verified:**
+  - Both stages were seen failing first: `Blood` before the hook, and `BloodOff` with the switch ignored.
+  - CombatCheck 39/39 in three runs on the final code: 12 droplets and 1 splat each time.
+  - Shots looked at over four rounds:
+    - the drops hid behind the enemy, so they now arc up;
+    - the drops read white: the material lacked the instanced-mesh usage flag (the game used the default material), and its shine was lowered.
+- **Not yet:**
+  - Owner look in the forest light.
+  - No blood option in the Settings screen yet, only the console variable.
+  - No blood on the hero.
+  - Splats on slopes and steps are not checked.
+
+## 2026-11-30 (Claude Code) - Loot drops ring: PLACEHOLDER synthesised sounds (BUILT, CHECKED IN GAME, NOT LISTENED TO)
+
+- **Why:** the drop moment had no sound, and the project had no loot sounds. These are original tones made in code: no samples, no download.
+- **What:**
+  - **`Tools/Audio/gen_loot_sounds.py`** (Python standard library) writes three WAVs:
+    - `S_Loot_Drop`: a struck-bell glint.
+    - `S_Loot_Legendary`: a rising chord swell with a run of small bells.
+    - `S_Loot_Pickup`: a bright double blip.
+  - **`Tools/Python/loot_sounds_import.py`** imports them to `/Game/Audio/Loot` on the `SC_Effects` sound class, so the effects volume applies.
+  - **`ANagaraLootDrop`:**
+    - Every drop plays the glint at its spot, pitched and scaled by tier: Common 0.8 pitch and quiet, up to Legendary 1.26 and full. `TierPitch` and `TierVolume` are editable.
+    - Announced legendary and set drops add the swell.
+    - A pickup plays the blip.
+- **Verified:**
+  - MapCheck world 1 at the pinned seed: 19/19. The `LootDrop` row now also requires the three sounds to load ("sounds loaded").
+  - No audio errors in the log.
+- **Not verified:** nobody has listened to them (OpenChecks C86 item 6). Replace them with designed audio in the audio pass.
+
+## 2026-11-30 (Claude Code) - Loot core, task 5: gear screen, stash chest, death pick (BUILT, CHECKED IN GAME)
+
+- **What:**
+  - **`UI/NagaraGearScreen`, one screen in three modes.** Every change saves the profile at once.
+    - **Gear** (**I**, or **pause > GEAR** on a gamepad):
+      - Worn slots, with every worn stat added up.
+      - The bag (20). Each row has a tier mark (o + * # @, so the tier never rests on colour alone) and the name in its tier colour.
+      - A detail card: main stat, affixes, the legendary power, the set piece, then each stat against the worn piece as BETTER (green) or WORSE (red).
+      - Enter / (A) / click wears the piece; the replaced piece goes back in the bag.
+    - **Stash:** a PLACEHOLDER gold chest 5 m from the open-world start ([R] "Open the stash"). Stash (40) and bag side by side; Enter moves a piece across; a full side says so.
+    - **Death pick** (owner's option C), on top of the open-world death screen.
+      - Worn and carried pieces in one list; the player keeps one, which goes to the stash. The rest is lost.
+      - When the stash is full, the kept piece stays in the bag (the builder's call on the design's open question).
+      - Back does nothing, and accept presses are ignored for 0.45 s, because the player is likely still mashing when they fall.
+  - **Rules, pure `NagaraProfile`:**
+    - `MoveToStash` and `MoveToBag`.
+    - `DeathPickList` and `KeepOnDeath`.
+    - `HeldSetMask`: a set piece lost on death no longer counts as owned, so bad-luck protection can drop it again.
+  - **Rules, pure `NagaraLoot`:** `SlotName`, `LegendaryName`, `LegendaryText` (PLACEHOLDER wording), `ItemName`, `FormatAffix` (% / points / ms; dodge cost reads as a reduction), `ItemStats`, `CompareItems`.
+  - **The drop:** a legendary or set piece announces itself with a banner, "A LEGENDARY FELL" / "A SET PIECE FELL". There is no slow motion, because finishers own the global time dilation.
+  - **`UNagaraButton::SetLabelRestColor`:** a row label rests in its tier colour.
+  - **`ENagaraInteractKind::OpenStash`.**
+- **Checks:** MapCheck world 1 gains four rows after the camp.
+  - **`LootGear`:** the gear screen opens and wears a piece through it.
+  - **`LootStash`:** the chest stands by the start on the ground; using it opens the stash; a piece moves in.
+  - **`LootDeath`:** the death pick lists every worn and carried piece; keeping one empties worn and bag, stashes it, and closes the screen.
+  - **Shots:** `Saved/Review/loot/NagaraMap_Loot_{Beam,Pickup,Gear,GearWorn,Stash,DeathPick}.png`.
+  - **Shot timing:** a screenshot is taken at the end of the frame, so each shot step now changes nothing else. Three shots had caught the next step's state:
+    - the pickup shot showed the gear screen;
+    - walking onto a drop in the beam-shot frame replaced the legendary banner, and the new one was still at alpha 0.
+- **Verified:**
+  - `Nagara.Loot.*` 11/11. `GearScreenWords`, `Compare` and `StashAndDeath` were each seen failing against stubs first.
+  - With the stubs in, MapCheck showed `LootStash` and `LootDeath` FAIL; with the real rules, MapCheck world 1 at the pinned seed passes 19/19.
+  - Every shot looked at.
+  - StoryCheck 6/6: the story death screen is unchanged, and there is no pick in story mode.
+  - `CompileAllBlueprints`: 0 errors, 0 warnings.
+  - Full `Nagara` unit suite: see the commit body.
+- **Not verified (OpenChecks C86):**
+  - Nothing was pressed by a person: the I key, pause GEAR, gamepad, mouse, the [R] chest prompt, and the mash-lock.
+  - The real death flow (death screen > pick > death screen > next loop) never ran: checks skip the death screen.
+  - Real save and load to disk never ran: saving is off in checks.
+  - Stats do not change combat until task 4 (the branch join).
+
+## 2026-11-30 (Claude Code) - Loot drops: the beam tells you the rank from across the field (BUILT, CHECKED IN GAME)
+
+- **Why:** "attention grabbing" (owner, 2026-11-30). In the first version a Common drop had the same tall, bright beam as a Rare one.
+- **What:**
+  - **Beams graded by tier:** Common 2.2 m and faint, Magic 4.5 m, Rare 9 m, Set 13 m, Legendary 16 m. Legendary and Set drops pulse their light and carry a bigger core. Rare and above have a bigger name.
+  - **`M_LootBeam` is translucent, not additive.** An additive beam over bright grass and sky summed to white.
+  - **Brightness held low** (0.3-1.3), so the tone mapper keeps the colour.
+  - **Tier colours more saturated, still never emerald or red:** grey, deep blue, amber gold, warm gold, cyan-white. They are the same family as the 2026-11-30 decision.
+  - **The loot check lays one drop of each tier in a row** for its beam screenshot (not counted in the check). It now counts every drop spawned, because the hero can walk over one while collecting the camp reward. One run failed that way: "1 gear drop", bag 1 -> 2.
+- **Verified:**
+  - MapCheck world 1: 16/16 at the pinned seed, including `LootDrop`: 2 drops, colours right, walked over one, bag 0 -> 1.
+  - Shots looked at over four rounds, `Saved/Review/loot/NagaraMap_Loot_Beam.png`:
+    - additive: all white;
+    - translucent: faint tints;
+    - saturated: the blue and gold read;
+    - lower glow: the hierarchy reads.
+  - `Nagara.Loot.*` 8/8 (the colour rule holds).
+- **Not yet:** sound on drop, the compare card, a legendary drop flourish (slow motion, ground ring).
+
+## 2026-11-30 (Claude Code) - Loot core, task 3: the drop moment (BUILT, CHECKED IN GAME)
+
+- **What:**
+  - **`World/NagaraLootDrop`:** dropped gear. A light beam in the tier colour rises out of the ground, with a glowing core, a point light, and the item's name above it, turned to the camera. Walking over it puts it in the bag (the profile save) with a banner showing the name and main stat. A full bag leaves it lying there.
+  - **`/Game/World/Loot/M_LootBeam`** (`Tools/Python/loot_materials.py`): unlit, additive, fading toward the top.
+  - **`NagaraMapGenerator`:** in world 1, a defeated enemy rolls gear (`NagaraLoot::RollDrops`; warden-ground enemies roll as elites) from its own random stream, so the older drops stay as they were. The item level is the run level; item ids come from the profile.
+  - **Profile:** scripted checks start from an empty profile and never write the player's real save.
+- **Check (MapCheck camp stage, world 1, new `LootDrop` row):**
+  - Every raider of the camp drops gear (forced for the check).
+  - Each drop's beam colour must match its tier.
+  - Walking over one must put it in the bag and remove it.
+  - Screenshots `Saved/Review/loot/NagaraMap_Loot_Beam.png` and `NagaraMap_Loot_Pickup.png`.
+- **Verified:**
+  - `MapCheck -NagaraWorld=1` at the pinned seed: 15/16, with `LootDrop` PASS: 2 gear drops (Common amulet, Common armour), colours right, picked up, bag 0 -> 1.
+  - The screenshots were looked at: the beam, the name and the pickup banner read.
+  - The one failure is `Layout` build time, 6987 ms (C85: the machine is slowing over the night).
+  - All 8 `Nagara.Loot.*` unit tests pass.
+- **Not yet:**
+  - Tier-graded beams (a Common beam is as tall and bright as a Rare one).
+  - No sound.
+  - No compare card; the inventory screen comes in task 5.
+  - Gear stats do not yet affect combat (task 4, needs the branch join).
+  - Drops are not kept across chunk streaming.
+
+## 2026-11-30 (Claude Code) - Loot core, task 2: the profile save (BUILT, UNIT TESTED; NOT YET WIRED IN GAME)
+
+- **What (`Combat/NagaraProfileSave.h/.cpp`):**
+  - **`UNagaraProfileSave`** (slot `NagaraProfile`): version, stash (40), worn (one per slot), bag (20), owned set pieces, next item id, gold.
+  - **`NagaraProfile` rules:**
+    - `Upgrade`: an older save is brought up to date; a save from a newer game is read-only, never overwritten.
+    - `AddToBag`: refuses a full bag and marks set pieces as owned.
+    - `Equip`: the worn piece swaps back into the bag.
+    - `WornList`: the worn pieces, for the stat sum.
+  - **`UNagaraProfileSubsystem`:** loads the profile at game start (a new one when none is saved) and saves on demand.
+- **Verified:**
+  - `Nagara.Loot.Profile.RoundTrip` and `.Rules` were seen failing against stubs; one crashed on an index the stub never sized. Both now pass.
+  - All 8 `Nagara.Loot.*` tests pass.
+- **Not yet:**
+  - Nothing calls `Save()`: the triggers (stash, death, world change, quit) come with tasks 3 and 5.
+  - The subsystem is not yet exercised in a running game.
+
+## 2026-11-30 (Claude Code) - Loot core, task 1: gear rules (BUILT, UNIT TESTED; NOT YET IN GAME)
+
+- **Why:** owner, 2026-11-30: "chose whats best ... attention grabbing and keep players playing". The loot core is the next build (`Docs/Decisions.md`, owner delegation). Design: approved 2026-11-28. Plan: `Docs/Plans/2026-11-30-loot-core-plan.md`.
+- **What (`Combat/NagaraLoot.h/.cpp`, pure rules):**
+  - **Gear:** 5 slots, 5 tiers and the design's 13 affixes, with ranges that grow 12% per item level.
+  - **Three build paths** (Guardian, Astra-weaver, Duelist): a Rare takes at least two affixes from one path.
+  - **The three legendary powers chosen 2026-11-30** (PLACEHOLDER names).
+  - **Two sets** (Guardian, Astra-weaver), 4 pieces each.
+  - **The design's drop odds:**
+    - normal 12% for one piece;
+    - elite 1-2 pieces;
+    - a bounty gives a set piece plus an elite roll;
+    - a cache gives one elite roll;
+    - a boss drops 3 pieces, at least one Rare.
+  - **Set bad-luck protection:** the most-advanced incomplete set, never a piece already owned.
+  - **The rest:** the death rule (option C, keep one piece), the worn-stat sum with caps (damage +150%, health +200%), and tier colours (grey, blue, gold, pale gold, teal-white; never emerald or red).
+  - Numbers live in `FNagaraLootTuning` (PROPOSED).
+- **Verified:** `Nagara.Loot.Rules.*` 6 tests. All 6 were seen failing against stubs, then pass:
+  - tier odds within 0.02 over 10,000 rolls per source;
+  - affix ranges by item level, no repeats, the Rare path rule;
+  - four bounties complete a set;
+  - drop counts (normal about 12% over 10,000);
+  - death keep, caps and colours.
+- **Not yet:** the save profile (task 2), drops in the world with beams (task 3), stats in combat (task 4, needs the branch join), screens.
+
+## 2026-11-30 (Claude Code) - Combat check: an execution while other raiders attack (CHECKED IN GAME)
+
+- **Why:** the finisher entry listed one untested case: finishing one enemy while others attack. Only a scripted swing by a passive bystander had been tested.
+- **What:** new CombatCheck stage `CrowdFinisher` / `CrowdResumes`.
+  - A victim is opened to a finisher while two awake raiders stand beside the hero on their own AI.
+  - LMB must start the Execution and kill the victim, with no damage to the hero while it runs.
+  - Afterwards the raiders must land a hit within 10 s (the project rule: enemies must also act).
+  - The check's "test enemy disappeared" guard now spares this stage, because it runs after the Death stage and spawns its own enemies.
+- **Verified:**
+  - Seen failing with `-NagaraFinisherRange=0`: LMB gives Light1, the victim lives, and the hero drops from 100 to 64 in that window. So the raiders really attack during it.
+  - Then 37/37 in 3 of 3 runs: Execution, victim killed, hero HP unchanged during it (100, 100, 88), raiders hit again after 0.6-1.8 s.
+  - `Nagara.Combat` unit tests 12/12.
+- **Also on 2026-11-30:** `combat-souls` was built from scratch on its own (a source-only worktree): both targets succeed. Its checks need the project's content, so they ran on the combined tree.
+
+## 2026-11-30 (Claude Code) - World 1 places: the raiders' marks at the Raiders' Keep (BUILT; UNREAL SHOTS PARTLY OWED)
+
+- **Why:** the keep's remaining plan task 3 pieces, for gate B. The names are PLACEHOLDERS.
+- **What (`Tools/Blender/build_poi_raider_props.py`):** four separate meshes for Part B to place at the keep's gate.
+  - `SM_POI_Raider_Barricade`: a log with crossed sharpened stakes and iron bands, 3 m wide, about half the gate.
+  - `SM_POI_Raider_Banner`: a pole on an iron foot with a torn red cloth.
+  - `SM_POI_Raider_Brazier`: an iron bowl on three legs holding charred wood.
+  - `SM_POI_Raider_Rack`: an A-frame weapon rack with spears, two swords and a round shield.
+  - Each has one collision hull.
+- **Materials:**
+  - `MI_POI_Wood`: the stone master with 4K Poly Haven cedar bark (CC0, already on disk) and little moss.
+  - `MI_POI_Cloth`: the leaf master, two-sided, in the raiders' red (red = enemies).
+- **Checker:** prop specs (size only, as the plan says).
+  - The ruins' "moss somewhere" rule failed the banner. The rule is wrong for props the raiders brought, so the four props are exempt (`moss=False`). They still pass the contact-shadow, hull and slot checks.
+- **Verified:**
+  - `POI_CHECK` failed first (object missing), then PASS for all four (256-960 triangles in Unreal).
+  - Import fails=0, one hull each.
+  - The Blender renders and one Unreal shot (banner) were looked at: the props sit well at the gate.
+  - The banner read pale orange, so the cloth was darkened (0.30 to 0.16 red, light through 0.5 to 0.15). Not yet seen after the change.
+- **Not verified:**
+  - The other Unreal prop shots. The shot run stalls after one shot whenever the editor window is behind other windows, and the PC was in use. The shot script notes this.
+  - The cloth colour after the change.
+  - The owner gate.
+
+## 2026-11-30 (Claude Code) - World 1 ground: less of a flat green carpet (BUILT, SHOTS LOOKED AT; MODEST RESULT; OWNER LOOK PENDING)
+
+- **Why:** owner, 2026-11-30: "overall just make texture better and visually pleasing", textures first.
+- **The worst texture problem in tonight's world 1 shots:** the ground read as one flat, uniform green carpet. Its two layers are near-identical grasses with near-identical tints, blended very softly (`B_Softness` 0.34), and with weak large-scale variation.
+- **What (`Tools/Python/ground_w1_tune.py`, `MI_Ground_World1` only):** no master change, no other world, no new textures.
+  - Second layer tinted to sun-dried golden grass with crisper patch edges.
+  - Stronger large-scale light and dark, with deeper greens in the hollows and warmer highs.
+  - The two layers tiled at different sizes; a little more normal relief.
+  - Reversible: `NAGARA_GROUND_W1=old` restores the logged values. `=dump` prints the current ones.
+- **Verified:** trail-tour shots at the pinned seed, against the same light (`light_w1_after3` vs `ground_w1_after2`).
+  - Attempt 1 barely changed anything: a higher blend threshold made the dry patches rarer.
+  - Attempt 2: the open meadow now shows grass detail, relief and golden-olive variation in place of a flat sheet. The trail scenes change little.
+  - **The result is modest, not the patchwork hoped for.** Stopped after two attempts.
+- **Not verified:**
+  - The owner's look.
+  - MapCheck after this change. It is a parameter change with no new textures, so frame time and video memory should not move, but this was not measured.
+
+## 2026-11-30 (Claude Code) - Combat 3: hit reactions that follow the blow (BUILT, CHECKED IN GAME)
+
+- **Why:** the owner's combat priorities include "stronger impact reactions". The 2026-11-30 goal was "finish the combat system".
+- **What:**
+  - **The rule `NagaraEnemyRules::PickHitReact`:** a blow from behind plays the back reaction, whatever its weight. A heavy blow or a stagger plays the heavy one. A hit with at least `MediumReactPoise` (12) poise damage plays the medium one. Anything else plays the light one.
+  - **New `ANagaraEnemy` properties:** `MediumHitReacts`, `BackHitReact`, `MediumReactPoise`, `HeavyStumble` (360 cm/s).
+  - **Stumble:** a heavy stagger pushes the enemy back a step. The push is added to a launch already pending that frame, because a second `LaunchCharacter` replaced it: that cut the Astras' knockback to the stumble alone in the first run.
+  - **The Raider's clips (`Tools/Python/combat_hitreacts.py`):** Mannequin `MM_HitReact_Front_Med_01/02` and `MM_HitReact_Back_Med_01`. These are the only directional clips in the project: front and back, no left or right.
+- **Verified:**
+  - Unit tests `Nagara.Combat` 12/12, including the new `Nagara.Combat.HitReact.Rules`.
+  - **New CombatCheck stages `BackHitReact` and `HeavyStumble`.** They check the reaction montage really playing and the distance moved.
+    - Seen failing first with `-NagaraHeavyStumble=0` and the back clip unwired: "no (clip not set)", "pushed back 0 cm".
+    - Next run 31/35: the regression above (Astra pushes 17-18 cm), plus a stumble of 37 cm at 280 cm/s, and the passive dummy never flinching. A locked AI does not flinch on light hits, so the stage wakes it for that blow.
+    - Then 35/35 in 3 of 3 runs: back reaction yes, stumble 48 cm.
+  - **Astra Breaker push across the three runs:** 1247, 290 and 1468 cm. Its spread before this change was not recorded.
+  - StoryCheck 6/6, TutorialCheck 5/5.
+  - `-DisableAdaptiveUnity` builds of both targets OK; CompileAllBlueprints 0 errors.
+- **Not done:**
+  - No left and right reactions (no clips).
+  - The hero's own reactions are unchanged.
+  - A sleeping or locked enemy still does not flinch on a light hit (existing behaviour).
+  - Looked at: the stage now takes `NagaraCombat_HitReactBack.png` and `NagaraCombat_HitReactHeavy.png`. The back flinch and the heavy stagger read; the hero's camera hides part of the enemy. World 1 MapCheck on the combined tree: 14/15 twice, the only failure `Layout` build time 5103 / 5274 ms against 5000. It was 4599 ms on the same seed earlier tonight, with identical instances; suspected laptop throttling after hours of load (OpenChecks C85).
+
+## 2026-11-30 (Claude Code) - World 1 places: the Raiders' Keep, modelled and in Unreal (BUILT, SHOTS LOOKED AT; GATE B PENDING)
+
+- **Why:** owner, 2026-11-30: "add one more POI". This is plan task 3, the next place. The name is a PLACEHOLDER.
+- **New kit module `Tools/Blender/poi_fort.py`:**
+  - `bastion`: a battered octagonal tower of block courses with quoins, a moulded base, a broken crown, merlons, vines and a convex hull.
+  - `merlons`, `medallion` (a gold-rimmed disc), `chhatri` (a domed pavilion, can be cracked) and `jharokha` (a balcony window, can be half collapsed).
+- **`build_poi_keep.py`:**
+  - Two 12 m bastions flank a gate block.
+  - A cusped arch, gold keystone and two gold-rimmed medallions open into a walkable vaulted passage: 4 m wide, 5.6 m to the springing, 10 m deep.
+  - The passage ends at a sealed bronze door with iron hinge straps; a half-raised iron portcullis hangs in the vault.
+  - A half-collapsed balcony window above the gate, broken merlons, a cracked pavilion on one bastion, wall stubs that crumble, fallen blocks, moss and vines.
+  - Slots: Stone, StoneTrim, Gold, Iron, Door, Ivy. Ivy replaces Wood in the spec (the owner asked for vines on the buildings; at most 6 slots), and the raiders' timber goes on the prop meshes.
+- **Unreal:** `MI_POI_Iron` (blackened iron). The keep stands in `Lvl_POIPreview` 200 m in front of the temple on the same valley floor, with door, passage, bastion and silhouette cameras.
+- **Verified:**
+  - `POI_CHECK SM_POI_RaidersKeep`: failed first (object missing), then width 45.31 m, which shorter stubs fixed. Then PASS: 135,578 triangles, slots, blocks, ivy, contact shadow, hulls, and door rays clear down the 9.6 m passage to a Door face.
+  - Import fails=0, 12 hulls.
+  - The Blender renders and 7 Unreal shots were looked at: the fort reads, and the hero at the gate and in the passage shows the scale.
+- **Not done / open (OpenChecks C84):**
+  - Gate B.
+  - The raider props (barricade, banner, brazier, rack) are not built yet, and neither are the Wood and Cloth materials.
+  - The stub ends crumble in a stepped profile.
+  - No in-game walk.
+- **Also:** `Docs/Research/2026-11-30-fab-animation-shortlist.md` (research only, no downloads). The owner asked for Fab animation tools.
+
+## 2026-11-30 (Claude Code) - World 1 light pass: a clear golden valley instead of a beige haze (BUILT, CHECKED IN GAME; OWNER LOOK PENDING)
+
+- **Why:** owner, 2026-11-30: "improve the lighting for the game, it should look visually eye pleasing". World 1 read as a flat beige haze: shots at the pinned seed in `Nagara/Saved/Review/light_w1_before/`.
+- **Cause:** world 1's look only set fog colour and density. The Highland biome underneath has a hazy sky (Mie haze x4.5, Rayleigh blue x0.35) and a fog that barely thins with height (falloff 0.12). The brown world 1 fog (0.16/0.14/0.09 at 0.030) climbed over the whole sky.
+- **What:**
+  - **New optional look fields (`FNagaraWorldLook`):** fog falloff, sky blue, sky haze, sun shafts, volumetric thickness, contrast and sun glow. A negative value keeps the biome's own, so worlds 2-5 are unchanged.
+  - **New biome profile fields:** `Contrast` and `SunGlow`.
+  - **The generator:** sets grading contrast. It sets the fog's directional inscattering (a warm glow toward the sun, exponent 6, from 40 m) only when a look asks for one, and otherwise gives the map's own back.
+  - **World 1, "clear golden valley" (PROPOSED):**
+    - Fog: cool blue-grey 0.10/0.13/0.17 at 0.020 with falloff 0.28.
+    - Sky: blue x0.9, haze x1.5.
+    - Sun: warm, 17 degrees, 5.4; shafts 2.6.
+    - Sky light 1.5, saturation 0.9, contrast 1.04, exposure +0.25, cool shadows, sun glow 0.42/0.30/0.14.
+  - **`-NagaraOldLight`** brings back the old world 1 look to compare.
+- **Verified:**
+  - **New test `Nagara.World.Layouts.World1ClearLight`:** failed first (haze x4.50, blue x0.35, falloff 0.12, fog 0.030), then passes. It also checks that the old light comes back and that world 5, which shares the biome, is untouched.
+  - **Tests:** all 8 `Nagara.World.Layouts` tests pass, including `LooksDiffer`.
+  - **Shots, three rounds** at `-NagaraWorld=1 -NagaraSeed=192511744`, trail tour of 9 stops:
+    - Round 1: clear distance, but shade near black where the old fog had been lighting it.
+    - Rounds 2-3: sky light 1.0 to 1.5, exposure -0.05 to +0.25.
+    - Final shots in `light_w1_after3/`: cliffs and hills read through blue air, the shade is teal-green and readable, and the sun stays warm.
+  - **`MapCheck -NagaraWorld=1` at the pinned seed:** 15/15. Perf 30/30/30 fps (need 28); VideoMem peak 2899 MB, 0 over.
+- **Not verified:**
+  - The owner's look.
+  - The game target with these files alone: built only together with the uncommitted combat source, which shares no file with this change.
+  - FPS on a fresh machine: the laptop had run for hours.
+  - The sun glow was not picked out in the shots.
+  - `Lvl_POIPreview` keeps its own light.
+
+## 2026-11-30 (Claude Code) - World 1 places: small items inside the Grand Temple; brass and ivy materials (BUILT, SHOTS LOOKED AT; OWNER LOOK PENDING)
+
+- **Why:** owner, 2026-11-30: "inside the big temple I want you to create small items to make it aesthetically pleasing". The textures and look come first.
+- **What (`build_poi_temple.py` `furnish`, all original, no deity):**
+  - **Terrace:** two stone lamp pillars (deepa stambha) with six shelves of clay lamps. These are the only props with collision (2 hulls).
+  - **Porch:** a big brass bell under the hanging ceiling. **Hall:** two bells on chains inside the great door, their mouths 3.4 m up.
+  - **Hall, also:** four tall standing brass lamps, a lotus inlaid flush in the floor (12 mm), leaves blown in along the wall feet, and small rubble in two corners.
+  - **Sanctum:** clay lamps round the empty pedestal, with a gap where the walk arrives. Brass offering plates and pots, one pot fallen on its side, an incense stand, three standing lamps, and leaves.
+  - The look is lived-in and abandoned: dull brass, cold lamps. No red, no emerald; brass is the only warm accent.
+- **Materials:**
+  - `MI_POI_Gold` `WearGain` 3 to 9: the brass read olive-black. `MI_POI_Door` 2.5 to 6.
+  - `MI_POI_Ivy` darker (`LeafColor` 0.032/0.072/0.018), `Translucency` 0.35, `Specular` 0.25: the leaves read pale lime in sun.
+- **Preview:** two close-up cameras, `capital` (a gold hall capital) and `brass` (a hall lamp).
+- **Verified:**
+  - `POI_CHECK SM_POI_GrandTemple PASS` (583,052 triangles; walk lines, 2.2 m headroom and doors clear).
+  - Faces per slot: Door 52, Gold 8,564, Ivy 125,070, Stone 177,694, StoneTrim 46,307.
+  - Import fails=0, 80 hulls.
+  - Shots 14/14, looked at: the bells read in the door view; lamps and pots in the hall and sanctum; brass is a dull aged gold with bright rims; the ivy is now deep green.
+  - Blender renders of the hall, sanctum and door, looked at.
+- **Not verified / open:**
+  - The capital close-up shows no gold at that capital: gold on the pillars is small by spec. It was not traced which faces are gold.
+  - The interiors still read warm beige under auto exposure.
+  - The owner look.
+
+## 2026-11-30 (Claude Code) - World 1 places: the temple stair reads as steps in Unreal (BUILT, SHOTS LOOKED AT)
+
+- **Why:** owner, at gate A: "fix the stair look first". In Unreal the main stair read as one dark rubble slope; Blender showed clear steps.
+- **Cause:** the stone texture's deep strata and crevices drowned the 25 cm steps, and nothing drew the shadow line where a riser meets the tread below. In Blender that line comes from the preview shader's AO node.
+- **What:**
+  - **`POI_Mask` A is now a contact shadow (`poi_kit.paint_masks`).** The side faces of a short piece (0.7 m or less: steps, wall courses) run dark at its foot and light at its top.
+  - **Steps are now one riser tall plus a 6 cm tuck (`STEP_TUCK`).** They were 0.6 m blocks, which put the visible riser in the light half of the gradient. The core under each flight now stops 0.30 m (not 0.45 m) under the treads.
+  - **New check:** `poi_check` fails a model with no contact shadow. It failed on the old proof piece before the change.
+  - **`M_POIStone` changes:** the contact shadow multiplies the colour (`CavityDark` 0.35, `CavitySpread` 2.5). Upward faces are lighter and smoother (`TopLighten` 0.35, `TopFlatten` 0.5). The texture's normal and occlusion are calmed (`NormalStrength` 0.55, `AOStrength` 0.5).
+  - **`MI_POI_Stone`:** the tile drops from 260 to 160 cm and Desaturation is 0.92 (greyer).
+  - **Shot script:** it re-locks each camera just before its shot.
+- **Verified:**
+  - `POI_CHECK` PASS for both models (temple 552,194 triangles, walk lines climbable) after the rebuild.
+  - Import: fails=0, hulls 78 and 11.
+  - Shots looked at: in the door view every step has its shadow line. Wall courses read as courses in the approach and door views. The proof's stair and walls read the same way.
+  - In one shot run two pictures came from the wrong place. The map's cameras were checked by script and were right, so the likely cause is the viewport being moved during the shot (hence the re-lock). The retake was right.
+- **Not verified:** the full 12-view set after this change (approach, door and proof were reshot); owner look.
+
+## 2026-11-29 (Claude Code) - World 1 places, part A task 6 (temple only): into Unreal with 4K role materials, preview map and shots (BUILT, SHOTS LOOKED AT; OWNER GATE PENDING)
+
+- **Why:** the owner asked whether the temple textures were made in Blender. They were preview shaders only, so the next step was real Unreal materials. Plan task 6 was brought forward for the Grand Temple and the proof piece. The Raiders' Keep, the caves and the tower are not started (the temple's gate A is still open).
+- **Import (`Tools/Python/poi_import.py`):** `Downloads/Blender/POI/*.fbx` -> `/Game/World/POI/<Name>/`, Nanite on, Blender's `UCX_` hulls kept (temple 78, proof 11), slots mapped by role name, fails on an unknown slot. Temple 69.6 x 34.9 x 43.5 m, threshold at z 0, door on -X (as in Blender).
+- **Materials (`/Game/World/POI/Materials`):**
+  - `M_POIStone`: world-projected stone. Each piece (POI_Mask B) shifts the projection and its tone, so walls read as separate blocks. Moss from POI_Mask R, broken up by the moss texture; dirt from G.
+  - `M_POIMetal` (Gold, Door): worn metal with grime in the hollows. `M_POIIvy`: two-sided foliage leaves.
+  - Instances `MI_POI_Stone` (lichen_rock), `MI_POI_StoneTrim` (seaside_rock), `MI_POI_Gold`, `MI_POI_Door`, `MI_POI_Ivy`; moss is mossy_rock.
+- **Textures:** Poly Haven CC0 at 4K (owner-approved 2026-11-15), already on disk; no download. The Fab sets in the project are UV sheets baked for one scanned rock (black gaps), so they cannot tile on a wall. Only these POI textures are 4K; no project setting changed. They add 433 MB to `Content/World/POI` (Git LFS), mostly the 16-bit normal maps.
+- **Preview map (`poi_preview_map.py`, `/Game/Maps/Test/Lvl_POIPreview`):** each model on the ground profile its Blender render used, game-strength sun and sky, teal fog, a 1.8 m hero at the doors, cameras `POICam_<model>_<view>` copying the Blender views. **Shots (`poi_shot_editor.py`):** one camera at a time, waiting for each file -> `Saved/Screenshots/WindowsEditor/poi_ue_*.png` (copies in `Saved/Review/poi_ue/`).
+- **Verified:**
+  - Import: `POI_IMPORT DONE fails=0`, both meshes Nanite with collision.
+  - Shots: 12/12 written.
+  - Round 1: the first run was killed by low memory (1 of 11 shots), and the temple drew as shredded slabs. On rerun with memory free the temple draws whole, and a `r.Nanite 0` fallback shot matches it, so the cause was Nanite streaming starved of memory, not the mesh.
+  - Round 1 look, fixed in round 2: the moss was a lime carpet (the mask arrives sRGB-encoded from Blender's FBX, so `MaskGamma` is 2.2; the moss tint was matched to the Blender moss) and the stone read brown (cooler tint, more desaturation).
+  - Round 2 looked at: grey block stone with moss patches on tops and treads, ivy, the door; the 1.8 m hero at the temple's great door (moved into view and reshot) and at the proof's door, for scale. Gold was not picked out at shot size. Blender-versus-Unreal pairs per view: `Saved/Review/poi_ue/compare_<view>.jpg`.
+  - `CompileAllBlueprints`: 0 errors, 0 warnings.
+- **Not verified / open (OpenChecks C82):**
+  - Owner gate on the Unreal shots.
+  - The ivy reads pale lime in full sun.
+  - The interiors read bright beige under auto exposure (in-world lighting is Part B).
+  - 4K video memory and FPS on the laptop.
+  - Not placed in the world (Part B). No in-game walk of the stairs or doors in Unreal.
+  - The approach view: the main stair reads as a dark rubble slope, not steps (Blender shows clear steps), and the stair-foot hero is not in frame.
+  - The commit adds 433 MB to Git LFS; not pushed (check the GitHub LFS quota first).
+
+## 2026-11-29 (Claude Code) - Combat 2 of 2: finishers (Executions), earned like a souls-like (BUILT, CHECKED IN GAME)
+
+- **Why:** the owner asked for finishers first (2026-11-29). The rule (my call, after review): a finisher is **earned, never free**. Before this change, one plain L L H string broke a Raider's poise (8 + 8 + 20 = 36 against 30); if any stagger opened a kill, every fight would be L L H then kill, the "no thought" swinging the owner wants gone.
+- **What:**
+  - **When an enemy opens (`INagaraCombatTarget::IsOpenToFinisher / OpenToFinisher / BeginFinisher`).** Only three ways; a flinch stagger from poise never opens one:
+    - **Perfect block:** the attacker reels for `PerfectBlockStaggerTime`. This is a souls-like riposte, and it replaces the old Riposte step after a parry.
+    - **Guard break:** a charged heavy through a guard.
+    - **Posture break:** a new meter on `ANagaraEnemy`. Every hit adds its poise damage, blocked hits x1.5. It drains at 12/s after 2 s without a hit. When it reaches 100 the enemy is open for 2.5 s.
+      - One L L H L string adds 76, so it takes more than one string. A heavy adds 20, so five heavies break it.
+      - Normal Raiders (85-150 HP) mostly die before their posture breaks. Elites (220+) get broken and finished.
+      - The bar over an enemy now shows this posture meter, not poise.
+  - **The finisher (`UNagaraCombatComponent::TryStartFinisher`).** Light on an open enemy within 280 cm and a 140 degree cone wins over the combo, the riposte and the dodge counter, buffered presses included.
+    - The hero turns, closes to 120 cm, and plays the thrust (`DA_SwordCombo` `FinisherStep` = the Riposte swing) at 0.8 speed.
+    - The blow lands on the target at the swing's hit frame, not by blade trace, so it cannot miss or hit a bystander.
+    - Finisher damage = `FinisherHealthShare` x max HP (1 = kills; a boss can set less).
+    - The hero cannot be hurt until the swing ends.
+    - Feel: a 0.14 s hit-stop, a camera push-in and shake (scaled by `AstraCameraShakeScale`), and a 0.12 s black-and-white impact frame (the video's idea). The impact frame is off with Reduce Motion.
+    - The move is named "Execution" in the step history and the HUD, because "Finisher" was already the L L H L string's last hit.
+  - **HUD:** an open enemy shows a pulsing crimson diamond in a gold square with "LMB  FINISH" above it, so it is shape as well as colour. It names the keyboard key like the other prompts; swap in a glyph when gamepad glyphs arrive.
+    - Move panel line: "Crimson mark, L - Execution (parry / break)".
+    - The perfect-block callout reads "LMB = FINISH".
+    - The moves screen gets an EXECUTION entry.
+  - **Pure rules, unit tested (`Nagara.Combat.Finisher.Rules`):** `NagaraCombat::CanStartFinisher` and `NagaraEnemyRules::AddPosture / DrainPosture / FinisherDamage`. The test also pins the souls-like rule on the shipped numbers: one L L H L string stays under max posture, two break it.
+- **Checks (changed in the open):**
+  - **The `Riposte` stage is now `ParryFinisher`:** perfect block, then LMB, must give an Execution that kills a fresh normal-health Raider, with no damage to the hero. The old Riposte step is still the opener when the parried attacker is out of finisher reach. Not checked separately.
+  - **New stages:**
+    - `NoFreeFinisher`: after one L L H L string the enemy is not open, at posture 76 of 100.
+    - `GuardBrkOpens`.
+    - `FinisherIFrames`: a second enemy's guard-break swing mid-finisher is Dodged, damage 0.
+    - `ImpactFrame`: the camera's colour actually went black and white.
+    - `PostureFinisher`: heavy swings on an elite-health (220) Raider until it opens, then LMB kills it.
+  - **Switches to watch them fail:** `-NagaraFinisherRange=0` (no finishers) and `-NagaraMaxPosture=N`.
+- **Verified:**
+  - **Build:** clean.
+  - **Unit tests:** `Nagara.Combat`, 11/11.
+  - **Failing first:** with `-NagaraFinisherRange=0 -NagaraMaxPosture=70`, five of the new stages fail as they should, 28/33.
+    - `ParryFinisher`: LMB gave the Riposte.
+    - `FinisherIFrames`: the finisher never started.
+    - `ImpactFrame`: never shown.
+    - `PostureFinisher`: LMB gave a plain Light1.
+    - `NoFreeFinisher`: a 70 meter is filled by one string and opens.
+    - `GuardBrkOpens` has no switch, so it was not seen failing.
+  - **`-NagaraCombatCheck`:** 33/33 in 5 of the 6 runs since the final build. The posture broke after 5 heavy swings every time.
+    - **One run failed one row, 32/33.** `Hit_EvasiveSlash` showed an extra Light3 swing after the slash (Light3 is EvasiveSlash's light follow-up). The check presses nothing at that point, so the likely cause is a stray click or key in the check window, a known problem (`GAME_NOTES.md`). Not proven. Rebuilt and run 4 more times with nothing touching the window: 33/33 each time.
+    - **Earlier run, 18:29:** `PostureFinisher` failed: the posture reached only 64 after 10 heavies. The record does not show whether that run came before the last posture tuning. Every run since has passed.
+  - **Other checks:** `-NagaraTutorialCheck` 5/5, `-NagaraStoryCheck` 6/6, `Lvl_ForestWorld -NagaraMapCheck` 16/16.
+  - **Move panel fixed:** the new Execution row sat below the panel's dark box, because the box height was a fixed 547. It is now worked out from the number of rows. Looked at in `NagaraCombat_Finisher.png` after the fix: the row is inside.
+  - **Strict builds (2026-11-30):** `NagaraEditor` and `Nagara` with `-DisableAdaptiveUnity` both succeed (0 errors); `CompileAllBlueprints` 0 errors, 0 warnings.
+  - **Pictures looked at:**
+    - `NagaraCombat_FinisherMark.png`: the mark and "LMB FINISH" over the open Raider.
+    - `NagaraCombat_ImpactFrame.png`: the world in black and white during the thrust, the HUD in colour, "FINISH" and "EXECUTION" shown.
+- **Not done:**
+  - **No paired animation:** the enemy plays its stagger and then ragdolls when it dies. A matched victim animation would need new animation work.
+  - **Bosses:** no boss has `FinisherHealthShare` below 1 yet.
+  - **Untested combination:** finishing one of several enemies at once while others attack was tested with one passive bystander only.
+
+## 2026-11-29 (Claude Code) - Combat 1 of 2: sword hits land where and when the blade touches (BUILT, CHECKED IN GAME; finishers come next)
+
+- **Why:** the owner watched a Combat Fury video and asked, 2026-11-29: "build the finishers and hit timing first ... I want combat to feel like souls-like." No paid kit was bought (owner: "don't buy anything"). The idea comes from the video: time each attack by testing where the blade really touches. Free kits that time hits the same way: the MIT Unreal Melee Combat System (a per-frame trace window). See `GAME_NOTES.md`.
+- **What:**
+  - **Before:** each attack hit once, at a hand-picked frame (the `DoAttackTrace` notify), with a sphere swept straight ahead of the body.
+  - **Now:** the sword (`ANagaraCharacter::Sword`, tagged `NagaraBlade`) is traced every frame through a window of 0.12 s either side of that frame (montage time; `FNagaraAttackStep::HitWindowLead/Trail` override per step).
+    - The trace runs after animation (`TG_PostUpdateWork`), so it reads this frame's pose.
+    - The 140 cm blade plus a 20 cm `BladeReachBonus` is swept at 5 points, from last frame's pose to this one's.
+    - The blade turns along an arc (slerp) rather than cutting the corner, in pieces of 25 cm or less, so a fast swing at 30 FPS cannot skip a target.
+    - Sparks spawn at the blade's contact point.
+    - Ground slams (`AreaRadius`) keep their circle.
+    - `bBladeHitTrace = false` brings back the old sweep.
+  - **Step-in (my call):** an attack whose soft-lock target stands beyond 165 cm (centre to centre) slides in by the gap, at most 90 cm, over 0.15 s.
+    - The slide is collision-swept, so root-motion swings get it too.
+    - Without it, the L L H **Finisher** whiffed: the Heavy's stagger knockback left the enemy 212 cm away, which the old 300 cm sweep had hidden.
+    - `AttackMaxStepIn = 0` turns it off for pure spacing.
+  - **Pure rules, unit tested:** `NagaraCombat::ComputeHitWindow`, `BladeSubsteps`, `BladePointAt` and `AttackStepInDistance`.
+- **Checks (changed in the open):**
+  - **New `HitTiming` stage in `-NagaraCombatCheck`** (also run alone with `-NagaraHitTimingCheck`), the video's calibration. For 11 swings it places a dummy 160 cm in front and one 160 cm behind. The blade must hit the front dummy and never the back one. It logs first contact against the authored frame. `-NagaraBladeTrace=0` and `-NagaraStepIn=N` switch the two features for comparisons.
+  - **String stages made stricter:** `LightCombo`, `FinisherString` and `HeavyString` now need every swing in the string to land (the sum of the steps' base damage, read from `DA_SwordCombo`). `FinisherString` used to pass with its last swing missing; `LightCombo` only asked for 20 damage, `HeavyString` for 60.
+- **Verified:**
+  - **Build:** clean.
+  - **Unit tests:** `Nagara.Combat`, 10 of 10 (2 new).
+  - **New checks failing first:**
+    - `-NagaraHitTimingCheck -NagaraBladeTrace=0`: 0/11. The old sweep is reported as not blade.
+    - The stricter `FinisherString` with `-NagaraStepIn=0`: FAIL, 38 of 64 damage.
+  - **`HitTiming` with the blade on:** 11/11. First blade contact came 0.00-0.06 s before the authored frame (Finisher 0.01 s after). Tip reach was 209-289 cm and the dummy behind was never touched.
+  - **`-NagaraCombatCheck`:** 28/28 in 3 runs (17 before plus 11). `FinisherString` dealt 80 damage, the same as the baseline before the change; the baseline run (old sweep) at this session's start was 17/17. `EnemyAI` hit the player after 10.0, 11.3 and 6.6 s.
+  - **Other checks that fight:** `-NagaraTutorialCheck` 5/5, `-NagaraStoryCheck` 6/6, `Lvl_ForestWorldV2 -NagaraMapCheck` 15/15 (with the death loop).
+  - **Builds:** `NagaraEditor` and `Nagara` with `-DisableAdaptiveUnity`: clean.
+  - **Blueprints:** `CompileAllBlueprints`, 0 errors.
+  - **Picture:** the check's Finisher screenshot was looked at. The hero stands close after the step-in, mid-swing, with nothing broken.
+- **Not done:**
+  - **Charged heavy:** `ChargedHeavy` is not in `HitTiming`, because starting it directly runs its charge loop. It still lands in the `ChargedGuardBrk` stage.
+  - **No-sword fallback:** the old-sweep fallback for a character without a `NagaraBlade` mesh (the Mannequin) was not run.
+  - **Spark placement:** the screenshot is taken before contact, so where sparks now land was not judged in a picture.
+  - **Full suite:** the full unit suite (`Nagara`, about 65 min) was not run; only `Nagara.Combat`.
+
+## 2026-11-29 (Claude Code) - World 1 land step 1: planned land built (CHECKED IN GAME; site-pad rings and a few patterns left for the owner gate)
+
+- **What (branch `highland-land`, plan `Docs/Plans/2026-11-28-highland-land-step1-plan.md`, design `Docs/Design/2026-11-28-highland-valley-land-design.md`):** world 1's land is built from a hand-made plan instead of generated spurs. Worlds 2-5 and story mode are unchanged.
+  - **Outline:** a drawn outline, no spurs.
+  - **Landforms:** ridges, a tower knoll, a stone-circle hilltop and hollows.
+  - **Bumps:** small noise-gated bumps.
+  - **Water:** a river from a waterfall step through a gorge to an end pool; bank easing along the river; the gorge's cut-off ledges filled in.
+  - **Landmarks:** 3 PLACEHOLDER landmarks, each the forced end of its own trail.
+  - **Checks and map:** NavReach covers the landmarks; the Tab map shows landmark rings, fog-gated (only seen ones): PROPOSED (owner decides at the gate). The legend entry "Landmark (placeholder)" shows only in a world whose plan has landmarks.
+- **Verified:**
+  - **Unit tests:** the full suite `Nagara`, 111 of 111.
+  - **`MapCheck -NagaraWorld=1`, three runs:** 15/15, 15/15 and 14/15.
+    - The 14/15 was the first, cold run (seed 192511744): Layout built in 6838 ms against the 5.5 s limit. The identical rerun built in 4426 ms and passed 15/15; a random-seed run (4568 ms) passed 15/15. Instances 668,126 / 668,126 / 669,477.
+    - Every run: Perf 30/30/30 fps, NavReach 9 of 9 sites and landmarks, NavLag 2.0 s, Ford, Camp, NextLevel, DeathLoop, VideoMem peak about 2900 MB.
+  - **Worlds 2-5:** instance counts (357,306 / 688,334 / 729,639 / 597,274) and `NAGARA_TRAILS` counts and lengths identical to the Task 0 baselines (the line gains ", 0 landmarks"; the "cannot be walked to" message in `ValidateTrails` also changed wording, no parser reads either); `Plan.OthersUnchanged` green with its checksums unchanged.
+  - **Landmark survey:** 0 of 200 trail seeds fail.
+  - **Visual check:** the top-down plan picture, the new and the old Tab map and three ground shots were looked at. The new outline passes: no copied quarter, no repeated ridge or bay (the old map had four evenly spaced wedges).
+- **Not done (shown to the owner at the gate, left for step 2):**
+  - **Network size:** world 1's three landmark ends count toward `MaxEnds`, so its network has 9 site branches instead of 12. Owner gate.
+  - **No overlooks, no screening hill:** world 1 has no scenic overlooks or ridge vistas (`BuildScenicLandmarks` returns after the planned waterfall) and no screening hill.
+  - **Instances:** world 1 instances went from 645,745 to 668,126 (+3.5%).
+  - **Plan budget:** the plan's build budget (three runs under 5.5 s) was met in 2 of 3 (the cold-start Layout flake); C75 tracks it.
+  - **Site-pad rings:** round, evenly sized rings round every site remain on the plan picture and the Tab map. They are the site pads, not hills: switching the bumps off leaves them, switching the pads off removes them.
+    - Numbers: the pad imprint (height with pads minus without), p95 over land seeds 1-20, is 90 cm (median; range 85-96) and 9 degrees of slope.
+    - Cause: about 130-145 content sites on 115 ha, 55 m apart, each with a 30 cm flat core that costs about 1 m of cut beside sites on 2-3 degree ground.
+    - A wider blend does not help: 2000 cm (the widest that leaves every core untouched) gives 95 cm and 7.7 degrees; 4000 cm breaks the cores (up to 194 cm of spread).
+    - Ruled: no ground change in step 1. Fixing it means flatter site ground or a relaxed core rule, both step 2 (sites).
+  - **Bumps:** mildly even, Clark-Evans R median 1.23 (min 1.03, max 1.52, 1 = random), about 12-29 bumps on about 10% of the land. Left as is.
+  - **Site lattice, trail zig-zags, ridge erosion lines:** seen in the pictures, left for later.
+- **Plan picture:** `Docs/Design/2026-11-28-highland-land-W1-plan.png` is rendered with Trails.Shot on the game's own land and trail seed (192511744). Rebuilt at HEAD in the final-review fix wave (the first picture came from a stale DLL holding a reverted pad experiment). Its trails line now equals the game's `NAGARA_TRAILS` line exactly: trunk 1, branches 11, sub-branches 5, deeper 0, 4964 m.
+- **Hidden far-land share:** World 1 now hides 79% of the far land from its sites, against 82% for the default land and 90% before; it would fail the closed rule worlds 2-5 pass; the rule was replaced for planned worlds by a ridges-on/off comparison. (OpenChecks C79.)
+
+## 2026-11-28 (Claude Code) - Highland step 1: rock clusters at trail bends and forks, side-mission sites in world 1 (BUILT, CHECKED IN GAME; owner approved the clusters)
+
+- **What (branch `highland-step1`, plan `Docs/Plans/2026-11-28-highland-step1-trails-mission-sites.md`):** branching trails step 2 for world 1 only (the owner's Highland Valley focus), plus where the five side missions stand.
+- **Rock clusters (`NagaraTerrain::TrailRockClusterSpots`, a pure rule):**
+  - **Where:** one cluster beside each branch where it leaves its parent (8 m along, or 12 m when 8 m falls in an end's clearing), then the outsides of bends sharper than 35 degrees over 12 m chords, sharpest first.
+  - **Never:** on a tread, in water, steeper than 35 degrees, within 15 m of the outline or another spot, in an end's clearing, or on a site's pad.
+  - **Size:** at most 40 clusters, each 3-7 rocks: one large, colliding rock set back from the tread; the small stones never on a tread.
+  - **Lining:** in world 1 the clusters replace the cliff and scree lining along the scenic trails. Worlds 2-5 keep their lining.
+- **Mission sites (`NagaraMissions::AssignSites`, a pure rule; `FNagaraWorldLayout::bMissions`, layout 1 only):**
+  - **Dungeon ends:** the Cave and the Bounty.
+  - **Side-quest ends:** the Rescue (prefers a camp) and the Shrine Trial. A missing end falls back to the farthest clearing or camp.
+  - **Caches:** two hidden 40-120 m off the trails, reachable on foot, each with a clue point on the nearest trail.
+  - **Log:** a `NAGARA_MISSIONS` line.
+  - **PLACEHOLDER markers:** an upright rock at each site, a cairn at each clue, a rock pile plus one 110-140 cm stone at each cache.
+- **`-NagaraTrailTour`:** one shot each of the sharpest bend, the first fork, the four mission sites, both caches and a clue (`Nagara/Saved/Review/trails_w1b/`).
+- **Verified:**
+  - **Build:** clean.
+  - **Unit tests:** `Nagara` 101 of 101 (96 before). The new tests failed to compile before their code existed. The pad rule's test failed first on its own assertion (4-6 spots on pads per trail seed).
+  - **Blueprints:** 0 errors, 0 warnings.
+  - **`MapCheck -NagaraWorld=1`, three times:**
+    - pinned trail seed 192511744: 14/15 twice. The one fail is the known 5000 ms build limit (C71): 5267 and 5464 ms, against 5673 before. 645,745 instances both runs, against 647,031 before.
+    - a random trail seed: 15/15 (4797 ms).
+    - every run: Perf 30/30/30 fps, NavReach 6/6, Camp 3/3, VideoMem peak 2866-2900 MB (2879-2906 before).
+  - **World 2 pinned, rerun after the last change:** 15/15, the same 357,306 instances and the same `NAGARA_TRAILS` line as before.
+  - **Shots:** looked at with `visual-scout`. The first pass found the sharpest bend's cluster behind a trap site's content and the caches lost in grass. Hence the pad rule and the tall cache stone; on the rerun the clusters and both caches show.
+  - **Owner:** walked world 1 and approved the clusters ("look good, go ahead").
+- **Not verified / known:**
+  - NavReach by navmesh to the mission sites and caches (the unit test checks the walking grid);
+  - one cache is faint in a ruin's shade;
+  - the clue cairn reads as loose stones, and the site markers as natural boulders (placeholders);
+  - trail seed 1 has a 4 m branch to a site.
+
+  All are in C74.
+- **Owner feedback after playing:** the map itself still reads as AI-made, as if a quarter were copy-pasted. Found: the outline is a comb of identical, evenly spaced ridge spurs; small hills are stamped evenly; the trees are an orchard (2 broad tree meshes on a jittered grid, about 29 per hectare); all five worlds share one recipe. Next: world 1's land is rebuilt from a hand-made plan, before loot (`Docs/Design/2026-11-28-highland-valley-land-design.md`, approved).
 
 ## 2026-11-28 (Claude Code) - First packaged build and Play Nagara.bat (BUILT, RUN)
 

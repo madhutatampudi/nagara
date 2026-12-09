@@ -14,6 +14,8 @@ hornbeams mixed with island trees (the trees of the owner's 2026-11-26 reference
 
 Run headless (build complete, no editor open):  run_game.ps1 -Script world_looks.py
 """
+import os
+
 import unreal
 
 assets = unreal.get_editor_subsystem(unreal.EditorAssetSubsystem)
@@ -28,6 +30,11 @@ FAB = "/Game/World/Fab/Models"
 ED = "/Game/ElectricDreams/Meshes"
 KIT = "/Game/World/Kit/Models"
 PH = "/Game/World/Models"
+HL = "/Game/World/HighlandKit/Meshes"
+# 2026-11-30: an own Highland kit (Tools/Blender/build_highland_kit.py) for world 1's rocks, cliffs, arches and columns.
+# 2026-12-01 the owner dropped it after in-game shots (boulders read as cracked cubes): off by default; NAGARA_W1_KIT=new
+# rebuilds it for comparison only.
+W1_KIT = os.environ.get("NAGARA_W1_KIT", "old") == "new"
 
 
 def log(msg):
@@ -47,7 +54,9 @@ LOOKS = {
         plants=[f"{FAB}/Grass/SM_Fab_WildGrass_A", f"{FAB}/Grass/SM_Fab_WildGrass_B", f"{FAB}/Grass/SM_Fab_WildGrass_C",
                 f"{FAB}/Grass/SM_Fab_GrassClump_A", f"{FAB}/Grass/SM_Fab_GrassClump_B",
                 f"{FAB}/Flowers/SM_Fab_BlueLupin_A", f"{FAB}/Flowers/SM_Fab_BlueLupin_B",
-                f"{FAB}/Flowers/SM_Fab_FieldPoppy_A", f"{FAB}/Flowers/SM_Fab_FieldPoppy_B", f"{ED}/Plants/SM_ED_YellowArchangel_01"],
+                f"{FAB}/Flowers/SM_Fab_FieldPoppy_A", f"{FAB}/Flowers/SM_Fab_FieldPoppy_B", f"{ED}/Plants/SM_ED_YellowArchangel_01",
+                # texture pass phase 4 (2026-12-07): ferns, so the forest floor reads as a forest floor, not a lawn of grass tufts
+                f"{FAB}/Ferns/SM_Fab_BeechFern_A", f"{FAB}/Ferns/SM_Fab_BeechFern_B", f"{FAB}/Ferns/SM_Fab_LadyFern_A", f"{ED}/Plants/SM_ED_Fern_01", f"{ED}/Plants/SM_ED_SilverLadyFern_01"],
         rocks=[f"{FAB}/Rocks/SM_Fab_Boulder_Icelandic", f"{KIT}/SM_Kit_Rock_02", f"{KIT}/SM_Kit_Rock_03", ph("boulder_01", "boulder_01_2k")],
         cliffs=[f"{KIT}/SM_Kit_Cliff_Sharp"],
         boulders=[f"{FAB}/Rocks/SM_Fab_Boulder_Icelandic", f"{KIT}/SM_Kit_Rock_04"]),
@@ -138,6 +147,24 @@ def build_ground(world, spec):
     return mi
 
 
+if W1_KIT:
+    LOOKS[1].update(
+        rocks=[f"{HL}/SM_HL_Boulder_Small", f"{HL}/SM_HL_Boulder_Wedge", f"{HL}/SM_HL_Boulder_Large", f"{KIT}/SM_Kit_Rock_02"],
+        cliffs=[f"{HL}/SM_HL_Cliff_Tall"],
+        boulders=[f"{HL}/SM_HL_Boulder_Large", f"{HL}/SM_HL_Boulder_Wedge"],
+        arches=[f"{HL}/SM_HL_Obsidian_Arch"],
+        columns=[f"{HL}/SM_HL_Pillar", f"{HL}/SM_HL_Pillar_Broken"])   # index 0 whole, 1 broken (the generator's convention)
+
+# Owner 2026-12-01: world 1's trees are the Quixel Megaplants, exported as static Nanite meshes from the Procedural
+# Vegetation Editor (each PVE_* graph's Export node: Static Mesh, Nanite foliage) into MEGA_TREES. Any static mesh
+# there replaces the island trees; until the export is done the island trees stay.
+MEGA_TREES = "/Game/World/Trees/Megaplants"
+_mega = sorted(str(a.package_name) for a in unreal.AssetRegistryHelpers.get_asset_registry().get_assets_by_path(MEGA_TREES, recursive=True)
+               if str(a.asset_class_path.asset_name) == "StaticMesh")
+if _mega:
+    LOOKS[1]["trees"] = _mega
+    log(f"world 1 trees: {len(_mega)} Megaplants from {MEGA_TREES}")
+
 world_assets = []
 for world in sorted(LOOKS):
     spec = LOOKS[world]
@@ -148,8 +175,12 @@ for world in sorted(LOOKS):
     wa.set_editor_property("rocks", load_list(spec["rocks"], "rocks", world))
     wa.set_editor_property("formation_cliffs", load_list(spec["cliffs"], "formation cliffs", world))
     wa.set_editor_property("formation_boulders", load_list(spec["boulders"], "formation boulders", world))
+    if spec.get("arches"):
+        wa.set_editor_property("ruin_arches", load_list(spec["arches"], "ruin arches", world))
+        wa.set_editor_property("ruin_columns", load_list(spec["columns"], "ruin columns", world))
     world_assets.append(wa)
-    log(f"world {world}: {len(spec['trees'])} trees, {len(spec['plants'])} plants, {len(spec['rocks'])} rocks")
+    log(f"world {world}: {len(spec['trees'])} trees, {len(spec['plants'])} plants, {len(spec['rocks'])} rocks, "
+        f"{len(spec.get('arches', []))} own arches")
 
 if not levels.load_level(MAP):
     raise RuntimeError("could not load " + MAP)

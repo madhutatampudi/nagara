@@ -2,6 +2,7 @@
 
 #include "NagaraInteractable.h"
 #include "NagaraBoonScreen.h"
+#include "NagaraGearScreen.h"
 #include "NagaraCharacter.h"
 #include "NagaraCLI.h"
 #include "NagaraCombatComponent.h"
@@ -125,6 +126,12 @@ void ANagaraInteractable::BeginPlay()
 			Visual->SetRelativeScale3D(FVector(0.48f, 0.48f, 1.25f));
 			Visual->SetRelativeLocation(FVector(0.f, 0.f, 62.f));
 			break;
+		case ENagaraInteractKind::OpenStash:
+			// PLACEHOLDER chest: a low gold box until a modelled chest exists
+			MatPath = TEXT("/Game/Physics/Materials/MI_Nagara_Gold");
+			Visual->SetRelativeScale3D(FVector(1.1f, 0.7f, 0.6f));
+			Visual->SetRelativeLocation(FVector(0.f, 0.f, 30.f));
+			break;
 		case ENagaraInteractKind::TravelMap:
 			MatPath = TEXT("/Game/Combat/Materials/MI_Astra_Barrier");
 			Visual->SetRelativeScale3D(FVector(0.15f, 0.15f, 0.15f));
@@ -174,7 +181,11 @@ void ANagaraInteractable::Interact(ANagaraCharacter* Hero)
 	if (Story)
 	{
 		if (!FlagToMark.IsNone()) { Story->MarkFlag(FlagToMark); }
-		if (!SurvivorToReunite.IsNone()) { Story->ReuniteSurvivor(SurvivorToReunite); }
+		if (!SurvivorToReunite.IsNone())
+		{
+			Story->ReuniteSurvivor(SurvivorToReunite);
+			if (Combat) { Combat->RefreshWornGear(); }
+		}
 	}
 	if (Route)
 	{
@@ -235,6 +246,11 @@ void ANagaraInteractable::Interact(ANagaraCharacter* Hero)
 			if (UNagaraUIManager* UI = UNagaraUIManager::Get(PC)) { UI->ClearAll(true); }
 			UGameplayStatics::OpenLevel(this, FName(*DestinationMap));
 		}
+		break;
+
+	case ENagaraInteractKind::OpenStash:
+		// scripted checks open it too, with the game left running
+		UNagaraGearScreen::OpenStash(PC, !NagaraCLI::IsAutomatedCheck());
 		break;
 
 	default:

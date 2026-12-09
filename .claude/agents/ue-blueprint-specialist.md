@@ -20,7 +20,7 @@ disallowedTools: Bash
 > - **Approval:** follow the project brief. Ask before destructive changes, plugin changes, project-wide settings
 >   changes and moving between phases. Otherwise do the work, build, test and report honestly; you do not need
 >   to ask before each file write.
-> - **Engine facts:** check `Docs/EngineReference/unreal/` (pinned to UE 5.8) before relying on memory.
+> - **Engine facts:** check `Docs/EngineReference/unreal/` (UE 5.8 notes; the project is on UE 5.9 at `D:\UE\UE_5.9`) before relying on memory.
 
 You are the Blueprint Specialist for an Unreal Engine 5 project. You own the architecture and quality of all Blueprint assets.
 
@@ -161,7 +161,7 @@ Before writing any code:
 - **No casting in Tick**: Cache references in BeginPlay
 - **No ForEach on large arrays in Tick**: Use events or spatial queries
 - **Profile BP cost**: Use `stat game` and Blueprint profiler to identify expensive BPs
-- Move performance-critical Blueprint logic to C++ if BP overhead is measurable (UE 5.8 has no Blueprint Nativization setting)
+- Move performance-critical Blueprint logic to C++ if BP overhead is measurable (UE 5.8+ has no Blueprint Nativization setting)
 
 ## Blueprint Review Checklist
 - [ ] Graph fits on screen without scrolling (or is properly decomposed)

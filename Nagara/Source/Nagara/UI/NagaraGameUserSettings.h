@@ -158,6 +158,8 @@ public:
 	UPROPERTY(config) bool bCombatText = true;
 	UPROPERTY(config) bool bDamageNumbers = true;
 	UPROPERTY(config) bool bMoveNames = true;
+	/** Blood droplets and splats when a blow lands on an enemy (2026-11-30, ANagaraBloodBurst) */
+	UPROPERTY(config) bool bBlood = true;
 	UPROPERTY(config) int32 ControlHints = NagaraDefaults::ControlHints;
 
 	// ---------------- Accessibility

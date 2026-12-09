@@ -21,7 +21,7 @@ namespace
 	FNagaraTerrain BuildWorld(int32 World, int32 TrailSeed)
 	{
 		const FNagaraWorldLayout& W = NagaraWorlds::Get(World);
-		FNagaraTerrainSpec Spec = NagaraWorlds::TerrainSpec();
+		FNagaraTerrainSpec Spec = NagaraWorlds::WorldSpec(World);
 		Spec.Trails.Seed = TrailSeed;
 		return NagaraTerrain::Generate(W.TerrainSeed, W.TerrainLevel, Spec);
 	}
@@ -110,6 +110,100 @@ bool FNagaraTrailsNetworkTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+// Trails step 2 (Docs/Plans/2026-11-28-highland-step1-trails-mission-sites.md, task 1): rock clusters stand beside the
+// trails at bends and forks, never on a tread, in water, on a steep face, by the outline or in an end's clearing.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FNagaraTrailsRockClustersTest, "Nagara.World.Trails.RockClusters", NagaraTrailsTestFlags)
+bool FNagaraTrailsRockClustersTest::RunTest(const FString& Parameters)
+{
+	TestEqual(TEXT("no trails, no rock clusters"), NagaraTerrain::TrailRockClusterSpots(BuildWorld(1, 0)).Num(), 0);
+	for (const int32 TrailSeed : { 1, 2, 3, 3333 })
+	{
+		const FNagaraTerrain T = BuildWorld(1, TrailSeed);
+		const FString Where = FString::Printf(TEXT("layout 1, trail seed %d"), TrailSeed);
+		const TArray<FNagaraRockClusterSpot> Spots = NagaraTerrain::TrailRockClusterSpots(T);
+		int32 Bends = 0, Forks = 0;
+		for (const FNagaraRockClusterSpot& S : Spots)
+		{
+			(S.Kind == ENagaraRockSpotKind::Fork ? Forks : Bends) += 1;
+		}
+		AddInfo(FString::Printf(TEXT("%s: %d spots (%d forks, %d bends)"), *Where, Spots.Num(), Forks, Bends));
+		TestTrue(FString::Printf(TEXT("%s: 4 to 40 spots (got %d)"), *Where, Spots.Num()), Spots.Num() >= 4 && Spots.Num() <= 40);
+		TestTrue(FString::Printf(TEXT("%s: some spots at bends (got %d)"), *Where, Bends), Bends >= 1);
+
+		const float EndClear = T.Spec.Trails.EndClearingRadius + T.Spec.Trails.EndClearingBlend;
+		int32 OnTread = 0, Wet = 0, Steep = 0, Crowded = 0, InClearing = 0, BadSize = 0, OnPad = 0;
+		for (int32 i = 0; i < Spots.Num(); ++i)
+		{
+			const FNagaraRockClusterSpot& S = Spots[i];
+			OnTread += NagaraTerrain::SampleTrailEdgeDistance(T, S.Local) < 100.f ? 1 : 0;
+			Wet += NagaraTerrain::SampleWaterDepth(T, S.Local) > 0.f ? 1 : 0;
+			Steep += NagaraTerrain::SlopeDegAt(T, S.Local) > 35.f ? 1 : 0;
+			BadSize += (S.Radius < 150.f || S.Radius > 300.f || !FMath::IsNearlyEqual(S.Outward.Size(), 1.f, 0.01f)) ? 1 : 0;
+			for (int32 j = i + 1; j < Spots.Num(); ++j)
+			{
+				Crowded += FVector2D::Distance(S.Local, Spots[j].Local) < 1500.f ? 1 : 0;
+			}
+			for (const FNagaraTrail& Tr : T.Trails)
+			{
+				InClearing += Tr.Points.Num() > 0 && FVector2D::Distance(S.Local, Tr.Points.Last()) < EndClear ? 1 : 0;
+			}
+			// a site's pad holds its content (a camp, a trap, a ruin): no rocks on it (look review 2026-11-28)
+			for (const FNagaraSite& Site : T.Sites)
+			{
+				OnPad += FVector2D::Distance(S.Local, Site.Local) < T.Spec.PadRadius ? 1 : 0;
+			}
+		}
+		TestEqual(FString::Printf(TEXT("%s: spots on a trail's tread"), *Where), OnTread, 0);
+		TestEqual(FString::Printf(TEXT("%s: spots in water"), *Where), Wet, 0);
+		TestEqual(FString::Printf(TEXT("%s: spots steeper than 35 degrees"), *Where), Steep, 0);
+		TestEqual(FString::Printf(TEXT("%s: pairs of spots closer than 15 m"), *Where), Crowded, 0);
+		TestEqual(FString::Printf(TEXT("%s: spots inside an end's clearing"), *Where), InClearing, 0);
+		TestEqual(FString::Printf(TEXT("%s: spots on a site's pad"), *Where), OnPad, 0);
+		TestEqual(FString::Printf(TEXT("%s: spots with a radius outside 150-300 cm or a bad outward direction"), *Where), BadSize, 0);
+
+		// a fork whose junction lies on a site's pad is marked by the site's own content and cannot hold rocks
+		int32 Branches = 0, Marked = 0, OnPadForks = 0;
+		for (const FNagaraTrail& Tr : T.Trails)
+		{
+			if (Tr.Parent == INDEX_NONE || Tr.Points.Num() == 0)
+			{
+				continue;
+			}
+			bool bJunctionOnPad = false;
+			for (const FNagaraSite& Site : T.Sites)
+			{
+				bJunctionOnPad |= FVector2D::Distance(Tr.Points[0], Site.Local) < T.Spec.PadRadius;
+			}
+			if (bJunctionOnPad)
+			{
+				++OnPadForks;
+				continue;
+			}
+			++Branches;
+			for (const FNagaraRockClusterSpot& S : Spots)
+			{
+				if (S.Kind == ENagaraRockSpotKind::Fork && FVector2D::Distance(S.Local, Tr.Points[0]) < 1500.f)
+				{
+					++Marked;
+					break;
+				}
+			}
+		}
+		AddInfo(FString::Printf(TEXT("%s: %d forks on a site's pad, %d of %d others marked"), *Where, OnPadForks, Marked, Branches));
+		TestTrue(FString::Printf(TEXT("%s: at least 80%% of the %d forks off the pads have a cluster within 15 m (got %d)"), *Where, Branches, Marked),
+			Branches > 0 && Marked * 5 >= Branches * 4);
+
+		const TArray<FNagaraRockClusterSpot> Again = NagaraTerrain::TrailRockClusterSpots(T);
+		bool bSame = Again.Num() == Spots.Num();
+		for (int32 i = 0; bSame && i < Spots.Num(); ++i)
+		{
+			bSame = Again[i].Local == Spots[i].Local && Again[i].Radius == Spots[i].Radius && Again[i].Kind == Spots[i].Kind;
+		}
+		TestTrue(FString::Printf(TEXT("%s: the same land gives the same spots"), *Where), bSame);
+	}
+	return true;
+}
+
 // A top-down picture of a layout's trails, to compare with the owner's sketch. It writes a file, so it only runs when
 // the command line carries -NagaraTrailShot (optionally -NagaraTrailWorld=N and -NagaraTrailSeed=N).
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FNagaraTrailsShotTest, "Nagara.World.Trails.Shot", NagaraTrailsTestFlags)
@@ -117,7 +211,7 @@ bool FNagaraTrailsShotTest::RunTest(const FString& Parameters)
 {
 	if (!FParse::Param(FCommandLine::Get(), TEXT("NagaraTrailShot")))
 	{
-		AddInfo(TEXT("skipped: run with -NagaraTrailShot to write the picture"));
+		AddWarning(TEXT("skipped: run with -NagaraTrailShot to write the picture"));
 		return true;
 	}
 	int32 World = 1, TrailSeed = 11;
@@ -206,9 +300,42 @@ bool FNagaraTrailsShotTest::RunTest(const FString& Parameters)
 			if (Tr.End == ENagaraTrailEnd::SideQuest) { Disc(Tr.Points.Last(), 1000.f, FColor(240, 60, 240)); }
 			if (Tr.End == ENagaraTrailEnd::Dungeon) { Disc(Tr.Points.Last(), 1000.f, FColor(60, 230, 240)); }
 		}
+		// the planned outline as a black line (stepped at half a pixel)
+		const TArray<FVector2D>& Outline = T.Spec.Plan.Outline;
+		for (int32 k = 0; k < Outline.Num(); ++k)
+		{
+			const FVector2D A = NagaraTerrain::PlanToLocal(T, Outline[k]);
+			const FVector2D B = NagaraTerrain::PlanToLocal(T, Outline[(k + 1) % Outline.Num()]);
+			const int32 Steps = FMath::Max(1, FMath::CeilToInt(FVector2D::Distance(A, B) / (T.Spec.CellSize * Step * 0.5f)));
+			for (int32 s = 0; s <= Steps; ++s)
+			{
+				const FVector2D P = FMath::Lerp(A, B, float(s) / Steps);
+				const int32 PXi = FMath::RoundToInt(P.X / T.Spec.CellSize / Step);
+				const int32 PYi = FMath::RoundToInt((P.Y + T.SizeY * 0.5f) / T.Spec.CellSize / Step);
+				if (PXi >= 0 && PYi >= 0 && PXi < PW && PYi < PH)
+				{
+					Pixels[PYi * PW + PXi] = FColor(0, 0, 0);
+				}
+			}
+		}
+		// the planned landmarks (PLACEHOLDER names): tower gold, circle white, waterfall cyan; world 1 only
+		if (W == 1)
+		{
+			for (const FNagaraPlannedLandmark& Lm : T.Spec.Plan.Landmarks)
+			{
+				const FColor Colour = Lm.Id == ENagaraLandmarkId::Watchtower ? FColor(250, 200, 20)
+					: Lm.Id == ENagaraLandmarkId::StoneCircle ? FColor(255, 255, 255) : FColor(0, 255, 255);
+				Disc(NagaraTerrain::PlanToLocal(T, Lm.Spot), 6.f * T.Spec.CellSize * Step, Colour);
+			}
+		}
 		TArray64<uint8> Png;
 		FImageUtils::PNGCompressImageArray(PW, PH, TArrayView64<const FColor>(Pixels.GetData(), Pixels.Num()), Png);
-		const FString File = FPaths::ProjectSavedDir() / TEXT("Profiling") / FString::Printf(TEXT("TrailShot_W%d_S%d.png"), W, TrailSeed);
+		FString File = FPaths::ProjectSavedDir() / TEXT("Profiling") / FString::Printf(TEXT("TrailShot_W%d_S%d.png"), W, TrailSeed);
+		FString OutPath;
+		if (FParse::Value(FCommandLine::Get(), TEXT("NagaraTrailOut="), OutPath) && !OutPath.IsEmpty())
+		{
+			File = OutPath;
+		}
 		TestTrue(FString::Printf(TEXT("wrote %s"), *File), FFileHelper::SaveArrayToFile(Png, *File));
 		AddInfo(FString::Printf(TEXT("layout %d: %s -> %s"), W, *NagaraTerrain::DescribeTrails(T), *FPaths::ConvertRelativePathToFull(File)));
 	}

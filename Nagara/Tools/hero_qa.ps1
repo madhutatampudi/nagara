@@ -4,7 +4,7 @@
 param([int]$Level = 1, [int]$Seed = 1234)
 $log = "$env:TEMP\nagara_heroqa.log"
 $proj = "D:\AI\Game\Nagara\Nagara.uproject"
-$p = Start-Process "D:\UE\UE_5.8\Engine\Binaries\Win64\UnrealEditor.exe" -ArgumentList "`"$proj`"", "/Game/Maps/Lvl_ForestWorldV2", "-game", "-NagaraHeroQA", "-NagaraHeroQAShots", "-windowed", "-resx=1280", "-resy=720", "-nosplash", "`"-abslog=$log`"", "-NagaraLevel=$Level", "-NagaraSeed=$Seed", "-NagaraHeroDebug" -PassThru
+$p = Start-Process "D:\UE\UE_5.9\Engine\Binaries\Win64\UnrealEditor.exe" -ArgumentList "`"$proj`"", "/Game/Maps/Lvl_ForestWorldV2", "-game", "-NagaraHeroQA", "-NagaraHeroQAShots", "-windowed", "-resx=1280", "-resy=720", "-nosplash", "`"-abslog=$log`"", "-NagaraLevel=$Level", "-NagaraSeed=$Seed", "-NagaraHeroDebug" -PassThru
 if (-not $p.WaitForExit(480000)) { Stop-Process -Id $p.Id -Force; Write-Host "FAIL: game timed out"; exit 2 }
 $rows = Select-String -Path $log -Pattern "NAGARA_HERO capsule" | ForEach-Object {
   $l = $_.Line

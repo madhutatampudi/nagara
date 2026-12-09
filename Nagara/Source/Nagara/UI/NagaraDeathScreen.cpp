@@ -27,6 +27,8 @@
 #include "Kismet/GameplayStatics.h"
 #include "Misc/PackageName.h"
 
+#include "NagaraGearScreen.h"
+
 #define LOCTEXT_NAMESPACE "NagaraMenu"
 
 void UNagaraDeathScreen::Open(APlayerController* PC)
@@ -38,6 +40,12 @@ void UNagaraDeathScreen::Open(APlayerController* PC)
 	UGameplayStatics::SetGamePaused(PC->GetWorld(), true);
 	UI->SetAutoRestoreOnEmpty(true);
 	UI->PushScreen(UNagaraDeathScreen::StaticClass());
+	// open world death (owner's option C): keep one piece of the worn and carried gear first; the rest is lost
+	const UNagaraStorySubsystem* Story = PC->GetGameInstance() ? PC->GetGameInstance()->GetSubsystem<UNagaraStorySubsystem>() : nullptr;
+	if (!(Story && Story->IsStoryActive()))
+	{
+		UNagaraGearScreen::OpenDeathPick(PC);
+	}
 }
 
 void UNagaraDeathScreen::BuildTree()

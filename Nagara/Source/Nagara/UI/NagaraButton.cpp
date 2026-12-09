@@ -361,6 +361,10 @@ void UNagaraButton::ApplyVisuals(bool bForce)
 	case ENagaraButtonKind::Row:    Rest = NagaraUI::Parchment(); break;
 	case ENagaraButtonKind::Word:   Rest = bAccent ? NagaraUI::Emerald() : NagaraUI::Gold(); break;
 	}
+	if (bLabelRest)
+	{
+		Rest = LabelRest;
+	}
 	if (Label)
 	{
 		Label->SetColorAndOpacity(FSlateColor(bUsable ? FMath::Lerp(Rest, LitText, L) : NagaraUI::Muted()));

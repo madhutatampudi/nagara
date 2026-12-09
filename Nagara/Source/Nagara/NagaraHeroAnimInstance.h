@@ -1,4 +1,4 @@
-// NAGARA - hero anim instance: a procedural "humanize" layer evaluated in C++ on top of the anim blueprint's graph
+﻿// NAGARA - hero anim instance: a procedural "humanize" layer evaluated in C++ on top of the anim blueprint's graph
 // (Grok Bot, 2026-11-17). EW_ABP_Unarmed is reparented to this class; its graph is untouched and runs first, then
 // FNagaraHeroAnimProxy adds, eased and driven by speed, gait phase and seeded noise:
 //   pelvis weight shift (lateral sway + bob in phase with the footfalls), with two-bone leg IK that keeps the feet
@@ -11,6 +11,8 @@
 #include "Animation/AnimInstance.h"
 #include "Animation/AnimInstanceProxy.h"
 #include "BonePose.h"
+#include "NagaraFootLock.h"
+#include "NagaraAstraTypes.h"
 #include "NagaraHeroAnimInstance.generated.h"
 
 /** Game-thread inputs for the humanize layer, copied to the proxy every update */
@@ -30,6 +32,14 @@ struct FNagaraHumanizeInputs
 	// combat (from the owner's UNagaraCombatComponent)
 	bool bAttacking = false;
 	bool bBlocking = false;
+	bool bDodging = false;      // the foot lock lets go during a dodge (the body slides on purpose)
+	// Astra cast (hand-keyed poses, NagaraCastPose): which Astra, seconds in, and the spec timing
+	bool bCasting = false;
+	ENagaraAstraType CastType = ENagaraAstraType::VajraBreaker;
+	float CastElapsed = 0.f;
+	float CastTime = 1.f;
+	float CastBlendIn = 0.2f;
+	float CastBlendOut = 0.35f;
 	bool bSwordInHand = false;
 	int32 AttackIndex = 0;      // increments on every new swing (combo step or fresh attack)
 	float AttackTime = 0.f;     // seconds since the current swing started
@@ -42,7 +52,8 @@ struct FNagaraHumanizeSettings
 	GENERATED_BODY()
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Humanize") bool bEnabled = true;
-	/** speed (cm/s) at which the gait layers reach full strength (walk samples sit at 300, jog at 600) */
+	/** speed (cm/s) at which the gait layers reach full strength (the locomotion blend space's walk row sits at 257 cm/s
+	 *  and its jog row at 481, the clips' real speeds since hero_gait_fix.py, 2026-11-30) */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Humanize") float FullGaitSpeed = 300.f;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Humanize", meta=(Units="cm")) float PelvisSway = 1.6f;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Humanize", meta=(Units="cm")) float PelvisBob = 1.0f;
@@ -66,8 +77,14 @@ struct FNagaraHumanizeSettings
 	 *  that ends up closer than ArmClearanceRadius to the pelvis->spine_03 line (measured across the torso) is swung out at
 	 *  the shoulder just far enough to clear it. Off during montages (attacks) and while blocking. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Humanize") bool bArmClearance = true;
-	/** armour half-width plus the hand (cm), from the torso line to the hand bone */
+	/** armour half-width plus the hand (cm), from the torso line to the hand bone, sideways */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Humanize", meta=(Units="cm")) float ArmClearanceRadius = 22.f;
+	/** the side radius at and below the pelvis (cm); it eases to ArmClearanceRadius halfway up the spine (flared hips, tabards) */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Humanize", meta=(Units="cm")) float ArmClearanceHipRadius = 22.f;
+	/** the same to the front and back (cm): the body is an ellipse across the torso line */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Humanize", meta=(Units="cm")) float ArmClearanceDepth = 22.f;
+	/** also keep the forearm's middle out of the body, not only the hand */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Humanize") bool bArmClearanceForearm = true;
 	/** hands lower than this below the pelvis are left alone (cm) */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Humanize", meta=(Units="cm")) float ArmClearanceBelowPelvis = 30.f;
 	/** largest extra swing the guard may add per arm (deg), and how fast it eases (1/s) */
@@ -80,6 +97,24 @@ struct FNagaraHumanizeSettings
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Humanize") float CycleVariation = 0.05f;
 	/** keep the feet where the clip planted them while the pelvis shifts */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Humanize") bool bLegIK = true;
+
+	// foot lock (2026-11-30, owner OK): a foot that is down holds its spot in the world (NagaraFootLock.h), so clips whose
+	// planted feet move unevenly or at the wrong speed no longer skate. Off in the air and during dodges.
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="FootLock") bool bFootLock = true;
+	/** a foot counts as down within this height of its lowest recent height (cm) */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="FootLock", meta=(Units="cm")) float FootLockBand = 3.f;
+	/** how fast the remembered lowest height rises again when the pose changes (cm/s) */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="FootLock") float FootLockForget = 2.f;
+	/** a foot counts as down only while the clip moves it slower than this over the ground (cm/s) plus this share of the
+	 *  body's speed, so a foot still swinging forward never locks */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="FootLock", meta=(Units="cm/s")) float FootLockStillSpeed = 100.f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="FootLock") float FootLockStillSpeedPerBody = 0.3f;
+	/** how long a lifted foot takes to return to the clip (s, time constant) */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="FootLock", meta=(Units="s")) float FootLockRelease = 0.08f;
+	/** a foot let go while still on the ground keeps its correction this long at most, waiting to lift (s) */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="FootLock", meta=(Units="s")) float FootLockHoldLow = 0.35f;
+	/** the lock lets go when the body gets further than this from the locked spot (cm) */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="FootLock", meta=(Units="cm")) float FootLockMaxOffset = 18.f;
 	/** how quickly layer weights ease in/out (1/s) */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Humanize") float EaseSpeed = 5.f;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Humanize") int32 NoiseSeed = 1234;
@@ -95,6 +130,9 @@ struct FNagaraHumanizeSettings
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Idle", meta=(Units="Hz")) float IdleShiftRate = 0.07f;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Idle") float HandOnSword = 0.8f;                        // left hand rests on the sword grip
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Idle", meta=(Units="s")) float HandOnSwordDelay = 1.2f; // standing time before it reaches
+	/** How far outside the torso clearance ellipse the resting left hand and its forearm are kept (cm). The hand-on-sword IK
+	 *  runs after the clearance guard, and its goal near the right hand sat 17.5 cm inside the second hero's hip (2026-12-01). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Idle", meta=(Units="cm")) float HandOnSwordClearMargin = 5.f;
 
 	// ---- cape / skirt secondary motion: the cape_c/l/r and skirt_f bone chains (already skinned to the fabric) are
 	// simulated as verlet chains in world space, pulled toward the animated pose, and pushed out of capsules on the
@@ -135,6 +173,15 @@ struct FNagaraHumanizeSettings
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Melee", meta=(Units="deg")) float SwingPitchVariation = 2.f;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Melee") float AttackEaseIn = 14.f;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Melee") float AttackEaseOut = 6.f;      // recovery back to idle / locomotion
+	/** reach matching (NagaraReachMatch, 2026-11-30): during attacks the sword hand reaches where the skeleton's reference
+	 *  arm (the Eternal Warrior's) puts it, from this body's shoulder, so bodies with other arm lengths swing the tuned arcs */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Melee") bool bAttackReachMatch = true;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Melee") float AttackReachMatch = 1.f;
+
+	// Astra casts: hand-keyed poses (NagaraCastPose, 2026-11-30; the four Astras had no cast animation)
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Cast") bool bCastPoses = true;
+	/** where the off hand takes the hilt, below the sword hand along the grip (cm) */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Cast", meta=(Units="cm")) float CastOffHandGrip = 11.f;
 
 	// block: procedural guard fallback when no Block montage is playing (disabled while deflect/block montages own the upper body)
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Block") bool bGuardPose = true;
@@ -169,22 +216,34 @@ struct FNagaraHeroAnimProxy : public FAnimInstanceProxy
 	float DebugBreath = 0.f, DebugShift = 0.f;
 	// melee / block state
 	float AttackW = 0.f, BlockW = 0.f;
+	// cast pose: the layer weight, and where the sword hand and blade ended up (relative to the chest: forward, right, up)
+	float CastW = 0.f;
+	float DebugCastEvalTime = -1.f;   // the cast time this pose was evaluated at (s); the game thread reads a frame later
+	FVector DebugCastHand = FVector::ZeroVector, DebugCastBlade = FVector::ZeroVector;
 	int32 LastAttackIndex = -1;
 	float SpringYaw = 0.f, SpringVel = 0.f;
 	bool bSpringInit = false;
 	float DebugFollow = 0.f, DebugSink = 0.f;
+	float DebugReachGap = 0.f;   // how far the sword hand was from the reference arm's hand before reach matching (cm)
 	float ClothAccum = 0.f;
 	float CarryW = 0.f;
 	// torso clearance: eased extra swing per arm (deg) and the hands' distance from the torso line before it (cm)
 	float ClearDegL = 0.f, ClearDegR = 0.f, DebugHandDistL = 0.f, DebugHandDistR = 0.f;
+	float DebugArmInsideL = 0.f, DebugArmInsideR = 0.f;   // how far the hand or forearm was inside the body ellipse (cm, before the guard)
+	float DebugArmFinalL = 0.f, DebugArmFinalR = 0.f;     // the same after every arm step (guard, carry, hand on sword)
 	// sword carry damping while moving (smoothed hand pose relative to the chest)
 	FVector CarryPos = FVector::ZeroVector;
 	FQuat CarryRot = FQuat::Identity;
 	bool bCarryInit = false;
 
+	// foot lock state per foot (0 left, 1 right) and the last corrections applied (cm), for logs and checks
+	FNagaraFootLockState FootLock[2];
+	float DebugFootLockL = 0.f, DebugFootLockR = 0.f;
+
 	// cloth chain state (world space)
 	struct FChain { TArray<FCompactPoseBoneIndex> Bones; TArray<FVector> Pos, Prev; bool bInit = false; };
 	TArray<FChain> Chains;
+	uint16 ChainSerial = 0;   // the bone container the chains were built for
 	// cloth diagnostics (2026-11-23): resets (a chain snapped to its target) and collision pushes, logged once a second
 	int32 DbgWinResets = 0;
 	float DbgWinMaxPush = 0.f, DbgLogTimer = 0.f;
@@ -202,6 +261,7 @@ struct FNagaraHeroAnimProxy : public FAnimInstanceProxy
 		FCompactPoseBoneIndex Head = FCompactPoseBoneIndex(INDEX_NONE);
 		FCompactPoseBoneIndex UpperL = FCompactPoseBoneIndex(INDEX_NONE);
 		FCompactPoseBoneIndex UpperR = FCompactPoseBoneIndex(INDEX_NONE);
+		FCompactPoseBoneIndex ClavR = FCompactPoseBoneIndex(INDEX_NONE);
 		FCompactPoseBoneIndex LowerL = FCompactPoseBoneIndex(INDEX_NONE);
 		FCompactPoseBoneIndex LowerR = FCompactPoseBoneIndex(INDEX_NONE);
 		FCompactPoseBoneIndex HandL = FCompactPoseBoneIndex(INDEX_NONE);
@@ -246,8 +306,22 @@ public:
 	UFUNCTION(BlueprintCallable, Category="Humanize") FVector4 GetMeleeDebug();
 	/** idle layer debug: X breath (-1..1), Y weight shift (cm), Z idle weight, W hand-on-sword weight */
 	UFUNCTION(BlueprintCallable, Category="Humanize") FVector4 GetIdleDebug();
+	/** cast pose debug: X the layer weight, Y/Z the sword hand height and reach from the chest (cm), W the blade up component */
+	UFUNCTION(BlueprintCallable, Category="Humanize") FVector4 GetCastPoseDebug();
+	/** the cast time (s) the last cast pose was evaluated at, -1 when no cast pose showed */
+	UFUNCTION(BlueprintCallable, Category="Humanize") float GetCastPoseEvalTime();
+	/** the sword hand relative to the chest at the last cast pose: forward, right, up (cm) */
+	UFUNCTION(BlueprintCallable, Category="Humanize") FVector GetCastHand();
+	/** foot lock debug: X/Y left/right correction (cm), Z locks so far (both feet), W locks let go because the body got too far */
+	UFUNCTION(BlueprintCallable, Category="Humanize") FVector4 GetFootLockDebug();
+	/** one foot's lock state (0 left, 1 right), for the gait clip's frame trace */
+	FNagaraFootLockState GetFootLockState(int32 Foot);
 	/** torso clearance debug: X/Y left/right hand distance from the torso line (cm, before the guard), Z/W guard swing (deg) */
 	UFUNCTION(BlueprintCallable, Category="Humanize") FVector4 GetArmClearanceDebug();
+	/** how far each arm (hand or forearm) was inside the body ellipse before the guard (cm): X left, Y right */
+	FVector2D GetArmInsideDebug();
+	/** how far each arm's hand or forearm is inside the body in the final arm pose (cm; 0 = clear) */
+	FVector2D GetArmFinalDebug();
 
 	/** latest layer values (sway cm, counter-yaw deg, arm spread deg, gait phase 0..1) for logs/tests */
 	UFUNCTION(BlueprintPure, Category="Humanize")

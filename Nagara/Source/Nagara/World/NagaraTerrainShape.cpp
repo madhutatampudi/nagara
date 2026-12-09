@@ -148,6 +148,11 @@ namespace
 
 void NagaraTerrain::BuildOutline(FNagaraTerrain& T, FRandomStream& Rng)
 {
+	if (T.Spec.Plan.IsSet())
+	{
+		BuildPlannedOutline(T, Rng);
+		return;
+	}
 	const FNagaraTerrainSpec& S = T.Spec;
 	const int32 Num = T.NumX * T.NumY;
 	const float Half = T.SizeY * 0.5f;
@@ -406,6 +411,13 @@ void NagaraTerrain::BuildOutline(FNagaraTerrain& T, FRandomStream& Rng)
 		}
 	}
 
+	BuildEdgeDistance(T, Best);
+}
+
+void NagaraTerrain::BuildEdgeDistance(FNagaraTerrain& T, const TArray<uint8>& Best)
+{
+	const FNagaraTerrainSpec& S = T.Spec;
+	const int32 Num = T.NumX * T.NumY;
 	// signed distance: inside, to the nearest outside sample or the map's end; outside, to the nearest inside sample.
 	// The outline lies halfway between the two.
 	TArray<uint8> Outside;

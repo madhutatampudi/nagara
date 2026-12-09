@@ -11,6 +11,9 @@
 #include "NagaraGate.h"
 #include "NagaraInteractable.h"
 #include "NagaraPickup.h"
+#include "NagaraLootDrop.h"
+#include "NagaraProfileSave.h"
+#include "NagaraGearScreen.h"   // the loot check drives the gear screen as a player would
 #include "NagaraPressurePlate.h"
 #include "NagaraPushableBlock.h"
 #include "NagaraRouteGoal.h"
@@ -18,10 +21,13 @@
 #include "NagaraRunSubsystem.h"
 #include "NagaraPlayerController.h"
 #include "NagaraStorySubsystem.h"
+#include "NagaraTraits.h"
 #include "NagaraStoryCheck.h"
 #include "NagaraStoryTrigger.h"
 #include "NagaraPerfGoal.h"
 #include "NagaraTerrainActor.h"
+#include "NagaraCityLayout.h"
+#include "NagaraTempleDoor.h"
 #include "ContentStreaming.h"
 #include "DynamicRHI.h"
 #include "RHIStats.h"
@@ -88,6 +94,9 @@ namespace
 	TArray<FCheckRamp> GRamps;
 }
 
+/** How far a tree's shade reaches over the ground (cm): the forest-floor layer and the shade ferns follow it. Round 6: 800 left forest floor only in pockets at the trunks (debug tint shot), while the canopy above covers the ground between */
+static constexpr float CanopyReachCm = 1300.f;
+
 /** Where screenshots go: -NagaraShotDir=<folder>, else Saved/Screenshots */
 static FString ShotPath(const FString& Name)
 {
@@ -97,6 +106,22 @@ static FString ShotPath(const FString& Name)
 		Dir = FPaths::ProjectSavedDir() / TEXT("Screenshots");
 	}
 	return Dir / Name;
+}
+
+/** -NagaraMemReport: every texture, GPU resource and render target at the stage that calls it (VRAM audit, 2026-12-07) */
+static void NagaraDumpMemReport(UWorld* World, const TCHAR* Stage)
+{
+	if (!FParse::Param(FCommandLine::Get(), TEXT("NagaraMemReport")) || !GEngine)
+	{
+		return;
+	}
+	UE_LOG(LogNagaraMap, Display, TEXT("NAGARA_MEMREPORT begin %s"), Stage);
+	GEngine->Exec(World, TEXT("rhi.DumpResourceMemory 700"));
+	GEngine->Exec(World, TEXT("rhi.DumpResourceMemory 60 summary"));
+	GEngine->Exec(World, TEXT("r.DumpRenderTargetPoolMemory"));
+	GEngine->Exec(World, TEXT("ListTextures"));
+	GEngine->Exec(World, TEXT("memreport -full"));
+	UE_LOG(LogNagaraMap, Display, TEXT("NAGARA_MEMREPORT end %s"), Stage);
 }
 
 ANagaraMapGenerator::ANagaraMapGenerator()
@@ -109,6 +134,7 @@ ANagaraMapGenerator::ANagaraMapGenerator()
 	CubeMesh = Cube.Object;
 	CylinderMesh = Cylinder.Object;
 	SphereMesh = Sphere.Object;
+	CityLayout = TSoftObjectPtr<UNagaraCityLayout>(FSoftObjectPath(TEXT("/Game/World/City/DA_World1City.DA_World1City")));
 
 	// the rock-formation kit (fab_import_kit.py); soft paths, loaded only when a closed layout is built
 	auto Kit = [](const TCHAR* Name) { return TSoftObjectPtr<UStaticMesh>(FSoftObjectPath(FString::Printf(TEXT("/Game/World/Kit/Models/%s.%s"), Name, Name))); };
@@ -323,6 +349,12 @@ void ANagaraMapGenerator::FlushBatches()
 		Comp->SetCollisionProfileName(B.bCollide ? TEXT("BlockAll") : TEXT("NoCollision"));
 		Comp->SetCanEverAffectNavigation(B.bCollide);
 		Comp->SetCastShadow(B.bShadow);
+		if (!B.bShadow)
+		{
+			// small plants (no shadow): out of the mesh and global distance fields. They are most of the instances, and every
+			// object in those fields costs video memory (VRAM audit 2026-12-07); a fern does not occlude Lumen's far field
+			Comp->bAffectDistanceFieldLighting = false;
+		}
 		if (B.CullDistance > 0.f)
 		{
 			Comp->SetCullDistances(int32(B.CullDistance * 0.85f), int32(B.CullDistance));
@@ -404,12 +436,14 @@ void ANagaraMapGenerator::BeginPlay()
 	bCheck = FParse::Param(FCommandLine::Get(), TEXT("NagaraMapCheck"));
 	bShots = FParse::Param(FCommandLine::Get(), TEXT("NagaraShot"));
 	bClosedShots = FParse::Param(FCommandLine::Get(), TEXT("NagaraClosedShot"));
+	bTrailTour = FParse::Param(FCommandLine::Get(), TEXT("NagaraTrailTour"));
 
 	const double Start = FPlatformTime::Seconds();
 	const int32 Seed = Run->BeginRun(FixedSeed);
 	const int32 Level = Run->GetLevel();
 	DropRng.Initialize(Seed ^ 0x5F3759DF);
 	ItemDropRng.Initialize(Seed ^ 0x1B873593);
+	GearDropRng.Initialize(Seed ^ 0x2545F491);
 	GRamps.Reset();
 	if (bWorldV2)
 	{
@@ -479,6 +513,24 @@ void ANagaraMapGenerator::SetUpPlayer()
 	if (bStoryMode && !FParse::Param(FCommandLine::Get(), TEXT("NagaraTutorialCheck")) && Story && !Story->IsStoryActive())
 	{
 		Story->StartStorySession(1);
+	}
+	// the stash chest (loot core task 5): open world, a few steps ahead and to the right of where the hero starts; PLACEHOLDER chest
+	if (!bStoryMode && !StashChest.IsValid() && GetWorld())
+	{
+		const FVector At = Spawn + FVector(420.f, 280.f, 0.f);
+		const float Z = Terrain ? Terrain->GroundZAt(At) : Spawn.Z - 100.f;
+		const FTransform Xf(FRotator(0.f, 200.f, 0.f), FVector(At.X, At.Y, Z));
+		if (ANagaraInteractable* Chest = GetWorld()->SpawnActorDeferred<ANagaraInteractable>(ANagaraInteractable::StaticClass(), Xf, nullptr, nullptr,
+			ESpawnActorCollisionHandlingMethod::AlwaysSpawn))
+		{
+			Chest->InteractId = TEXT("StashChest");
+			Chest->Kind = ENagaraInteractKind::OpenStash;
+			Chest->PromptLabel = NSLOCTEXT("NagaraLoot", "StashPrompt", "Open the stash");
+			Chest->bReusable = true;
+			Chest->SetVisualMeshAndColor(LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube")), FLinearColor(1.f, 0.78f, 0.36f), 0.6f);
+			Chest->FinishSpawning(Xf);
+			StashChest = Chest;
+		}
 	}
 	const UNagaraRunSubsystem* Run = GetGameInstance()->GetSubsystem<UNagaraRunSubsystem>();
 	if (UNagaraCombatComponent* Combat = P->GetCombat())
@@ -632,6 +684,48 @@ void ANagaraMapGenerator::Tick(float DeltaSeconds)
 		else if (CheckStage % 2 == 1 && T > Base + 4.5)
 		{
 			FScreenshotRequest::RequestScreenshot(ShotPath(FString::Printf(TEXT("NagaraClosed_%d.png"), Stop)), true, false);
+			++CheckStage;
+		}
+	}
+	else if (bTrailTour && P && Terrain)
+	{
+		// -NagaraTrailTour (trails step 2 look review): the sharpest bend's rocks, the first fork's, the six mission sites
+		// and a cache's clue stone. The hero stands 12 m back along the trail facing the target, the camera tipped down
+		// so it rides about 4 m up. 6 s per stop so the ground and trees stream in before each shot.
+		const FNagaraTerrain& TT = Terrain->GetTerrain();
+		const double T = Now - CheckStageTime;
+		if (CheckStage == 0 && TrailTourTo.Num() == 0)
+		{
+			PlanTrailTour(TT);
+			if (TrailTourTo.Num() == 0)
+			{
+				UE_LOG(LogNagaraMap, Display, TEXT("NAGARA_SHOT trail tour skipped: this world has no mission sites"));
+				CheckStage = 1000;
+				FPlatformMisc::RequestExit(false, TEXT("NagaraTrailTour"));
+			}
+		}
+		const int32 Stop = CheckStage / 2;
+		const double Base = 4.0 + Stop * 6.0;
+		if (CheckStage < 1000 && Stop >= TrailTourTo.Num())
+		{
+			if (T > Base) { CheckStage = 1000; FPlatformMisc::RequestExit(false, TEXT("NagaraTrailTour")); }
+		}
+		else if (CheckStage < 1000 && CheckStage % 2 == 0 && T > Base)
+		{
+			const FVector2D From = TrailTourFrom[Stop], To = TrailTourTo[Stop];
+			const float Yaw = float(FVector(To.X - From.X, To.Y - From.Y, 0.f).Rotation().Yaw);
+			CheckTeleport(Terrain->ToWorld(From, NagaraTerrain::SampleHeight(TT, From) + 110.f));
+			P->SetActorRotation(FRotator(0.f, Yaw, 0.f));
+			if (APlayerController* PC = Cast<APlayerController>(P->GetController()))
+			{
+				PC->SetControlRotation(FRotator(-15.f, Yaw, 0.f));
+			}
+			UE_LOG(LogNagaraMap, Display, TEXT("NAGARA_SHOT trail stop %d %s: hero at (%.0f, %.0f), looking at (%.0f, %.0f)"), Stop, *TrailTourNames[Stop], From.X, From.Y, To.X, To.Y);
+			++CheckStage;
+		}
+		else if (CheckStage < 1000 && CheckStage % 2 == 1 && T > Base + 4.5)
+		{
+			FScreenshotRequest::RequestScreenshot(ShotPath(FString::Printf(TEXT("NagaraTrail_%d_%s.png"), Stop, *TrailTourNames[Stop])), true, false);
 			++CheckStage;
 		}
 	}
@@ -866,15 +960,23 @@ void ANagaraMapGenerator::BuildLevel()
 	TGuardValue<TArray<TObjectPtr<UStaticMesh>>> KeepTrunks(CathedralTrunkMeshes, LoadSet(Look ? Look->Trees : NoSet, CathedralTrunkMeshes));
 	TGuardValue<TArray<TObjectPtr<UStaticMesh>>> KeepPlants(UndergrowthMeshes, LoadSet(Look ? Look->Plants : NoSet, UndergrowthMeshes));
 	TGuardValue<TArray<TObjectPtr<UStaticMesh>>> KeepRocks(RockMeshes, LoadSet(Look ? Look->Rocks : NoSet, RockMeshes));
+	TGuardValue<TArray<TObjectPtr<UStaticMesh>>> KeepArches(RuinArchMeshes, LoadSet(Look ? Look->RuinArches : NoSet, RuinArchMeshes));
+	TGuardValue<TArray<TObjectPtr<UStaticMesh>>> KeepColumns(RuinColumnMeshes, LoadSet(Look ? Look->RuinColumns : NoSet, RuinColumnMeshes));
 	TGuardValue<TArray<TSoftObjectPtr<UStaticMesh>>> KeepKitCliffs(KitFormationCliffs,
 		Look && Look->FormationCliffs.Num() > 0 ? Look->FormationCliffs : KitFormationCliffs);
 	TGuardValue<TArray<TSoftObjectPtr<UStaticMesh>>> KeepKitBoulders(KitFormationBoulders,
 		Look && Look->FormationBoulders.Num() > 0 ? Look->FormationBoulders : KitFormationBoulders);
 	if (Look)
 	{
-		UE_LOG(LogNagaraMap, Display, TEXT("NAGARA_RUN world look %d (%s): %d trees, %d plants, %d rocks, %d formation cliffs, ground %s"),
+		UE_LOG(LogNagaraMap, Display, TEXT("NAGARA_RUN world look %d (%s): %d trees, %d plants, %d rocks, %d formation cliffs, arch %s, ground %s"),
 			CurrentWorld, NagaraWorlds::Look(CurrentWorld).Mood, TreeMeshes.Num(), UndergrowthMeshes.Num(), RockMeshes.Num(),
-			KitFormationCliffs.Num(), Terrain && Terrain->GroundMat ? *Terrain->GroundMat->GetName() : TEXT("none"));
+			KitFormationCliffs.Num(), RuinArchMeshes.Num() > 0 && RuinArchMeshes[0] ? *RuinArchMeshes[0]->GetName() : TEXT("none"), Terrain && Terrain->GroundMat ? *Terrain->GroundMat->GetName() : TEXT("none"));
+	}
+	if (Look && CurrentWorld == 1)
+	{
+		FString Names;
+		for (const TObjectPtr<UStaticMesh>& M : UndergrowthMeshes) { Names += (M ? M->GetName() : FString(TEXT("null"))) + TEXT(" "); }
+		UE_LOG(LogNagaraMap, Display, TEXT("NAGARA_RUN world 1 plants: %s"), *Names);
 	}
 	// the five layouts use scanned rock only: the Blender-made stratified blocks read low-poly, with smeared tops
 	// (owner 2026-11-28). Lists are restored when the level is built, so story mode is unchanged.
@@ -927,15 +1029,55 @@ void ANagaraMapGenerator::BuildLevel()
 		{
 			BuildRimFormationsV2();
 		}
+		BuildHillCity();
+		if (CurrentWorld == 1)
+		{
+			// the ground under the trees becomes forest floor (texture pass phase 5): canopy density from the trees that stayed
+			TArray<FVector> TreeSpots;
+			for (const FBatch& B : Batches)
+			{
+				if (B.Mesh && TreeMeshes.Contains(B.Mesh))
+				{
+					for (const FTransform& X : B.Instances) { TreeSpots.Add(X.GetLocation()); }
+				}
+			}
+			Terrain->SetCanopy(TreeSpots, CanopyReachCm);
+			UE_LOG(LogNagaraMap, Display, TEXT("NAGARA_CANOPY %d trees carried to the ground (vertex alpha)"), TreeSpots.Num());
+		}
 	}
 	else
 	{
 		BuildUndergrowth();
 		BuildBorder();
 	}
+	// round 10b: weeds in the stair (Screenshot_1.png): tufts 45-85 cm tall along the last 8 street segments, either side of the centre line.
+	// The stair body stands about 0.9 m above the height field (hero feet 3432 cm vs ground 3330 at street point 19; a trace after the flush found nothing and a
+	// second flush crashed the GPU), so they sit at ground + 90 cm
+	if (CurrentWorld == 1 && IsWorldV2() && CityStreet.Num() >= 12)
+	{
+		TArray<UStaticMesh*> Tufts;
+		for (const TObjectPtr<UStaticMesh>& M : UndergrowthMeshes) { if (M && M->GetName().Contains(TEXT("WildGrass"))) { Tufts.Add(M); } }
+		int32 StairWeeds = 0;
+		FRandomStream WeedRng(Layout.Seed * 31 + 7);
+		for (int32 i = FMath::Max(0, CityStreet.Num() - 9); i < CityStreet.Num() - 1 && Tufts.Num() > 0; ++i)
+		{
+			const FVector Dir = (CityStreet[i + 1] - CityStreet[i]).GetSafeNormal2D();
+			const FVector Across(-Dir.Y, Dir.X, 0.f);
+			for (int32 n = 0; n < 10; ++n)
+			{
+				const float Off = (WeedRng.FRand() < 0.5f ? -1.f : 1.f) * WeedRng.FRandRange(40.f, 520.f);
+				FVector At = FMath::Lerp(CityStreet[i], CityStreet[i + 1], WeedRng.FRand()) + Across * Off;
+				At.Z = Terrain->GroundZAt(At) + 90.f;
+				UStaticMesh* Tuft = Tufts[WeedRng.RandRange(0, Tufts.Num() - 1)];
+				const float Tall = FMath::Max(float(Tuft->GetBoundingBox().GetSize().Z), 8.f);
+				AddModelScaled(Tuft, At, FRotator(0.f, WeedRng.FRandRange(0.f, 360.f), 0.f), WeedRng.FRandRange(32.f, 58.f) / Tall, false, 2400.f);
+				++StairWeeds;
+			}
+		}
+		UE_LOG(LogNagaraMap, Display, TEXT("NAGARA_CITY stair weeds: %d tufts"), StairWeeds);
+	}
 	BuildHorizon();
 	FlushBatches();
-
 	if (bStoryMode)
 	{
 		BuildStoryAct1Route();
@@ -1743,8 +1885,7 @@ AActor* ANagaraMapGenerator::SpawnSpec(int32 Index, FSpawnSpec& Spec)
 			if (Spec.bFlag)
 			{
 				E->ConfigureStats(220.f + 20.f * (D - 1), 18.f + D, 28.f + D);
-				E->MaxPoise = 60.f;
-				E->GuardChance = 0.4f;
+				E->ApplyEliteTuning();
 			}
 			else
 			{
@@ -1843,6 +1984,41 @@ const FNagaraItemTuning& ANagaraMapGenerator::HeroItemTuning() const
 	return Combat ? Combat->ItemTuning : Defaults;
 }
 
+void ANagaraMapGenerator::SpawnGearDrops(const FVector& At, ENagaraDropSource Source)
+{
+	UNagaraProfileSubsystem* Profiles = GetGameInstance() ? GetGameInstance()->GetSubsystem<UNagaraProfileSubsystem>() : nullptr;
+	UNagaraProfileSave* Profile = Profiles ? Profiles->GetProfile() : nullptr;
+	if (!Profile || !GetWorld())
+	{
+		return;
+	}
+	FNagaraLootTuning Tune = LootTuning;
+	if (bForceLootDrops)
+	{
+		Tune.NormalDropChance = 1.f;
+	}
+	const UNagaraRunSubsystem* RunSys = GetGameInstance()->GetSubsystem<UNagaraRunSubsystem>();
+	const int32 ItemLevel = RunSys ? FMath::Max(RunSys->GetLevel(), 1) : 1;
+	const TArray<FNagaraGearItem> Items = NagaraLoot::RollDrops(Source, ItemLevel, uint32(Profile->OwnedSetMask), Profile->NextItemId,
+		GearDropRng, Tune);
+	for (int32 i = 0; i < Items.Num(); ++i)
+	{
+		// spread a little round where the enemy fell, on the ground
+		const FVector P = At + FVector(FMath::Cos(i * 2.1f) * 90.f, FMath::Sin(i * 2.1f) * 90.f, 0.f);
+		const float Z = Terrain ? Terrain->GroundZAt(P) : At.Z - 90.f;
+		FActorSpawnParameters SP;
+		SP.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+		if (ANagaraLootDrop* D = GetWorld()->SpawnActor<ANagaraLootDrop>(ANagaraLootDrop::StaticClass(), FVector(P.X, P.Y, Z + 10.f),
+			FRotator::ZeroRotator, SP))
+		{
+			D->InitItem(Items[i]);
+			LootDrops.Add(D);
+			UE_LOG(LogNagaraMap, Display, TEXT("NAGARA_LOOT drop %s (id %d, item level %d) at %s"), *ANagaraLootDrop::DisplayName(Items[i]),
+				Items[i].Id, Items[i].ItemLevel, *D->GetActorLocation().ToCompactString());
+		}
+	}
+}
+
 void ANagaraMapGenerator::UpdateChunk(int32 Index, const FVector& PlayerLocation)
 {
 	FChunkRuntime& RT = Runtime[Index];
@@ -1850,6 +2026,7 @@ void ANagaraMapGenerator::UpdateChunk(int32 Index, const FVector& PlayerLocation
 	const FVector C = ChunkCenter(Layout.Cell(Index));
 	TArray<FVector> Drops;
 	TArray<FVector> ItemDrops;
+	TArray<TPair<FVector, ENagaraDropSource>> GearDrops;
 	int32 Alive = 0;
 	bool bHurt = false;
 
@@ -1885,6 +2062,12 @@ void ANagaraMapGenerator::UpdateChunk(int32 Index, const FVector& PlayerLocation
 				{
 					ItemDrops.Add(FVector(Spec.LastLocation.X + 70.f, Spec.LastLocation.Y, C.Z + 90.f));
 				}
+				// gear (loot core, world 1 only for now): warden-ground enemies roll as elites
+				if (CurrentWorld == 1)
+				{
+					GearDrops.Add({ FVector(Spec.LastLocation.X - 60.f, Spec.LastLocation.Y, Spec.LastLocation.Z),
+						Chunk.Type == ENagaraChunkType::Elite ? ENagaraDropSource::Elite : ENagaraDropSource::Normal });
+				}
 			}
 			break;
 		}
@@ -1905,6 +2088,10 @@ void ANagaraMapGenerator::UpdateChunk(int32 Index, const FVector& PlayerLocation
 	for (const FVector& At : ItemDrops)
 	{
 		SpawnSpec(Index, AddSpec(Index, ESpawn::Pickup, At, 0.f, int32(ANagaraPickup::PickupFor(NagaraItems::RollDrop(ItemDropRng)))));
+	}
+	for (const TPair<FVector, ENagaraDropSource>& G : GearDrops)
+	{
+		SpawnGearDrops(G.Key, G.Value);
 	}
 
 	if (RT.NumEnemySpecs == 0 || RT.CampState == 2)
@@ -2081,6 +2268,17 @@ void ANagaraMapGenerator::CheckRecord(const FString& Name, bool bPass, const FSt
 		AllInstances, AllComponents, NumInstances);
 }
 
+void ANagaraMapGenerator::CheckCampGoFar(float FeetUp)
+{
+	// walk far away: to the start, or to the goal if the camp is too near the start to go out of range
+	const FIntPoint CampCell = Layout.Cell(CheckCamp);
+	const bool bStartIsFar = IsWorldV2() ? FVector::Dist2D(CheckMark, ChunkCenter(Layout.Start)) > SiteActiveDistance + 4000.f
+		: FMath::Max(FMath::Abs(CampCell.X - Layout.Start.X), FMath::Abs(CampCell.Y - Layout.Start.Y)) > ActiveRadius + 2;
+	CheckTeleport(bStartIsFar ? ChunkCenter(Layout.Start) + FVector(-300.f, 0.f, FeetUp) : ChunkCenter(Layout.Goal) + FVector(-1000.f, 0.f, FeetUp));
+	CheckStep = 5;
+	CheckStageTime = GetWorld()->GetTimeSeconds();
+}
+
 void ANagaraMapGenerator::CheckTeleport(const FVector& Location)
 {
 	if (ANagaraCharacter* P = Player.Get())
@@ -2125,6 +2323,16 @@ void ANagaraMapGenerator::TickCheck(float DeltaSeconds)
 		return;
 	}
 	const float FeetUp = P->GetSimpleCollisionHalfHeight() + 10.f;
+
+	// -NagaraViewMode=<name>: every shot of the run in that view mode (shadercomplexity, requiredtextureresolution ...), set once
+	static bool bViewModeSet = false;
+	FString ViewMode;
+	if (!bViewModeSet && FParse::Value(FCommandLine::Get(), TEXT("-NagaraViewMode="), ViewMode))
+	{
+		bViewModeSet = true;
+		GEngine->Exec(World, *(FString(TEXT("viewmode ")) + ViewMode));
+		UE_LOG(LogNagaraMap, Display, TEXT("NAGARA_CHECK view mode %s"), *ViewMode);
+	}
 
 	switch (CheckStage)
 	{
@@ -2390,6 +2598,7 @@ void ANagaraMapGenerator::TickCheck(float DeltaSeconds)
 				static const TCHAR* Names[] = { TEXT("start"), TEXT("middle"), TEXT("goal") };
 				CheckText += FString::Printf(TEXT("%s %.0f fps, %d live actors; "), Names[FMath::Min(CheckIndex, 2)], Fps, CountLiveActors());
 				Shot(FString::Printf(TEXT("Loop%d_%s"), Run->GetLoop(), Names[FMath::Min(CheckIndex, 2)]));
+				if (CheckIndex == 1 && Run->GetLoop() <= 1) { NagaraDumpMemReport(World, TEXT("Loop1_middle")); }
 				++CheckIndex;
 				CheckStep = 0;
 			}
@@ -2450,6 +2659,8 @@ void ANagaraMapGenerator::TickCheck(float DeltaSeconds)
 			CheckText += FString::Printf(TEXT("; at 7.5 m awake %d/%d"), Awake, Alive);
 			if (Awake != Alive || RT.CampState != 1) { CheckRecord(TEXT("Camp"), false, CheckText); Next(5); return; }
 			Shot(FString::Printf(TEXT("Loop%d_Camp"), Run->GetLoop()));
+			bForceLootDrops = CurrentWorld == 1;      // the loot check: every raider of this camp drops gear
+			LootDrops.Reset();
 			for (FSpawnSpec& Spec : RT.Specs)
 			{
 				if (ANagaraEnemy* E = Spec.Kind == ESpawn::Enemy ? Cast<ANagaraEnemy>(Spec.Actor.Get()) : nullptr)
@@ -2468,6 +2679,7 @@ void ANagaraMapGenerator::TickCheck(float DeltaSeconds)
 		}
 		else if (CheckStep == 3 && (RT.CampState == 2 ? T > 1.5 : T > 6.0))
 		{
+			bForceLootDrops = false;
 			AActor* Reward = nullptr;
 			for (const FSpawnSpec& Spec : RT.Specs)
 			{
@@ -2486,12 +2698,242 @@ void ANagaraMapGenerator::TickCheck(float DeltaSeconds)
 				bLeft |= Spec.Kind == ESpawn::Pickup && Spec.Actor.IsValid() && FVector::Dist2D(Spec.Location, CheckMark) < 50.f;
 			}
 			CheckRecord(TEXT("Camp"), !bLeft, CheckText + (bLeft ? TEXT("; reward NOT collected") : TEXT("; reward collected")));
-			// walk far away: to the start, or to the goal if the camp is too near the start to go out of range
-			const FIntPoint CampCell = Layout.Cell(CheckCamp);
-			const bool bStartIsFar = IsWorldV2() ? FVector::Dist2D(CheckMark, ChunkCenter(Layout.Start)) > SiteActiveDistance + 4000.f
-				: FMath::Max(FMath::Abs(CampCell.X - Layout.Start.X), FMath::Abs(CampCell.Y - Layout.Start.Y)) > ActiveRadius + 2;
-			CheckTeleport(bStartIsFar ? ChunkCenter(Layout.Start) + FVector(-300.f, 0.f, FeetUp) : ChunkCenter(Layout.Goal) + FVector(-1000.f, 0.f, FeetUp));
-			CheckStep = 5; CheckStageTime = Now;
+			if (CurrentWorld == 1)
+			{
+				CheckStep = 20; CheckStageTime = Now;  // world 1: the gear the raiders dropped, before walking away
+			}
+			else
+			{
+				CheckCampGoFar(FeetUp);
+			}
+		}
+		else if (CheckStep == 20 && T > 0.5)
+		{
+			// loot core task 3: every raider dropped gear (forced); each drop shines in its tier colour
+			int32 Live = 0;
+			bool bColours = true;
+			ANagaraLootDrop* First = nullptr;
+			for (const TWeakObjectPtr<ANagaraLootDrop>& W : LootDrops)
+			{
+				if (ANagaraLootDrop* D = W.Get())
+				{
+					++Live;
+					First = First ? First : D;
+					bColours &= D->GetBeamColour().Equals(NagaraLoot::TierColour(D->GetItem().Tier));
+				}
+			}
+			// count every drop spawned: the hero may already have walked over one while collecting the camp reward
+			const int32 Spawned = LootDrops.Num();
+			const bool bSounds = ANagaraLootDrop::AreSoundsReady();
+			CheckText = FString::Printf(TEXT("%d gear drops from the camp (%d still lying there), tier colours %s, sounds %s"), Spawned, Live,
+				bColours ? TEXT("right") : TEXT("WRONG"), bSounds ? TEXT("loaded") : TEXT("MISSING"));
+			bColours &= bSounds;   // a missing sound fails the row like a wrong colour
+			const UNagaraProfileSubsystem* Profiles = GetGameInstance()->GetSubsystem<UNagaraProfileSubsystem>();
+			if (!First || !Profiles || !Profiles->GetProfile())
+			{
+				CheckRecord(TEXT("LootDrop"), false, CheckText + TEXT("; nothing to pick up"));
+				CheckCampGoFar(FeetUp);
+				return;
+			}
+			LootTarget = First;
+			LootBagBefore = Profiles->GetProfile()->Bag.Num();
+			CheckValue = float(Spawned) + (bColours ? 0.f : 1000.f);
+			// one drop of each tier in a row beyond the real ones, so the beam shot shows the hierarchy (not counted)
+			{
+				FRandomStream ShowRng(4242);
+				int32 ShowId = 900000;
+				for (int32 t = 0; t < int32(ENagaraGearTier::Count); ++t)
+				{
+					const FVector SP = First->GetActorLocation() + FVector(320.f, -700.f + 350.f * t, 0.f);
+					const float Z = Terrain ? Terrain->GroundZAt(SP) : SP.Z;
+					FActorSpawnParameters Params;
+					Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+					if (ANagaraLootDrop* D = GetWorld()->SpawnActor<ANagaraLootDrop>(ANagaraLootDrop::StaticClass(), FVector(SP.X, SP.Y, Z + 10.f),
+						FRotator::ZeroRotator, Params))
+					{
+						D->InitItem(NagaraLoot::RollItem(ENagaraGearTier(t), 1, 0u, ShowId, ShowRng, LootTuning),
+							t == int32(ENagaraGearTier::Legendary));   // the legendary announces itself: the beam shot shows the banner
+						ShowcaseDrops.Add(D);
+					}
+				}
+			}
+			CheckTeleport(First->GetActorLocation() + FVector(-520.f, 0.f, FeetUp));   // step back to see the beams
+			P->SetActorRotation(FRotator(0.f, 0.f, 0.f));
+			if (AController* Ctrl = P->GetController()) { Ctrl->SetControlRotation(FRotator(-8.f, 0.f, 0.f)); }
+			CheckStep = 21; CheckStageTime = Now;
+		}
+		else if (CheckStep == 21 && T > 1.2)
+		{
+			// a screenshot is taken at the end of the frame: nothing may change in this step (walking onto a drop here once
+			// replaced the legendary banner with a pickup banner at alpha 0 before the shot was taken)
+			Shot(TEXT("Loot_Beam"));
+			CheckStep = 40; CheckStageTime = Now;
+		}
+		else if (CheckStep == 40 && T > 0.3)
+		{
+			if (const ANagaraLootDrop* D = LootTarget.Get())
+			{
+				CheckTeleport(D->GetActorLocation() + FVector(0.f, 0.f, FeetUp));   // walk over it
+			}
+			CheckStep = 22; CheckStageTime = Now;
+		}
+		else if (CheckStep == 22 && T > 1.2)
+		{
+			const UNagaraProfileSubsystem* Profiles = GetGameInstance()->GetSubsystem<UNagaraProfileSubsystem>();
+			const int32 Bag = Profiles && Profiles->GetProfile() ? Profiles->GetProfile()->Bag.Num() : -1;
+			const bool bPicked = !LootTarget.IsValid();
+			const int32 Spawned = int32(CheckValue) % 1000;
+			const bool bColours = CheckValue < 1000.f;
+			Shot(TEXT("Loot_Pickup"));
+			CheckRecord(TEXT("LootDrop"), Spawned >= 2 && bColours && bPicked && Bag == LootBagBefore + 1,
+				CheckText + FString::Printf(TEXT("; walked over one: %s, bag %d -> %d"), bPicked ? TEXT("picked up") : TEXT("STILL THERE"), LootBagBefore, Bag));
+			CheckStep = 41; CheckStageTime = Now;   // the pickup shot is taken at the end of this frame: open nothing yet
+		}
+		else if (CheckStep == 41 && T > 0.3)
+		{
+			const UNagaraProfileSubsystem* Profiles = GetGameInstance()->GetSubsystem<UNagaraProfileSubsystem>();
+			// the showcase pieces go into the check's own (empty, never saved) bag after the picked one, so the gear screen
+			// shot shows a list of every tier; the bag counts below are taken after this
+			UNagaraProfileSubsystem* ShowProfiles = GetGameInstance()->GetSubsystem<UNagaraProfileSubsystem>();
+			for (const TWeakObjectPtr<ANagaraLootDrop>& W : ShowcaseDrops)
+			{
+				if (ANagaraLootDrop* D = W.Get())
+				{
+					if (ShowProfiles && ShowProfiles->GetProfile()) { NagaraProfile::AddToBag(*ShowProfiles->GetProfile(), D->GetItem()); }
+					D->Destroy();
+				}
+			}
+			ShowcaseDrops.Reset();
+			// loot task 5: open the gear screen (the game keeps running for the check) and wear the first bag piece through it
+			const UNagaraProfileSave* Profile = Profiles ? Profiles->GetProfile() : nullptr;
+			CheckGear = Profile && Profile->Bag.Num() > 0 ? UNagaraGearScreen::Open(GetWorld()->GetFirstPlayerController(), false) : nullptr;
+			if (!CheckGear.IsValid())
+			{
+				CheckRecord(TEXT("LootGear"), false, TEXT("the gear screen did not open (or the bag is empty)"));
+				CheckCampGoFar(FeetUp);
+				return;
+			}
+			GearItemId = Profile->Bag[0].Id;
+			GearSlot = int32(Profile->Bag[0].Slot);
+			LootBagBefore = Profile->Bag.Num();
+			CheckStep = 23; CheckStageTime = Now;
+		}
+		else if (CheckStep == 23 && T > 1.0)
+		{
+			// a screenshot is taken at the end of the frame: shoot, and change nothing until the next step
+			Shot(TEXT("Loot_Gear"));
+			CheckValue = float(CheckGear.IsValid() ? CheckGear->NumBagRows() : -1);
+			CheckStep = 24; CheckStageTime = Now;
+		}
+		else if (CheckStep == 24 && T > 0.3)
+		{
+			const int32 Rows = int32(CheckValue);
+			if (!CheckGear.IsValid() || !CheckGear->EquipBagItem(0))
+			{
+				CheckRecord(TEXT("LootGear"), false, FString::Printf(TEXT("could not wear the piece (screen rows %d)"), Rows));
+				if (CheckGear.IsValid()) { CheckGear->CloseScreen(); }
+				CheckCampGoFar(FeetUp);
+				return;
+			}
+			CheckStep = 25; CheckStageTime = Now;
+		}
+		else if (CheckStep == 25 && T > 0.8)
+		{
+			Shot(TEXT("Loot_GearWorn"));
+			CheckStep = 26; CheckStageTime = Now;
+		}
+		else if (CheckStep == 26 && T > 0.3)
+		{
+			const UNagaraProfileSubsystem* Profiles = GetGameInstance()->GetSubsystem<UNagaraProfileSubsystem>();
+			const UNagaraProfileSave* Profile = Profiles ? Profiles->GetProfile() : nullptr;
+			const bool bWorn = Profile && Profile->Worn.IsValidIndex(GearSlot) && Profile->Worn[GearSlot].Id == GearItemId;
+			const int32 Bag = Profile ? Profile->Bag.Num() : -1;
+			const int32 Rows = CheckGear.IsValid() ? CheckGear->NumBagRows() : -1;
+			const int32 RowsBefore = int32(CheckValue);
+			if (CheckGear.IsValid()) { CheckGear->CloseScreen(); }
+			CheckRecord(TEXT("LootGear"), bWorn && Bag == LootBagBefore - 1 && RowsBefore == LootBagBefore && Rows == Bag,
+				FString::Printf(TEXT("gear screen: %d bag rows; wore piece %d: %s; bag %d -> %d, rows now %d"), RowsBefore, GearItemId,
+					bWorn ? TEXT("in its slot") : TEXT("NOT WORN"), LootBagBefore, Bag, Rows));
+			CheckStep = 27; CheckStageTime = Now;
+		}
+		else if (CheckStep == 27 && T > 0.5)
+		{
+			// the stash chest stands by the start on the ground; using it opens the stash screen (the chest's own path)
+			ANagaraInteractable* Chest = StashChest.Get();
+			const UNagaraProfileSave* Profile = GetGameInstance()->GetSubsystem<UNagaraProfileSubsystem>()->GetProfile();
+			if (!Chest || !Profile || Profile->Bag.Num() == 0)
+			{
+				CheckRecord(TEXT("LootStash"), false, Chest ? TEXT("the bag is empty: nothing to stash") : TEXT("no stash chest"));
+				CheckCampGoFar(FeetUp);
+				return;
+			}
+			const FVector C = Chest->GetActorLocation();
+			const float FromStart = FVector::Dist2D(C, ChunkCenter(Layout.Start) + FVector(-300.f, 0.f, 0.f));
+			const float OffGround = Terrain ? FMath::Abs(C.Z - Terrain->GroundZAt(C)) : 0.f;
+			CheckText = FString::Printf(TEXT("chest %.1f m from the start, %.0f cm off the ground"), FromStart / 100.f, OffGround);
+			CheckValue = FromStart < 1200.f && OffGround < 40.f ? 1.f : 0.f;
+			Chest->Interact(P);
+			CheckGear = UNagaraGearScreen::GetOpen();
+			LootBagBefore = Profile->Bag.Num();
+			StashBefore = Profile->Stash.Num();
+			GearItemId = Profile->Bag[0].Id;
+			CheckStep = 28; CheckStageTime = Now;
+		}
+		else if (CheckStep == 28 && T > 1.0)
+		{
+			Shot(TEXT("Loot_Stash"));
+			CheckStep = 29; CheckStageTime = Now;
+		}
+		else if (CheckStep == 29 && T > 0.3)
+		{
+			const bool bScreen = CheckGear.IsValid() && CheckGear->GetMode() == ENagaraGearMode::Stash;
+			const bool bMoved = bScreen && CheckGear->StashBagItem(0);
+			const UNagaraProfileSave* Profile = GetGameInstance()->GetSubsystem<UNagaraProfileSubsystem>()->GetProfile();
+			const bool bInStash = Profile && Profile->Stash.Num() == StashBefore + 1 && Profile->Stash.Last().Id == GearItemId
+				&& Profile->Bag.Num() == LootBagBefore - 1;
+			if (CheckGear.IsValid()) { CheckGear->CloseScreen(); }
+			CheckRecord(TEXT("LootStash"), CheckValue > 0.5f && bScreen && bMoved && bInStash,
+				CheckText + FString::Printf(TEXT("; stash screen %s; piece %d %s; stash %d -> %d, bag %d -> %d"), bScreen ? TEXT("open") : TEXT("NOT OPEN"),
+					GearItemId, bInStash ? TEXT("moved to the stash") : TEXT("NOT MOVED"), StashBefore, Profile ? Profile->Stash.Num() : -1,
+					LootBagBefore, Profile ? Profile->Bag.Num() : -1));
+			CheckStep = 30; CheckStageTime = Now;
+		}
+		else if (CheckStep == 30 && T > 0.5)
+		{
+			// the death pick (the death screen itself is skipped in checks; this is the screen it opens on top)
+			const UNagaraProfileSave* Profile = GetGameInstance()->GetSubsystem<UNagaraProfileSubsystem>()->GetProfile();
+			const TArray<FNagaraGearItem> Pick = Profile ? NagaraProfile::DeathPickList(*Profile) : TArray<FNagaraGearItem>();
+			CheckGear = Pick.Num() > 0 ? UNagaraGearScreen::OpenDeathPick(GetWorld()->GetFirstPlayerController()) : nullptr;
+			if (!CheckGear.IsValid())
+			{
+				CheckRecord(TEXT("LootDeath"), false, FString::Printf(TEXT("death pick did not open (%d pieces worn and carried)"), Pick.Num()));
+				CheckCampGoFar(FeetUp);
+				return;
+			}
+			LootBagBefore = Pick.Num();
+			StashBefore = Profile->Stash.Num();
+			GearItemId = Pick.Last().Id;   // keep the last one (a bag piece), so worn and bag must both empty
+			CheckStep = 31; CheckStageTime = Now;
+		}
+		else if (CheckStep == 31 && T > 1.0)
+		{
+			Shot(TEXT("Loot_DeathPick"));
+			CheckStep = 32; CheckStageTime = Now;
+		}
+		else if (CheckStep == 32 && T > 0.3)
+		{
+			const int32 Rows = CheckGear.IsValid() ? CheckGear->NumBagRows() : -1;
+			const bool bKept = CheckGear.IsValid() && CheckGear->KeepDeathPick(LootBagBefore - 1);
+			const UNagaraProfileSave* Profile = GetGameInstance()->GetSubsystem<UNagaraProfileSubsystem>()->GetProfile();
+			const bool bLost = Profile && Profile->Bag.Num() == 0 && NagaraProfile::WornList(*Profile).Num() == 0;
+			const bool bStashed = Profile && Profile->Stash.Num() == StashBefore + 1 && Profile->Stash.Last().Id == GearItemId;
+			const bool bClosed = UNagaraGearScreen::GetOpen() == nullptr;
+			if (!bClosed && UNagaraGearScreen::GetOpen()) { UNagaraGearScreen::GetOpen()->CloseScreen(); }
+			CheckRecord(TEXT("LootDeath"), Rows == LootBagBefore && bKept && bLost && bStashed && bClosed,
+				FString::Printf(TEXT("death pick: %d rows for %d pieces; kept piece %d %s; worn and bag %s; stash %d -> %d; screen %s"), Rows,
+					LootBagBefore, GearItemId, bStashed ? TEXT("in the stash") : TEXT("NOT STASHED"), bLost ? TEXT("emptied") : TEXT("NOT EMPTIED"),
+					StashBefore, Profile ? Profile->Stash.Num() : -1, bClosed ? TEXT("closed") : TEXT("STILL OPEN")));
+			CheckCampGoFar(FeetUp);
 		}
 		else if (CheckStep == 5 && T > 2.0)
 		{
@@ -2532,6 +2974,11 @@ void ANagaraMapGenerator::TickCheck(float DeltaSeconds)
 				{
 					CheckSpots.Add(FVector(float(Order[(Order.Num() - 1) * k / 5]), 0.f, 0.f)); // site index in X
 				}
+				// planned landmarks (PLACEHOLDER names) are reached the same way: a negative X marks trail index -(X + 1)
+				for (int32 i = 0; i < TV.Trails.Num(); ++i)
+				{
+					if (TV.Trails[i].End == ENagaraTrailEnd::Landmark && TV.Trails[i].Points.Num() > 0) { CheckSpots.Add(FVector(float(-1 - i), 0.f, 0.f)); }
+				}
 				CheckIndex = 0;
 				CheckFrames = 0;   // reached
 				CheckValue = 0.f;  // worst lag
@@ -2541,7 +2988,19 @@ void ANagaraMapGenerator::TickCheck(float DeltaSeconds)
 			}
 			if (CheckIndex >= CheckSpots.Num())
 			{
-				CheckRecord(TEXT("NavReach"), CheckFrames == CheckSpots.Num(), FString::Printf(TEXT("%d of %d sites reached by a local navmesh path from 30 m out. %s"), CheckFrames, CheckSpots.Num(), *CheckText));
+				// every planned landmark (PLACEHOLDER names) must have a Landmark trail with points: a missing one fails the stage
+				// (only when the trail network is on: under -NagaraNoTrails there are no trails to find them in)
+				FString MissingLandmarks;
+				for (int32 L = 0; TV.Spec.Trails.Seed != 0 && L < TV.Spec.Plan.Landmarks.Num(); ++L)
+				{
+					bool bHasTrail = false;
+					for (const FNagaraTrail& Tr : TV.Trails)
+					{
+						bHasTrail |= Tr.End == ENagaraTrailEnd::Landmark && Tr.Landmark == L && Tr.Points.Num() > 0;
+					}
+					if (!bHasTrail) { MissingLandmarks += FString::Printf(TEXT("[planned landmark %d (id %d) has NO trail end to reach] "), L, int32(TV.Spec.Plan.Landmarks[L].Id)); }
+				}
+				CheckRecord(TEXT("NavReach"), CheckFrames == CheckSpots.Num() && MissingLandmarks.IsEmpty(), FString::Printf(TEXT("%d of %d sites and landmarks reached by a local navmesh path from 30 m out. %s%s"), CheckFrames, CheckSpots.Num(), *CheckText, *MissingLandmarks));
 				// the box's sure cover ahead of the hero is half its width less its step
 				const float Cover = (Terrain->NavBoxSize * 0.5f - Terrain->NavBoxStep) / 100.f;
 				CheckRecord(TEXT("NavLag"), CheckValue < 10.f && SiteActiveDistance / 100.f <= Cover && LeashDistance / 100.f <= Terrain->NavBoxSize * 0.5f / 100.f,
@@ -2551,14 +3010,17 @@ void ANagaraMapGenerator::TickCheck(float DeltaSeconds)
 				return;
 			}
 			const int32 Site = int32(CheckSpots[CheckIndex].X);
-			const FVector Pad = ChunkCenter(FIntPoint(Site, 0));
+			const bool bLandmark = Site < 0;
+			// a site's target is its pad; a landmark's is the last point of its trail
+			const FVector2D Goal2D = bLandmark ? TV.Trails[-1 - Site].Points.Last() : TV.Sites[Site].Local;
+			const FVector Pad = bLandmark ? Terrain->ToWorld(Goal2D, NagaraTerrain::SampleHeight(TV, Goal2D)) : ChunkCenter(FIntPoint(Site, 0));
 			if (CheckStep == 1)
 			{
-				const TArray<FVector2D> Route = NagaraTerrain::FindWalkPath(TV, TV.Sites[TV.StartSite].Local, TV.Sites[Site].Local);
-				FVector2D Stand = TV.Sites[Site].Local + FVector2D(-3000.f, 0.f);
+				const TArray<FVector2D> Route = NagaraTerrain::FindWalkPath(TV, TV.Sites[TV.StartSite].Local, Goal2D);
+				FVector2D Stand = Goal2D + FVector2D(-3000.f, 0.f);
 				for (int32 i = Route.Num() - 1; i >= 0; --i)
 				{
-					if (FVector2D::Distance(Route[i], TV.Sites[Site].Local) >= 3000.f) { Stand = Route[i]; break; }
+					if (FVector2D::Distance(Route[i], Goal2D) >= 3000.f) { Stand = Route[i]; break; }
 				}
 				CheckMark = Terrain->ToWorld(Stand, NagaraTerrain::SampleHeight(TV, Stand));
 				CheckTeleport(CheckMark + FVector(0.f, 0.f, FeetUp));
@@ -2571,7 +3033,7 @@ void ANagaraMapGenerator::TickCheck(float DeltaSeconds)
 				const float Lag = float(FPlatformTime::Seconds() - CheckClock);
 				CheckValue = FMath::Max(CheckValue, Lag);
 				FNavLocation A, B;
-				const FVector Onto = Pad + (CheckMark - Pad).GetSafeNormal2D() * 900.f; // on the pad, toward the hero, clear of the middle
+				const FVector Onto = bLandmark ? Pad : Pad + (CheckMark - Pad).GetSafeNormal2D() * 900.f; // on the pad, toward the hero, clear of the middle (a landmark: its spot)
 				bool bOk = false;
 				if (Nav && Nav->ProjectPointToNavigation(P->GetActorLocation(), A, FVector(300.f, 300.f, 300.f)) && Nav->ProjectPointToNavigation(Onto, B, FVector(300.f, 300.f, 300.f)))
 				{
@@ -2579,7 +3041,8 @@ void ANagaraMapGenerator::TickCheck(float DeltaSeconds)
 					bOk = Path && Path->IsValid() && !Path->IsPartial();
 				}
 				CheckFrames += bOk ? 1 : 0;
-				CheckText += FString::Printf(TEXT("[site %d type %d: %s, settled %.1f s] "), Site, int32(Layout.Chunks[Site].Type), bOk ? TEXT("ok") : TEXT("NO PATH"), Lag);
+				if (bLandmark) { CheckText += FString::Printf(TEXT("[landmark trail %d: %s, settled %.1f s] "), -1 - Site, bOk ? TEXT("ok") : TEXT("NO PATH"), Lag); }
+				else { CheckText += FString::Printf(TEXT("[site %d type %d: %s, settled %.1f s] "), Site, int32(Layout.Chunks[Site].Type), bOk ? TEXT("ok") : TEXT("NO PATH"), Lag); }
 				++CheckIndex;
 				CheckStep = 1;
 			}
@@ -2648,7 +3111,7 @@ void ANagaraMapGenerator::TickCheck(float DeltaSeconds)
 			const FNagaraTerrain& TV = Terrain->GetTerrain();
 			if (CheckStep == 0)
 			{
-				if (TV.Crossings.Num() == 0) { CheckRecord(TEXT("Ford"), true, TEXT("this level has no river")); Next(7); return; }
+				if (TV.Crossings.Num() == 0) { CheckRecord(TEXT("Ford"), true, TEXT("this level has no river")); Next(20); return; }
 				// wade where the water is properly wading depth: some fords on narrow streams are nearly dry, which is
 				// fine to walk but tests nothing. Search the rivers' courses, fords first, for 15-55 cm of water.
 				FVector2D Wade = TV.Crossings[0];
@@ -2683,7 +3146,7 @@ void ANagaraMapGenerator::TickCheck(float DeltaSeconds)
 				CheckRecord(TEXT("Ford"), Combat->EnvironmentSpeedScale < 1.f && Depth > 10.f && Depth <= TV.Spec.WadeDepth && FMath::Abs(Feet) < 60.f,
 					FString::Printf(TEXT("standing in %.0f cm of water, feet %.0f cm from the bed, speed x%.2f"), Depth, Feet, Combat->EnvironmentSpeedScale));
 				Shot(FString::Printf(TEXT("Loop%d_Ford"), Run->GetLoop()));
-				Next(7);
+				Next(20);
 			}
 			return;
 		}
@@ -2705,6 +3168,272 @@ void ANagaraMapGenerator::TickCheck(float DeltaSeconds)
 				FString::Printf(TEXT("standing %.0f cm below the bank, speed x%.2f"), Depth, Combat->EnvironmentSpeedScale));
 			Shot(FString::Printf(TEXT("Loop%d_Ford"), Run->GetLoop()));
 			Next(7);
+		}
+		return;
+	}
+
+	case 20: // the hill city: walk the street from the main gate to the temple, then try every 2 m of the wall from outside
+	{
+		if (!IsWorldV2() || CityStreet.Num() < 2)
+		{
+			CheckRecord(TEXT("City"), true, TEXT("this level has no hill city"));
+			Next(7);
+			return;
+		}
+		if (CheckStep == 0) // to the main gate, once the navmesh has settled
+		{
+			bCityEnemiesSpawned = true;   // the walk is timed: the climb enemies are checked on their own in step 4
+			FString StatCmd;   // -NagaraStatCmd=stat_NaniteStreaming: a console command (underscores become spaces) run here, so its overlay is in the city shots
+			if (GEngine && FParse::Value(FCommandLine::Get(), TEXT("NagaraStatCmd="), StatCmd)) { GEngine->Exec(GetWorld(), *StatCmd.Replace(TEXT("_"), TEXT(" "))); }
+			// first the owner's target framing (2026-12-07): the main gate seen from the street outside it, 6.5 m back
+			const FVector Uphill = (CityStreet[1] - CityStreet[0]).GetSafeNormal2D();
+			FVector Back = CityStreet[0] - Uphill * 650.f;
+			Back.Z = Terrain->GroundZAt(Back);
+			CheckTeleport(Back + FVector(0.f, 0.f, FeetUp));
+			if (PC) { PC->SetControlRotation(FRotator(-6.f, Uphill.Rotation().Yaw, 0.f)); }
+			CheckStep = 30; CheckStageTime = Now;
+			return;
+		}
+		if (CheckStep == 30 && T > 1.5)
+		{
+			Shot(TEXT("City_TargetGate"));
+			CheckStep = 31; CheckStageTime = Now;
+			return;
+		}
+		if (CheckStep == 31 && T > 0.5)
+		{
+			CheckTeleport(CityStreet[0] + FVector(0.f, 0.f, FeetUp));
+			if (PC) { PC->SetControlRotation(FRotator(-8.f, (CityStreet[1] - CityStreet[0]).Rotation().Yaw, 0.f)); }
+			CheckStep = 1; CheckStageTime = Now;
+			return;
+		}
+		if (CheckStep == 1 && T > 0.6 && (!Nav || !Nav->IsNavigationBuildInProgress() || T > 40.0))
+		{
+			Shot(TEXT("City_Gate"));
+			NagaraDumpMemReport(World, TEXT("City_Gate"));
+			CheckIndex = 1; CheckValue = 0.f; CheckMark = P->GetActorLocation(); CheckFrames = 0;
+			CheckClock = Now;   // last time the hero was 50 cm or more from CheckMark
+			CheckStep = 2; CheckStageTime = Now;
+			return;
+		}
+		if (CheckStep == 2) // walk the centreline at full input
+		{
+			// frame time over the walk (uncapped with -NagaraFrameCap=0): average and worst, logged with the City result
+			static double WalkSecs = 0.0, WalkWorst = 0.0, WalkWorstPlay = 0.0; static int32 WalkFrames = 0; static bool bWalkShotFrame = false;
+			if (T < 0.1) { WalkSecs = 0.0; WalkWorst = 0.0; WalkWorstPlay = 0.0; WalkFrames = 0; bWalkShotFrame = false; }
+			WalkSecs += DeltaSeconds; WalkWorst = FMath::Max(WalkWorst, double(DeltaSeconds)); ++WalkFrames;
+			// round 9b: the 130-140 ms frames of the walk are the check's own screenshot captures (and the frame after the teleport), not play; 'play' leaves them out
+			if (WalkFrames > 1 && !bWalkShotFrame) { WalkWorstPlay = FMath::Max(WalkWorstPlay, double(DeltaSeconds)); }
+			bWalkShotFrame = false;
+			if (DeltaSeconds > 0.1f)
+			{
+				// round 9b hitch hunt: when in the walk (seconds, street point reached, frame number) each frame over 100 ms happened
+				UE_LOG(LogNagaraMap, Display, TEXT("NAGARA_HITCH city walk frame %d at %.1f s, street point %d of %d: %.0f ms"), WalkFrames, T, CheckIndex, CityStreet.Num(), DeltaSeconds * 1000.f);
+			}
+			const FVector Here = P->GetActorLocation();
+			if (FVector::Dist2D(Here, CheckMark) > 50.f) { CheckMark = Here; CheckClock = Now; }
+			CheckValue = FMath::Max(CheckValue, float(Now - CheckClock));
+			while (CheckIndex < CityStreet.Num() - 1 && FVector::Dist2D(Here, CityStreet[CheckIndex]) < 200.f) { ++CheckIndex; }
+			const bool bThere = CheckIndex >= CityStreet.Num() - 1 && FVector::Dist2D(Here, CityStreet.Last()) < 400.f;
+			if (bThere || T > 70.0)
+			{
+				const bool bOnTime = T >= 25.0 && T <= 35.0;
+				CheckRecord(TEXT("City"), bThere && bOnTime && CheckValue <= 2.f,
+					FString::Printf(TEXT("%s the temple door end of the street (%.0f m of %d points) in %.1f s (want 25-35), worst stall %.1f s (limit 2)"),
+						bThere ? TEXT("reached") : TEXT("did NOT reach"), FVector::Dist2D(CityStreet[0], Here) / 100.f, CityStreet.Num(), T, CheckValue));
+				UE_LOG(LogNagaraMap, Display, TEXT("NAGARA_CITYWALK frame time: average %.1f ms (%.0f fps) over %d frames, worst %.1f ms, worst without the screenshot and teleport frames %.1f ms"),
+					WalkSecs / FMath::Max(WalkFrames, 1) * 1000.0, WalkFrames / FMath::Max(WalkSecs, 0.001), WalkFrames, WalkWorst * 1000.0, WalkWorstPlay * 1000.0);
+				Shot(TEXT("City_TempleDoor"));
+				CheckStep = 3; CheckStageTime = Now;
+				return;
+			}
+			const FVector To = (CityStreet[CheckIndex] - Here).GetSafeNormal2D();
+			if (CheckIndex == CityStreet.Num() / 2 && !(CheckFrames & 1)) { CheckFrames |= 1; Shot(TEXT("City_Midclimb")); bWalkShotFrame = true; }
+			if (CheckIndex == CityStreet.Num() - 4 && !(CheckFrames & 2)) { CheckFrames |= 2; Shot(TEXT("City_Summit")); bWalkShotFrame = true; }
+			if (CheckIndex == 19 && !(CheckFrames & 4)) { CheckFrames |= 4; Shot(TEXT("City_TargetTemple")); bWalkShotFrame = true; UE_LOG(LogNagaraMap, Display, TEXT("NAGARA_CITY stairheight hero feet %.0f cm, ground %.0f cm, street point %.0f cm, door %.0f cm, street points %d"), P->GetActorLocation().Z - P->GetSimpleCollisionHalfHeight(), Terrain->GroundZAt(P->GetActorLocation()), CityStreet[19].Z, TempleDoor ? TempleDoor->GetActorLocation().Z : -1.f, CityStreet.Num()); }   // the temple seen from below its stair
+			P->AddMovementInput(To, 1.f);
+			P->SetActorRotation(FRotator(0.f, To.Rotation().Yaw, 0.f));
+			return;
+		}
+		if (CheckStep == 3 && T > 1.0 && (!Nav || !Nav->IsNavigationBuildInProgress() || T > 40.0)) // the hall centre, on the navmesh
+		{
+			FNavLocation A, B;
+			bool bOk = false;
+			if (Nav && Nav->ProjectPointToNavigation(P->GetActorLocation(), A, FVector(300.f, 300.f, 300.f)) && Nav->ProjectPointToNavigation(CityHallCentre, B, FVector(300.f, 300.f, 500.f)))
+			{
+				UNavigationPath* Path = UNavigationSystemV1::FindPathToLocationSynchronously(World, A.Location, B.Location, P);
+				bOk = Path && Path->IsValid() && !Path->IsPartial();
+			}
+			CheckRecord(TEXT("CityHall"), bOk, FString::Printf(TEXT("the hall centre is %s from the temple door end of the street by navmesh (hall centre %s)"), bOk ? TEXT("reachable") : TEXT("NOT reachable"), *CityHallCentre.ToCompactString()));
+			CheckStep = 4; CheckStageTime = Now;
+			return;
+		}
+		if (CheckStep == 4) // the climb enemies: 2-4 awake raiders, then removed so they do not meet the wall walk
+		{
+			bCityEnemiesSpawned = false;
+			UpdateCityEnemies(CityStreet[0], true);
+			int32 Alive = 0;
+			for (const TWeakObjectPtr<AActor>& E : CityEnemies) { Alive += E.IsValid() ? 1 : 0; }
+			for (const TWeakObjectPtr<AActor>& E : CityEnemies) { if (E.IsValid()) { E->Destroy(); } }
+			CheckRecord(TEXT("CityEnemies"), Alive >= 2 && Alive <= 4, FString::Printf(TEXT("%d climb enemies spawned (want 2-4) from %d candidates"), Alive, CityClimbSpawns.Num()));
+			CheckStep = 5; CheckStageTime = Now;
+			return;
+		}
+		if (CheckStep == 5) // the wall: a ray in from outside every 2 m of its 600 m; open only at the gates and breaches
+		{
+			TArray<FVector> Open;
+			int32 Samples = 0;
+			const FBox2D R = CityWallRect;
+			const FVector2D Size = R.GetSize();
+			const float Perimeter = 2.f * (Size.X + Size.Y);
+			for (float D = 0.f; D < Perimeter; D += 200.f)
+			{
+				FVector2D On, Out;
+				if (D < Size.X) { On = FVector2D(R.Min.X + D, R.Min.Y); Out = FVector2D(0.f, -1.f); }
+				else if (D < Size.X + Size.Y) { On = FVector2D(R.Max.X, R.Min.Y + D - Size.X); Out = FVector2D(1.f, 0.f); }
+				else if (D < 2.f * Size.X + Size.Y) { On = FVector2D(R.Max.X - (D - Size.X - Size.Y), R.Max.Y); Out = FVector2D(0.f, 1.f); }
+				else { On = FVector2D(R.Min.X, R.Max.Y - (D - 2.f * Size.X - Size.Y)); Out = FVector2D(-1.f, 0.f); }
+				const FVector Outside = CityWorldFrame.TransformPosition(FVector(On + Out * 600.f, 0.f));
+				const FVector Inside = CityWorldFrame.TransformPosition(FVector(On - Out * 400.f, 0.f));
+				const float Z = FMath::Max(Terrain->GroundZAt(Outside), Terrain->GroundZAt(Inside)) + 130.f;
+				++Samples;
+				FCollisionQueryParams Q(SCENE_QUERY_STAT(CityWall), false);
+				// a hero-wide sphere (capsule radius 34 cm): a gap narrower than the hero is no way in
+				if (!World->SweepTestByChannel(FVector(Outside.X, Outside.Y, Z), FVector(Inside.X, Inside.Y, Z), FQuat::Identity, ECC_WorldStatic, FCollisionShape::MakeSphere(35.f), Q))
+				{
+					Open.Add(CityWorldFrame.TransformPosition(FVector(On, 0.f)));
+				}
+			}
+			int32 Stray = 0;
+			FString Where;
+			for (const FVector& O : Open)
+			{
+				bool bAllowed = false;
+				for (const FVector& E : CityEntries) { bAllowed |= FVector::Dist2D(O, E) < 800.f; }
+				if (!bAllowed) { ++Stray; Where += FString::Printf(TEXT("[open at city x %.0f y %.0f] "), CityWorldFrame.InverseTransformPosition(O).X, CityWorldFrame.InverseTransformPosition(O).Y); }
+			}
+			CheckRecord(TEXT("CityWall"), Stray == 0 && Open.Num() > 0, FString::Printf(TEXT("%d sphere sweeps in from outside, %d open, %d of them away from a gate or breach (of %d). %s"), Samples, Open.Num(), Stray, CityEntries.Num(), *Where.Left(600)));
+			Shot(TEXT("City_Wall"));
+			CheckStep = 6; CheckStageTime = Now;
+			return;
+		}
+		if (CheckStep == 6) // inside the hall, facing the front doors
+		{
+			CheckTeleport(CityHallCentre + FVector(0.f, 0.f, FeetUp));
+			if (PC) { PC->SetControlRotation(FRotator(-5.f, (CityStreet.Last() - CityHallCentre).Rotation().Yaw + 180.f, 0.f)); }
+			CheckStep = 7; CheckStageTime = Now;
+			return;
+		}
+		if (CheckStep == 7 && T > 9.0)   // the eye adapts to the dark hall
+		{
+			Shot(TEXT("City_Hall"));   // the frame is taken after this tick: move on only after the next
+			CheckStep = 8; CheckStageTime = Now;
+			return;
+		}
+		if (CheckStep == 8 && T > 1.0) // the city from 300 m down the axis and 50 m up
+		{
+			const FVector Axis = CityWorldFrame.GetUnitAxis(EAxis::X);
+			CheckTeleport(CityStreet[0] - Axis * 30000.f + FVector(0.f, 0.f, FeetUp + 5000.f));
+			if (PC) { PC->SetControlRotation(FRotator(-10.f, Axis.Rotation().Yaw, 0.f)); }
+			CheckStep = 10; CheckStageTime = Now;
+			return;
+		}
+		if (CheckStep == 10 && T > 1.2)
+		{
+			Shot(TEXT("City_From300m"));
+			CheckStep = 9; CheckStageTime = Now;
+			return;
+		}
+		if (CheckStep == 9 && T > 1.5)
+		{
+			CheckStep = 40; CheckStageTime = Now;
+			return;
+		}
+		// 2026-12-08 CityFight: climb enemies awake on the street; one must reach the hero, land a hit, and the hero must kill one
+		if (CheckStep == 40) // the hero on the street point nearest the climb spawns
+		{
+			FVector Centre = FVector::ZeroVector;
+			for (const FVector& S : CityClimbSpawns) { Centre += S / FMath::Max(CityClimbSpawns.Num(), 1); }
+			int32 Best = 0;
+			for (int32 i = 0; i < CityStreet.Num(); ++i) { if (FVector::Dist2D(CityStreet[i], Centre) < FVector::Dist2D(CityStreet[Best], Centre)) { Best = i; } }
+			CheckTeleport(CityStreet[Best] + FVector(0.f, 0.f, FeetUp));
+			UE_LOG(LogNagaraMap, Display, TEXT("NAGARA_CITY fight: hero at street point %d of %d, %d climb candidates, centre %.0f m from the hero"), Best, CityStreet.Num(), CityClimbSpawns.Num(), FVector::Dist2D(CityStreet[Best], Centre) / 100.f);
+			CheckStep = 41; CheckStageTime = Now;
+			return;
+		}
+		if (CheckStep == 41 && T > 1.0 && (!Nav || !Nav->IsNavigationBuildInProgress() || T > 40.0)) // spawn them awake
+		{
+			bCityEnemiesSpawned = false;
+			UpdateCityEnemies(P->GetActorLocation(), true);
+			CheckFight = FVector(1.0e9, 0.f, 0.f);   // x: closest approach, y: hero damage taken, z: enemy damage taken
+			CheckContactAt = 0.0;
+			CheckStep = 42; CheckStageTime = Now;
+			return;
+		}
+		if (CheckStep == 42)
+		{
+			UNagaraCombatComponent* HeroCombat = P->GetCombat();
+			// the hero may not die here (death ends the loop): top the health up and count what was lost
+			const float Lost = HeroCombat->GetMaxHP() - HeroCombat->GetHP();
+			if (Lost > 0.5f) { CheckFight.Y += Lost; HeroCombat->SetHealth(HeroCombat->GetMaxHP()); }
+			ANagaraEnemy* Nearest = nullptr;
+			int32 Alive = 0;
+			float NearestD = BIG_NUMBER, Taken = 0.f;
+			for (const TWeakObjectPtr<AActor>& W : CityEnemies)
+			{
+				ANagaraEnemy* E = Cast<ANagaraEnemy>(W.Get());
+				if (!E || !E->IsCombatAlive()) { continue; }
+				++Alive;
+				Taken += E->GetMaxHP() - E->CurrentHP;
+				const float D = FVector::Dist2D(E->GetActorLocation(), P->GetActorLocation());
+				if (D < NearestD) { NearestD = D; Nearest = E; }
+			}
+			CheckFight.Z = FMath::Max(CheckFight.Z, Taken);
+			if (Nearest) { CheckFight.X = FMath::Min(double(CheckFight.X), double(NearestD)); if (NearestD < 300.f && CheckContactAt <= 0.0) { CheckContactAt = Now; } }
+			const int32 Spawned = CityEnemies.Num();
+			const bool bContact = CheckFight.X <= 300.f;
+			// the hero swings once an enemy has hit him, or after 8 s of contact, so the enemy's own swing is not pre-empted
+			const bool bSwing = Nearest && NearestD < 230.f && bContact && (CheckFight.Y > 0.f || (CheckContactAt > 0.0 && Now - CheckContactAt > 8.0));
+			static double LastSwing = 0.0;
+			if (Nearest && NearestD < 700.f) { P->SetActorRotation(FRotator(0.f, (Nearest->GetActorLocation() - P->GetActorLocation()).Rotation().Yaw, 0.f)); }
+			if (bSwing && Now - LastSwing > 0.5) { LastSwing = Now; P->DoLightAttack(); }
+			const bool bKilled = Spawned > 0 && Alive < Spawned;
+			if (bKilled || T > 50.0)
+			{
+				for (const TWeakObjectPtr<AActor>& W : CityEnemies) { if (W.IsValid()) { W->Destroy(); } }
+				const bool bHit = CheckFight.Y > 0.f;
+				CheckRecord(TEXT("CityFight"), Spawned >= 2 && bContact && bHit && bKilled && CheckFight.Z > 0.f,
+					FString::Printf(TEXT("%d climb enemies awake: closest approach %.1f m (%s), hero took %.0f damage (%s), enemies took %.0f (%s), %d killed, after %.1f s"),
+						Spawned, CheckFight.X / 100.f, bContact ? TEXT("reached the hero") : TEXT("did NOT reach the hero"), CheckFight.Y, bHit ? TEXT("an enemy landed a hit") : TEXT("no enemy hit"),
+						CheckFight.Z, CheckFight.Z > 0.f ? TEXT("the hero landed hits") : TEXT("no hero hit"), Spawned - Alive, T));
+				CityEnemies.Reset();
+				CheckStep = 50; CheckStageTime = Now;
+			}
+			return;
+		}
+		// 2026-12-08 CityBackDoor: closed it blocks the doorway; nagara.OpenBackDoor (PLACEHOLDER) opens it and a hero-wide sweep passes
+		if (CheckStep == 50)
+		{
+			if (!TempleDoor || CityHallCentre.IsZero())
+			{
+				CheckRecord(TEXT("CityBackDoor"), false, TEXT("no back door actor"));
+				Next(7);
+				return;
+			}
+			const FVector DoorAt = TempleDoor->GetActorLocation();
+			const FVector Into = (CityHallCentre - DoorAt).GetSafeNormal2D();
+			const FVector In = FVector(DoorAt.X, DoorAt.Y, DoorAt.Z + 130.f) + Into * 350.f, Out = FVector(DoorAt.X, DoorAt.Y, DoorAt.Z + 130.f) - Into * 150.f;
+			FCollisionQueryParams Q(SCENE_QUERY_STAT(CityBackDoor), false);
+			const FCollisionShape Hero = FCollisionShape::MakeSphere(35.f);
+			const bool bClosedBlocked = World->SweepTestByChannel(In, Out, FQuat::Identity, ECC_WorldStatic, Hero, Q);
+			const bool bClosedAtStart = !TempleDoor->IsOpen();
+			if (GEngine) { GEngine->Exec(World, TEXT("nagara.OpenBackDoor")); }
+			const bool bOpenBlocked = World->SweepTestByChannel(In, Out, FQuat::Identity, ECC_WorldStatic, Hero, Q);
+			CheckRecord(TEXT("CityBackDoor"), bClosedAtStart && bClosedBlocked && TempleDoor->IsOpen() && !bOpenBlocked,
+				FString::Printf(TEXT("closed at start %s, doorway sweep %s when closed (want blocked) and %s after nagara.OpenBackDoor (want clear), door open %s"),
+					bClosedAtStart ? TEXT("yes") : TEXT("NO"), bClosedBlocked ? TEXT("blocked") : TEXT("CLEAR"), bOpenBlocked ? TEXT("BLOCKED") : TEXT("clear"), TempleDoor->IsOpen() ? TEXT("yes") : TEXT("NO")));
+			Next(7);
+			return;
 		}
 		return;
 	}
@@ -2774,19 +3503,60 @@ void ANagaraMapGenerator::AddModelScaled(UStaticMesh* Mesh, const FVector& Base,
 	AddShape(Mesh, nullptr, FTransform(Q, Base - Pivot, FVector(Scale)), bCollide, true, bShadow, CullDistance);
 }
 
-void ANagaraMapGenerator::AddPlantCluster(const FVector& P, FRandomStream& Rng, int32 Count, float Radius)
+void ANagaraMapGenerator::AddPlantCluster(const FVector& P, FRandomStream& Rng, int32 Count, float Radius, bool bFernsOnly)
 {
+	// round 10b: nothing grows on the city street (a grass clump 30 cm from the lens read as giant yellow blades in the Midclimb shot): 3.2 m clear of its centre line
+	for (int32 i = 0; i + 1 < CityStreet.Num(); ++i)
+	{
+		const FVector2D A(CityStreet[i]), B(CityStreet[i + 1]), Pt(P);
+		const FVector2D AB = B - A;
+		const float Along = FMath::Clamp(float(FVector2D::DotProduct(Pt - A, AB) / FMath::Max(AB.SizeSquared(), 1.0)), 0.f, 1.f);
+		if (FVector2D::DistSquared(Pt, A + AB * Along) < FMath::Square(320.f)) { return; }
+	}
 	// one species per clump, as plants grow
 	UStaticMesh* Mesh = PickMesh(UndergrowthMeshes, Rng);
 	if (!Mesh)
 	{
 		return;
 	}
+	// world 1 (round 7): a fern carpet in the shade, grass tufts in the light. Shade takes only the true ferns (a broad-leaf plant read as lettuce),
+	// fewer but larger and overlapping plants (area grows with the square of the size, instances cost video memory); sun takes grass and a few flowers
+	bool bShadeFerns = false;
+	float FernSize = 1.f;
+	if (CurrentWorld == 1 && Terrain && Terrain->HasCanopy())
+	{
+		const float Shade = Terrain->CanopyAt(Terrain->ToLocal(P));
+		// round 8: the carpet reaches further into the light (it was (Shade - 0.1) / 0.5 x 0.85)
+		bShadeFerns = bFernsOnly || Rng.FRand() < FMath::Clamp((Shade - 0.04f) / 0.35f, 0.f, 1.f);
+		TArray<UStaticMesh*> Pool;
+		for (const TObjectPtr<UStaticMesh>& M : UndergrowthMeshes)
+		{
+			const FString N = M ? M->GetName() : FString();
+			const bool bTrueFern = N.Contains(TEXT("LadyFern"));   // round 8: BeechFern_A/B read as banana leaves and lettuce
+			const bool bTuft = N.Contains(TEXT("WildGrass")) || N.Contains(TEXT("GrassClump"));   // round 8: poppy rosettes read as lettuce
+			if (M && (bShadeFerns ? bTrueFern : bTuft)) { Pool.Add(M); }
+		}
+		if (Pool.Num() > 0) { Mesh = Pool[Rng.RandRange(0, Pool.Num() - 1)]; }
+		if (bShadeFerns && Pool.Num() > 0)
+		{
+			Count = FMath::Max(4, Count);   // round 8: more, smaller and overlapping (round 7 had x5/6 at 1.5x size)
+			Radius *= 0.75f;
+			if (Mesh->GetName().StartsWith(TEXT("SM_Card_"))) { Count = FMath::Max(9, Count * 2); }   // round 10: a card is 38 triangles: carpet density
+		}
+		else if (Pool.Num() > 0)
+		{
+			const bool bCardPick = Mesh->GetName().StartsWith(TEXT("SM_Card_"));
+			Count = FMath::Max(bCardPick ? 3 : 2, Count / (bCardPick ? 2 : 3));   // round 8: instance budget goes to the fern carpet (round 10: cards keep more tufts)
+		}
+	}
 	const FString MeshName = Mesh->GetName();
 	const bool bCarpetGrass = MeshName.Contains(TEXT("GrassClump")) || MeshName.Contains(TEXT("WildGrass")) || MeshName.Contains(TEXT("KikuyuGrass"));
 	const bool bFlower = MeshName.Contains(TEXT("Poppy")) || MeshName.Contains(TEXT("Lupin")) || MeshName.Contains(TEXT("YellowArchangel")) || MeshName.Contains(TEXT("RedLachenalia"));
 	const bool bFern = MeshName.Contains(TEXT("Fern"));
-	const float CullDist = (bCarpetGrass || bFlower) ? FMath::Max(UndergrowthCullDistance * 0.78f, 5200.f) : UndergrowthCullDistance;
+	// world 1's ferns (texture pass phase 4) fade out by 32 m; other plants keep the old distances
+	const bool bCard = MeshName.StartsWith(TEXT("SM_Card_"));   // round 10: crossed cards fade out by 23 m (M_CardFoliage dither) and cull at 24 m
+	const float CullDist = bCard ? 2400.f : (CurrentWorld == 1 && (bFern || bCarpetGrass || bFlower)) ? FMath::Min(UndergrowthCullDistance, 3200.f)
+		: (bCarpetGrass || bFlower) ? FMath::Max(UndergrowthCullDistance * 0.78f, 5200.f) : UndergrowthCullDistance;
 	const float Tall = float(Mesh->GetBoundingBox().GetSize().Z);
 	if (Tall > 110.f)
 	{
@@ -2803,8 +3573,8 @@ void ANagaraMapGenerator::AddPlantCluster(const FVector& P, FRandomStream& Rng, 
 		// Rich lush 32-48 cm grasses & visible 32-48 cm blooms sweeping valleys while keeping shrubs compact
 		const float TargetH = bFlower ? Rng.FRandRange(32.f, 48.f)
 			: (bCarpetGrass ? Rng.FRandRange(32.f, 48.f)
-			: (bFern ? Rng.FRandRange(38.f, 56.f) : Rng.FRandRange(56.f, 86.f)));
-		const float Scale = FMath::Clamp(TargetH / FMath::Max(Tall, 8.f), 0.30f, 1.95f) * ClampSmall;
+			: (bFern ? Rng.FRandRange(38.f, 56.f) * FernSize * (CurrentWorld == 1 ? Rng.FRandRange(0.7f, 1.6f) : Rng.FRandRange(0.8f, 1.25f)) : Rng.FRandRange(56.f, 86.f)));
+		const float Scale = FMath::Clamp(TargetH / FMath::Max(Tall, 8.f), 0.30f, CurrentWorld == 1 ? 2.6f : 1.95f) * ClampSmall;
 		// each plant rests on the ground under it, not at the clump centre's height (2026-11-28: plants floated on slopes)
 		FVector At = P + FVector(FMath::Cos(Angle) * Dist, FMath::Sin(Angle) * Dist, -3.f);
 		if (bSnap)
@@ -2929,6 +3699,216 @@ void ANagaraMapGenerator::AddCairn(const FVector& P, FRandomStream& Rng)
 		Z += float(Size.Z) * Scale * 0.7f;
 	}
 	AddPlantCluster(P, Rng, 5, 90.f);
+}
+
+void ANagaraMapGenerator::AddTrailRockClusters(const FNagaraTerrain& T)
+{
+	// trails step 2 (Docs/Plans/2026-11-28-highland-step1-trails-mission-sites.md, task 3): rocks that make the bends
+	// and forks read from a distance; RockMeshes is the current world's rock list while the world is built
+	if (!Terrain || RockMeshes.Num() == 0)
+	{
+		return;
+	}
+	FRandomStream Rng(T.Spec.Trails.Seed * 613 + 71);
+	const TArray<FNagaraRockClusterSpot> Spots = NagaraTerrain::TrailRockClusterSpots(T);
+	int32 Placed = 0;
+	for (const FNagaraRockClusterSpot& S : Spots)
+	{
+		const int32 Count = Rng.RandRange(3, 7);
+		for (int32 k = 0; k < Count; ++k)
+		{
+			UStaticMesh* Mesh = PickMesh(RockMeshes, Rng);
+			if (!Mesh)
+			{
+				continue;
+			}
+			// the first is the large one, set back from the tread; the rest scatter around the centre
+			const bool bLarge = k == 0;
+			const float Angle = Rng.FRandRange(0.f, 2.f * PI);
+			const FVector2D L = bLarge ? S.Local + S.Outward * (S.Radius * 0.3f)
+				: S.Local + FVector2D(FMath::Cos(Angle), FMath::Sin(Angle)) * S.Radius * FMath::Sqrt(Rng.FRand());
+			const float Want = bLarge ? Rng.FRandRange(150.f, 260.f) : Rng.FRandRange(40.f, 120.f);
+			const float Yaw = Rng.FRandRange(0.f, 360.f);
+			if (!bLarge && NagaraTerrain::SampleTrailEdgeDistance(T, L) < 30.f)
+			{
+				continue; // a small stone never lands on a tread
+			}
+			// scaled to the wanted height, but never wider than the cluster (a flat slab must not become a wall)
+			const FVector Size = Mesh->GetBoundingBox().GetSize();
+			const float MaxWide = bLarge ? 2.f * S.Radius : 1.6f * Want;
+			const float Scale = FMath::Min(Want / FMath::Max(float(Size.Z), 1.f), MaxWide / FMath::Max(float(FMath::Max(Size.X, Size.Y)), 1.f));
+			const float Tall = float(Size.Z) * Scale;
+			AddModelScaled(Mesh, Terrain->ToWorld(L, NagaraTerrain::SampleHeight(T, L)) - FVector(0.f, 0.f, Tall * 0.15f), FRotator(0.f, Yaw, 0.f), Scale,
+				bLarge, bLarge ? 0.f : 9000.f, bLarge);
+			++Placed;
+		}
+	}
+	UE_LOG(LogNagaraMap, Display, TEXT("NAGARA_RUN trail rock clusters: %d spots, %d rocks"), Spots.Num(), Placed);
+}
+
+void ANagaraMapGenerator::PlanTrailTour(const FNagaraTerrain& T)
+{
+	TrailTourFrom.Reset();
+	TrailTourTo.Reset();
+	TrailTourNames.Reset();
+	if (MissionSites.Num() == 0)
+	{
+		return;
+	}
+	// the hero's spot: 12 m back along the trail (towards its start) from the trail point nearest the target, or
+	// 12 m on when the target is near the trail's start. Trail INDEX_NONE: the nearest trail.
+	auto Add = [&](const FString& Name, const FVector2D& Target, int32 Trail)
+	{
+		float BestD = BIG_NUMBER, BestS = 0.f, Run = 0.f;
+		int32 BestT = INDEX_NONE;
+		for (int32 t = 0; t < T.Trails.Num(); ++t)
+		{
+			if (Trail != INDEX_NONE && t != Trail)
+			{
+				continue;
+			}
+			const TArray<FVector2D>& L = T.Trails[t].Points;
+			Run = 0.f;
+			for (int32 i = 0; i + 1 < L.Num(); ++i)
+			{
+				const FVector2D AB = L[i + 1] - L[i];
+				const float Len = AB.Size();
+				const float U = Len > KINDA_SMALL_NUMBER ? FMath::Clamp(FVector2D::DotProduct(Target - L[i], AB) / (Len * Len), 0.f, 1.f) : 0.f;
+				const float D = FVector2D::Distance(Target, L[i] + AB * U);
+				if (D < BestD)
+				{
+					BestD = D;
+					BestT = t;
+					BestS = Run + Len * U;
+				}
+				Run += Len;
+			}
+		}
+		if (BestT == INDEX_NONE)
+		{
+			return;
+		}
+		const TArray<FVector2D>& L = T.Trails[BestT].Points;
+		float Total = 0.f;
+		for (int32 i = 0; i + 1 < L.Num(); ++i)
+		{
+			Total += FVector2D::Distance(L[i], L[i + 1]);
+		}
+		const float Want = BestS >= 1200.f ? BestS - 1200.f : FMath::Min(BestS + 1200.f, Total);
+		FVector2D From = L[0];
+		Run = 0.f;
+		for (int32 i = 0; i + 1 < L.Num(); ++i)
+		{
+			const float Len = FVector2D::Distance(L[i], L[i + 1]);
+			if (Run + Len >= Want)
+			{
+				From = FMath::Lerp(L[i], L[i + 1], Len > KINDA_SMALL_NUMBER ? (Want - Run) / Len : 0.f);
+				break;
+			}
+			Run += Len;
+			From = L[i + 1];
+		}
+		TrailTourFrom.Add(From);
+		TrailTourTo.Add(Target);
+		TrailTourNames.Add(Name);
+	};
+	const TArray<FNagaraRockClusterSpot> Spots = NagaraTerrain::TrailRockClusterSpots(T);
+	// bends come after forks in the list, sharpest first, so the first bend is the sharpest that has rocks
+	if (const FNagaraRockClusterSpot* Bend = Spots.FindByPredicate([](const FNagaraRockClusterSpot& S) { return S.Kind == ENagaraRockSpotKind::Bend; }))
+	{
+		Add(TEXT("Bend"), Bend->Local, INDEX_NONE);
+	}
+	if (const FNagaraRockClusterSpot* Fork = Spots.FindByPredicate([](const FNagaraRockClusterSpot& S) { return S.Kind == ENagaraRockSpotKind::Fork; }))
+	{
+		Add(TEXT("Fork"), Fork->Local, INDEX_NONE);
+	}
+	bool bClue = false;
+	for (const FNagaraMissionSite& S : MissionSites)
+	{
+		if (S.Kind != ENagaraMissionKind::CacheHunt)
+		{
+			Add(NagaraMissions::KindName(S.Kind), S.Local, S.TrailIndex);
+			continue;
+		}
+		// a cache lies 40-120 m off the trail: the hero stands 12 m short of it, on the way from its clue stone
+		TrailTourFrom.Add(S.Local + (S.ClueLocal - S.Local).GetSafeNormal() * 1200.f);
+		TrailTourTo.Add(S.Local);
+		TrailTourNames.Add(NagaraMissions::KindName(S.Kind));
+		if (!bClue)
+		{
+			Add(TEXT("Clue"), S.ClueLocal, S.TrailIndex);
+			bClue = true;
+		}
+	}
+	UE_LOG(LogNagaraMap, Display, TEXT("NAGARA_SHOT trail tour: %d stops"), TrailTourTo.Num());
+}
+
+void ANagaraMapGenerator::AddMissionSiteMarkers(const FNagaraTerrain& T)
+{
+	// PLACEHOLDER markers: step 3 replaces them with the mission actors
+	if (!Terrain)
+	{
+		return;
+	}
+	LoadFormationKit();
+	const TArray<TObjectPtr<UStaticMesh>>& Uprights = FormBoulders.Num() > 0 ? FormBoulders : RockMeshes;
+	FRandomStream Rng(T.Spec.Trails.Seed * 389 + 29);
+	auto World = [&](const FVector2D& L) { return Terrain->ToWorld(L, NagaraTerrain::SampleHeight(T, L)); };
+	int32 Markers = 0, Clues = 0;
+	for (const FNagaraMissionSite& S : MissionSites)
+	{
+		if (!T.Trails.IsValidIndex(S.TrailIndex))
+		{
+			continue;
+		}
+		const FNagaraTrail& Tr = T.Trails[S.TrailIndex];
+		if (S.Kind == ENagaraMissionKind::CacheHunt)
+		{
+			// the clue stone stands at the trail's edge on the cache's side; the cache is a low pile of stones
+			const FVector2D ToCache = (S.Local - S.ClueLocal).GetSafeNormal();
+			AddCairn(World(S.ClueLocal + ToCache * (Tr.HalfWidth + 120.f)), Rng);
+			// one stone a player can spot over the grass (a pile of pebbles alone was lost in it, look review 2026-11-28)
+			if (UStaticMesh* Cap = PickMesh(RockMeshes, Rng))
+			{
+				const FVector CapSize = Cap->GetBoundingBox().GetSize();
+				const float Want = Rng.FRandRange(110.f, 140.f);
+				const float CapScale = FMath::Min(Want / FMath::Max(float(CapSize.Z), 1.f), 1.6f * Want / FMath::Max(float(FMath::Max(CapSize.X, CapSize.Y)), 1.f));
+				AddModelScaled(Cap, World(S.Local) - FVector(0.f, 0.f, float(CapSize.Z) * CapScale * 0.15f), FRotator(0.f, Rng.FRandRange(0.f, 360.f), 0.f), CapScale, true, 0.f, true);
+			}
+			AddRubble(World(S.Local), Rng, 6, 160.f);
+			++Clues;
+			continue;
+		}
+		// the trail's last stretch into the site: the marker stands at the clearing's rim beside where the trail comes in
+		FVector2D Back = Tr.Points.Num() > 0 ? Tr.Points[0] : S.Local;
+		for (int32 i = Tr.Points.Num() - 1; i >= 0; --i)
+		{
+			if (FVector2D::Distance(Tr.Points[i], S.Local) >= 800.f)
+			{
+				Back = Tr.Points[i];
+				break;
+			}
+		}
+		const FVector2D In = (Back - S.Local).GetSafeNormal();
+		const FVector2D Side(-In.Y, In.X);
+		const FVector2D At = S.Local + In * T.Spec.Trails.EndClearingRadius + Side * (Tr.HalfWidth + 200.f);
+		UStaticMesh* Mesh = PickMesh(Uprights, Rng);
+		if (!Mesh)
+		{
+			continue;
+		}
+		// a long rock stood on end, 300 cm tall, turned to face the trail
+		const FVector Size = Mesh->GetBoundingBox().GetSize();
+		const float Long = float(FMath::Max(Size.X, Size.Y));
+		const bool bStands = float(Size.Z) >= Long;   // already tallest upright: leave it standing
+		const bool bLongX = Size.X >= Size.Y;
+		const float Scale = 300.f / FMath::Max(bStands ? float(Size.Z) : Long, 1.f);
+		const float Yaw = FMath::RadiansToDegrees(FMath::Atan2(In.Y, In.X));
+		const FRotator Rot = bStands ? FRotator(0.f, Yaw, 0.f) : FRotator(bLongX ? 90.f : 0.f, Yaw, bLongX ? 0.f : 90.f);
+		AddModelScaled(Mesh, World(At) - FVector(0.f, 0.f, 30.f), Rot, Scale, true, 0.f, true);
+		++Markers;
+	}
+	UE_LOG(LogNagaraMap, Display, TEXT("NAGARA_RUN mission markers (PLACEHOLDER): %d sites, %d caches with clue stones"), Markers, Clues);
 }
 
 void ANagaraMapGenerator::AddStandingStone(int32 Index, const FVector& P, float Yaw, float Height, FRandomStream& Rng)
@@ -3284,9 +4264,10 @@ UMaterialInterface* ANagaraMapGenerator::PickBiomeMaterial(const TArray<TObjectP
 
 void ANagaraMapGenerator::BuildWorldV2(int32 Seed, int32 Level, bool bClosedLayout, int32 TrailSeed)
 {
-	// the five open-world layouts are closed in by ridge spurs; story mode and raw-seed checks keep the open band
-	bClosedWorld = bClosedLayout && OpenWorldSpurSpacing > 0.f;
-	FNagaraTerrainSpec Spec = bClosedWorld ? NagaraWorlds::TerrainSpec(OpenWorldSpurSpacing) : FNagaraTerrainSpec();
+	// the open-world layouts are closed in by ridge spurs, or by a hand-made outline where the layout has a land plan;
+	// story mode and raw-seed checks keep the open band
+	bClosedWorld = bClosedLayout && (OpenWorldSpurSpacing > 0.f || NagaraWorlds::LandPlan(CurrentWorld).IsSet());
+	FNagaraTerrainSpec Spec = bClosedWorld ? NagaraWorlds::WorldSpec(CurrentWorld, OpenWorldSpurSpacing) : FNagaraTerrainSpec();
 	// the branching trail network: open worlds only (story mode and raw-seed checks pass 0)
 	Spec.Trails.Seed = bClosedLayout ? TrailSeed : 0;
 	FNagaraTerrain T = NagaraTerrain::Generate(Seed, Level, Spec);
@@ -3294,6 +4275,14 @@ void ANagaraMapGenerator::BuildWorldV2(int32 Seed, int32 Level, bool bClosedLayo
 	{
 		const FString TrailProblem = NagaraTerrain::ValidateTrails(T);
 		UE_LOG(LogNagaraMap, Display, TEXT("NAGARA_TRAILS %s [%s]"), *NagaraTerrain::DescribeTrails(T), TrailProblem.IsEmpty() ? TEXT("trails valid") : *TrailProblem);
+	}
+	// world 1's side missions at the trail ends (CurrentWorld 0 is story mode or a raw seed: Get would clamp it to 1)
+	MissionSites.Reset();
+	if (bClosedLayout && CurrentWorld > 0 && NagaraWorlds::Get(CurrentWorld).bMissions && T.Trails.Num() > 0)
+	{
+		MissionSites = NagaraMissions::AssignSites(T, TrailSeed);
+		const FString MissionProblem = NagaraMissions::Validate(T, MissionSites);
+		UE_LOG(LogNagaraMap, Display, TEXT("NAGARA_MISSIONS %s [%s]"), *NagaraMissions::Describe(MissionSites), MissionProblem.IsEmpty() ? TEXT("missions valid") : *MissionProblem);
 	}
 	StoryRouteLocal.Reset();
 	if (bFixedRoute || bStoryMode)
@@ -3565,6 +4554,20 @@ void ANagaraMapGenerator::ScatterForestV2()
 		}
 	}
 
+	// world 1 (texture pass phase 5): the tree canopy goes to the ground now, so the undergrowth below can follow the shade
+	if (CurrentWorld == 1)
+	{
+		TArray<FVector> TreeSpots;
+		for (const FBatch& B : Batches)
+		{
+			if (B.Mesh && TreeMeshes.Contains(B.Mesh))
+			{
+				for (const FTransform& X : B.Instances) { TreeSpots.Add(X.GetLocation()); }
+			}
+		}
+		Terrain->SetCanopy(TreeSpots, CanopyReachCm);
+	}
+
 	// Keep Beat 2 Stone Bridge stone deck free of encroaching grass/plants across all scatter passes
 	const FVector2D BridgeFwd2D = (StoryRouteLocal.Num() >= 3) ? (StoryRouteLocal[2] - StoryRouteLocal[1]).GetSafeNormal() : FVector2D(1.f, 0.f);
 	const FVector2D BridgeSide2D(-BridgeFwd2D.Y, BridgeFwd2D.X);
@@ -3609,7 +4612,10 @@ void ANagaraMapGenerator::ScatterForestV2()
 	TArray<TObjectPtr<UStaticMesh>> LowMeadowMeshes;
 	for (const TObjectPtr<UStaticMesh>& M : UndergrowthMeshes)
 	{
-		if (M && !M->GetName().Contains(TEXT("Elderberry")) && !M->GetName().Contains(TEXT("Taro")))
+		const FString N = M ? M->GetName() : FString();
+		// round 8: world 1 drops every broad-leaf plant (Fern_01, Taro, Elderberry, lupin, archangel read as banana leaves); ferns, grass tufts and poppies stay
+		const bool bWorld1Ok = N.Contains(TEXT("LadyFern")) || N.Contains(TEXT("WildGrass")) || N.Contains(TEXT("GrassClump"));
+		if (M && !N.Contains(TEXT("Elderberry")) && !N.Contains(TEXT("Taro")) && (CurrentWorld != 1 || bWorld1Ok))
 		{
 			LowMeadowMeshes.Add(M);
 		}
@@ -3624,7 +4630,7 @@ void ANagaraMapGenerator::ScatterForestV2()
 		const bool bFern = MeshName.Contains(TEXT("Fern"));
 		const float Tall = FMath::Max(float(Mesh->GetBoundingBox().GetSize().Z), 8.f);
 		const float ClampSmall = FMath::Clamp(SmallPlantScale, 0.85f, 1.15f);
-		const float CullDist = FMath::Max(UndergrowthCullDistance * 0.78f, 5200.f);
+		const float CullDist = MeshName.StartsWith(TEXT("SM_Card_")) ? 2400.f : FMath::Max(UndergrowthCullDistance * 0.78f, 5200.f);
 		const float Wide = float(FMath::Max(Mesh->GetBoundingBox().GetSize().X, Mesh->GetBoundingBox().GetSize().Y));
 		const bool bSnap = OnTerrainGround(Pos);
 		for (int32 i = 0; i < Count; ++i)
@@ -3733,7 +4739,16 @@ void ANagaraMapGenerator::ScatterForestV2()
 			AddCathedralColonnade(T.ScenicLandmarks[li].Trail, 501 + li * 41);
 		}
 		AddPathVergeFoliage(T.ScenicLandmarks[li].Trail, 190.f, 307 + li * 73);
-		AddMountainPassDressing(T.ScenicLandmarks[li].Trail, 190.f, 419 + li * 53);
+		// a world with missions marks its trails with rock clusters at bends and forks instead of this lining
+		if (MissionSites.Num() == 0)
+		{
+			AddMountainPassDressing(T.ScenicLandmarks[li].Trail, 190.f, 419 + li * 53);
+		}
+	}
+	if (MissionSites.Num() > 0)
+	{
+		AddTrailRockClusters(T);
+		AddMissionSiteMarkers(T);
 	}
 	// Clothe steep mountain slopes across BOTH Story mode and Open World in sculpted cliffs & scree boulders
 	ScatterSlopeCliffsAndBoulders(T, Rng);
@@ -3943,6 +4958,68 @@ void ANagaraMapGenerator::AddKarstSpiresAndLogs(const FNagaraTerrain& T, FRandom
 				FRotator(Rng.FRandRange(-5.f, 5.f), Rng.FRandRange(0.f, 360.f), 0.f), Rng.FRandRange(0.85f, 1.25f), true, 16000.f);
 			++Placed;
 		}
+	}
+	// round 10: rocks and ferns along the river banks (the Loop1_Ford camera): walk each river course, find the bank on both sides and
+	// set two or three half-buried rocks and a fern clump there, so the waterline is not a bare edge
+	FRandomStream BankRng(Layout.Seed * 19 + 11);   // round 10b: its own stream, so the bank dressing does not move the later scatter
+	if (RockMeshes.Num() > 0 && CurrentWorld == 1)
+	{
+		int32 BankRocks = 0;
+		for (const FNagaraWaterBody& Body : T.Water)
+		{
+			if (Body.bLake) { continue; }
+			for (int32 c = 2; c + 2 < Body.Course.Num() && BankRocks < 150; c += 4)
+			{
+				const FVector2D Tangent = (Body.Course[c + 1] - Body.Course[c - 1]).GetSafeNormal();
+				const FVector2D Normal(-Tangent.Y, Tangent.X);
+				for (float Sgn : { -1.f, 1.f })
+				{
+					if (BankRng.FRand() > 0.6f) { continue; }
+					for (float D = 80.f; D < 1500.f; D += 50.f)
+					{
+						const FVector2D Bank = Body.Course[c] + Normal * (Sgn * D);
+						if (NagaraTerrain::SampleWaterDepth(T, Bank) > 0.f) { continue; }
+						if (NagaraTerrain::SlopeDegAt(T, Bank) > 35.f || !AwayFromSitesAndRoutes(Bank, 300.f)) { break; }
+						for (int32 r = 0, N = BankRng.RandRange(2, 3); r < N; ++r)
+						{
+							const FVector2D At = Bank + FVector2D(BankRng.FRandRange(-130.f, 130.f), BankRng.FRandRange(-130.f, 130.f));
+							UStaticMesh* Rock = PickMesh(RockMeshes, Rng);
+							const float Big = FMath::Max(float(Rock->GetBoundingBox().GetSize().GetMax()), 1.f);
+							AddModelScaled(Rock, Terrain->ToWorld(At, NagaraTerrain::SampleHeight(T, At)) - FVector(0.f, 0.f, 12.f), FRotator(0.f, BankRng.FRandRange(0.f, 360.f), 0.f), BankRng.FRandRange(45.f, 120.f) / Big, true, 6500.f);
+							++BankRocks;
+						}
+						if (UndergrowthMeshes.Num() > 0) { AddPlantCluster(Terrain->ToWorld(Bank, NagaraTerrain::SampleHeight(T, Bank)), BankRng, BankRng.RandRange(5, 8), 140.f, true); }
+						break;
+					}
+				}
+			}
+		}
+		// round 10b: the Loop1_Ford camera stands where the check wades (the first crossing with 15-55 cm of water, else a river course point);
+		// ring that spot with shore rocks and fern clumps 2.5-9 m out, so the frame has a bank and boulders
+		{
+			FVector2D Wade(0.f, 0.f);
+			bool bWade = false;
+			for (const FVector2D& C : T.Crossings) { const float D = NagaraTerrain::SampleWaterDepth(T, C); if (D > 15.f && D < 55.f) { Wade = C; bWade = true; break; } }
+			for (int32 w = 0; w < T.Water.Num() && !bWade; ++w)
+			{
+				for (const FVector2D& C : T.Water[w].Course) { const float D = NagaraTerrain::SampleWaterDepth(T, C); if (!T.Water[w].bLake && D > 15.f && D < 55.f) { Wade = C; bWade = true; break; } }
+			}
+			int32 FordRocks = 0;
+			for (int32 k = 0; bWade && k < 160 && FordRocks < 22; ++k)
+			{
+				const float Ang = BankRng.FRandRange(0.f, 2.f * PI), Dist = BankRng.FRandRange(250.f, 900.f);
+				const FVector2D P2 = Wade + FVector2D(FMath::Cos(Ang), FMath::Sin(Ang)) * Dist;
+				// shore: dry here, water within 1.5 m toward the wade point
+				if (NagaraTerrain::SampleWaterDepth(T, P2) > 0.f || NagaraTerrain::SampleWaterDepth(T, P2 + (Wade - P2).GetSafeNormal() * 150.f) <= 0.f || NagaraTerrain::SlopeDegAt(T, P2) > 40.f) { continue; }
+				UStaticMesh* Rock = PickMesh(RockMeshes, Rng);
+				const float Big = FMath::Max(float(Rock->GetBoundingBox().GetSize().GetMax()), 1.f);
+				AddModelScaled(Rock, Terrain->ToWorld(P2, NagaraTerrain::SampleHeight(T, P2)) - FVector(0.f, 0.f, 15.f), FRotator(0.f, BankRng.FRandRange(0.f, 360.f), 0.f), BankRng.FRandRange(70.f, 190.f) / Big, true, 6500.f);
+				if (UndergrowthMeshes.Num() > 0) { AddPlantCluster(Terrain->ToWorld(P2, NagaraTerrain::SampleHeight(T, P2)), BankRng, BankRng.RandRange(5, 8), 110.f, true); }
+				++FordRocks;
+			}
+			UE_LOG(LogNagaraMap, Display, TEXT("NAGARA_BANK ford ring: %d rocks round the wade point (found %d)"), FordRocks, bWade ? 1 : 0);
+		}
+		UE_LOG(LogNagaraMap, Display, TEXT("NAGARA_BANK %d bank rocks"), BankRocks);
 	}
 	// Mid-story broad-leafed jungle canopy clusters filling space between cathedral trunks and ground ferns
 	if (JungleCanopyMeshes.Num() > 0)
@@ -4913,6 +5990,21 @@ void ANagaraMapGenerator::ApplyAtmosphere(const FVector& At)
 		const FLinearColor Hue = MixColor(&FNagaraBiomeProfile::FogColor);
 		const float Peak = FMath::Max3(Hue.R, Hue.G, Hue.B);
 		Fog->SetVolumetricFogAlbedo(Peak > 0.f ? (Hue * (0.95f / Peak)).GetClamped().ToFColor(true) : FColor(218, 237, 255));
+		// a warm glow in the fog toward the sun (world 1 light pass, 2026-11-30); looks without one get the map's own back
+		if (!bHaveMapFogGlow)
+		{
+			MapFogGlow = Fog->DirectionalInscatteringLuminance;
+			MapFogGlowExponent = Fog->DirectionalInscatteringExponent;
+			MapFogGlowStart = Fog->DirectionalInscatteringStartDistance;
+			bHaveMapFogGlow = true;
+		}
+		const FLinearColor Glow = MixColor(&FNagaraBiomeProfile::SunGlow);
+		const bool bGlow = Glow.R + Glow.G + Glow.B > 0.f;
+		constexpr float GlowExponent = 6.f;        // how tightly the glow gathers round the sun
+		constexpr float GlowStart = 4000.f;        // cm: no glow on the near fog round the hero
+		Fog->SetDirectionalInscatteringColor(bGlow ? Glow : MapFogGlow);
+		Fog->SetDirectionalInscatteringExponent(bGlow ? GlowExponent : MapFogGlowExponent);
+		Fog->SetDirectionalInscatteringStartDistance(bGlow ? GlowStart : MapFogGlowStart);
 	}
 	for (TActorIterator<ADirectionalLight> It(GetWorld()); It; ++It)
 	{
@@ -4921,6 +6013,15 @@ void ANagaraMapGenerator::ApplyAtmosphere(const FVector& At)
 			Sun->SetLightColor(MixColor(&FNagaraBiomeProfile::SunColor));
 			Sun->SetIntensity(Mix(&FNagaraBiomeProfile::SunIntensity));
 			Sun->SetVolumetricScatteringIntensity(Mix(&FNagaraBiomeProfile::SunShafts));
+			static float MapContact = -1.f;   // the map's own length, restored for looks that set none
+			if (MapContact < 0.f) { MapContact = Sun->ContactShadowLength; }
+			const float Contact = Mix(&FNagaraBiomeProfile::ContactShadow) > 0.f ? Mix(&FNagaraBiomeProfile::ContactShadow) : MapContact;
+			if (Sun->ContactShadowLength != Contact)
+			{
+				// screen-space contact shadows (per light): small shapes (stones, roots, fern stalks) stay grounded in the sun
+				Sun->ContactShadowLength = Contact;
+				Sun->MarkRenderStateDirty();
+			}
 			// a low sun from the side: long shadows and raking shafts through the canopy
 			FRotator R = It->GetActorRotation();
 			R.Pitch = -Mix(&FNagaraBiomeProfile::SunElevation);
@@ -4958,12 +6059,24 @@ void ANagaraMapGenerator::ApplyAtmosphere(const FVector& At)
 		const FLinearColor High = MixColor(&FNagaraBiomeProfile::HighlightTint);
 		S.bOverride_ColorGainHighlights = true;
 		S.ColorGainHighlights = FVector4(High.R, High.G, High.B, 1.f);
+		const float Contrast = Mix(&FNagaraBiomeProfile::Contrast);
+		S.bOverride_ColorContrast = true;
+		S.ColorContrast = FVector4(Contrast, Contrast, Contrast, 1.f);
 		S.bOverride_VignetteIntensity = true;
 		S.VignetteIntensity = Mix(&FNagaraBiomeProfile::Vignette);
 		S.bOverride_BloomIntensity = true;
 		S.BloomIntensity = 0.675f;
 		S.bOverride_AmbientOcclusionIntensity = true;
-		S.AmbientOcclusionIntensity = 0.65f;
+		S.AmbientOcclusionIntensity = Mix(&FNagaraBiomeProfile::AmbientOcclusion);
+		// the tone curve is overridden only by a look that sets it; every other look gets the volume's own back (first call remembers it)
+		struct FOwnCurve { bool bSlope; float Slope; bool bToe; float Toe; };
+		static TMap<TWeakObjectPtr<APostProcessVolume>, FOwnCurve> OwnCurves;
+		FOwnCurve& Own = OwnCurves.FindOrAdd(*It, FOwnCurve{ S.bOverride_FilmSlope != 0, S.FilmSlope, S.bOverride_FilmToe != 0, S.FilmToe });
+		const float LookSlope = Mix(&FNagaraBiomeProfile::FilmSlope), LookToe = Mix(&FNagaraBiomeProfile::FilmToe);
+		S.bOverride_FilmSlope = LookSlope >= 0.f ? true : Own.bSlope;
+		S.FilmSlope = LookSlope >= 0.f ? LookSlope : Own.Slope;
+		S.bOverride_FilmToe = LookToe >= 0.f ? true : Own.bToe;
+		S.FilmToe = LookToe >= 0.f ? LookToe : Own.Toe;
 		S.bOverride_AutoExposureBias = true;
 		S.AutoExposureBias = Mix(&FNagaraBiomeProfile::ExposureBias);
 		S.bOverride_AutoExposureMinBrightness = true;
@@ -4978,9 +6091,404 @@ void ANagaraMapGenerator::ApplyAtmosphere(const FVector& At)
 		Mix(&FNagaraBiomeProfile::SkyBlue), Mix(&FNagaraBiomeProfile::SkyHaze));
 }
 
+void ANagaraMapGenerator::BuildHillCity()
+{
+	CityStreet.Reset();
+	CityClimbSpawns.Reset();
+	bCityEnemiesSpawned = false;
+	const FNagaraTerrain& T = Terrain->GetTerrain();
+	// -NagaraNoCity builds world 1 without the city (to measure what it costs)
+	if (!T.Spec.Plan.City.bSet || FParse::Param(FCommandLine::Get(), TEXT("NagaraNoCity")))
+	{
+		return;
+	}
+	UNagaraCityLayout* Pieces = CityLayout.LoadSynchronous();
+	if (!Pieces || Pieces->Pieces.Num() == 0)
+	{
+		UE_LOG(LogNagaraMap, Warning, TEXT("NAGARA_CITY no layout asset: the hill city is not built"));
+		return;
+	}
+	const FTransform CityWorld = NagaraTerrain::CityLocalFrame(T) * FTransform(Terrain->ToWorld(FVector2D::ZeroVector, 0.f));
+	CityWorldFrame = CityWorld;
+	CityWallRect = FBox2D(ForceInit);
+	CityEntries.Reset();
+		// the forest scatter is thinned inside the city's footprint, not cleared (owner targets 2026-12-07: ruins reclaimed by the
+	// forest). Trees and plants stay off the pieces' footprints, the street, the market square and the temple court; of the rest a
+	// share stays (a hash of the 1 m cell, so a tree and its unseen trunk post stay or go together).
+	struct FCityKeepOut { FTransform Local; FBox Box; };
+	TArray<FCityKeepOut> KeepOuts;
+	for (const FNagaraCityPiece& Piece : Pieces->Pieces)
+	{
+		if (UStaticMesh* Mesh = Piece.Mesh.LoadSynchronous())
+		{
+			KeepOuts.Add({ Piece.Local, Mesh->GetBoundingBox().ExpandBy(FVector(CityKeepOutMargin, CityKeepOutMargin, 100000.f)) });
+		}
+	}
+	TArray<FVector2D> StreetLocal2D;
+	{
+		TMap<int32, FVector2D> Pts;
+		for (const FNagaraCityPiece& Piece : Pieces->Pieces)
+		{
+			const FString Tag = Piece.Tag.ToString();
+			if (!Piece.Mesh.ToSoftObjectPath().IsValid() && Tag.StartsWith(TEXT("street_")))
+			{
+				Pts.Add(FCString::Atoi(*Tag.Mid(7)), FVector2D(Piece.Local.GetLocation()));
+			}
+		}
+		Pts.KeySort(TLess<int32>());
+		for (const TPair<int32, FVector2D>& P : Pts) { StreetLocal2D.Add(P.Value); }
+	}
+	auto DistToStreet = [&](const FVector2D& P)
+	{
+		float Best = BIG_NUMBER;
+		for (int32 i = 0; i + 1 < StreetLocal2D.Num(); ++i)
+		{
+			const FVector2D A = StreetLocal2D[i], AB = StreetLocal2D[i + 1] - A;
+			const float Len2 = FVector2D::DotProduct(AB, AB);
+			const float U = Len2 > KINDA_SMALL_NUMBER ? FMath::Clamp(FVector2D::DotProduct(P - A, AB) / Len2, 0.f, 1.f) : 0.f;
+			Best = FMath::Min(Best, FVector2D::Distance(P, A + AB * U));
+		}
+		return Best;
+	};
+	// true where nothing may grow or be dressed: footprints, street, market square, temple court (city frame)
+	auto CityKeepClear = [&](const FVector& CityPos, float StreetClear)
+	{
+		if (DistToStreet(FVector2D(CityPos)) < StreetClear) { return true; }
+		if (CityPos.X > 300.f && CityPos.X < 2500.f && FMath::Abs(CityPos.Y) < 2500.f) { return true; }
+		if (CityPos.X > 9100.f && CityPos.X < 10700.f && FMath::Abs(CityPos.Y) < 1700.f) { return true; }
+		for (const FCityKeepOut& K : KeepOuts)
+		{
+			if (K.Box.IsInside(K.Local.InverseTransformPosition(CityPos))) { return true; }
+		}
+		return false;
+	};
+	int32 Cleared = 0;
+	for (FBatch& B : Batches)
+	{
+		const bool bTreeBatch = B.Mesh == CylinderMesh || TreeMeshes.Contains(B.Mesh);
+		const float Keep = bTreeBatch ? CityForestKeepTrees : CityForestKeepPlants;
+		Cleared += B.Instances.RemoveAll([&](const FTransform& X)
+		{
+			if (!NagaraTerrain::IsInsideCity(T, Terrain->ToLocal(X.GetLocation()), 300.f)) { return false; }
+			const FVector At = X.GetLocation();
+			const uint32 H = HashCombine(GetTypeHash(FMath::FloorToInt(At.X / 100.f)), GetTypeHash(FMath::FloorToInt(At.Y / 100.f)));
+			if (float(H & 0xFFFF) / 65535.f >= Keep) { return true; }
+			return CityKeepClear(CityWorld.InverseTransformPosition(At), 250.f);
+		});
+	}
+	NumInstances -= Cleared;
+
+	TMap<int32, FVector> Street;
+	TArray<FVector> Adds;
+	int32 Placed = 0;
+	for (const FNagaraCityPiece& Piece : Pieces->Pieces)
+	{
+		const FTransform W = Piece.Local * CityWorld;
+		const FString Tag = Piece.Tag.ToString();
+		if (UStaticMesh* Mesh = Piece.Mesh.LoadSynchronous())
+		{
+			AddShape(Mesh, nullptr, W, true);
+			++Placed;
+			const FString Name = Mesh->GetName();
+			if (Name.StartsWith(TEXT("SM_City_Wall_")) || Name.StartsWith(TEXT("SM_City_Gate_")))
+			{
+				CityWallRect += FVector2D(Piece.Local.GetLocation());
+				if (Name.StartsWith(TEXT("SM_City_Gate_")) || Name.StartsWith(TEXT("SM_City_Wall_Breach")))
+				{
+					CityEntries.Add(W.GetLocation());
+				}
+			}
+		}
+		else if (Tag.StartsWith(TEXT("street_")))
+		{
+			Street.Add(FCString::Atoi(*Tag.Mid(7)), W.GetLocation());
+		}
+		else if (Tag == TEXT("climb_spawn"))
+		{
+			CityClimbSpawns.Add(W.GetLocation());
+		}
+		else if (Tag == TEXT("boss_add"))
+		{
+			Adds.Add(W.GetLocation());
+		}
+		else if (Tag == TEXT("door_back"))
+		{
+			// a 4 m x 6 m opening in the hall's back wall; the slab fills its 2 m depth
+			TempleDoor = GetWorld()->SpawnActor<ANagaraTempleDoor>(ANagaraTempleDoor::StaticClass(), W.GetLocation(), W.Rotator());
+			if (TempleDoor)
+			{
+				TempleDoor->Setup(CubeMesh, RuinMat, FVector(200.f, 400.f, 600.f));
+			}
+		}
+	}
+	Street.KeySort(TLess<int32>());
+	for (const TPair<int32, FVector>& P : Street)
+	{
+		CityStreet.Add(P.Value);
+	}
+	// packed earth instead of lawn: the street, the market square and the temple court (soft edges 1.5 m, plan 2026-12-07)
+	{
+		auto Strip = [&](const TArray<FVector>& WorldPts, float HalfW, uint8 Peak)
+		{
+			TArray<FVector2D> Local;
+			for (const FVector& P : WorldPts) { Local.Add(Terrain->ToLocal(P)); }
+			Terrain->PaintDirtAfterBuild(Local, HalfW, 150.f, Peak);
+		};
+		auto InCity = [&](float X, float Y) { return CityWorld.TransformPosition(FVector(X, Y, 0.f)); };
+		Strip(CityStreet, 300.f, 235);
+		Strip({ InCity(500.f, 0.f), InCity(2300.f, 0.f) }, 2300.f, 215);       // market square (stalls span y +-2400)
+		Strip({ InCity(9300.f, 0.f), InCity(10500.f, 0.f) }, 1500.f, 215);     // temple court
+	}
+	// dressing (plan phase 2, 2026-12-07): ferns and weeds, mossy boulders, roots and hanging vines at the foot of the walls,
+	// houses, shrines and the temple, off the street (2 m) and the market and court. Already imported meshes, no collision.
+	{
+		FRandomStream Rng(Layout.Seed * 131 + 977);
+		int32 Ferns = 0, Rocks = 0, Roots = 0, Vines = 0;
+		auto GroundAt = [&](const FVector& CityPos)
+		{
+			FVector W = CityWorld.TransformPosition(CityPos);
+			W.Z = Terrain->GroundZAt(W);
+			return W;
+		};
+		for (const FNagaraCityPiece& Piece : Pieces->Pieces)
+		{
+			UStaticMesh* Mesh = Piece.Mesh.Get();
+			if (!Mesh) { continue; }
+			const FString Name = Mesh->GetName();
+			const bool bWall = Name.StartsWith(TEXT("SM_City_Wall_")) || Name.StartsWith(TEXT("SM_City_Gate_")) || Name.StartsWith(TEXT("SM_City_TerraceWall_"));
+			const bool bBuilt = Name.StartsWith(TEXT("SM_City_House_")) || Name.StartsWith(TEXT("SM_City_Shrine_")) || Name.StartsWith(TEXT("SM_City_Niche_")) || Name.StartsWith(TEXT("SM_POI_GrandTemple"));
+			if (!bWall && !bBuilt) { continue; }
+			const FBox Box = Mesh->GetBoundingBox();
+			const FVector Size = Box.GetSize();
+			const FVector2D Lo(Box.Min.X - 120.f, Box.Min.Y - 120.f), Hi(Box.Max.X + 120.f, Box.Max.Y + 120.f);
+			// the walk round the footprint, 120 cm outside it, in mesh space
+			TArray<FVector2D> Ring = { Lo, FVector2D(Hi.X, Lo.Y), Hi, FVector2D(Lo.X, Hi.Y), Lo };
+			for (int32 e = 0; e + 1 < Ring.Num(); ++e)
+			{
+				const FVector2D A = Ring[e], B = Ring[e + 1];
+				const float Len = FVector2D::Distance(A, B);
+				const bool bLongSide = Len > 600.f;
+				for (float D = Rng.FRandRange(0.f, 250.f); D < Len; D += Rng.FRandRange(300.f, 600.f))
+				{
+					const FVector2D P2 = FMath::Lerp(A, B, D / Len);
+					const FVector CityPos = Piece.Local.TransformPosition(FVector(P2.X, P2.Y, 0.f));
+					const FVector Outward = Piece.Local.TransformVector(FVector((B - A).Y, -(B - A).X, 0.f)).GetSafeNormal2D();
+					if (DistToStreet(FVector2D(CityPos)) < 200.f) { continue; }
+					if (CityPos.X > 300.f && CityPos.X < 2500.f && FMath::Abs(CityPos.Y) < 2500.f) { continue; }
+					if (CityPos.X > 9100.f && CityPos.X < 10700.f && FMath::Abs(CityPos.Y) < 1700.f) { continue; }
+					const FVector Ground = GroundAt(CityPos);
+					const float Roll = Rng.FRand();
+					if (Roll < 0.55f && UndergrowthMeshes.Num() > 0)
+					{
+						AddPlantCluster(Ground, Rng, Rng.RandRange(3, 6), 110.f);
+						++Ferns;
+					}
+					else if (Roll < 0.70f && RockMeshes.Num() > 0)
+					{
+						UStaticMesh* Rock = PickMesh(RockMeshes, Rng);
+						const float Big = FMath::Max(float(Rock->GetBoundingBox().GetSize().GetMax()), 1.f);
+						AddModelScaled(Rock, Ground - FVector(0.f, 0.f, 12.f), FRotator(0.f, Rng.FRandRange(0.f, 360.f), 0.f), Rng.FRandRange(60.f, 150.f) / Big, true, 5500.f);
+						++Rocks;
+					}
+					else if (Roll < 0.78f && RootMeshes.Num() > 0)
+					{
+						AddModelScaled(PickMesh(RootMeshes, Rng), Ground - FVector(0.f, 0.f, 15.f), FRotator(0.f, Rng.FRandRange(0.f, 360.f), 0.f), Rng.FRandRange(1.2f, 2.0f), true, 5500.f);
+						++Roots;
+					}
+					else if (Roll < 0.90f && bLongSide && Size.Z > 300.f && HangingVineMeshes.Num() > 0)
+					{
+						// a vine curtain on the wall face: top-pivoted mesh hung from near the wall top, scaled to the wall height
+						UStaticMesh* Vine = PickMesh(HangingVineMeshes, Rng);
+						const FBox VB = Vine->GetBoundingBox();
+						const float Hang = FMath::Min(Size.Z * 0.8f, 700.f);
+						const float K = Hang / FMath::Max(float(VB.GetSize().Z), 1.f);
+						const FVector OnWall = Ground - Outward * 100.f + FVector(0.f, 0.f, FMath::Min(Size.Z, 900.f) - 40.f);
+						const FRotator Rot(0.f, FMath::RadiansToDegrees(FMath::Atan2(Outward.Y, Outward.X)) + 90.f, 0.f);
+						AddShape(Vine, nullptr, FTransform(Rot, OnWall, FVector(K)), false, true, true, 5500.f);
+						++Vines;
+					}
+				}
+			}
+		}
+		// round 7: the main gate gets its own dressing (the ring walk above leaves the arch bare): at the inner and outer faces,
+		// ferns, mossy boulders and a vine curtain on each side of the opening, never within 2 m of the street
+		int32 GateFerns = 0, GateRocks = 0, GateVines = 0;
+		for (const FNagaraCityPiece& Piece : Pieces->Pieces)
+		{
+			UStaticMesh* Mesh = Piece.Mesh.Get();
+			if (!Mesh || Mesh->GetName() != TEXT("SM_City_Gate_Main_A")) { continue; }
+			const FBox Box = Mesh->GetBoundingBox();
+			FBox InCityBox(ForceInit);
+			for (int32 i = 0; i < 8; ++i)
+			{
+				InCityBox += Piece.Local.TransformPosition(FVector((i & 1) ? Box.Max.X : Box.Min.X, (i & 2) ? Box.Max.Y : Box.Min.Y, (i & 4) ? Box.Max.Z : Box.Min.Z));
+			}
+			const float FaceX[2] = { float(InCityBox.Min.X), float(InCityBox.Max.X) };   // outer, inner (the street climbs along +X)
+			const float WallTop = FMath::Min(float(InCityBox.Max.Z), 900.f);
+			FRandomStream GateRng(Layout.Seed * 17 + 3);   // round 10b: its own stream, so the framing does not move the vine curtains below
+			// round 10b: what the TargetGate camera sees THROUGH the arch: fern carpets, boulders and 4-24 m inside the gate, to the sides of the road
+			for (int32 Side = -1; Side <= 1; Side += 2)
+			{
+				for (int32 k = 0; k < 20; ++k)
+				{
+					const FVector CityPos(FaceX[1] + GateRng.FRandRange(400.f, 2400.f), float(Side) * GateRng.FRandRange(450.f, 1500.f), 0.f);
+					if (DistToStreet(FVector2D(CityPos)) < 350.f) { continue; }
+					const FVector Ground = GroundAt(CityPos);
+					if (k < 13 && UndergrowthMeshes.Num() > 0) { AddPlantCluster(Ground, GateRng, GateRng.RandRange(9, 13), 190.f, true); ++GateFerns; }
+					else if (k < 17 && RockMeshes.Num() > 0)
+					{
+						UStaticMesh* Rock = PickMesh(RockMeshes, GateRng);
+						const float Big = FMath::Max(float(Rock->GetBoundingBox().GetSize().GetMax()), 1.f);
+						const float RockSize = GateRng.FRandRange(160.f, 320.f);
+						AddModelScaled(Rock, Ground - FVector(0.f, 0.f, 15.f), FRotator(0.f, GateRng.FRandRange(0.f, 360.f), 0.f), RockSize / Big, true, 9000.f);
+						++GateRocks;
+						AddPlantCluster(Ground + FVector(RockSize * 0.5f, 0.f, 0.f), GateRng, GateRng.RandRange(6, 9), 90.f, true);
+					}
+				}
+			}
+			// round 10: the TargetGate camera stands 6.5 m outside the arch and looks in: boulders with fern carpets round them and
+			// plain fern carpets in the near and mid ground either side of the road, so the opening is framed (entrence.png)
+			for (int32 Side = -1; Side <= 1; Side += 2)
+			{
+				for (int32 k = 0; k < 10; ++k)
+				{
+					const FVector CityPos(FaceX[0] - GateRng.FRandRange(150.f, 750.f), float(Side) * GateRng.FRandRange(230.f, 520.f), 0.f);
+					if (DistToStreet(FVector2D(CityPos)) < 200.f) { continue; }
+					const FVector Ground = GroundAt(CityPos);
+					if (k < 6 && UndergrowthMeshes.Num() > 0) { AddPlantCluster(Ground, GateRng, GateRng.RandRange(9, 13), 170.f, true); ++GateFerns; }
+					else if (RockMeshes.Num() > 0)
+					{
+						UStaticMesh* Rock = PickMesh(RockMeshes, GateRng);
+						const float Big = FMath::Max(float(Rock->GetBoundingBox().GetSize().GetMax()), 1.f);
+						const float RockSize = GateRng.FRandRange(190.f, 340.f);
+						AddModelScaled(Rock, Ground - FVector(0.f, 0.f, 15.f), FRotator(0.f, GateRng.FRandRange(0.f, 360.f), 0.f), RockSize / Big, true, 6500.f);
+						++GateRocks;
+						for (int32 t = 0; t < 3 && UndergrowthMeshes.Num() > 0; ++t)
+						{
+							const float A = GateRng.FRandRange(0.f, 2.f * PI);
+							const FVector Tuck = Ground + FVector(FMath::Cos(A), FMath::Sin(A), 0.f) * RockSize * 0.5f;
+							if (DistToStreet(FVector2D(CityWorld.InverseTransformPosition(Tuck))) < 200.f) { continue; }
+							AddPlantCluster(Tuck, GateRng, GateRng.RandRange(6, 9), 80.f, true);
+							++GateFerns;
+						}
+					}
+				}
+			}
+			for (int32 Face = 0; Face < 2; ++Face)
+			{
+				const float Out = Face == 0 ? -1.f : 1.f;
+				for (int32 Side = -1; Side <= 1; Side += 2)
+				{
+					const float SideF = float(Side);
+					for (int32 k = 0; k < 12; ++k)
+					{
+						const float Y = SideF * Rng.FRandRange(300.f, FMath::Max(float(InCityBox.Max.Y) * 0.9f, 700.f));
+						const FVector CityPos(FaceX[Face] + Out * Rng.FRandRange(60.f, 320.f), Y, 0.f);
+						if (DistToStreet(FVector2D(CityPos)) < 200.f) { continue; }
+						const FVector Ground = GroundAt(k >= 10 ? FVector(FaceX[Face] + Out * 120.f, Y, 0.f) : CityPos);
+						if (k < 7 && UndergrowthMeshes.Num() > 0) { AddPlantCluster(Ground, Rng, Rng.RandRange(7, 10), 140.f, true); ++GateFerns; }   // round 8: denser, ferns only
+						else if (k < 10 && RockMeshes.Num() > 0)
+						{
+							UStaticMesh* Rock = PickMesh(RockMeshes, Rng);
+							const float Big = FMath::Max(float(Rock->GetBoundingBox().GetSize().GetMax()), 1.f);
+							const float RockSize = Rng.FRandRange(150.f, 260.f);
+							AddModelScaled(Rock, Ground - FVector(0.f, 0.f, 15.f), FRotator(0.f, Rng.FRandRange(0.f, 360.f), 0.f), RockSize / Big, true, 6500.f);
+							++GateRocks;
+							// round 8: ferns tucked round the base so the boulder looks grown-in (3 clumps on the ring at 0.45 x its size)
+							for (int32 t = 0; t < 3 && UndergrowthMeshes.Num() > 0; ++t)
+							{
+								const float A = Rng.FRandRange(0.f, 2.f * PI);
+								const FVector Tuck = Ground + FVector(FMath::Cos(A), FMath::Sin(A), 0.f) * RockSize * 0.45f;
+								if (DistToStreet(FVector2D(CityWorld.InverseTransformPosition(Tuck))) < 200.f) { continue; }
+								AddPlantCluster(Tuck, Rng, Rng.RandRange(5, 7), 70.f, true);
+								++GateFerns;
+							}
+						}
+						else if (HangingVineMeshes.Num() > 0)
+						{
+							UStaticMesh* Vine = PickMesh(HangingVineMeshes, Rng);
+							const FBox VB = Vine->GetBoundingBox();
+							const float K = FMath::Min(WallTop * 0.8f, 700.f) / FMath::Max(float(VB.GetSize().Z), 1.f);
+							const FVector Outward = CityWorld.TransformVector(FVector(Out, 0.f, 0.f));
+							const FVector OnWall = Ground - Outward * 100.f + FVector(0.f, 0.f, WallTop - 40.f);
+							const FRotator Rot(0.f, FMath::RadiansToDegrees(FMath::Atan2(Outward.Y, Outward.X)) + 90.f, 0.f);
+							AddShape(Vine, nullptr, FTransform(Rot, OnWall, FVector(K)), false, true, true, 6500.f);
+							++GateVines;
+						}
+					}
+				}
+			}
+		}
+		UE_LOG(LogNagaraMap, Display, TEXT("NAGARA_CITY gate dressing: %d plant clusters, %d boulders, %d vine curtains"), GateFerns, GateRocks, GateVines);
+		UE_LOG(LogNagaraMap, Display, TEXT("NAGARA_CITY dressing: %d plant clusters, %d boulders, %d roots, %d vine curtains; forest kept %d instances (trees %.0f%%, plants %.0f%%)"),
+			Ferns, Rocks, Roots, Vines, NumInstances, CityForestKeepTrees * 100.f, CityForestKeepPlants * 100.f);
+	}
+	CityHallCentre = FVector::ZeroVector;
+	for (const FVector& A : Adds)
+	{
+		CityHallCentre += A / FMath::Max(Adds.Num(), 1);
+	}
+	// a soft fill inside the main gate so the shadowed entrance reads (shot_score: TargetGate p50 brightness 0.05, crushed blacks 0.21)
+	AddLight(CityWorld.TransformPosition(FVector(250.f, 0.f, 420.f)), 9000.f, FLinearColor(1.f, 0.9f, 0.78f), 1800.f);
+	// mood: no fire in the city; a soft cool fill so the hall floor reads (the world's own height fog does the mist: the Namaqualand fog-card material lacks the instancing flag)
+	AddLight(CityHallCentre + FVector(0.f, 0.f, 500.f), 70000.f, FLinearColor(0.75f, 0.85f, 1.f), 4200.f);   // 2026-12-07: 15000 left the walls and pillars black
+	// round 9b: the temple stair read dark and muddy green (owner, Screenshot_1.png): two warm shadowless fills above the upper stair so moss and steps show; the forest shade stays deep
+	if (CityStreet.Num() >= 12)
+	{
+		// round 10: the two fills read as a spotlight pool: three softer ones, higher and wider, so the light washes the stair
+		for (int32 FromEnd : { 8, 5, 2 })   // round 10b: the idx-11 light made a hot patch on the gravel seen through the arch
+		{
+			AddLight(FVector(CityStreet[CityStreet.Num() - FromEnd].X, CityStreet[CityStreet.Num() - FromEnd].Y, Terrain->GroundZAt(CityStreet[CityStreet.Num() - FromEnd]) + 520.f), 24000.f, FLinearColor(0.96f, 0.92f, 0.8f), 3200.f);
+		}
+	}
+	// round 9: warm rim and accent lights so the obsidian catches specular highlights (shadowless points, low and to the sides)
+	if (TempleDoor && Adds.Num() > 0)
+	{
+		const FVector DoorAt = TempleDoor->GetActorLocation();
+		const FVector Into = (CityHallCentre - DoorAt).GetSafeNormal2D();
+		const FVector Side = FVector(-Into.Y, Into.X, 0.f);
+		float HallHalf = 0.f;   // how far the boss spawn points reach from the centre: the rims stay inside the hall
+		for (const FVector& A : Adds) { HallHalf = FMath::Max(HallHalf, float(FVector::Dist2D(A, CityHallCentre))); }
+		const float RimOut = FMath::Clamp(HallHalf * 0.8f, 300.f, 950.f);
+		for (float Sgn : { -1.f, 1.f })
+		{
+			AddLight(DoorAt + Into * 260.f + Side * (330.f * Sgn) + FVector(0.f, 0.f, 150.f), 5200.f, FLinearColor(1.f, 0.60f, 0.26f), 1000.f);
+			AddLight(CityHallCentre + Side * (RimOut * Sgn) + FVector(0.f, 0.f, 120.f), 8000.f, FLinearColor(1.f, 0.66f, 0.30f), 1700.f);
+		}
+	}
+	UE_LOG(LogNagaraMap, Display, TEXT("NAGARA_CITY built: %d pieces, %d street points, %d climb spawn candidates, %d forest instances cleared, door %s"),
+		Placed, CityStreet.Num(), CityClimbSpawns.Num(), Cleared, TempleDoor ? TEXT("yes") : TEXT("NO"));
+}
+
+void ANagaraMapGenerator::UpdateCityEnemies(const FVector& PlayerLocation, bool bForce)
+{
+	if (bCityEnemiesSpawned || CityStreet.Num() == 0 || FVector::DistSquared2D(CityStreet[0], PlayerLocation) > FMath::Square(10000.f) && !bForce)
+	{
+		return;
+	}
+	bCityEnemiesSpawned = true;
+	CityEnemies.Reset();
+	const TArray<int32> Picks = NagaraCity::PickClimbSpawns(CityClimbSpawns.Num(), Layout.Seed);
+	for (int32 k = 0; k < Picks.Num(); ++k)
+	{
+		FSpawnSpec Spec;
+		Spec.Kind = ESpawn::Enemy;
+		Spec.Location = CityClimbSpawns[Picks[k]];
+		Spec.Yaw = 180.f;
+		Spec.Param = FMath::Max(Layout.Level, 1);
+		Spec.bFlag = k == Picks.Num() - 1 && Picks.Num() > 2;   // the last of three or four is the elite
+		if (ANagaraEnemy* E = Cast<ANagaraEnemy>(SpawnSpec(0, Spec)))
+		{
+			E->SetPassive(false);   // the climb enemies are awake
+			CityEnemies.Add(E);
+		}
+	}
+}
+
 void ANagaraMapGenerator::UpdateStreamingV2(const FVector& PlayerLocation)
 {
 	Terrain->UpdateAround(PlayerLocation);
+	UpdateCityEnemies(PlayerLocation);
 	ApplyAtmosphere(PlayerLocation);
 	// the ground within 60 m is now known to the map
 	{
@@ -5269,7 +6777,7 @@ void ANagaraMapGenerator::BuildStoryAct1Route()
 			Torvan->Kind = ENagaraInteractKind::OfferBoon;
 			Torvan->PromptLabel = NSLOCTEXT("NagaraStory", "TorvanPrompt", "Speak to Torvan (Learn Technique)");
 			Torvan->SpeakerName = NSLOCTEXT("NagaraStory", "TorvanName", "TORVAN (PLACEHOLDER)");
-			Torvan->DialogueLine = NSLOCTEXT("NagaraStory", "TorvanLine", "Keep your shield timed and your stance light. Raiders watch the old stone bridge east.");
+			Torvan->DialogueLine = FText::FromString(NagaraTraits::Line(TEXT("Torvan")));
 			Torvan->FollowupObjective = NSLOCTEXT("NagaraStory", "AfterTorvanObj", "Cross the stone bridge to the east");
 			Torvan->SurvivorToReunite = TEXT("Torvan");
 			Torvan->FlagToMark = TEXT("MetTorvan");
@@ -5552,7 +7060,7 @@ void ANagaraMapGenerator::BuildStoryAct1Route()
 			Maren->Kind = ENagaraInteractKind::Talk;
 			Maren->PromptLabel = NSLOCTEXT("NagaraStory", "MarenPrompt", "Speak to Maren");
 			Maren->SpeakerName = NSLOCTEXT("NagaraStory", "MarenName", "MAREN (PLACEHOLDER)");
-			Maren->DialogueLine = NSLOCTEXT("NagaraStory", "MarenLine", "Old traps and a fallen shrine guardian block the woods east. Take the arch when you're ready.");
+			Maren->DialogueLine = FText::FromString(NagaraTraits::Line(TEXT("Maren")));
 			Maren->SurvivorToReunite = TEXT("Maren");
 			Maren->FlagToMark = TEXT("MetMaren");
 			Maren->bReusable = true;

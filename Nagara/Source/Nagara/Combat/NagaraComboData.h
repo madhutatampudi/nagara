@@ -46,6 +46,10 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Combo|Openers")
 	int32 RiposteStep = INDEX_NONE;
 
+	/** The finisher's swing: Light on an enemy open to a finisher plays this step as the killing blow (-1 = no finishers) */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Combo|Openers")
+	int32 FinisherStep = NagaraCombat::SwordStep::Riposte;
+
 	/** Seconds after a dodge in which Light becomes the dodge counter */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Combo|Openers", meta=(ClampMin=0, Units="s"))
 	float DodgeCounterWindow = 0.45f;

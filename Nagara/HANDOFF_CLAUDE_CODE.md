@@ -8,7 +8,7 @@ _Generated: 2026-11-27 (Antigravity session, Pass 3 + Dev Pin HUD + Graphify)_
 | Item | Value |
 |---|---|
 | Game | NAGARA: The Forgotten Yuga — single-player offline third-person action roguelite (Indian mythology theme) |
-| Engine | Unreal Engine 5.8 at `D:\UE\UE_5.8` |
+| Engine | Unreal Engine 5.9 at `D:\UE\UE_5.9` |
 | Project | `D:\AI\Game\Nagara\Nagara.uproject` |
 | Docs root | `D:\AI\Game\` (NOT `D:\AI\Game\Nagara\`) |
 | Language | C++ primary; Blueprints for content; Python for editor automation |
@@ -34,7 +34,7 @@ _Generated: 2026-11-27 (Antigravity session, Pass 3 + Dev Pin HUD + Graphify)_
 
 ```powershell
 # Build (editor must be closed)
-D:\UE\UE_5.8\Engine\Build\BatchFiles\Build.bat NagaraEditor Win64 Development -Project="D:\AI\Game\Nagara\Nagara.uproject" -WaitMutex
+D:\UE\UE_5.9\Engine\Build\BatchFiles\Build.bat NagaraEditor Win64 Development -Project="D:\AI\Game\Nagara\Nagara.uproject" -WaitMutex
 
 # Unit tests
 UnrealEditor-Cmd.exe Nagara.uproject "-ExecCmds=Automation RunTests Nagara" "-TestExit=Automation Test Queue Empty" -nullrhi -unattended
