@@ -93,6 +93,10 @@ def render_views(name, out_dir):
     bg = next(n for n in world.node_tree.nodes if n.type == "BACKGROUND")
     bg.inputs["Color"].default_value = (0.30, 0.40, 0.42, 1.0)
     bg.inputs["Strength"].default_value = 0.5
+    rig = bool(obj.get("poi_shrine_rig"))
+    if rig:        # overcast cool-grey sky, low cool rim sun from behind-left, cyan glow lights (skeleton shrine)
+        bg.inputs["Color"].default_value = (0.36, 0.40, 0.42, 1.0)
+        bg.inputs["Strength"].default_value = 1.1
     scene.world = world
 
     sun_data = bpy.data.lights.get("POIR_Sun") or bpy.data.lights.new("POIR_Sun", "SUN")
@@ -101,13 +105,16 @@ def render_views(name, out_dir):
     sun_data.angle = math.radians(1.5)
     sun = _add("POIR_Sun", sun_data)
     sun.rotation_euler = (math.radians(62), 0.0, math.radians(-60))   # low sun from the front-left (-X, -Y)
+    if rig:
+        sun_data.energy, sun_data.color = 2.2, (0.78, 0.88, 1.0)
+        sun.rotation_euler = (math.radians(78), 0.0, math.radians(-125))   # low rim from behind-left
 
     lights = obj.get("poi_preview_lights")
     for label in (lights.keys() if lights else []):
         lx, ly, lz, watts = list(lights[label])        # preview only: interiors lit as torches would light them in the game
         ld = bpy.data.lights.get("POIR_L_" + label) or bpy.data.lights.new("POIR_L_" + label, "POINT")
         ld.energy = watts
-        ld.color = (1.0, 0.78, 0.5)
+        ld.color = (0.42, 0.9, 0.92) if rig else (1.0, 0.78, 0.5)
         ld.shadow_soft_size = 0.5
         lo = _add("POIR_L_" + label, ld)
         lo.location = (lx, ly, lz)

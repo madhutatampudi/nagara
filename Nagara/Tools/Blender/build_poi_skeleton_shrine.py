@@ -34,17 +34,20 @@ from poi_city_kit import axis_rot  # noqa: E402
 NAME = "SM_POI_SkeletonShrine"
 poi_kit.PREVIEW.setdefault("Bone", dict(color=(0.46, 0.41, 0.32), rough=0.7))
 poi_kit.PREVIEW.setdefault("Porcelain", dict(color=(0.78, 0.76, 0.68), rough=0.22))
-poi_kit.PREVIEW.setdefault("FungiGlow", dict(color=(0.45, 0.93, 0.95), rough=0.4, emit=3.0))
+poi_kit.PREVIEW.setdefault("FungiGlow", dict(color=(0.30, 0.78, 0.82), rough=0.4, emit=1.1))
 
-PX, PY, PLT = 6.6, 7.4, 2.0            # plinth half sizes and deck height
+PX, PY, PLT = 6.0, 7.4, 2.8            # plinth half sizes and deck height
 HX = HY = 4.75                          # hall half size
 T, HH, ROOF_H = 0.9, 6.0, 1.8           # wall thickness, wall height, roof rise
 ROOF_HALF0, ROOF_HALF1 = 5.5, 4.0       # roof half width at the eaves / at the flat top
-DOME_R, DOME_H = 3.4, 5.3
+DOME_R, DOME_H = 3.4, 3.8
+DRUM_H = 1.4                            # arched drum under the ribs; the balcony ring sits at its foot
 HALL_CX = 0.5                           # hall centre x on the plinth (leaves a forecourt)
-STAIR_TOP_X, STEPS = -6.5, 8
+STAIR_TOP_X, STEPS = -5.5, 11
+STAIR_W = 5.0                           # clear stair width (balustrades outside it)
+VEST = 2.9                              # depth of the walkable door vestibule (ends at the closed iron door)
 TURRET_XY = (-3.9, 4.9)
-ALLOWED = {"Stone", "StoneTrim", "Bone", "Porcelain", "Iron", "Ivy", "FungiGlow"}
+ALLOWED = {"Stone", "StoneTrim", "Bone", "Porcelain", "Iron", "Ivy", "FungiGlow", "Bark"}
 
 
 # ------------------------------------------------------------------ helpers
@@ -101,17 +104,17 @@ def skeleton(m, base, yaw, s=1.2):
 
     def W(x, y, z):
         return b + rot @ Vector((x * s, y * s, z * s))
-    tube(m, [W(0.02, 0, 0.95), W(0.0, 0, 1.3), W(-0.02, 0, 1.62)], 0.03 * s, 0.026 * s, "Bone", 5)
+    tube(m, [W(0.02, 0, 0.95), W(0.0, 0, 1.3), W(-0.02, 0, 1.62)], 0.045 * s, 0.035 * s, "Bone", 5)
     m.block(tuple(W(0.0, 0, 0.93)), (0.3 * s, 0.3 * s, 0.1 * s), yaw, "Bone", chips=0, chamfer=0.02, jitter=0)
-    for i in range(4):
-        z0 = 1.55 - 0.11 * i
+    for i in range(5):
+        z0 = 1.55 - 0.1 * i
         for sd in (-1, 1):
             pts = [W(0.03 - 0.2 * (1 - math.cos(t)) * 0.6, sd * (0.15 - 0.01 * i) * math.sin(t), z0 - 0.02 * t) for t in (0.0, 0.8, 1.6, 2.4)]
-            tube(m, pts, 0.014 * s, 0.01 * s, "Bone", 4, smooth=False)
+            tube(m, pts, 0.022 * s, 0.015 * s, "Bone", 4, smooth=False)
     skull(m, tuple(W(-0.03, 0, 1.76)), yaw, s, 0.15)
     for sd in (-1, 1):
-        tube(m, [W(0, sd * 0.2, 1.55), W(-0.12, sd * 0.4, 1.78), W(-0.3, sd * 0.46, 2.15)], 0.024 * s, 0.017 * s, "Bone", 5)
-        tube(m, [W(0, sd * 0.1, 0.93), W(-0.07, sd * 0.13, 0.5), W(-0.12, sd * 0.14, 0.03)], 0.03 * s, 0.02 * s, "Bone", 5)
+        tube(m, [W(0, sd * 0.2, 1.55), W(-0.15, sd * 0.55, 1.62), W(-0.35, sd * 0.95, 1.95)], 0.04 * s, 0.025 * s, "Bone", 5)
+        tube(m, [W(0, sd * 0.1, 0.93), W(-0.07, sd * 0.13, 0.5), W(-0.12, sd * 0.14, 0.03)], 0.045 * s, 0.03 * s, "Bone", 5)
         m.block(tuple(W(-0.14, sd * 0.14, 0.02)), (0.2 * s, 0.07 * s, 0.04 * s), yaw, "Bone", chips=0, chamfer=0.01, jitter=0)
 
 
@@ -129,7 +132,8 @@ def append(dst, src, off):
             nf = dst.bm.faces.new([vmap[v] for v in f.verts])
         except ValueError:
             continue
-        nf.material_index = dst.idx(src.slots[f.material_index])
+        sl = src.slots[f.material_index]
+        nf.material_index = dst.idx("Stone" if sl == "StoneTrim" else sl)   # one slate-tinted stone slot in the assembled mesh (7 slots)
         nf.smooth = f.smooth
     dst.hulls += [[Vector(p) + off for p in h] for h in src.hulls]
     src.bm.free()
@@ -141,7 +145,7 @@ def plinth_pt(th, z):
     x = PX * math.copysign(abs(c) ** 0.45, c)
     y = PY * math.copysign(abs(s) ** 0.45, s)
     k = max(0.0, (PLT - z) / (PLT + 0.3))
-    n = noise.noise(Vector((c * 2.3, s * 2.3, z * 0.8))) * 0.2 + noise.noise(Vector((c * 6.0, s * 6.0, z * 2.0))) * 0.08
+    n = noise.noise(Vector((c * 2.3, s * 2.3, z * 0.8))) * 0.3 + noise.noise(Vector((c * 6.0, s * 6.0, z * 2.0))) * 0.14
     j = 1.0 + n * (0.12 + 0.88 * k)
     f = (1.0 + 0.18 * k) * j
     return x * f, y * f
@@ -155,7 +159,7 @@ def plinth(name):
     """Jagged rock mass about 15 x 16.4 m, deck z = 2.0 (flat, walkable), foot sunk 0.3 m. Boulders, crags and roots on it."""
     m = Model(name, seed=11)
     N = 56
-    zs = [-0.3, 0.2, 0.7, 1.2, 1.6, 1.85, PLT]
+    zs = [-0.3, 0.3, 1.0, 1.7, 2.3, PLT - 0.15, PLT]
     rings = []
     tmp = bmesh.new()
     for zi, z in enumerate(zs):
@@ -174,12 +178,12 @@ def plinth(name):
     tmp.faces.new(rings[-1])
     bmesh.ops.recalc_face_normals(tmp, faces=tmp.faces)
     m.merge(tmp, "Stone")
-    for _ in range(9):                                           # crags: jagged spikes on the foot
+    for _ in range(14):                                          # crags: jagged spikes on the foot
         th = m.rng.uniform(0, 2 * math.pi)
         if on_stairs_side(th):
             continue
         x, y = plinth_pt(th, 0.4)
-        m.prism((x * 1.02, y * 1.02, 0.05), 5, m.rng.uniform(0.3, 0.55), m.rng.uniform(0.05, 0.12), m.rng.uniform(1.3, 2.6), "Stone",
+        m.prism((x * 1.02, y * 1.02, 0.05), 5, m.rng.uniform(0.3, 0.55), m.rng.uniform(0.05, 0.12), m.rng.uniform(1.8, 3.6), "Stone",
                 turn=m.rng.uniform(0, 1.2))
     for _ in range(20):                                          # boulders at the foot
         th = m.rng.uniform(0, 2 * math.pi)
@@ -204,7 +208,7 @@ def plinth(name):
         out = Vector((x, y, 0)).normalized()
         for k in range(1, 4):
             pts.append(Vector((x, y, 0.05)) + out * k * 0.5 + Vector((m.rng.uniform(-0.2, 0.2), m.rng.uniform(-0.2, 0.2), 0.0)))
-        tube(m, pts, m.rng.uniform(0.14, 0.2), 0.05, "Ivy", 5)
+        tube(m, pts, m.rng.uniform(0.16, 0.26), 0.05, "Bark", 6)
     # collision: the deck block as a convex hull of the top and foot outlines (the stair top overlaps it)
     pts = []
     for i in range(24):
@@ -223,7 +227,11 @@ def hall(name):
     Arched front door (closed: dark iron panel set back), gothic side windows, recessed rear arch."""
     m = Model(name, seed=21)
     inside_door, _ = gate_arch(m, (-HX, 0.0, 0.0), 0.0, 1.3, 2.6, 1.5, T, ring=0.4, voussoirs=9, cusps=0, cusp_depth=0.0, gold_key=False)
-    arch_fill(m, (-HX, 0.0, 0.0), 0.0, 1.3, 2.6, 1.5, 0.5, "Iron", 0.2)
+    arch_fill(m, (-HX, 0.0, 0.0), 0.0, 1.3, 2.6, 1.5, VEST - 0.12, "Iron", 0.14)      # the closed iron door at the end of the vestibule
+    for sy in (-1, 1):                                           # vestibule: two side walls, a ceiling and the end wall behind the door
+        m.block((-HX + VEST / 2, sy * 1.55, 2.1), (VEST, 0.5, 4.2), 0.0, "Stone", chamfer=0.03, chips=1, jitter=0.0)
+    m.block((-HX + VEST / 2, 0.0, 4.35), (VEST, 3.8, 0.5), 0.0, "Stone", chamfer=0.03, chips=1, jitter=0.0)
+    m.block((-HX + VEST + 0.15, 0.0, 2.3), (0.3, 3.8, 4.6), 0.0, "Stone", chamfer=0.03, chips=1, jitter=0.0)
     inside_back, _ = gate_arch(m, (HX, 0.0, 0.0), math.pi, 1.5, 3.2, 2.0, T, ring=0.4, voussoirs=9, cusps=0, cusp_depth=0.0, gold_key=False)
     arch_fill(m, (HX, 0.0, 0.0), math.pi, 1.5, 3.2, 2.0, 0.7, "Stone", 0.2)
     win = {}
@@ -255,7 +263,12 @@ def hall(name):
         h0 = ROOF_HALF0 + 0.12 + (ROOF_HALF1 - ROOF_HALF0) * k / 5
         h1 = ROOF_HALF0 + 0.12 + (ROOF_HALF1 - ROOF_HALF0) * (k + 1) / 5 + 0.1
         m.prism((0, 0, HH + ROOF_H * k / 5), 4, h0 * 1.4142, h1 * 1.4142, ROOF_H / 5 + 0.02, "StoneTrim", turn=math.pi / 4)
-    m.hull_box((0, 0, HH / 2), (2 * HX, 2 * HY, HH))
+    # walls as boxes around the walkable vestibule (open arch -> 2.9 m corridor -> closed door); the rest of the hall is solid
+    sw = HY - 1.3
+    for sy in (-1, 1):
+        m.hull_box((0, sy * (1.3 + sw / 2), HH / 2), (2 * HX, sw, HH))
+    m.hull_box((VEST / 2, 0, HH / 2), (2 * HX - VEST, 2.6, HH))
+    m.hull_box((-HX + VEST / 2, 0, 4.2 + (HH - 4.2) / 2), (VEST, 2.6, HH - 4.2))
     m.hull_points([(sx * h, sy * h, HH + z) for h, z in ((ROOF_HALF0, 0.0), (ROOF_HALF1, ROOF_H)) for sx in (-1, 1) for sy in (-1, 1)])
     m.meta["poi_footprint"] = [2 * ROOF_HALF0, 2 * ROOF_HALF0]
     return m
@@ -269,35 +282,46 @@ def roof_dz(x, y):
 
 
 def dome(name):
-    """Open ribcage dome 6.8 m wide, 6 m tall: a base ring, 12 curved ribs meeting at a top ring, three hoops, a finial and 8 ribs
-    that flare out as buttresses onto the roof. Origin at the foot of the dome (sits 0.1 m into the roof top). No collision."""
+    """Ribcage dome: a balcony ring with a bone balustrade round its foot, an arched stone drum (1.4 m) under 12 thick curved ribs that
+    meet at a top ring with a finial, three hoops and 8 ribs that flare out as buttresses onto the roof. Origin at the foot of the
+    balcony (sits 0.1 m into the roof top). No collision."""
     m = Model(name, seed=31)
+    DZ = DRUM_H
     amax = math.radians(82)
-    tube(m, [(DOME_R * math.cos(2 * math.pi * i / 28), DOME_R * math.sin(2 * math.pi * i / 28), 0.12) for i in range(28)], 0.26, slot="Bone",
-         sides=6, closed=True)
+    m.prism((0, 0, 0.0), 24, 3.95, 3.9, 0.22, "StoneTrim", turn=0.0)                         # balcony floor
+    for k in range(24):                                          # balusters + a rail
+        a = 2 * math.pi * (k + 0.5) / 24
+        m.lathe((3.78 * math.cos(a), 3.78 * math.sin(a), 0.22), [(0.07, 0.0), (0.05, 0.15), (0.075, 0.4), (0.04, 0.85), (0.0, 0.9)], 5, "Bone")
+    tube(m, [(3.78 * math.cos(2 * math.pi * i / 24), 3.78 * math.sin(2 * math.pi * i / 24), 1.12) for i in range(24)], 0.07, slot="Bone", sides=5, closed=True)
+    m.prism((0, 0, 0.2), 16, 3.55, 3.5, DZ - 0.2, "Stone", turn=0.0)                           # the drum
+    ap = 3.52 * math.cos(math.pi / 16)
+    for k in range(8):                                           # arched windows (dark) round the drum
+        al = math.pi / 16 + k * math.pi / 4
+        arch_fill(m, (ap * math.cos(al), ap * math.sin(al), 0.35), al + math.pi, 0.4, 0.45, 0.4, -0.04, "Iron", 0.1)
+    tube(m, [(3.62 * math.cos(2 * math.pi * i / 24), 3.62 * math.sin(2 * math.pi * i / 24), DZ) for i in range(24)], 0.2, slot="Bone", sides=6, closed=True)
     for k in range(12):
         th = 2 * math.pi * k / 12
-        pts = [Vector((DOME_R * math.cos(a) * math.cos(th), DOME_R * math.cos(a) * math.sin(th), DOME_H * math.sin(a)))
+        pts = [Vector((DOME_R * math.cos(a) * math.cos(th), DOME_R * math.cos(a) * math.sin(th), DZ + DOME_H * math.sin(a)))
                for a in (math.radians(-3) + (amax - math.radians(-3)) * i / 11 for i in range(12))]
-        tube(m, pts, 0.2, 0.12, "Bone", 6)
-    for deg, rr in ((22, 0.1), (45, 0.09), (66, 0.08)):
+        tube(m, pts, 0.3, 0.14, "Bone", 6)
+    for deg, rr in ((22, 0.12), (45, 0.11), (66, 0.1)):
         a = math.radians(deg)
-        tube(m, [(DOME_R * math.cos(a) * math.cos(2 * math.pi * i / 24), DOME_R * math.cos(a) * math.sin(2 * math.pi * i / 24), DOME_H * math.sin(a))
+        tube(m, [(DOME_R * math.cos(a) * math.cos(2 * math.pi * i / 24), DOME_R * math.cos(a) * math.sin(2 * math.pi * i / 24), DZ + DOME_H * math.sin(a))
                  for i in range(24)], rr, slot="Bone", sides=5, closed=True)
-    zt = DOME_H * math.sin(amax)
+    zt = DZ + DOME_H * math.sin(amax)
     rt = DOME_R * math.cos(amax)
-    tube(m, [(rt * math.cos(2 * math.pi * i / 8), rt * math.sin(2 * math.pi * i / 8), zt) for i in range(8)], 0.14, slot="Bone", sides=6, closed=True)
-    m.lathe((0, 0, zt - 0.1), [(0.12, 0.0), (0.1, 0.5), (0.04, 0.9), (0.0, 1.2)], 6, "Bone")
-    for k in range(8):                                           # buttress ribs flaring onto the roof
+    tube(m, [(rt * math.cos(2 * math.pi * i / 8), rt * math.sin(2 * math.pi * i / 8), zt) for i in range(8)], 0.2, slot="Bone", sides=6, closed=True)
+    m.lathe((0, 0, zt - 0.1), [(0.2, 0.0), (0.14, 0.5), (0.06, 1.0), (0.0, 1.4)], 6, "Bone")  # finial
+    for k in range(8):                                           # buttress ribs flaring onto the roof, thickening as they land
         th = math.radians(22.5 + 45 * k)
-        rho = 5.1
+        rho = 5.3
         ex, ey = rho * math.cos(th), rho * math.sin(th)
         a0 = math.radians(35)
-        p0 = (DOME_R * math.cos(a0) * math.cos(th), DOME_R * math.cos(a0) * math.sin(th), DOME_H * math.sin(a0))
-        c1 = (3.9 * math.cos(th), 3.9 * math.sin(th), 3.4)
-        c2 = (5.0 * math.cos(th), 5.0 * math.sin(th), 2.4)
-        tube(m, bezier(p0, c1, c2, (ex, ey, roof_dz(ex, ey) + 0.1), 12), 0.1, 0.21, "Bone", 6)
-    m.meta["poi_footprint"] = [2 * 5.4, 2 * 5.4]
+        p0 = (DOME_R * math.cos(a0) * math.cos(th), DOME_R * math.cos(a0) * math.sin(th), DZ + DOME_H * math.sin(a0))
+        c1 = (4.1 * math.cos(th), 4.1 * math.sin(th), DZ + 2.2)
+        c2 = (5.2 * math.cos(th), 5.2 * math.sin(th), 2.0)
+        tube(m, bezier(p0, c1, c2, (ex, ey, roof_dz(ex, ey) + 0.1), 12), 0.16, 0.36, "Bone", 6)
+    m.meta["poi_footprint"] = [2 * 5.6, 2 * 5.6]
     return m
 
 
@@ -317,13 +341,20 @@ def turret(name):
             al = math.pi / 8 + k * math.pi / 4
             if k % 2 == 0 and not (z0 == 3.5):
                 continue
-            arch_fill(m, (ap * math.cos(al) * 1.0, ap * math.sin(al) * 1.0, z0), al + math.pi, 0.2, 0.9, 0.5, -0.03, "Iron", 0.08)
+            arch_fill(m, (ap * math.cos(al) * 1.0, ap * math.sin(al) * 1.0, z0), al + math.pi, 0.3, 0.9, 0.6, -0.03, "Iron", 0.08)
     m.prism((0, 0, 5.6), 8, 1.4, 1.38, 0.25, "StoneTrim")                                          # belfry floor
     for k in range(8):
         a = 2 * math.pi * k / 8
-        m.block((1.2 * math.cos(a), 1.2 * math.sin(a), 6.85), (0.34, 0.34, 2.3), a, "Stone", chamfer=0.03, chips=1)
+        m.block((1.2 * math.cos(a), 1.2 * math.sin(a), 6.5), (0.36, 0.36, 1.8), a, "Stone", chamfer=0.03, chips=1)
+        a2 = a + math.pi / 4                                     # pointed belfry arch to the next post (two arcs meeting at the crest)
+        p0 = Vector((1.2 * math.cos(a), 1.2 * math.sin(a), 7.35))
+        p1 = Vector((1.2 * math.cos(a2), 1.2 * math.sin(a2), 7.35))
+        crest = (p0 + p1) / 2 * 1.04 + Vector((0, 0, 0.8))
+        for q0, q1 in ((p0, p1),):
+            tube(m, bezier(q0, q0 + Vector((0, 0, 0.55)), crest - (p1 - p0) * 0.2, crest, 6) + bezier(crest, crest + (p1 - p0) * 0.2, q1 + Vector((0, 0, 0.55)), q1, 6)[1:],
+                 0.1, slot="StoneTrim", sides=5)
     m.lathe((0, 0, 6.0), [(0.0, 0.0), (0.12, 0.05), (0.3, 0.5), (0.34, 0.85), (0.1, 0.95)], 8, "Iron")  # the bell
-    m.prism((0, 0, 8.0), 8, 1.42, 1.38, 0.35, "StoneTrim")
+    m.prism((0, 0, 8.0), 8, 1.42, 1.38, 0.35, "StoneTrim")   # belfry cap ring
     m.lathe((0, 0, 0), [(1.75, 8.35), (1.6, 8.5), (1.3, 9.3), (1.0, 11.0), (0.62, 12.7), (0.3, 13.8), (0.0, 14.6)], 8, "StoneTrim", smooth=False)
     m.lathe((0, 0, 14.4), [(0.06, 0.0), (0.045, 0.6), (0.0, 1.1)], 4, "Iron")
     m.hull_box((0, 0, 4.0), (2.5, 2.5, 8.0))
@@ -335,12 +366,13 @@ def turret(name):
 def stair_piece(name):
     """8 steps (2.0 m rise) 3.6 m wide with balustrade cheek walls and a stone newel each side. Origin at the centre, toe at x = -2."""
     m = Model(name, seed=51)
-    line, run, top = stairs(m, (-2.0, 0.0, 0.0), 0.0, 3.6, STEPS, rise=0.25, tread=0.5, cheek=0.9, cheek_thick=0.5, moss=0.3)
-    for sd in (-1, 1):
-        y = sd * (1.8 + 0.25 + 0.01)
-        m.block((-2.0 + 0.2, y, 0.85), (0.5, 0.5, 1.7), 0.0, "Stone", chamfer=0.04, chips=1)
+    line, run, top = stairs(m, (-2.0, 0.0, 0.0), 0.0, STAIR_W, STEPS, rise=PLT / STEPS, tread=0.5, landing_every=40, cheek=1.0, cheek_thick=0.6, moss=0.3)
+    for sd in (-1, 1):                                           # newel posts with a cap at the toe, and a pier at the top
+        y = sd * (STAIR_W / 2 + 0.3 + 0.01)
+        m.block((-2.0 + 0.3, y, 0.95), (0.7, 0.7, 1.9), 0.0, "Stone", chamfer=0.04, chips=1)
+        m.block((-2.0 + 0.3, y, 2.0), (0.85, 0.85, 0.2), 0.0, "StoneTrim", chamfer=0.03, chips=0, jitter=0.0)
     m.meta["poi_stairs"] = [line]
-    m.meta["poi_footprint"] = [run + 0.6, 3.6 + 1.2]
+    m.meta["poi_footprint"] = [run + 0.6, STAIR_W + 1.6]
     return m
 
 
@@ -349,7 +381,7 @@ def skel_guards(name):
     """Two skeletons flanking the door (hall front face at x = 0 here, door at y = 0), arms raised. Origin on the ground at the door centre."""
     m = Model(name, seed=91)
     for sy in (-1, 1):
-        skeleton(m, (-0.55, sy * 2.9, 0.0), 0.0, 1.15)
+        skeleton(m, (-0.75, sy * 3.2, 0.0), 0.0, 1.3)
     m.meta["poi_footprint"] = [1.2, 6.5]
     return m
 
@@ -358,7 +390,7 @@ def skel_newel_skulls(name):
     """A skull on each stair newel. Origin at the stair centre, toe newels at x = -2 + 0.2 (SM_Shrine_Stairs frame), z = 0 ground."""
     m = Model(name, seed=92)
     for sd in (-1, 1):
-        skull(m, (-1.8, sd * 2.06, 1.82), 0.0, 1.5, 0.0)
+        skull(m, (-1.7, sd * (STAIR_W / 2 + 0.31), 2.22), 0.0, 2.0, 0.0)
     m.meta["poi_footprint"] = [0.6, 4.4]
     return m
 
@@ -376,22 +408,23 @@ def mask(name):
         t = 2 * math.pi * k / 22
         ry = 0.55 if math.sin(t) > 0 else 0.62
         face.append((0.33 * math.cos(t) * (1 - 0.18 * max(0.0, -math.sin(t))), cz + ry * math.sin(t)))
-    m.slab(face, 0.14, o, 0.0, "Porcelain", d0=-0.39)
+    for sc, d in ((1.0, -0.36), (0.82, -0.42), (0.6, -0.47), (0.36, -0.5)):    # domed: stacked, shrinking face plates
+        m.slab([(u * sc, cz + (v - cz) * sc) for u, v in face], 0.12, o, 0.0, "Porcelain", d0=d)
     for sd in (-1, 1):
         eye = [(sd * 0.14 + 0.085 * math.cos(2 * math.pi * k / 10), cz + 0.14 + 0.05 * math.sin(2 * math.pi * k / 10) - sd * 0.03 * math.cos(2 * math.pi * k / 10))
                for k in range(10)]
-        m.slab(eye, 0.03, o, 0.0, "Iron", d0=-0.41)
-    m.slab([(0.0, cz - 0.02), (0.03, cz - 0.14), (-0.03, cz - 0.14)], 0.03, o, 0.0, "Iron", d0=-0.41)
-    m.slab([(-0.1, cz - 0.3), (0.1, cz - 0.3), (0.08, cz - 0.34), (-0.08, cz - 0.34)], 0.03, o, 0.0, "Iron", d0=-0.41)
+        m.slab(eye, 0.03, o, 0.0, "Iron", d0=-0.53)
+    m.slab([(0.0, cz - 0.02), (0.03, cz - 0.14), (-0.03, cz - 0.14)], 0.03, o, 0.0, "Iron", d0=-0.53)
+    m.slab([(-0.1, cz - 0.3), (0.1, cz - 0.3), (0.08, cz - 0.34), (-0.08, cz - 0.34)], 0.03, o, 0.0, "Iron", d0=-0.53)
     m.meta["poi_footprint"] = [0.45, 1.3]
     return m
 
 
 # ------------------------------------------------------------------ 7. fungi cluster
-def fungi(name):
+def fungi(name, seed=71, size=1.0):
     """Pale glacial-cyan glowing mushrooms on curved stems (one slot, FungiGlow), about 0.6 m wide and 0.5 m tall; origin on the ground at
     the root of the cluster; HISM-scatterable. No collision."""
-    m = Model(name, seed=71)
+    m = Model(name, seed=seed)
     for k in range(7):
         a, r = m.rng.uniform(0, 6.28), 0.22 * math.sqrt(m.rng.random())
         base = Vector((r * math.cos(a), r * math.sin(a), 0.0))
@@ -402,6 +435,8 @@ def fungi(name):
         tube(m, [base, base + up * h * 0.5 + Vector((0.02, 0, 0)), top], rc * 0.22, rc * 0.17, "FungiGlow", 5, smooth=False)
         m.lathe(top - up * rc * 0.3, [(0.0, -rc * 0.35), (rc * 0.8, -rc * 0.2), (rc, rc * 0.15), (rc * 0.75, rc * 0.6), (0.0, rc * 0.78)], 8,
                 "FungiGlow", rot=axis_rot(up))
+    if size != 1.0:
+        bmesh.ops.scale(m.bm, vec=Vector((size, size, size)), verts=m.bm.verts)
     m.meta["poi_footprint"] = [0.6, 0.6]
     return m
 
@@ -438,18 +473,61 @@ def build_assembled():
         append(m, turret(NAME + "_t"), (TURRET_XY[0], sy * TURRET_XY[1], PLT))
     append(m, skel_guards(NAME + "_g"), (HALL_CX - HX, 0, PLT))
     append(m, skel_newel_skulls(NAME + "_n"), (toe_x + 2.0, 0, 0))
-    append(m, mask(NAME + "_m1"), (HALL_CX - HX, 0, PLT + 5.35))                    # over the door
+    append(m, mask(NAME + "_m1"), (HALL_CX - HX, 0, PLT + 4.2))                    # over the door
     a = math.radians(14)
-    append(m, mask(NAME + "_m2"), (HALL_CX - DOME_R * math.cos(a) + 0.2, 0, z_roof - 0.1 + DOME_H * math.sin(a) - 0.2))   # on the dome arch
+    append(m, mask(NAME + "_m2"), (HALL_CX - DOME_R * math.cos(a) + 0.2, 0, z_roof - 0.1 + DRUM_H + DOME_H * math.sin(a) + 0.1))   # on the dome arch
     for sy in (-1, 1):                                           # rusted chains: turret belfry to the dome
         th = math.pi - sy * math.radians(35)
         end = (HALL_CX + (DOME_R * math.cos(math.radians(30)) + 0.05) * math.cos(th), (DOME_R * math.cos(math.radians(30)) + 0.05) * math.sin(th),
-               z_roof - 0.1 + DOME_H * math.sin(math.radians(30)))
+               z_roof - 0.1 + DRUM_H + DOME_H * math.sin(math.radians(30)))
         chain(m, (TURRET_XY[0] + 0.4, sy * TURRET_XY[1] - sy * 0.9, PLT + 8.0), end, 1.0)
-    rubble(m, (toe_x + 0.4, 3.4), 1.0, 4, 0.0)
-    rubble(m, (toe_x + 0.4, -3.4), 1.0, 4, 0.0)
+    rubble(m, (toe_x + 0.4, 4.2), 1.0, 4, 0.0)
+    rubble(m, (toe_x + 0.4, -4.2), 1.0, 4, 0.0)
+    # glowing fungus baked into the mesh: stair foot, door base and the plinth foot (the game also scatters loose clusters)
+    for i, (fx, fy, fz) in enumerate(((toe_x - 0.4, 3.6, 0.0), (toe_x - 0.3, -3.3, 0.0), (toe_x + 1.5, 3.9, 0.0), (toe_x + 1.2, -3.9, 0.0),
+                                      (HALL_CX - HX - 0.5, 1.9, PLT), (HALL_CX - HX - 0.5, -2.0, PLT), (HALL_CX - HX - 0.9, 3.9, PLT),
+                                      (-2.0, 8.0, 0.2), (-1.0, -8.1, 0.2))):
+        append(m, fungi(f"{NAME}_f{i}", 100 + i, 1.8), (fx, fy, fz))
     m.meta["poi_footprint"] = [2 * PX * 1.2 + 4.0, 2 * PY * 1.2]
     return m, toe_x
+
+
+TEXDIR = "D:/AI/Game/Downloads/Blender/POI/Textures"
+PH = "D:/AI/Game/Downloads/PolyHaven"
+# preview only: the same tiling sets the game uses (Bone/Porcelain from bake_shrine_textures.py, stone and bark scans), box-projected
+PREVIEW_TEX = {"Bone": (f"{TEXDIR}/T_Shrine_Bone_BC.png", f"{TEXDIR}/T_Shrine_Bone_N.png", 1.6, (1, 1, 1)),
+               "Porcelain": (f"{TEXDIR}/T_Shrine_Porcelain_BC.png", f"{TEXDIR}/T_Shrine_Porcelain_N.png", 1.0, (1, 1, 1)),
+               "Stone": (f"{PH}/mossy_rock/mossy_rock_diff_4k.jpg", f"{PH}/mossy_rock/mossy_rock_nor_dx_4k.png", 0.6, (0.78, 0.76, 0.78)),
+               "Bark": (f"{PH}/bark_brown_02/bark_brown_02_diff_2k.jpg", f"{PH}/bark_brown_02/bark_brown_02_nor_dx_2k.jpg", 0.8, (0.7, 0.7, 0.7))}
+
+
+def preview_textures(obj):
+    """Swap the flat/procedural preview materials for textured ones (render only; the exported FBX has already been written)."""
+    for slot in obj.material_slots:
+        spec = PREVIEW_TEX.get(slot.material.name) if slot.material else None
+        if not spec or not all(os.path.exists(f) for f in spec[:2]):
+            continue
+        mat = slot.material
+        nt = mat.node_tree
+        bsdf = next(n for n in nt.nodes if n.type == "BSDF_PRINCIPLED")
+        coord, mapping = nt.nodes.new("ShaderNodeTexCoord"), nt.nodes.new("ShaderNodeMapping")
+        mapping.inputs["Scale"].default_value = (spec[2],) * 3
+        nt.links.new(coord.outputs["Object"], mapping.inputs["Vector"])
+        d, n = nt.nodes.new("ShaderNodeTexImage"), nt.nodes.new("ShaderNodeTexImage")
+        for node, path, cs in ((d, spec[0], "sRGB"), (n, spec[1], "Non-Color")):
+            node.image = bpy.data.images.load(path, check_existing=True)
+            node.image.colorspace_settings.name = cs
+            node.projection, node.projection_blend = "BOX", 0.25
+            nt.links.new(mapping.outputs["Vector"], node.inputs["Vector"])
+        tint = nt.nodes.new("ShaderNodeMix")
+        tint.data_type, tint.blend_type = "RGBA", "MULTIPLY"
+        tint.inputs[0].default_value = 1.0
+        tint.inputs[7].default_value = (*spec[3], 1.0)
+        nt.links.new(d.outputs["Color"], tint.inputs[6])
+        nt.links.new(tint.outputs[2], bsdf.inputs["Base Color"])
+        nm = nt.nodes.new("ShaderNodeNormalMap")
+        nt.links.new(n.outputs["Color"], nm.inputs["Color"])
+        nt.links.new(nm.outputs["Normal"], bsdf.inputs["Normal"])
 
 
 def check_piece(obj, name, need_hull):
@@ -457,8 +535,8 @@ def check_piece(obj, name, need_hull):
     me = obj.data
     me.calc_loop_triangles()
     slots = [s.material.name for s in obj.material_slots]
-    if len(slots) > 6:
-        fails.append(f"{len(slots)} slots > 6")
+    if len(slots) > 7:
+        fails.append(f"{len(slots)} slots > 7")
     if [s for s in slots if s not in ALLOWED]:
         fails.append(f"slots not allowed {slots}")
     zs = [v.co.z for v in me.vertices]
@@ -511,13 +589,15 @@ def build():
     m, toe_x = build_assembled()
     m.meta["poi_stairs"] = [[toe_x + 0.15, 0.0, 0.25, STAIR_TOP_X + 0.6, 0.0, PLT]]
     m.meta["poi_turnaround"] = 1
-    m.meta["poi_preview_figures"] = [[toe_x - 2.0, 0.0, 0.0]]
+    m.meta["poi_preview_lights"] = {"fungi_stair": [toe_x - 0.4, 0.0, 1.2, 900.0], "fungi_door": [HALL_CX - HX - 0.8, 0.0, PLT + 1.0, 500.0]}
+    m.meta["poi_shrine_rig"] = 1
     obj = m.to_object()
     rad = stats(obj)
     pts = [v.co for v in obj.data.vertices]
     print(f"POI_FOOTPRINT {NAME} radius_cm={rad * 100:.0f} x_range=({min(p.x for p in pts):.1f},{max(p.x for p in pts):.1f}) "
           f"y_range=({min(p.y for p in pts):.1f},{max(p.y for p in pts):.1f})")
     poi_kit.export_poi(obj)
+    preview_textures(obj)
     print("POI_SHRINE_DONE " + ("FAIL" if failed else "OK"))
     return obj
 
