@@ -1,2150 +1,2371 @@
-# Graph Report - Game  (2026-11-26)
+# Graph Report - Game  (2026-12-08)
 
 ## Corpus Check
-- 65 files · ~546,209 words
-- Verdict: corpus is large enough that graph structure adds value.
+- Large corpus: 1006 files · ~1,183,471 words. Semantic extraction will be expensive (many Claude tokens). Consider running on a subfolder.
 
 ## Summary
-- 11564 nodes · 20482 edges · 494 communities (400 shown, 94 thin omitted)
-- Extraction: 90% EXTRACTED · 10% INFERRED · 0% AMBIGUOUS · INFERRED: 2090 edges (avg confidence: 0.85)
-- Token cost: 0 input · 0 output
+- 11238 nodes · 21418 edges · 554 communities (428 shown, 126 thin omitted)
+- Extraction: 89% EXTRACTED · 11% INFERRED · 0% AMBIGUOUS · INFERRED: 2382 edges (avg confidence: 0.85)
+- Token cost: 4,587,876 input · 0 output
 
 ## Community Hubs (Navigation)
-- Community 0
-- Template Combat Character State
-- Community 2
-- Community 3
-- Community 4
-- Eternal Warrior Character Sheet
-- Montage Attack Notifies
-- Template Enemy Spawner
-- Community 9
-- Enemy StateTree Tasks
-- Community 11
-- Community 12
-- StateTree Instance Data
-- Combat Check Runner State
-- Community 15
-- Community 16
-- Community 17
-- Community 18
-- Template Combat Controller
-- Community 20
-- Pressure Plate Puzzle
-- Ragdoll Dummy
-- Community 23
-- Community 24
-- Physics Object Budget Component
-- SideScrolling Player Controller
-- Platforming Player Controller
-- Community 28
-- Community 29
-- AI Controllers
-- Hinged Physics Door
-- Community 32
-- Astra Screenshot Evidence
-- Gate Activation
-- Physics Benchmark State
-- Lava Floor and Actors
-- Combo Data Asset
-- Character Compendium Sheet 3
-- Astra Burst Effect
-- Community 40
-- Community 41
-- Community 42
-- Community 43
-- Character Roster Sheet 1
-- Nagara Player Controller
-- Community 46
-- Community 47
-- Character Compendium Sheet 2
-- Finisher Screenshot Evidence
-- Physics Budget Rules
-- Community 51
-- Community 52
-- Combat Activation Volume
-- Community 54
-- Community 55
-- Community 57
-- Community 58
-- Community 59
-- Community 60
-- Community 61
-- Combat Automation Tests
-- Community 63
-- Community 64
-- Community 65
-- Community 66
-- Community 67
-- Game Vision and Core Loop
-- Community 69
-- Physics Stats Struct
-- Community 71
-- Movement Automation Tests
-- Community 73
-- Community 74
-- Community 75
-- Community 76
-- Benchmark Stage Stats
-- Community 78
-- Community 79
-- VFX and Collectibles Art
-- Community 81
-- Community 82
-- Community 83
-- Life Bar Widgets
-- Community 85
-- Community 86
-- Build Targets
-- Community 88
-- Benchmark Check Rows
-- Community 90
-- Community 91
-- Hero Astra Art Concepts
-- Forest Biome and Enemies Art
-- Community 94
-- StateTree Conditions
-- Community 96
-- Community 97
-- Community 98
-- Community 99
-- Community 100
-- Community 101
-- Level Biomes Art
-- Asset Showcase Overview
-- Community 104
-- Community 105
-- Community 106
-- Community 107
-- Weapons Art
-- Community 109
-- Community 110
-- Community 111
-- Community 112
-- NPC Characters Art
-- Community 114
-- Community 115
-- Community 116
-- Community 117
-- Community 118
-- Community 119
-- Community 120
-- Community 121
-- Community 123
-- Community 124
-- Hero Danger and Healing Stubs
-- Community 126
-- Community 127
-- Community 128
-- Community 129
-- Community 130
-- Community 131
-- Community 132
-- Community 133
-- Community 134
-- Community 135
-- Community 136
-- Community 137
-- Community 138
-- Community 139
-- Community 140
-- Community 141
-- Community 142
-- Community 143
-- Community 144
-- Community 145
-- Community 146
-- Community 147
-- Community 148
-- Community 149
-- Community 150
-- Community 151
-- Community 152
-- Community 153
-- Community 154
-- Community 155
-- Community 156
-- Community 157
-- Community 158
-- Community 159
-- Community 160
-- Community 161
-- Community 162
-- Community 163
-- Community 164
-- Community 165
-- Community 166
-- Community 167
-- Community 168
-- Community 169
-- Community 170
-- Community 171
-- Community 172
-- Community 173
-- Community 174
-- Community 175
-- Community 176
-- Community 177
-- Community 178
-- Community 179
-- Community 180
-- Community 181
-- Community 182
-- Community 183
-- Community 184
-- Community 185
-- Community 186
-- Community 187
-- Community 188
-- Community 189
-- Community 190
-- Community 191
-- Community 192
-- Community 193
-- Community 194
-- Community 195
-- Community 196
-- Community 197
-- Community 198
-- Community 199
-- Community 200
-- Community 201
-- Community 202
-- Community 203
-- Community 204
-- Community 205
-- Community 206
-- Community 207
-- Community 208
-- Community 209
-- Community 210
-- Community 211
-- Community 212
-- Community 213
-- Community 214
-- Community 215
-- Community 216
-- Community 217
-- Community 218
-- Community 219
-- Community 220
-- Community 221
-- Community 222
-- Community 223
-- Community 224
-- Community 225
-- Community 226
-- Community 227
-- Community 228
-- Community 229
-- Community 230
-- Community 231
-- Community 232
-- Community 233
-- Community 234
-- Community 235
-- Community 236
-- Community 237
-- Community 238
-- Community 239
-- Community 240
-- Community 241
-- Community 242
-- Community 243
-- Community 244
-- Community 245
-- Community 246
-- Community 247
-- Community 248
-- Community 249
-- Community 250
-- Community 251
-- Community 252
-- Community 253
-- Community 254
-- Community 255
-- Community 256
-- Community 257
-- Community 259
-- Community 260
-- Community 261
-- Community 262
-- Community 263
-- Community 264
-- Community 265
-- Community 266
-- Community 267
-- Community 268
-- Community 269
-- Community 270
-- Community 271
-- Community 272
-- Community 273
-- Community 274
-- Community 275
-- Community 276
-- Community 277
-- Community 278
-- Community 279
-- Community 280
-- Community 281
-- Community 282
-- Community 283
-- Community 284
-- Community 285
-- Community 286
-- Community 287
-- Community 288
-- Community 289
-- Community 290
-- Community 291
-- Community 292
-- Community 293
-- Community 294
-- Community 296
-- Community 297
-- Community 298
-- Community 299
-- Community 300
-- Community 301
-- Community 302
-- Community 303
-- Community 304
-- Community 305
-- Community 306
-- Community 307
-- Community 308
-- Community 309
-- Community 310
-- Community 311
-- Community 312
-- Community 313
-- Community 314
-- Community 315
-- Community 316
-- Community 317
-- Community 318
-- Community 319
-- Community 321
-- Community 322
-- Community 323
-- Community 324
-- Community 325
-- Community 326
-- Community 327
-- Community 328
-- Community 329
-- Community 330
-- Community 331
-- Community 332
-- Community 333
-- Community 334
-- Community 336
-- Community 337
-- Community 338
-- Community 339
-- Community 340
-- Community 341
-- Community 342
-- Community 343
-- Community 344
-- Community 345
-- Community 346
-- Community 348
-- Community 349
-- Community 350
-- Community 351
-- Community 352
-- Community 353
-- Community 354
-- Community 355
-- Community 356
-- Community 357
-- Community 358
-- Community 360
-- Community 362
-- Community 363
-- Community 365
-- Community 366
-- Community 367
-- Community 368
-- Community 369
-- Community 370
-- Community 371
-- Community 372
-- Community 373
-- Community 374
-- Community 375
-- Community 376
-- Community 377
-- Community 378
-- Community 379
-- Community 380
-- Community 381
-- Community 382
-- Community 383
-- Community 384
-- Community 385
-- Community 386
-- Community 387
-- Community 388
-- Community 389
-- Community 390
-- Community 391
-- Community 393
-- Community 394
-- Community 395
-- Community 396
-- Community 397
-- Community 398
-- Community 399
-- Community 400
-- Community 401
-- Community 402
-- Community 403
-- Community 406
-- Community 407
-- Community 408
-- Community 410
-- Community 411
-- Community 412
-- Community 413
-- Community 414
-- Community 415
-- Community 416
-- Community 421
-- Community 422
-- Community 423
-- Community 424
-- Community 425
-- Community 430
-- Community 431
-- Community 432
-- Community 433
-- Community 434
-- Community 436
-- Community 437
-- Community 438
-- Community 439
-- Community 440
-- Community 441
-- Community 442
-- Community 443
-- Community 444
-- Community 445
-- Community 450
-- Community 451
-- Community 452
-- Community 453
-- Community 454
-- Community 455
-- Community 456
-- Community 458
-- Community 463
+- Combat Component & Events
+- Map Generator (open world)
+- Python Tools: anims & world map
+- Player Character
+- POI Kits & Temple Builder
+- Weapon Trail Plugin Subsystem
+- UI Screens & Gear Screen
+- Player Controllers & Input
+- Run Generator & Route
+- Physics Commands & Benchmark
+- City POI Kit
+- Enemy AI
+- Hero Anim Humanize
+- WeaponTrailLiteComponent
+- Astra Types & Combat
+- NagaraPhysicsSubsystem + NagaraPhysicsObjectComponent
+- Combat Variant Enemy/Character
+- NagaraMapGenerator + NagaraPickup
+- Terrain Regions & Landmarks
+- Game Settings
+- CombatCharacter
+- Astra Effects
+- NagaraCombatComponent + NagaraGearScreen
+- nagara_arch + nagara_kit
+- Combat Check Harness
+- NagaraScreen
+- Story Subsystem
+- NagaraTerrain
+- NagaraButton + NagaraScreen
+- NagaraAstraEffects + NagaraAstraTypes
+- NagaraHeroAnimInstance + NagaraCombatComponent
+- HUD & Game Mode
+- NagaraAstraEffects + NagaraAstraEffect
+- build_sword_anims
+- Boss Hall & Rigging
+- Boss Hall Kit
+- NagaraRunSubsystem + NagaraDeathScreen
+- NagaraSettingsScreen
+- NagaraRouteSubsystem + NagaraHUD
+- NagaraGearScreen + NagaraUIManager
+- NagaraGearScreen + NagaraMovesScreen
+- Loot Drops
+- NagaraTerrainActor
+- NagaraMapLayout + NagaraMapGenerator
+- NagaraPhysicsProp + NagaraBreakableActor
+- Story Bible & Characters
+- NagaraPlayerController + NagaraCharacter
+- NagaraInteractable + NagaraCharacter
+- sprint-plan skill + 2-run-tests
+- NagaraBiome
+- NagaraTerrain + NagaraLandPlan
+- NagaraRouteCheck
+- AnimNotifyState_WeaponTrailLite
+- NagaraCombatComponent + NagaraCombatTarget
+- NagaraUIManager + NagaraRootLayout
+- Loot System
+- NagaraCharacter + NagaraRunGenerator
+- NagaraAstraTypes + NagaraAstraEffect
+- NagaraCombatTypes + NagaraProfileSave
+- CombatEnemySpawner + CombatActivatable
+- 5-generate + art-bible skill
+- Five Worlds
+- NagaraHeroAnimInstance
+- NagaraAstraTypes
+- poi_import
+- NagaraHUDArt + NagaraHUD
+- NagaraPhysicsDoor + CombatDummy
+- NagaraEncounter
+- NagaraPushableBlock + NagaraPhysicsTests
+- WeaponTrailLiteGeometry + WeaponTrailLiteComponent
+- SideScrollingGameMode + SideScrollingJumpPad
+- NagaraTerrainValidate + NagaraTerrain
+- NagaraRunGenerator + NagaraEncounter
+- build_handcraft_kit + build_sacred_tree
+- build_highland_kit
+- NagaraModeScreen
+- PlatformingCharacter
+- WeaponTrailLiteTypes + WeaponTrailLiteLibrary
+- NagaraBoulderSpawner
+- progress + ArtDirection
+- AnimNotify_CheckChargedAttack + AnimNotify_CheckCombo
+- NagaraPressurePlate
+- yaml-helper.sh
+- NagaraPickup
+- NagaraTutorial
+- build_nagara_materials
+- CombatGameMode + PlatformingGameMode
+- NagaraMissionSites + NagaraMissionSitesTests
+- NagaraButton + NagaraScreen
+- NagaraTitleScreen + NagaraMenuPlayerController
+- SideScrollingCharacter
+- NagaraHUD + NagaraHUDArt
+- NagaraMapGenerator
+- one-shot-driver
+- NagaraCastPose + NagaraCastPoseTests
+- NagaraConfirmDialog
+- NagaraMapGenerator
+- NagaraMapLayout
+- poi_check
+- 5.5-project-yaml + scope-check skill
+- NagaraRunLayout + NagaraRunGenerator
+- phase6_astras
+- prep_fab_world_assets + probe_fab_rock_kit
+- game-designer + creative-director
+- NAGARA_Claude_Code_Project_Brief + economy-designer
+- NagaraWindZone + CombatActivationVolume
+- WeaponTrailLiteComponent
+- CombatCharacter
+- NagaraTerrainTrails
+- bake_and_pack_ue5
+- NagaraTempleDoor + NagaraEnemy
+- design-review skill + day-one-patch skill
+- NagaraAstraEffects + NagaraCombatComponent
+- NagaraPauseScreen + NagaraConfirmDialog
+- NagaraTerrainHills + NagaraTerrain
+- build_poi_city_layout + cards_build
+- NagaraLandPlanTests
+- WeaponTrailLiteProjectSettings + ModularWeaponTrailsLite
+- NagaraTerrainTests + NagaraBiomeTests
+- NagaraItems + NagaraRunSubsystem
+- SideScrollingStateTreeUtility
+- NagaraCheckpoint
+- NagaraRoomModule
+- NagaraTerrain
+- NagaraComboData
+- CHANGELOG
+- CombatStateTreeUtility
+- 0-load-context + create-epics skill
+- NagaraBloodBurst
+- CombatStateTreeUtility
+- part2_ground_material
+- NagaraTerrainShape + NagaraAstraEffect
+- NagaraCombatComponent
+- PlatformingCharacter + NagaraCharacter
+- ed_import_curated + ed_export_curated
+- WeaponTrailLiteLibrary + WeaponTrailLiteTypes
+- NagaraMovementTuning + NagaraMovementTests
+- NagaraWorldTypes + NagaraWorldTests
+- NagaraUIStyle
+- NagaraGreatTree
+- NagaraLandPlan
+- prep_ed_assets + fab_import_world
+- NagaraTerrainActor
+- NagaraHUD
+- CombatStateTreeUtility
+- test-evidence-review skill + test-helpers skill
+- NagaraCombatCheck
+- NagaraAstraEffect
+- NagaraLoot + NagaraAstraTypes
+- NagaraEnemyCoordinatorSubsystem + NagaraEnemy
+- NagaraProfileSave + NagaraGearScreen
+- NagaraHeroAnimInstance
+- NagaraHeroAnimInstance
+- NagaraPhysicsBenchmark
+- NagaraBoonScreen + NagaraStorySubsystem
+- NagaraStoryTrigger
+- water_material + fab_update_maps
+- 5-verdict + launch-checklist skill
+- NagaraCombatComponent + NagaraCombatTarget
+- NagaraCombatTypes
+- NagaraEnemy + CombatEnemy
+- NagaraGate
+- CombatDamageableBox
+- NagaraStoryTypes
+- NagaraTerrainCity
+- GAME_NOTES + CLAUDE
+- EnvQueryContext_Player + EnvQueryContext_Danger
+- NagaraLoot
+- NagaraTraps + NagaraPhysicsInterfaces
+- NagaraRouteGoal
+- NagaraStoryCheck
+- ambientcg_damp_floor_bake + title_art
+- CombatAIController + SideScrollingAIController
+- shot_score
+- localize skill + map-systems skill
+- test-scaffold.sh
+- NagaraCombatTypes
+- NagaraRagdollDummy
+- NagaraSettingsScreen + NagaraGameUserSettings
+- NagaraCreditsScreen
+- NagaraSettingsScreen
+- CombatLavaFloor + CombatDamageable
+- SideScrollingCharacter
+- migrate-v1-config.sh
+- test-run.sh
+- NagaraFootLock + NagaraFootLockTests
+- NagaraDeathScreen
+- NagaraGreatTree
+- phase4_forest_route
+- phase5_model_materials
+- NagaraEditorLibrary
+- NagaraUIStyle
+- CONTRACT + create-stories skill
+- NagaraGameUserSettings + NagaraSettingsScreen
+- NagaraTraps
+- part2_ground_import + ambientcg_ground_import
+- hero_material
+- hud_art
+- NagaraGameUserSettings + NagaraSettingsTests
+- settings skill + security-audit skill
+- write-guard.sh
+- NagaraAstraBurst
+- NagaraGameMode + NagaraMenuPlayerController
+- NagaraLandPlan + NagaraWorldPlans
+- prep_fab_rock_kit
+- hero_retarget_anims
+- phase3_combat_setup
+- NagaraRouteCheck + NagaraRouteSubsystem
+- NagaraHeroAnimInstance
+- NagaraShapeTests
+- NagaraTerrainActor
+- team-ui skill + ux-design skill
+- NagaraCombatTypes + NagaraCombatComponent
+- NagaraCombatTypes
+- NagaraLoot + NagaraGearScreen
+- NagaraCombatTests
+- SideScrollingNPC + SideScrollingInteractable
+- SideScrollingSoftPlatform + SideScrollingCharacter
+- ModularWeaponTrailsLite.Build + Nagara.Build
+- qa-plan skill + regression-suite skill
+- NagaraCombatTypes
+- CombatStateTreeUtility
+- phase5_terrain
+- CLAUDE + README
+- CHANGELOG
+- CombatCharacter + CombatCheckpointVolume
+- NagaraCombatComponent
+- 3-choose-path + 1-question
+- one-shot-grow.sh
+- NagaraCombatComponent + NagaraCombatTypes
+- NagaraEnemyRules
+- NagaraFootLock + NagaraHeroAnimInstance
+- NagaraCityLayout
+- NagaraGreatTree
+- NagaraTerrainLandforms
+- HANDOFF_CLAUDE_CODE + nagara-ue5-workflow skill
+- team-live-ops skill + team-narrative skill
+- NagaraLootTests
+- NagaraWorldsTests
+- SideScrollingMovingPlatform
+- NagaraTerrain + NagaraTerrainTrails
+- fab_import_world
+- phase2_physics_arena
+- AnimNotify_DoAttackTrace + CombatAttacker
+- NagaraHillsTests + NagaraReachMatchTests
+- GrandTemple_InLevel + GreatTree_1_Front
+- cc0-downloads + fab-library-inventory
+- highland-missions-loot-cave-design + highland-valley-land-de
+- loot-and-mechanics-brainstorm + items-and-loot-PROPOSED
+- world1-places-A-models-plan + poi-reference-research
+- NagaraMapGenerator + NagaraEnemy
+- NagaraEnemyRules
+- NagaraItems + NagaraMapGenerator
+- NagaraLoot
+- NagaraGameUserSettings + NagaraSettingsSubsystem
+- NagaraLoadingScreen
+- NagaraBiome
+- NagaraRouteCheck
+- NagaraTerrainActor
+- NagaraTerrainPlan
+- NagaraTraps
+- update_crack_decal
+- AnimNotify_EndDash
+- NagaraGreatTree
+- Eternal_Warrior_Character_Sheet + Nagara_Asset_Showcase
+- WeaponTrailLiteComponent
+- 3-design-holism + quick-design skill
+- one-shot-check.sh
+- review-receipts.sh
+- hotfix skill + bug-report skill
+- NagaraEnemyRules
+- NagaraLoot + NagaraGearScreen
+- NagaraLoot
+- NagaraCharacter
+- NagaraErosionTests + NagaraTerrain
+- NagaraSettingsSubsystem
+- NagaraLandPlan
+- NagaraRouteCheck
+- NagaraTerrain + NagaraTerrainTrails
+- build_poi_raider_props
+- cards_import
+- NagaraAstraTests
+- nature-world-research + world1-places-A-models-plan
+- world1-hill-city-plan + hill-city-texture-pass-plan
+- fab_import_handcraft + phase5_import_models
+- NagaraTrailsTests
+- project-coherence.sh
+- full-concept + prototype skill
+- NagaraPhysicsBenchmark
+- CombatCheckpointVolume + CombatCharacter
+- NagaraTraits
+- NagaraWorldTypes
+- hero_gait_speeds + hero_gait_fix
+- highland_kit_import
+- SideScrollingCameraManager
+- 02_Nagara_HUD_Component_Sheet + 04_Nagara_Boon_Draft_Mockup
+- branching-trails-owner-sketch + world1-places-map
+- CharacterBlueprint + ArtistBrief_EternalWarrior
+- abilities-vfx-animation-PROPOSED + animation
+- networking + gameplay-ability-system
+- debt-register.sh
+- door-in.sh
+- web-detect.sh
+- NagaraHitSparks
+- NagaraHUD
+- NagaraPhysicsBenchmark
+- NagaraTerrainErosion
+- NagaraTutorial
+- gen_loot_sounds
+- poi_preview_map
+- NAGARA_Project_Prompt + 001_GreatTree
+- four-biome-audit + closed-world-paths-design
+- OpenChecks + biome-map-generation-design
+- five-authored-worlds-design + world-looks-menu-loading-build
+- navigation + map-v2-part1-ground
+- loot-core-plan + highland-step1-trails-mission-sites
+- hindu-temple-research + world1-places-A-models-plan
+- hero-animation-diagnosis + fab-animation-shortlist
+- NagaraTitleScreen
+- project-state.sh
+- skill.yaml + nagara-hero-animation skill
+- NagaraEnemyRules
+- NagaraTitleScreen
+- PlatformingCharacter
+- NagaraTraps
+- boss_flame_material
+- boss_fungus_material
+- phase5_great_tree_map
+- phase5_textures
+- settings_art
+- CHANGELOG
+- NagaraUIInputData
+- Decisions + game-shell-ux-design
+- open-chunk-map-design + map-generation-v2-design
+- enemy-factions-and-roster-PROPOSED + PLUGINS
+- breaking-changes + deprecated-apis
+- NagaraHeroAnimInstance
+- sections-hud + sections-ux-spec
+- page-shot.sh
+- registry.sh
+- NagaraCombatTypes
+- NagaraPhysicsBenchmark + NagaraPhysicsSubsystem
+- NagaraGreatTree
+- NagaraTraps
+- phase5_blender_assets
+- phase5_run_map
+- WeaponTrailLitePreset
+- CharacterBlueprint
+- MeshyPrompts_Enemies + dark-forest-look-design
+- handmade-pieces-map-design + biome-map-generation-design
+- world1-hill-city-temple-design + world1-dungeon-places-desig
+- studio-pass-RESUME + studio-pass-PROPOSAL
+- highland-land-step1-plan + biome-map-generation
+- map-pieces-part1-hills-erosion-outline + closed-world-part1-
+- studio-round1-story + studio-round1-levels
+- fab-assets-plan
+- test-flakiness skill + 4-ci
+- config-set.sh
+- web-scaffold.sh
+- NagaraAstraEffect
+- NagaraAstraEffects
+- NagaraCombatTypes
+- NagaraEnemy
+- NagaraEnemyRules
+- NagaraItemsTests
+- NagaraUIStyle
+- NagaraTerrainRoute
+- blood_materials
+- poi_boss_import
+- world_looks
+- nagara-ai-code + nagara-gameplay-code
+- EternalWarrior_front + Emerald Dragon Warlord
+- Nagara_Kingdom_Map_1 + Nagara_Kingdom_Map_2_Regions
+- input + common-ui
+- pcg + map-v2-part1-ground
+- biome-map-generation + studio-round1-look-gap
+- highland-step1-trails-mission-sites + world1-hill-city-plan
+- skill-test skill + skill-improve skill
+- team-release skill
+- cut-apply.sh
+- inputs-check.sh
+- session-state.sh
+- 1-detect + 2-format-audit
+- CombatDamageable + NagaraCombatComponent
+- NagaraEnemyRules + NagaraEnemy
+- NagaraGreatTree
+- NagaraMapGenerator
+- NagaraMapGenerator
+- NagaraTerrainActor
+- phase1_input_setup
+- poi_shot_editor
+- CHANGELOG
+- ground-master-material
+- enemy-experience-and-attack-patterns + enemy-factions-and-ro
+- ui + common-ui
+- NagaraHUD_Moves + NagaraWorld_Start
+- V2_Camp + V2_HudMap
+- NagaraLoadingScreen
+- 6-write + 7-handoff
+- team-polish skill
+- tech-debt skill
+- cut-read.sh
+- gdd-structure-check.sh
+- hook-input.sh
+- itch-zip.sh
+- plan-math.sh
+- NagaraReachMatch
+- NagaraPhysicsBenchmark
+- NagaraStoryTests
+- NagaraTitleScreen
+- EnvQueryContext_Danger
+- SideScrollingCharacter
+- NagaraBiome
+- NagaraMapGenerator
+- NagaraRouteCheck
+- fab_import_kit
+- T_UI_BtnIdle + T_UI_Backdrop
+- GAME_NOTES + performance-analyst
+- story-mission-1-waking-in-the-ruins + mission1-continuous-ma
+- hud-and-items-design
+- NagaraRoute_Puzzle + NagaraRoute_Room0
+- Highland_Start + NagaraRoute_Room3
+- Wetlands_Start + Wetlands_Clearing
+- biome-map-generation + map-v2-part1-ground
+- studio-round1-playthrough + studio-pass-PROPOSAL
+- adr-status.sh
+- asset-scan.sh
+- content-count.sh
+- game-read.sh
+- md-section.sh
+- one-shot-run.sh
+- read-guard.sh
+- review-scope.sh
+- asset-spec skill
+- characters-and-story-PROPOSED
+- NagaraHUD
+- NagaraCityCommands
+- NagaraLandPlan
+- hero_astra_unwire
+- hero_backup
+- hero_player_swap
+- hero_retarget
+- hero_rootmotion_per_action
+- start menu + setteing
+- 2_reffrece + 3
+- gameplay-camera-system
+- L1_Goal + L2_Goal
+- Highland_Clearing + Highland_Forest
+- L1_Start + L2_Start
+- L3_Goal + L4_Goal
+- L3_Start + L4_Start
+- NagaraWorld_Goal + NagaraWorld_Overview
+- adr-dep-graph.sh
+- code-markers.sh
+- one-shot-new.sh
+- one-shot-tune.sh
+- references-save.sh
+- rotate-session-state.sh
+- set-stage.sh
+- skill-lint.sh
+- vendor-three.sh
+- changelog skill
+- Weapon 2 + weapon_3
+- Nagara_ The Forest Kingdom Map + Sunlit Elven City Beneath t
+- T_HUD_AstraDiamond + T_HUD_Chevrons
+- T_HUD_HealthFill + T_HUD_HealthTip
+- T_UI_SettingsFrame + T_UI_TabActive
+- CHANGELOG
+- InLevel_Cache + InLevel_House
+- 1 + 1_actual_reffrence
+- audio
+- physics
+- physics
+- rendering
+- rendering
+- NagaraCombat_Astra + NagaraCombat_Finisher
+- Highland_Camp + L1_Camp
+- Highland_Goal + Highland_Highland
+- L2_Camp + L3_Camp
+- L2_Forest + L3_Forest
+- L3_Highland + L4_Highland
+- L4_Camp + Wetlands_Camp
+- Wetlands_Elite + Wetlands_Ford
+- Wetlands_Goal + Wetlands_House
+- NagaraTerrain_River + NagaraTerrain_Walk
+- V2_Forest + V2_Goal
+- NagaraWorld_Forest
+- map-pieces-part2-ground-material + closed-world-part1-paths-
+- studio-pass-PROPOSAL
+- .mcp.json
+- feedback-aaa-look + MEMORY
+- agent-check.sh
+- artifact-check.sh
+- bug-stats.sh
+- compat-inventory.sh
+- flaky-stats.sh
+- one-shot-share.sh
+- story-facts.sh
+- story-status.sh
+- The Forsaken_weapon + Undead Archer The Forsaken
+- 1 + egealEYE
+- dunden_ reffrence  + inside caves 
+- NagaraTitleScreen
+- _hud_contact + T_HUD_VitalsFrame
+- T_HUD_ItemAstraElixir + T_HUD_ItemHealthPotion
+- T_HUD_ItemHerbPouch + T_HUD_ItemRation
+- InLevel_Elite
+- InLevel_Ruin
+- SacredTree_InLevel
+- branching-trails-W1-S3333
+- boss_grave_claw_scuttler
+- L1_Highland
+- L2_Highland
+- L4_Forest
+- Wetlands_Cache
+- Wetlands_Highland
+- Wetlands_Ruin
+- NagaraTerrain_Hill
+- V2_Highland
+- V2_Ruin
+- NagaraWorld_Clearing
+- NagaraWorld_Elite
+- NagaraWorld_Ruin
+- NagaraRoute_Shrine_Textured
+- 5-implement
+- Highland_Start
+- The Silent Blade
+- Icon128
+- T_EW_DetailNormal
+- T_HUD_KeyTab
+- T_HUD_MinimapRing
+- T_HUD_ObjectiveFrame
+- T_UI_BtnBack
 
 ## God Nodes (most connected - your core abstractions)
-1. `int32` - 414 edges
-2. `UNagaraCombatComponent` - 317 edges
-3. `UNagaraCombatComponent` - 230 edges
-4. `ANagaraMapGenerator` - 220 edges
-5. `ANagaraCharacter` - 217 edges
-6. `ANagaraCharacter` - 185 edges
-7. `ANagaraCharacter` - 183 edges
-8. `ANagaraCharacter` - 182 edges
-9. `ANagaraRunGenerator` - 159 edges
-10. `ANagaraEnemy` - 129 edges
+1. `int32` - 463 edges
+2. `UNagaraCombatComponent` - 440 edges
+3. `ANagaraMapGenerator` - 343 edges
+4. `ANagaraCharacter` - 230 edges
+5. `ANagaraEnemy` - 155 edges
+6. `Cast` - 128 edges
+7. `ACombatCharacter` - 118 edges
+8. `ANagaraRunGenerator` - 118 edges
+9. `ANagaraHUD` - 109 edges
+10. `UNagaraGameUserSettings` - 98 edges
 
 ## Surprising Connections (you probably didn't know these)
-- `Three Simulation Levels (full / simplified / static)` --semantically_similar_to--> `UNagaraPhysicsSubsystem`  [INFERRED] [semantically similar]
-  NAGARA_Claude_Code_Project_Brief.md → Nagara/Source/Nagara/Physics/NagaraPhysicsSubsystem.h
-- `Mission 1: Waking in the ruins (levels 1a-1d, unchanged)` --references--> `ANagaraTutorial`  [INFERRED]
-  Docs/Plans/2026-11-25-studio-pass-PROPOSAL.md → Nagara/Source/Nagara/World/NagaraTutorial.h
-- `How it is built` --references--> `ANagaraGreatTree`  [INFERRED]
-  Docs/Assets/001_GreatTree.md → Nagara/Source/Nagara/World/NagaraGreatTree.h
-- `Task 5: The open level on v2 ground` --references--> `FNagaraSite`  [INFERRED]
-  Docs/Plans/2026-11-14-map-v2-part1-ground.md → Nagara/Source/Nagara/World/NagaraTerrain.h
-- `1. Biome profile (pure data, `World/NagaraBiome.h/.cpp`)` --references--> `FNagaraBiomeProfile`  [INFERRED]
-  Docs/Design/2026-11-14-biome-map-generation-design.md → Nagara/Source/Nagara/World/NagaraBiome.h
+- `HUD/menu palette: obsidian, gold, emerald, parchment` --semantically_similar_to--> `Palette: black, gold, emerald, crimson for enemies`  [INFERRED] [semantically similar]
+  .claude/rules/nagara-ui-code.md → Docs/ArtDirection.md
+- `Ai Programmer agent role` --conceptually_related_to--> `Initial enemies (Forest Raider, Temple Guardian, Spirit Hunter)`  [INFERRED]
+  .claude/agents/ai-programmer.md → NAGARA_Claude_Code_Project_Brief.md
+- `Level Designer agent role` --conceptually_related_to--> `The Forgotten Forest realm`  [INFERRED]
+  .claude/agents/level-designer.md → NAGARA_Claude_Code_Project_Brief.md
+- `Narrative Director agent role` --conceptually_related_to--> `Creative respect: original universe, no real deities`  [INFERRED]
+  .claude/agents/narrative-director.md → CLAUDE.md
+- `Always-apply rules (inspect first, ask before destructive/plugin/settings/download)` --semantically_similar_to--> `Non-negotiable working rules (inspect first)`  [INFERRED] [semantically similar]
+  CLAUDE.md → NAGARA_Claude_Code_Project_Brief.md
 
 ## Import Cycles
 - None detected.
 
 ## Hyperedges (group relationships)
-- **Story Mode Act I End-to-End Delivery & Verification** — changelog_story_mode_act_i, changelog_story_act1_route, changelog_nagara_story_check_tool, changelog_story_materials_and_mids, docs_openchecks_c55_c56_done, game_notes_hismc_storymids, game_notes_storycheck_deathscreen_gotcha [EXTRACTED 1.00]
-- **Open Performance, Look & Seed-Stress Backlog** — docs_openchecks_c57, docs_openchecks_c45, docs_openchecks_c43, docs_openchecks_c39, docs_openchecks_c36, docs_openchecks_c4_stutter, game_notes_performance_and_throttling [INFERRED 0.95]
-- **Hero & VajraBreaker Visual/Animation Polish Loop** — changelog_eternal_warrior_hero, changelog_sword_scale_100x_fix, changelog_skirt_cloth_drape_fix, changelog_arm_clearance_fix, changelog_astra_hollow_ring, changelog_vajrabreaker_crack_decal, docs_openchecks_c54, game_notes_crack_decal_gotcha [INFERRED 0.95]
-- **Protagonist Animation State Set** — docs_concept_nagara_eternal_warrior_character_sheet_anim_idle, docs_concept_nagara_eternal_warrior_character_sheet_anim_run, docs_concept_nagara_eternal_warrior_character_sheet_anim_attack, docs_concept_nagara_eternal_warrior_character_sheet_anim_jump, docs_concept_nagara_eternal_warrior_character_sheet_anim_dodge, docs_concept_nagara_eternal_warrior_character_sheet_anim_block [EXTRACTED 1.00]
-- **PBR Material Map Set** — docs_concept_nagara_eternal_warrior_character_sheet_map_albedo, docs_concept_nagara_eternal_warrior_character_sheet_map_normal, docs_concept_nagara_eternal_warrior_character_sheet_map_roughness, docs_concept_nagara_eternal_warrior_character_sheet_map_metallic, docs_concept_nagara_eternal_warrior_character_sheet_map_ao [EXTRACTED 1.00]
-- **Arena Interactive Props** — docs_phase3_nagaracombat_astra_crates, docs_phase3_nagaracombat_astra_breakable_wall, docs_phase3_nagaracombat_astra_ragdoll_dummy, docs_phase3_nagaracombat_astra_charged_heavy_sign, docs_phase3_nagaracombat_astra_training_sign [EXTRACTED 1.00]
-- **Combat HUD Layout** — docs_phase3_nagaracombat_astra_hud_health_bar, docs_phase3_nagaracombat_astra_combat_state_text, docs_phase3_nagaracombat_astra_cooldown_text, docs_phase3_nagaracombat_astra_controls_line, docs_phase3_nagaracombat_astra_enemy_health_bar [EXTRACTED 1.00]
-- **Combat HUD Layout** — docs_phase3_nagaracombat_finisher_controls_line, docs_phase3_nagaracombat_finisher_combat_state_text, docs_phase3_nagaracombat_finisher_hud_health_bar, docs_phase3_nagaracombat_finisher_astra_status, docs_phase3_nagaracombat_finisher_forest_raiders_banner [EXTRACTED 1.00]
-- **Hero Character Sheet** — docs_concept_nagara_asset_showcase_protagonist, docs_concept_nagara_asset_showcase_character_turnaround, docs_concept_nagara_asset_showcase_protagonist_portrait, docs_concept_nagara_asset_showcase_divine_transformation [EXTRACTED 1.00]
-- **PC-first, port-aware platform strategy** — docs_decisions_pc_first_mobile_later, docs_decisions_lumen_nanite_port_aware, docs_decisions_port_aware_rules, docs_artdirection_production_rules [EXTRACTED 1.00]
-- **Staff-wielding casters** — docs_concept_nagara_character_compendium_2_sage, docs_concept_nagara_character_compendium_2_priestess, docs_concept_nagara_character_compendium_2_sorcerer [EXTRACTED 1.00]
-- **Astra Power System (blade, shard, energy, transformation)** — docs_concept_nagara_asset_showcase_astra_blade, docs_concept_nagara_asset_showcase_astra_shard, docs_concept_nagara_asset_showcase_vfx_astra_energy, docs_concept_nagara_asset_showcase_divine_transformation [INFERRED 0.75]
-- **Hostile enemy roster leading to final boss** — docs_concept_nagara_character_compendium_3_demon_knight, docs_concept_nagara_character_compendium_3_forest_beast, docs_concept_nagara_character_compendium_3_undead_archer, docs_concept_nagara_character_compendium_3_sorcerer, docs_concept_nagara_character_compendium_3_dragon_lord [INFERRED 0.75]
-- **Town / support NPC cast** — docs_concept_nagara_character_compendium_3_sage, docs_concept_nagara_character_compendium_3_priestess, docs_concept_nagara_character_compendium_3_merchant, docs_concept_nagara_character_compendium_3_villager, docs_concept_nagara_character_compendium_3_guardian [INFERRED 0.75]
-- **Friendly / hub NPC cast supporting the hero** — docs_concept_nagara_character_roster_1_eternal_warrior, docs_concept_nagara_character_roster_1_sage, docs_concept_nagara_character_roster_1_priestess, docs_concept_nagara_character_roster_1_merchant, docs_concept_nagara_character_roster_1_villager, docs_concept_nagara_character_roster_1_ally_npc_cast [INFERRED 0.75]
-- **Hostile enemy archetypes (stealth, heavy, beast, ranged, caster, boss)** — docs_concept_nagara_character_roster_1_shadow_warrior, docs_concept_nagara_character_roster_1_demon_knight, docs_concept_nagara_character_roster_1_forest_beast, docs_concept_nagara_character_roster_1_undead_archer, docs_concept_nagara_character_roster_1_sorcerer, docs_concept_nagara_character_roster_1_dragon_lord, docs_concept_nagara_character_roster_1_enemy_cast [INFERRED 0.75]
-- **Enemy AI Debug Overlay** — docs_phase3_nagaracombat_finisher_enemy_debug_label_attacking, docs_phase3_nagaracombat_finisher_enemy_debug_label_flanking, docs_phase3_nagaracombat_finisher_enemy_health_bar, docs_phase3_nagaracombat_finisher_enemy_ai_states [INFERRED 0.75]
-- **Level Building Kit** — docs_concept_nagara_asset_showcase_modular_assets, docs_concept_nagara_asset_showcase_nature_world_props, docs_concept_nagara_asset_showcase_materials_textures, docs_concept_nagara_asset_showcase_procedural_environments [INFERRED 0.75]
-- **Town NPC cast** — docs_concept_nagara_character_compendium_2_sage, docs_concept_nagara_character_compendium_2_priestess, docs_concept_nagara_character_compendium_2_merchant, docs_concept_nagara_character_compendium_2_villager [INFERRED 0.75]
-- **Staff-wielding casters** — docs_concept_nagara_character_compendium_3_sage, docs_concept_nagara_character_compendium_3_priestess, docs_concept_nagara_character_compendium_3_sorcerer, docs_concept_nagara_character_compendium_3_staff_weapon [INFERRED 0.85]
-- **Divine Transformation Visual Elements** — docs_concept_nagara_eternal_warrior_character_sheet_divine_transformation, docs_concept_nagara_eternal_warrior_character_sheet_emerald_energy_aura, docs_concept_nagara_eternal_warrior_character_sheet_ritual_circle, docs_concept_nagara_eternal_warrior_character_sheet_horned_crown [INFERRED 0.85]
-- **Astra Cast Against Forest Raider** — docs_phase3_nagaracombat_astra_player, docs_phase3_nagaracombat_astra_fire_ring, docs_phase3_nagaracombat_astra_forest_raider, docs_phase3_nagaracombat_astra_aoe_damage [INFERRED 0.85]
-- **Finisher Strike Exchange** — docs_phase3_nagaracombat_finisher_player_character, docs_phase3_nagaracombat_finisher_placeholder_sword, docs_phase3_nagaracombat_finisher_enemy_raider, docs_phase3_nagaracombat_finisher_llhf_combo [INFERRED 0.85]
-- **Fire-aligned foes** — docs_concept_nagara_character_compendium_2_demon_knight, docs_concept_nagara_character_compendium_2_dragon_lord, docs_concept_nagara_character_compendium_2_fire_element [INFERRED 0.85]
-- **Prototype enemy roster and candidate concept designs** — nagara_claude_code_project_brief_forest_raider, nagara_claude_code_project_brief_temple_guardian, nagara_claude_code_project_brief_spirit_hunter, nagara_claude_code_project_brief_ancient_guardian, docs_artdirection_guardian, docs_artdirection_shadow_warrior, docs_artdirection_forest_beast [INFERRED 0.85]
+- **Hill city build chain (plan, kit, layout, placement)** — changelog_city_terraces, changelog_hill_city_kit, changelog_grand_temple, changelog_build_hill_city [EXTRACTED 0.95]
+- **Souls-like combat stack (blade hits, finishers, reactions, blood, trail)** — changelog_blade_hit_trace, changelog_finishers, changelog_hit_reactions, changelog_blood_fx, changelog_blade_trail [EXTRACTED 0.95]
+- **Hero animation polish (foot lock, reach match, arm clearance, cast poses)** — changelog_foot_lock, changelog_reach_match, changelog_hero_arm_clearance, changelog_cast_poses [INFERRED 0.85]
+- **Studio agent reporting hierarchy** — _claude_agents_creative_director, _claude_agents_game_designer, _claude_agents_art_director, _claude_agents_audio_director, _claude_agents_narrative_director, _claude_agents_level_designer, _claude_agents_economy_designer, _claude_agents_sound_designer [EXTRACTED 1.00]
+- **Programmer agent roles under lead programmer** — _claude_agents_lead_programmer, _claude_agents_gameplay_programmer, _claude_agents_engine_programmer, _claude_agents_ai_programmer [EXTRACTED 1.00]
+- **QA chain of agents** — _claude_agents_producer, _claude_agents_qa_lead, _claude_agents_qa_tester [EXTRACTED 1.00]
+- **Unreal specialist and sub-specialists** — _claude_agents_unreal_specialist, _claude_agents_ue_gas_specialist, _claude_agents_ue_blueprint_specialist, _claude_agents_ue_umg_specialist [EXTRACTED 0.95]
+- **NAGARA path-scoped code rules** — _claude_rules_nagara_ai_code, _claude_rules_nagara_gameplay_code, _claude_rules_nagara_tests, _claude_rules_nagara_ui_code, _claude_rules_nagara_narrative [INFERRED 0.85]
+- **Map generation design lineage (chunk, v2, biome, pieces, closed paths)** — docs_design_2026_11_13_open_chunk_map_design, docs_design_2026_11_14_map_generation_v2_design, docs_design_2026_11_14_biome_map_generation_design, docs_design_2026_11_14_handmade_pieces_map_design, docs_design_2026_11_17_closed_world_paths_design [EXTRACTED 1.00]
+- **Enemy roster across blueprint, design and Meshy prompts** — docs_characters_characterblueprint_undead_archer, docs_characters_characterblueprint_shadow_warrior, docs_characters_characterblueprint_demon_knight, docs_characters_characterblueprint_sorcerer, docs_characters_characterblueprint_forest_beast [EXTRACTED 1.00]
+- **World 1 Highland design chain (land, missions, places, hill city)** — docs_design_2026_11_28_highland_valley_land_design, docs_design_2026_11_28_highland_missions_loot_cave_design, docs_design_2026_11_29_world1_dungeon_places_design, docs_design_2026_12_01_world1_hill_city_temple_design [EXTRACTED 0.95]
+- **Dec 1 PROPOSED design round (abilities, enemies, items)** — docs_design_2026_12_01_abilities_vfx_animation_proposed, docs_design_2026_12_01_enemy_factions_and_roster_proposed, docs_design_2026_12_01_items_and_loot_proposed [EXTRACTED 0.95]
+- **Four enemy factions** — docs_design_2026_12_01_enemy_factions_and_roster_proposed_four_sides, docs_design_2026_12_01_enemy_factions_and_roster_proposed_roster_reread, docs_design_2026_12_01_enemy_factions_and_roster_proposed_tollkeeper_mechanic [INFERRED 0.75]
+- **Studio round 1 reports merged into the proposal** — docs_plans_2026_11_25_studio_round1_story_arc, docs_plans_2026_11_25_studio_round1_levels_sevenmissions, docs_plans_2026_11_25_studio_round1_playthrough_checklist, docs_plans_2026_11_25_studio_round1_look_gap_gaptable, docs_plans_2026_11_25_studio_pass_proposal_sixmissions [EXTRACTED 1.00]
+- **Four biomes driven by the biome profile** — docs_plans_2026_11_14_biome_map_generation_highland, docs_plans_2026_11_14_biome_map_generation_wetlands, docs_plans_2026_11_14_biome_map_generation_riverlands, docs_plans_2026_11_14_biome_map_generation_deepwood [EXTRACTED 1.00]
+- **Terrain generation shaping passes** — docs_plans_2026_11_14_map_pieces_part1_hills_erosion_outline_outline, docs_plans_2026_11_17_closed_world_part1_paths_valleys_carvevalleys, docs_plans_2026_11_14_map_pieces_part1_hills_erosion_outline_hills, docs_plans_2026_11_14_map_pieces_part1_hills_erosion_outline_erosion [EXTRACTED 1.00]
+- **POI model pipeline: kit, checker, render, Unreal import** — docs_plans_2026_11_29_world1_places_a_models_plan_poi_kit, docs_plans_2026_11_29_world1_places_a_models_plan_poi_check, docs_plans_2026_11_29_world1_places_a_models_plan_poi_render, docs_plans_2026_11_29_world1_places_a_models_plan_poi_import [EXTRACTED 1.00]
+- **Hero foot sliding diagnosis and two fixes** — docs_research_2026_11_30_hero_animation_diagnosis_foot_sliding, docs_research_2026_11_30_hero_animation_diagnosis_play_rate_fix, docs_research_2026_11_30_hero_animation_diagnosis_foot_lock [EXTRACTED 1.00]
+- **adopt skill audit phases** — nagara_claude_skills_adopt_references_1_detect, nagara_claude_skills_adopt_references_2_format_audit, nagara_claude_skills_adopt_references_3_classify, nagara_claude_skills_adopt_references_4_migration_plan, nagara_claude_skills_adopt_references_5_summary [EXTRACTED 1.00]
+- **architecture-review phase files (1 to 9)** — nagara__claude_skills_architecture_review_references_1_load_load_everything, nagara__claude_skills_architecture_review_references_2_extract_requirements_tr_registry_matching, nagara__claude_skills_architecture_review_references_3_traceability_traceability_matrix, nagara__claude_skills_architecture_review_references_4_conflicts_cross_adr_conflicts, nagara__claude_skills_architecture_review_references_5_engine_engine_cross_check, nagara__claude_skills_architecture_review_references_7_report_review_report, nagara__claude_skills_architecture_review_references_8_write_write_and_update_index, nagara__claude_skills_architecture_review_references_9_handoff_handoff [EXTRACTED 1.00]
+- **architecture-decision authoring flow (steps 1 to 5)** — nagara__claude_skills_architecture_decision_references_1_engine_context_load_engine_context, nagara__claude_skills_architecture_decision_references_3_gather_context_registry_check, nagara__claude_skills_architecture_decision_references_4_decide_collaborative_decision, nagara__claude_skills_architecture_decision_references_5_generate_adr_template, nagara__claude_skills_architecture_decision_references_5_generate_registry_update [EXTRACTED 1.00]
+- **NOT ASSESSED instead of silent pass pattern** — nagara__claude_skills_architecture_review_references_7_report_not_assessed_verdict, nagara__claude_skills_asset_audit_skill_insufficient_input_rule, nagara__claude_skills_architecture_decision_references_5_generate_gdd_sync_check, nagara__claude_skills_architecture_decision_references_4_decide_unknown_dependencies_rule [INFERRED 0.85]
+- **Design-to-stories pipeline (architecture, control manifest, epics)** — nagara_claude_skills_create_architecture_skill, nagara_claude_skills_create_control_manifest_skill, nagara_claude_skills_create_epics_skill [EXTRACTED 1.00]
+- **create-architecture phase files 0-8** — nagara_claude_skills_create_architecture_references_0_load_context, nagara_claude_skills_create_architecture_references_1_layers, nagara_claude_skills_create_architecture_references_2_module_ownership, nagara_claude_skills_create_architecture_references_3_data_flow, nagara_claude_skills_create_architecture_references_4_api_boundaries, nagara_claude_skills_create_architecture_references_5_adr_audit, nagara_claude_skills_create_architecture_references_6_missing_adrs, nagara_claude_skills_create_architecture_references_7_write, nagara_claude_skills_create_architecture_references_8_handoff [EXTRACTED 1.00]
+- **Bug lifecycle (report, triage, verify, close)** — nagara_claude_skills_bug_report_skill, nagara_claude_skills_bug_triage_skill, nagara_claude_skills_bug_report_skill_verify_close_lifecycle [EXTRACTED 1.00]
+- **Story pipeline: create-stories, dev-story, gate-check handoff chain** — nagara__claude_skills_create_stories_skill, nagara__claude_skills_dev_story_skill, nagara__claude_skills_gate_check_skill [INFERRED 0.75]
+- **design-system five-phase workflow** — nagara__claude_skills_design_system_references_1_parse_arguments, nagara__claude_skills_design_system_references_2_gather_context, nagara__claude_skills_design_system_references_3_file_skeleton, nagara__claude_skills_design_system_references_4_section_design, nagara__claude_skills_design_system_references_5_post_design [EXTRACTED 1.00]
+- **gate-check phased reference sections** — nagara__claude_skills_gate_check_references_2b_workflow_tier, nagara__claude_skills_gate_check_references_3_run_gate_check, nagara__claude_skills_gate_check_references_4_assessment [EXTRACTED 1.00]
+- **gate-check phase gate definitions** — nagara_claude_skills_gate_check_references_gate_systems_design, nagara_claude_skills_gate_check_references_gate_technical_setup, nagara_claude_skills_gate_check_references_gate_pre_production, nagara_claude_skills_gate_check_references_gate_production, nagara_claude_skills_gate_check_references_gate_polish, nagara_claude_skills_gate_check_references_gate_release [EXTRACTED 1.00]
+- **NOT ASSESSED could-not-run verdict pattern** — nagara_claude_skills_gate_check_references_5_verdict_not_assessed_verdict, nagara_claude_skills_milestone_review_skill_insufficient_input_check, nagara_claude_skills_perf_profile_skill_unset_budget_not_assessed, nagara_claude_skills_launch_checklist_skill_codebase_health_scan [INFERRED 0.85]
+- **Prototype skill phase flow (question to summary)** — nagara__claude_skills_prototype_references_1_question_falsifiable_hypothesis, nagara__claude_skills_prototype_references_4_plan_session_checkpoint, nagara__claude_skills_prototype_references_5_implement_relaxed_standards, nagara__claude_skills_prototype_references_6_debrief_playtest_debrief, nagara__claude_skills_prototype_references_7_report_prototype_report, nagara__claude_skills_prototype_references_8_cd_review_cd_playtest_gate, nagara__claude_skills_prototype_references_9_summary_verdicts [EXTRACTED 1.00]
+- **review-all-gdds phase files** — nagara__claude_skills_review_all_gdds_references_1_load_load_phase, nagara__claude_skills_review_all_gdds_references_2_consistency_cross_gdd_consistency, nagara__claude_skills_review_all_gdds_references_3_design_holism_design_holism, nagara__claude_skills_review_all_gdds_references_4_scenarios_scenario_walkthrough, nagara__claude_skills_review_all_gdds_references_5_report_review_report [EXTRACTED 1.00]
+- **NOT ASSESSED guards against false-clean results** — nagara__claude_skills_qa_plan_skill_zero_story_guard, nagara__claude_skills_regression_suite_skill_empty_denominator_guard, nagara__claude_skills_retrospective_skill_insufficient_input_rule, nagara__claude_skills_reverse_document_skill_sufficiency_check [INFERRED 0.85]
+- **setup-engine phase reference files** — nagara__claude_skills_setup_engine_references_2_guided_mode, nagara__claude_skills_setup_engine_references_3_version, nagara__claude_skills_setup_engine_references_4_claude_md_stack, nagara__claude_skills_setup_engine_references_5_technical_preferences, nagara__claude_skills_setup_engine_references_5_5_project_yaml, nagara__claude_skills_setup_engine_references_6_knowledge_gap, nagara__claude_skills_setup_engine_references_7_reference_docs, nagara__claude_skills_setup_engine_references_7_5_scaffold, nagara__claude_skills_setup_engine_references_8_verify [EXTRACTED 1.00]
+- **NOT ASSESSED instead of false pass pattern** — nagara__claude_skills_scope_check_skill_not_assessed, nagara__claude_skills_security_audit_skill_not_sourceable, nagara__claude_skills_smoke_check_references_1_detect_setup_no_tests_not_assessed, nagara__claude_skills_setup_engine_references_7_reference_docs_sourcing_rule [INFERRED 0.85]
+- **smoke-check phase pipeline (Phases 2 to 6)** — nagara__claude_skills_smoke_check_references_2_run_tests, nagara__claude_skills_smoke_check_references_3_coverage, nagara__claude_skills_smoke_check_references_4_manual_checks, nagara__claude_skills_smoke_check_references_5_report, nagara__claude_skills_smoke_check_references_6_write_gate [EXTRACTED 1.00]
+- **team orchestrator skills sharing bounded-write and team.size patterns** — nagara__claude_skills_team_audio_skill, nagara__claude_skills_team_combat_skill, nagara__claude_skills_team_level_skill, nagara__claude_skills_team_orchestration_bounded_write_exception, nagara__claude_skills_team_orchestration_team_size_active_set [EXTRACTED 1.00]
+- **story lifecycle: sprint-plan, story-readiness, story-done, sprint-status** — nagara__claude_skills_sprint_plan_skill, nagara__claude_skills_story_readiness_skill, nagara__claude_skills_story_done_skill, nagara__claude_skills_sprint_status_skill, nagara__claude_skills_sprint_plan_skill_sprint_status_yaml [EXTRACTED 1.00]
+- **Team orchestrator skills sharing the bounded subagent write exception** — nagara__claude_skills_team_live_ops_skill_bounded_write_exception, nagara__claude_skills_team_narrative_skill_bounded_write_exception, nagara__claude_skills_team_polish_skill_bounded_write_exception, nagara__claude_skills_team_qa_skill_bounded_write_exception, nagara__claude_skills_team_release_skill_bounded_write_exception, nagara__claude_skills_team_ui_skill_bounded_write_exception [EXTRACTED 0.95]
+- **test-setup six-phase scaffolding flow** — nagara__claude_skills_test_setup_references_1_detect, nagara__claude_skills_test_setup_references_2_plan, nagara__claude_skills_test_setup_references_3_directories, nagara__claude_skills_test_setup_references_4_ci, nagara__claude_skills_test_setup_references_5_smoke_seed, nagara__claude_skills_test_setup_references_6_summary [EXTRACTED 1.00]
+- **ux-design gather, skeleton, author, crossref flow** — nagara__claude_skills_ux_design_references_2_gather_context, nagara__claude_skills_ux_design_references_3_file_skeleton, nagara__claude_skills_ux_design_references_4_authoring, nagara__claude_skills_ux_design_references_5_crossref_handoff [EXTRACTED 1.00]
+- **Hero animation fixes 1-5 runbook** — nagara_docs_heroanim_implementation_fix1_sword_attacks, nagara_docs_heroanim_implementation_fix2_block_astra, nagara_docs_heroanim_implementation_fix3_retarget, nagara_docs_heroanim_implementation_fix4_rootmotion, nagara_docs_heroanim_implementation_fix5_visual_qa [EXTRACTED 1.00]
+- **Four factions answering who counts** — nagara_narrative_2026_12_01_characters_and_story_proposed_factions, nagara_narrative_2026_12_01_characters_and_story_proposed_oru, nagara_narrative_2026_12_01_characters_and_story_proposed_assessor, nagara_narrative_2026_12_01_characters_and_story_proposed_tav [EXTRACTED 1.00]
+- **UX design mode guidance files** — nagara__claude_skills_ux_design_references_sections_hud, nagara__claude_skills_ux_design_references_sections_ux_spec, nagara__claude_skills_ux_design_references_sections_patterns [EXTRACTED 1.00]
+- **Great Tree multi-angle review renders** — docs_assets_001_greattree_greattree_1_front, docs_assets_001_greattree_greattree_2_side, docs_assets_001_greattree_greattree_3_back, docs_assets_001_greattree_greattree_4_top, docs_assets_001_greattree_greattree_5_perspective, docs_assets_001_greattree_greattree_6_heroscale, docs_assets_001_greattree_greattree_7_roots, docs_assets_001_greattree_greattree_8_bark, docs_assets_001_greattree_greattree_9_undercanopy [EXTRACTED 1.00]
+- **Eternal Warrior reference views** — docs_characters_reference_eternalwarrior_front, docs_characters_reference_eternalwarrior_back, docs_characters_reference_eternalwarrior_side, docs_characters_reference_eternalwarrior_sword [EXTRACTED 1.00]
+- **In-level building screenshots** — docs_assets_buildings_inlevel_cache, docs_assets_buildings_inlevel_elite, docs_assets_buildings_inlevel_house, docs_assets_buildings_inlevel_ruin [INFERRED 0.85]
+- **Eternal Warrior reference sheets** — docs_characters_reference_eternal_warrior_character_sheet_sheet, docs_characters_reference_main_charecter_model_turnaround, docs_concept_nagara_eternal_warrior_character_sheet_sheet [INFERRED 0.85]
+- **Nagara character roster and compendium sheets** — docs_concept_nagara_character_roster_1_roster, docs_concept_nagara_character_compendium_2_compendium, docs_concept_nagara_character_compendium_3_compendium [INFERRED 0.85]
+- **Nagara UI mockup set (HUD, pause, boon draft, death summary)** — docs_concept_ui_01_nagara_hud_combat_mockup, docs_concept_ui_03_nagara_pause_screen_mockup, docs_concept_ui_04_nagara_boon_draft_mockup, docs_concept_ui_05_nagara_death_summary_mockup [INFERRED 0.85]
+- **Branching trails generated map variants** — docs_design_2026_11_28_branching_trails_w2_s3333, docs_design_2026_11_28_branching_trails_w3_s3333, docs_design_2026_11_28_branching_trails_w4_s3333, docs_design_2026_11_28_branching_trails_w5_s3333 [INFERRED 0.85]
+- **Route check room screenshots** — docs_phase4_nagararoute_room0, docs_phase4_nagararoute_room1, docs_phase4_nagararoute_room2, docs_phase4_nagararoute_puzzle [INFERRED 0.85]
+- **Highland biome progression screenshots** — docs_phase5_biomes_highland_start, docs_phase5_biomes_highland_forest, docs_phase5_biomes_highland_camp, docs_phase5_biomes_highland_clearing, docs_phase5_biomes_highland_highland, docs_phase5_biomes_highland_goal [INFERRED 0.85]
+- **Phase 5 biome screenshots across levels 1-3** — docs_phase5_biomes_l1_goal, docs_phase5_biomes_l1_highland, docs_phase5_biomes_l1_start, docs_phase5_biomes_l2_camp, docs_phase5_biomes_l2_forest, docs_phase5_biomes_l2_goal, docs_phase5_biomes_l2_highland, docs_phase5_biomes_l2_start, docs_phase5_biomes_l3_camp, docs_phase5_biomes_l3_forest [EXTRACTED 1.00]
+- **Wetlands biome review screenshots** — docs_phase5_biomes_wetlands_clearing, docs_phase5_biomes_wetlands_elite, docs_phase5_biomes_wetlands_ford, docs_phase5_biomes_wetlands_forest, docs_phase5_biomes_wetlands_goal, docs_phase5_biomes_wetlands_highland, docs_phase5_biomes_wetlands_house, docs_phase5_biomes_wetlands_ruin, docs_phase5_biomes_wetlands_start [INFERRED 0.85]
+- **Map V2 route landmarks screenshots** — docs_phase5_mapv2_v2_start, docs_phase5_mapv2_v2_camp, docs_phase5_mapv2_v2_forest, docs_phase5_mapv2_v2_ruin, docs_phase5_mapv2_v2_highland, docs_phase5_mapv2_v2_goal [INFERRED 0.75]
+- **Phase 5 model-based world screenshots** — docs_phase5_models_nagaraworld_clearing, docs_phase5_models_nagaraworld_elite, docs_phase5_models_nagaraworld_forest, docs_phase5_models_nagaraworld_ruin, docs_phase5_models_nagaraworld_start [INFERRED 0.85]
+- **Main character weapon reference set** — nagara_content_characters_reference_images_maincharecte_weapon_2_gladius_sword, nagara_content_characters_reference_images_maincharecte_weapon_mace, nagara_content_characters_reference_images_maincharecte_weapon_3_saber [EXTRACTED 1.00]
+- **HUD art textures** — nagara_tools_uiart_hud_t_hud_astradiamond_icon, nagara_tools_uiart_hud_t_hud_chevrons_icon, nagara_tools_uiart_hud_t_hud_compassbar_icon [EXTRACTED 1.00]
+- **HUD consumable item icon set** — nagara_tools_uiart_hud_t_hud_itemastraelixir, nagara_tools_uiart_hud_t_hud_itemhealthpotion, nagara_tools_uiart_hud_t_hud_itemherbpouch, nagara_tools_uiart_hud_t_hud_itemration [INFERRED 0.85]
+- **Menu UI texture set** — nagara_tools_uiart_t_ui_btnidle, nagara_tools_uiart_t_ui_btnfocus, nagara_tools_uiart_t_ui_btnback, nagara_tools_uiart_t_ui_tabactive, nagara_tools_uiart_t_ui_tabidle, nagara_tools_uiart_t_ui_settingsframe, nagara_tools_uiart_t_ui_titleframe, nagara_tools_uiart_t_ui_backdrop [INFERRED 0.85]
 
-## Communities (494 total, 94 thin omitted)
+## Communities (554 total, 126 thin omitted)
 
-### Community 0 - "Community 0"
+### Community 0 - "Combat Component & Events"
 Cohesion: 0.01
-Nodes (64): tick(), world(), log(), log(), log(), log(), log(), do_import() (+56 more)
+Nodes (211): ANagaraAstraBurst, ANagaraAstraEffect, ANagaraHitSparks, UNagaraCombatComponent::ResetHeldInputs(), UAnimMontage, UAnimSequenceBase, UNagaraCombatComponent, ActiveBarrier (+203 more)
 
-### Community 1 - "Template Combat Character State"
+### Community 1 - "Map Generator (open world)"
 Cohesion: 0.01
-Nodes (134): ANagaraAstra_VajraStorm::IsAstraDone(), ANagaraAstraEffect, ANagaraHitSparks, UNagaraCombatComponent::ResetHeldInputs(), UAnimMontage, UAnimSequenceBase, UNagaraCombatComponent, ActiveBarrier (+126 more)
+Nodes (190): ANagaraMapGenerator, ActiveChunks, ActiveRadius, AppliedMoodBlend, BannerMeshes, BarkMat, BatchComponents, Batches (+182 more)
 
-### Community 2 - "Community 2"
-Cohesion: 0.01
-Nodes (82): UNagaraCombatComponent, AstraAnim, AstraBurstDelay, AstraBurstTime, AstraCastTime, AstraCooldown, AstraDamage, AstraFXClass (+74 more)
-
-### Community 3 - "Community 3"
+### Community 2 - "Python Tools: anims & world map"
 Cohesion: 0.02
-Nodes (79): ANagaraCharacter, AppliedGlow, ArmOffset, AstraAction, AstraDivineBastionAction, AstraGlow, AstraGlowFadeRate, AstraSerpentsReachAction (+71 more)
+Nodes (55): tick(), world(), log(), log(), log(), log(), log(), log() (+47 more)
 
-### Community 4 - "Community 4"
+### Community 3 - "Player Character"
 Cohesion: 0.02
-Nodes (96): ANagaraCharacter, AppliedGlow, ArmOffset, AstraAction, AstraDivineBastionAction, AstraGlow, AstraGlowFadeRate, AstraSerpentsReachAction (+88 more)
+Nodes (101): ANagaraCharacter, AppliedGlow, ArmOffset, AstraAction, AstraDivineBastionAction, AstraGlow, AstraGlowFadeRate, AstraSerpentsReachAction (+93 more)
 
-### Community 5 - "Eternal Warrior Character Sheet"
-Cohesion: 0.02
-Nodes (111): ANagaraMapGenerator, ActiveChunks, ActiveRadius, AppliedMoodBlend, BannerMeshes, BarkMat, BatchComponents, Batches (+103 more)
-
-### Community 6 - "Montage Attack Notifies"
-Cohesion: 0.02
-Nodes (79): ANagaraCharacter, AppliedGlow, ArmOffset, AstraAction, AstraDivineBastionAction, AstraGlow, AstraGlowFadeRate, AstraSerpentsReachAction (+71 more)
-
-### Community 7 - "Template Enemy Spawner"
-Cohesion: 0.02
-Nodes (81): ANagaraCharacter, AppliedGlow, ArmOffset, AstraAction, AstraDivineBastionAction, AstraGlow, AstraGlowFadeRate, AstraSerpentsReachAction (+73 more)
-
-### Community 9 - "Community 9"
+### Community 4 - "POI Kits & Temple Builder"
 Cohesion: 0.03
-Nodes (64): ANagaraEnemy, ActiveTell, AttackReach, AttackStuckTime, bAILocked, bGuarding, bHoldingAttackToken, bPassive (+56 more)
+Nodes (70): build(), gate(), stub_top(), towers(), broken(), build(), core(), back_way() (+62 more)
 
-### Community 10 - "Enemy StateTree Tasks"
+### Community 5 - "Weapon Trail Plugin Subsystem"
 Cohesion: 0.03
-Nodes (79): ANagaraRunGenerator::BeginPlay(), ANagaraRunGenerator::FlushBatches(), ANagaraBreakableActor, ANagaraCharacter, ANagaraEncounter, ANagaraEnemy, ANagaraGate, ANagaraPressurePlate (+71 more)
+Nodes (55): DescribeComponent(), HasPoint(), IsUsableMesh(), NextGlobalTrailId(), UWeaponTrailLiteSubsystem::ClearExplicitSource(), UWeaponTrailLiteSubsystem::Deinitialize(), UWeaponTrailLiteSubsystem::DoesSupportWorldType(), UWeaponTrailLiteSubsystem::EnforceBudget() (+47 more)
 
-### Community 11 - "Community 11"
-Cohesion: 0.03
-Nodes (33): UNagaraButton::NativeOnClicked(), UNagaraConfirmDialog::BuildTree(), UNagaraConfirmDialog::OnScreenActivated(), UNagaraScreen::ClearItems(), UNagaraScreen::CloseScreen(), UNagaraScreen::GetDesiredInputConfig(), UNagaraScreen::GetInputType(), UNagaraScreen::GetUIManager() (+25 more)
-
-### Community 12 - "Community 12"
-Cohesion: 0.03
-Nodes (38): UNagaraButton::NativeOnClicked(), UNagaraConfirmDialog::BuildTree(), UNagaraScreen::ClearItems(), UNagaraScreen::CloseScreen(), UNagaraScreen::GetDesiredInputConfig(), UNagaraScreen::GetInputType(), UNagaraScreen::GetUIManager(), UNagaraScreen::IsReduceMotion() (+30 more)
-
-### Community 13 - "StateTree Instance Data"
-Cohesion: 0.03
-Nodes (56): UNagaraSettingsScreen::AskResetTab(), UNagaraSettingsScreen::BuildResolutionList(), UNagaraSettingsScreen::BuildTree(), UNagaraSettingsScreen::OnBack(), UNagaraSettingsScreen::OnScreenActivated(), UNagaraSettingsScreen::ResetTab(), UNagaraSettingsScreen::SaveLive(), UNagaraSettingsScreen::UpdateDescription() (+48 more)
-
-### Community 14 - "Combat Check Runner State"
-Cohesion: 0.03
-Nodes (69): ANagaraAstraEffect::ApplyHit(), ANagaraAstraEffect::Budget(), ANagaraAstraEffect::EndPlay(), ANagaraAstraEffect::GatherCandidates(), ANagaraAstraEffect::GetLiveParticleCount(), ANagaraAstraEffect::GroundZ(), ANagaraAstraEffect::PulseLight(), ANagaraAstraEffect::SpawnGroundDecal() (+61 more)
-
-### Community 15 - "Community 15"
-Cohesion: 0.03
-Nodes (59): UNagaraGameUserSettings::ApplyGraphics(), UNagaraGameUserSettings::CaptureGraphics(), UNagaraGameUserSettings::SaveSettings(), UNagaraGameUserSettings::SetToDefaults(), UNagaraGameUserSettings, AmbienceClassPath, bCombatText, bDamageNumbers (+51 more)
-
-### Community 16 - "Community 16"
-Cohesion: 0.03
-Nodes (43): UNagaraButton::BuildFrame(), UNagaraButton::Initialize(), UNagaraButton::IsFocusedNow(), UNagaraButton::IsReduceMotion(), UNagaraButton::NativeOnHovered(), ENagaraButtonKind, Branch, Rail (+35 more)
-
-### Community 17 - "Community 17"
-Cohesion: 0.03
-Nodes (46): UNagaraButton::BuildFrame(), UNagaraButton::Initialize(), UNagaraButton::IsFocusedNow(), UNagaraButton::IsReduceMotion(), UNagaraButton::NativeOnHovered(), ENagaraButtonKind, BackPlate, Branch (+38 more)
-
-### Community 18 - "Community 18"
-Cohesion: 0.03
-Nodes (46): ANagaraAstra_VajraStorm::TickAstra(), Feel(), NagaraAstra::MakeDefaultSpecs(), ANagaraAstra_SerpentsReach, bFinished, bFirstFighter, Crescent, DissolveAge (+38 more)
-
-### Community 19 - "Template Combat Controller"
-Cohesion: 0.03
-Nodes (20): UNagaraCombatComponent::ApplyAstraHit(), UNagaraCombatComponent::ApplyStepToActor(), UNagaraCombatComponent::EndPlay(), UNagaraCombatComponent::FindTarget(), UNagaraCombatComponent::ForceStagger(), UNagaraCombatComponent::GetAnim(), UNagaraCombatComponent::GetCharacter(), UNagaraCombatComponent::GetCurrentStepName() (+12 more)
-
-### Community 20 - "Community 20"
-Cohesion: 0.04
-Nodes (39): ANagaraRunGenerator::CheckFinishRun(), ANagaraRunGenerator::CheckRecord(), ANagaraRunGenerator::SetUpPlayer(), ANagaraRunGenerator::Tick(), ANagaraRunGenerator::TickCheck(), ANagaraRunGenerator::CheckFinishRun(), ANagaraRunGenerator::SetUpPlayer(), UNagaraRunSubsystem::GetBuffSummary() (+31 more)
-
-### Community 21 - "Pressure Plate Puzzle"
-Cohesion: 0.03
-Nodes (44): AxisAngle(), UNagaraHeroAnimInstance::GetClothPush(), UNagaraHeroAnimInstance::GetHumanizeDebug(), Ease(), FNagaraHeroAnimProxy, bPrevSPositive, Chains, Cycles (+36 more)
-
-### Community 22 - "Ragdoll Dummy"
-Cohesion: 0.03
-Nodes (75): FNagaraHumanizeSettings, AccelLean, AnticipationPitch, AnticipationTime, ArmAsymmetry, ArmClearanceBelowPelvis, ArmClearanceMaxDeg, ArmClearanceRadius (+67 more)
-
-### Community 23 - "Community 23"
+### Community 6 - "UI Screens & Gear Screen"
 Cohesion: 0.06
-Nodes (27): UNagaraCombatComponent::Astra(), UNagaraCombatComponent::BeginPlay(), UNagaraCombatComponent::BlockEnd(), UNagaraCombatComponent::BlocksMovementInput(), UNagaraCombatComponent::BlockStart(), UNagaraCombatComponent::Die(), UNagaraCombatComponent::DoAstraBurst(), UNagaraCombatComponent::Dodge() (+19 more)
+Nodes (7): ACharacter, FInputActionValue, UNagaraProfileSave, UNagaraScreen::UNagaraScreen(), UNagaraUIManager, UPanelWidget, UNagaraScreen
 
-### Community 24 - "Community 24"
+### Community 7 - "Player Controllers & Input"
 Cohesion: 0.03
-Nodes (47): ANagaraMenuPlayerController::ANagaraMenuPlayerController(), UNagaraTitleScreen::OnBack(), UNagaraTitleScreen::OnScreenActivated(), UNagaraTitleScreen::OpenCredits(), UNagaraTitleScreen::OpenModes(), UNagaraTitleScreen::OpenSettings(), UNagaraTitleScreen::TrunkX(), UCanvasPanel (+39 more)
+Nodes (39): ANagaraPlayerController::CycleItemNext(), ANagaraPlayerController::CycleItemPrev(), UUserWidget, ACombatCharacter, ACombatPlayerController, bForceTouchControls, CharacterClass, MobileControlsWidget (+31 more)
 
-### Community 25 - "Physics Object Budget Component"
+### Community 8 - "Run Generator & Route"
+Cohesion: 0.02
+Nodes (77): ANagaraBreakableActor, ANagaraCharacter, ANagaraEncounter, ANagaraEnemy, ANagaraGate, ANagaraPressurePlate, ANagaraPushableBlock, ANagaraRouteGoal (+69 more)
+
+### Community 9 - "Physics Commands & Benchmark"
+Cohesion: 0.04
+Nodes (5): BreakAll(), RagdollAll(), ResetArena(), Stress(), UWorld
+
+### Community 10 - "City POI Kit"
 Cohesion: 0.06
-Nodes (24): FInputActionValue, UCameraComponent, UInputAction, UNagaraCombatComponent, USpringArmComponent, UStaticMeshComponent, FInputActionValue, UCameraComponent (+16 more)
+Nodes (50): column_fallen(), dais(), rubble(), rubble_pile(), wall_relief(), banner(), awning(), cart() (+42 more)
 
-### Community 26 - "SideScrolling Player Controller"
-Cohesion: 0.04
-Nodes (43): INagaraActivatable, ANagaraSpikeTrap, ANagaraSpikeTrap::ANagaraSpikeTrap(), Area, Base, bRunning, CycleOffset, Damage (+35 more)
+### Community 11 - "Enemy AI"
+Cohesion: 0.02
+Nodes (78): ANagaraEnemy, ActiveTell, AttackReach, AttackStuckTime, BackHitReact, bAILocked, bBeingFinished, bFinisherOpen (+70 more)
 
-### Community 27 - "Platforming Player Controller"
-Cohesion: 0.04
-Nodes (43): UNagaraTitleScreen::BuildTree(), UNagaraTitleScreen::OnBack(), UNagaraTitleScreen::OnScreenActivated(), UNagaraTitleScreen::TrunkX(), UCanvasPanel, UImage, UNagaraTitleScreen, Ambient (+35 more)
+### Community 12 - "Hero Anim Humanize"
+Cohesion: 0.02
+Nodes (91): FNagaraHumanizeSettings, AccelLean, AnticipationPitch, AnticipationTime, ArmAsymmetry, ArmClearanceBelowPelvis, ArmClearanceDepth, ArmClearanceHipRadius (+83 more)
 
-### Community 28 - "Community 28"
+### Community 13 - "WeaponTrailLiteComponent"
 Cohesion: 0.03
-Nodes (33): ANagaraCharacter, AstraAction, bAutoSprintFromStick, bInvertLookY, bIsSprinting, BlockAction, bSprintHeld, CameraBoom (+25 more)
+Nodes (35): FDynamicData, Vertices, UWeaponTrailLiteComponent::ApplyWorldOffset(), UWeaponTrailLiteComponent::BeginTrail(), UWeaponTrailLiteComponent::CalcBounds(), UWeaponTrailLiteComponent::CreateRenderState_Concurrent(), UWeaponTrailLiteComponent::GetMaterial(), UWeaponTrailLiteComponent::GetUsedMaterials() (+27 more)
 
-### Community 29 - "Community 29"
+### Community 14 - "Astra Types & Combat"
+Cohesion: 0.05
+Nodes (31): ENagaraAstraType, Count, DivineBastion, SerpentsReach, VajraBreaker, VajraStorm, AstraDisplayName(), UNagaraCombatComponent::Astra() (+23 more)
+
+### Community 15 - "NagaraPhysicsSubsystem + NagaraPhysicsObjectComponent"
+Cohesion: 0.04
+Nodes (39): ANagaraEnemy::HandleDeath(), UNagaraPhysicsObjectComponent::BeginPlay(), UNagaraPhysicsObjectComponent::GetBodyLocation(), UNagaraPhysicsObjectComponent, bAlwaysActive, bBudgetActive, FreezeSpeedThreshold, ManagedBody (+31 more)
+
+### Community 16 - "Combat Variant Enemy/Character"
 Cohesion: 0.03
-Nodes (44): ANagaraTerrain, bBuilt, bCheck, bLastNavMoved, CellsPerTile, CheckBorders, CheckFailed, CheckFrames (+36 more)
+Nodes (42): ANagaraRagdollDummy::ANagaraRagdollDummy(), ACombatEnemy, bIsAttacking, ChargeAttackSection, ChargedAttackMontage, ChargeLoopSection, ComboAttackMontage, ComboSectionNames (+34 more)
 
-### Community 30 - "AI Controllers"
+### Community 17 - "NagaraMapGenerator + NagaraPickup"
+Cohesion: 0.09
+Nodes (13): ANagaraMapGenerator::BuildBorder(), ANagaraMapGenerator::BuildBorderV2(), ANagaraMapGenerator::BuildHillCity(), ANagaraMapGenerator::BuildHorizon(), ANagaraMapGenerator::BuildRimFormationsV2(), ANagaraMapGenerator::BuildScenicLandmarksV2(), ANagaraMapGenerator::BuildStoryAct1Route(), ANagaraMapGenerator::BuildUndergrowth() (+5 more)
+
+### Community 18 - "Terrain Regions & Landmarks"
+Cohesion: 0.03
+Nodes (75): ENagaraLandmarkKind, CliffOverlook, MountainRidge, Waterfall, FNagaraRegion, BaseHeight, Difficulty, Distance (+67 more)
+
+### Community 19 - "Game Settings"
+Cohesion: 0.03
+Nodes (62): UNagaraGameUserSettings::ApplyAccessibility(), UNagaraGameUserSettings::ApplyGraphics(), UNagaraGameUserSettings::CaptureGraphics(), UNagaraGameUserSettings::GetRenderScalePercent(), UNagaraGameUserSettings::ResetNagaraDefaults(), UNagaraGameUserSettings::SaveSettings(), UNagaraGameUserSettings::SetToDefaults(), UNagaraGameUserSettings (+54 more)
+
+### Community 20 - "CombatCharacter"
 Cohesion: 0.03
 Nodes (49): ACombatCharacter, AttackInputCacheTimeTolerance, bHasLoopedChargedAttack, bHasReleasedChargedAttack, bIsAttacking, bIsChargingAttack, CachedAttackInputTime, CameraBoom (+41 more)
 
-### Community 31 - "Hinged Physics Door"
-Cohesion: 0.07
-Nodes (26): A(), ANagaraHUD, bLookedForGenerator, CurrentRoom, FirstDrawTime, Generator, GhostHP, H (+18 more)
+### Community 21 - "Astra Effects"
+Cohesion: 0.03
+Nodes (54): ANagaraAstraEffect, Age, Aim, bStarted, Combat, CrackAge, CrackDisc, CrackDiscMID (+46 more)
 
-### Community 32 - "Community 32"
+### Community 22 - "NagaraCombatComponent + NagaraGearScreen"
 Cohesion: 0.06
-Nodes (52): int32, ChargedHeavy, Cleave, Count, DashStrike, Earthshaker, EvasiveSlash, Finisher (+44 more)
+Nodes (11): Cast, ANagaraPlayerController::HandleAppWillDeactivate(), ANagaraPlayerController::OpenDeathScreenAfterDelay(), ANagaraPlayerController::TogglePause(), UNagaraDeathScreen::BuildTree(), UNagaraDeathScreen::ContinueFromCheckpoint(), UNagaraPauseScreen::AskRestartOrAbandon(), UNagaraPauseScreen::RefreshTracker() (+3 more)
 
-### Community 33 - "Astra Screenshot Evidence"
-Cohesion: 0.03
-Nodes (50): UNagaraGameUserSettings, AmbienceClassPath, bCombatText, bDamageNumbers, bFirstLaunchDone, bInvertLookY, bMoveNames, bMuteInBackground (+42 more)
-
-### Community 34 - "Gate Activation"
-Cohesion: 0.05
-Nodes (25): ANagaraMenuGameMode::ANagaraMenuGameMode(), ANagaraMenuPlayerController, ANagaraMenuPlayerController::ANagaraMenuPlayerController(), FirstScreenClass, ANagaraMenuPlayerController::BeginPlay(), UNagaraScreen, UNagaraRootLayout::EnsureBuilt(), UNagaraRootLayout::RebuildWidget() (+17 more)
-
-### Community 35 - "Physics Benchmark State"
-Cohesion: 0.04
-Nodes (39): ANagaraPhysicsBenchmark, bDummyHitByBoulder, bFinished, bLaunchedFromCommandLine, bQuitWhenDone, bRunInPlay, bScriptedImpactsStarted, Checks (+31 more)
-
-### Community 36 - "Lava Floor and Actors"
-Cohesion: 0.05
-Nodes (28): APlatformingCharacter, bHasDashed, bHasDoubleJumped, bHasWallJumped, bIsDashing, CameraBoom, class, DashAction (+20 more)
-
-### Community 37 - "Combo Data Asset"
-Cohesion: 0.03
-Nodes (67): FNagaraHumanizeSettings, AccelLean, AnticipationPitch, AnticipationTime, ArmAsymmetry, ArmSpreadIdle, ArmSpreadMoving, ArmSwingExtra (+59 more)
-
-### Community 38 - "Character Compendium Sheet 3"
-Cohesion: 0.09
-Nodes (37): bridge(), great_hall(), kit_arch(), kit_banner(), kit_column(), kit_column_broken(), kit_pavilion(), kit_stairs() (+29 more)
-
-### Community 39 - "Astra Burst Effect"
+### Community 23 - "nagara_arch + nagara_kit"
 Cohesion: 0.07
-Nodes (32): UNagaraCombatComponent::BeginPlay(), UNagaraCombatComponent::BlockEnd(), UNagaraCombatComponent::BlocksMovementInput(), UNagaraCombatComponent::BlockStart(), UNagaraCombatComponent::ClearBoons(), UNagaraCombatComponent::Die(), UNagaraCombatComponent::Dodge(), UNagaraCombatComponent::EndAstraHitStop() (+24 more)
+Nodes (42): bridge(), great_hall(), kit_arch(), kit_banner(), kit_column(), kit_column_broken(), kit_pavilion(), kit_stairs() (+34 more)
 
-### Community 40 - "Community 40"
+### Community 24 - "Combat Check Harness"
 Cohesion: 0.03
-Nodes (63): File structure, Global constraints, Map v2 part 1: ground and layout. Implementation plan, Not in part 1 (comes in part 2 or 3), Review focus, FNagaraTerrainSpec, BankSlope, bNoErosion (+55 more)
+Nodes (59): ANagaraCharacter, ANagaraCombatCheck, AstraProps, bActive, BarrierBefore, bAstraOnly, bBloodShot, bCrowdFinisherSeen (+51 more)
 
-### Community 41 - "Community 41"
+### Community 25 - "NagaraScreen"
 Cohesion: 0.04
-Nodes (34): ANagaraCharacter, ANagaraCombatCheck, AstraProps, bActive, bLaunchedFromCommandLine, bQuitWhenDone, bRunInPlay, ClosestFighter (+26 more)
+Nodes (30): UNagaraScreen::ClearItems(), UNagaraScreen::CloseScreen(), UNagaraScreen::GetDesiredInputConfig(), UNagaraScreen::GetInputType(), UNagaraScreen::GetUIManager(), UNagaraScreen::NativeOnActivated(), UNagaraScreen::NativeOnDeactivated(), UNagaraScreen::NativeOnHandleBackAction() (+22 more)
 
-### Community 42 - "Community 42"
-Cohesion: 0.05
-Nodes (39): ANagaraAstra_DivineBastion::ANagaraAstra_DivineBastion(), ANagaraAstra_DivineBastion::BeginAstra(), ANagaraAstra_DivineBastion::BreakBarrier(), ANagaraAstra_DivineBastion::DomeRadius(), ANagaraAstra_DivineBastion::EndPlay(), ANagaraAstra_DivineBastion::OnBarrierAbsorb(), ANagaraAstra_DivineBastion::Repel(), ANagaraAstra_DivineBastion::TickAstra() (+31 more)
+### Community 26 - "Story Subsystem"
+Cohesion: 0.04
+Nodes (31): UNagaraCombatComponent::RefreshWornGear(), UNagaraModeScreen::OpenPendingMap(), UNagaraStorySubsystem::RecordCheckpointDeath(), UNagaraStorySubsystem::ResetSession(), UNagaraStorySubsystem::StartOpenWorldSession(), UNagaraStorySubsystem, State, ENagaraPlayMode (+23 more)
 
-### Community 43 - "Community 43"
+### Community 27 - "NagaraTerrain"
+Cohesion: 0.03
+Nodes (68): FNagaraTerrainSpec, BankSlope, bNoCityTerraces, bNoErosion, bNoHills, BorderWarp, CellSize, ClimbSlopeDeg (+60 more)
+
+### Community 28 - "NagaraButton + NagaraScreen"
+Cohesion: 0.04
+Nodes (38): UNagaraButton::BuildFrame(), UNagaraButton::Initialize(), UNagaraButton::IsFocusedNow(), UNagaraButton::NativeOnClicked(), UNagaraButton::NativeOnHovered(), UImage, UNagaraButton, bAccent (+30 more)
+
+### Community 29 - "NagaraAstraEffects + NagaraAstraTypes"
+Cohesion: 0.04
+Nodes (43): ANagaraAstra_SerpentsReach, bFinished, bFirstFighter, Crescent, DissolveAge, Height, HitActors, HitComps (+35 more)
+
+### Community 30 - "NagaraHeroAnimInstance + NagaraCombatComponent"
+Cohesion: 0.03
+Nodes (61): UNagaraCombatComponent::GetAnim(), UAnimInstance, FNagaraHeroAnimProxy, AttackW, bCarryInit, BlockW, BoneCache, bPrevSPositive (+53 more)
+
+### Community 31 - "HUD & Game Mode"
+Cohesion: 0.04
+Nodes (43): ANagaraHUD, bDevPinDrawn, bDevPinToggledOff, bFullMapWasOpen, bLookedForGenerator, bMapDragging, CurrentRoom, FirstDrawTime (+35 more)
+
+### Community 32 - "NagaraAstraEffects + NagaraAstraEffect"
+Cohesion: 0.09
+Nodes (11): ANagaraAstraEffect::GetLiveParticleCount(), ANagaraAstra_DivineBastion::BeginAstra(), ANagaraAstra_DivineBastion::DomeRadius(), ANagaraAstra_DivineBastion::Shatter(), ANagaraAstra_SerpentsReach::BeginAstra(), ANagaraAstra_VajraBreaker::BeginAstra(), ANagaraAstra_VajraStorm::BeginAstra(), InitExtraISM() (+3 more)
+
+### Community 33 - "build_sword_anims"
+Cohesion: 0.08
+Nodes (43): anim_block_deflect(), anim_block_guard_break(), anim_block_hit(), anim_block_raise(), anim_charged(), anim_cleave(), anim_dash_strike(), anim_dodge_back() (+35 more)
+
+### Community 34 - "Boss Hall & Rigging"
+Cohesion: 0.07
+Nodes (30): flame_at(), ground(), main(), place(), render(), setup(), slab(), build() (+22 more)
+
+### Community 35 - "Boss Hall Kit"
+Cohesion: 0.07
+Nodes (31): banner(), bezier(), block_ring(), bone(), bones_pile(), brazier(), chain_anchor(), chain_hang() (+23 more)
+
+### Community 36 - "NagaraRunSubsystem + NagaraDeathScreen"
+Cohesion: 0.04
+Nodes (37): UNagaraDeathScreen::BeginNextLoop(), UNagaraRunSubsystem::BeginWorld(), UNagaraRunSubsystem::GetBuffSummary(), UNagaraRunSubsystem::Reload(), UNagaraRunSubsystem, bEnding, bRunActive, BuffOrder (+29 more)
+
+### Community 37 - "NagaraSettingsScreen"
 Cohesion: 0.05
 Nodes (28): UNagaraSettingsScreen::AskResetTab(), UNagaraSettingsScreen::BuildResolutionList(), UNagaraSettingsScreen::BuildTree(), UNagaraSettingsScreen::OnBack(), UNagaraSettingsScreen::OnScreenActivated(), UNagaraSettingsScreen::ResetTab(), UNagaraSettingsScreen::SaveLive(), UNagaraSettingsScreen::UpdateDescription() (+20 more)
 
-### Community 44 - "Character Roster Sheet 1"
-Cohesion: 0.04
-Nodes (57): ENagaraBiome, Deepwood, Highland, Riverlands, Wetlands, ENagaraTrend, Climb, ClimbThenDrop (+49 more)
-
-### Community 45 - "Nagara Player Controller"
-Cohesion: 0.05
-Nodes (25): ASideScrollingCharacter, ActionValueY, bHasDoubleJumped, bHasWallJumped, bMovingHorizontally, Camera, DelayBetweenWallJumps, DropAction (+17 more)
-
-### Community 46 - "Community 46"
-Cohesion: 0.04
-Nodes (46): UNagaraHeroAnimInstance::GetClothPush(), FNagaraHeroAnimProxy, bPrevSPositive, Chains, Cycles, DebugBreath, DebugClothPush, DebugCounter (+38 more)
-
-### Community 47 - "Community 47"
-Cohesion: 0.04
-Nodes (56): File structure, Task 0a: Fix regression C12 (old level, seed 7, Ramp stage), Task 0b: The v2 map check, Task 1: Biome profile, trend, transitions, water colour and air, Task 2: Highland (picture 3), Task 3: Wetlands (picture 5), Task 4: Riverlands (picture 4), Task 5: Deepwood and trails (pictures 1 and 2) (+48 more)
-
-### Community 48 - "Character Compendium Sheet 2"
-Cohesion: 0.05
-Nodes (28): ANagaraRunGenerator::OnPlayerDied(), ANagaraMapGenerator::OnPlayerDied(), ANagaraRouteGoal::OnTriggerOverlap(), ANagaraRoomModule, UNagaraRouteSubsystem::GetBannerAge(), UNagaraRouteSubsystem::GetRouteTime(), UNagaraRouteSubsystem::GetWhisperAge(), UNagaraRouteSubsystem::NotifyRouteComplete() (+20 more)
-
-### Community 49 - "Finisher Screenshot Evidence"
-Cohesion: 0.04
-Nodes (35): ANagaraCharacter::Tick(), AxisAngle(), UNagaraHeroAnimInstance::GetHumanizeDebug(), Ease(), FNagaraHeroAnimProxy, bPrevSPositive, Cycles, DebugCounter (+27 more)
-
-### Community 50 - "Physics Budget Rules"
-Cohesion: 0.05
-Nodes (49): ComputeWeight(), CountBranchRanks(), DefaultPool(), ENagaraBoonBranch, Protector, Scholar, Scout, Worker (+41 more)
-
-### Community 51 - "Community 51"
-Cohesion: 0.04
-Nodes (34): ANagaraCharacter, ANagaraCombatCheck, AstraProps, bActive, BarrierBefore, bAstraOnly, bLaunchedFromCommandLine, bQuitWhenDone (+26 more)
-
-### Community 52 - "Community 52"
-Cohesion: 0.04
-Nodes (52): UNagaraCombatComponent::PressAttack(), UNagaraCombatComponent::ResolveOpenerStep(), UNagaraCombatComponent::SetState(), ENagaraAttackInput, Heavy, Light, None, ENagaraCombatState (+44 more)
-
-### Community 53 - "Combat Activation Volume"
+### Community 38 - "NagaraRouteSubsystem + NagaraHUD"
 Cohesion: 0.06
-Nodes (32): FNagaraSettingsCheckModeTest::RunTest(), FNagaraSettingsFrameCapTest::RunTest(), FNagaraSettingsPresetTest::RunTest(), FNagaraSettingsSanitizeTest::RunTest(), FNagaraSettingsStepTest::RunTest(), FNagaraUIStyleTest::RunTest(), FNagaraUITitleDefaultsTest::RunTest(), BrightnessToGamma() (+24 more)
+Nodes (25): ANagaraRoomModule, UNagaraRouteSubsystem::GetBannerAge(), UNagaraRouteSubsystem::GetRouteTime(), UNagaraRouteSubsystem::GetWhisperAge(), UNagaraRouteSubsystem::NotifyRouteComplete(), UNagaraRouteSubsystem::Now(), UNagaraRouteSubsystem, BannerDuration (+17 more)
 
-### Community 54 - "Community 54"
+### Community 39 - "NagaraGearScreen + NagaraUIManager"
+Cohesion: 0.04
+Nodes (35): UNagaraGearScreen::GetOpen(), UNagaraGearScreen::GetProfile(), UNagaraGearScreen::NativeOnDeactivated(), UNagaraGearScreen::OnBack(), UNagaraGearScreen::OnScreenActivated(), ENagaraGearMode, DeathPick, Gear (+27 more)
+
+### Community 40 - "NagaraGearScreen + NagaraMovesScreen"
+Cohesion: 0.05
+Nodes (20): UNagaraConfirmDialog::OnScreenActivated(), UNagaraGearScreen::Refresh(), GearBetter(), GearWorse(), FRowRef, EList, Bag, Pick (+12 more)
+
+### Community 41 - "Loot Drops"
+Cohesion: 0.05
+Nodes (31): ANagaraLootDrop, Age, BaseGlow, Beam, BeamColour, BeamHeight, BeamMat, bPulse (+23 more)
+
+### Community 42 - "NagaraTerrainActor"
+Cohesion: 0.04
+Nodes (45): ANagaraTerrain, bBuilt, bCheck, bLastNavMoved, CanopyMask, CellsPerTile, CheckBorders, CheckFailed (+37 more)
+
+### Community 43 - "NagaraMapLayout + NagaraMapGenerator"
+Cohesion: 0.10
+Nodes (23): ANagaraMapGenerator::UpdateStreaming(), NagaraDumpMemReport(), ShotPath(), FNagaraMapLayout, Chunks, Goal, Length, Level (+15 more)
+
+### Community 44 - "NagaraPhysicsProp + NagaraBreakableActor"
+Cohesion: 0.05
+Nodes (24): ANagaraBreakableActor, bBroken, BreakImpulseThreshold, Intact, MaxPieces, OnBroken, PieceBurstSpeed, TargetPieceSize (+16 more)
+
+### Community 45 - "Story Bible & Characters"
+Cohesion: 0.05
+Nodes (51): Hero animation implementation runbook, AttackSpeedScale 1.2 on combat component, Fix 1: hand-keyed greatsword attacks (13 combo steps), Fix 2: block set and four Astra cast clips, Fix 3: retarget pose, IK chains, re-retarget, per-clip cleanup, Fix 4: root motion per action, cancel windows, hitstop, Fix 5: visual QA watch pass (gating), Hero animation QA watch pass checklist (+43 more)
+
+### Community 46 - "NagaraPlayerController + NagaraCharacter"
+Cohesion: 0.04
+Nodes (25): ANagaraCharacter::DoTogglePause(), ANagaraCharacter::IsFullMapOpen(), ANagaraCharacter::NotifyControllerChanged(), ANagaraPlayerController, AppDeactivateHandle, bForceTouchControls, bFullMapOpen, BoundCombat (+17 more)
+
+### Community 47 - "NagaraInteractable + NagaraCharacter"
+Cohesion: 0.04
+Nodes (36): ANagaraCharacter::GetNearestInteractable(), ANagaraCharacter, ANagaraInteractable, bBoonGranted, bConsumed, Beacon, bEliteBoonPool, bReusable (+28 more)
+
+### Community 48 - "sprint-plan skill + 2-run-tests"
+Cohesion: 0.06
+Nodes (42): smoke-check Phase 2: Run Automated Tests, Unreal Engine build and Automation RunTests procedure, smoke-check Phase 3: Check Test Coverage, Coverage statuses COVERED MANUAL MISSING EXPECTED UNKNOWN, smoke-check Phase 4: Run Manual Smoke Checks, Manual check batches (core stability, sprint changes, data/performance, platform), smoke-check Phase 5: Generate Report, Smoke check verdict rules (FAIL, NOT ASSESSED, PASS WITH WARNINGS, PASS) (+34 more)
+
+### Community 49 - "NagaraBiome"
+Cohesion: 0.04
+Nodes (48): FNagaraBiomeProfile, AmbientOcclusion, Biome, ContactShadow, Contrast, ExposureBias, FilmSlope, FilmToe (+40 more)
+
+### Community 50 - "NagaraTerrain + NagaraLandPlan"
+Cohesion: 0.13
+Nodes (42): AddLakes(), ApplyPad(), ApplyPads(), ApplyProfile(), AssignSamples(), BuildBlend(), CarvePlannedRiver(), CarveRiverCourse() (+34 more)
+
+### Community 51 - "NagaraRouteCheck"
 Cohesion: 0.04
 Nodes (43): ANagaraRouteCheck, bActive, bLaunchedFromCommandLine, bQuitWhenDone, bRunInPlay, ClosestEnemy, FinishTime, GladeEncounter (+35 more)
 
-### Community 55 - "Community 55"
-Cohesion: 0.04
-Nodes (34): ACombatEnemy, bIsAttacking, ChargeAttackSection, ChargedAttackMontage, ChargeLoopSection, ComboAttackMontage, ComboSectionNames, CurrentChargeLoop (+26 more)
-
-### Community 57 - "Community 57"
-Cohesion: 0.11
-Nodes (18): ANagaraPickup::RollType(), ANagaraRunGenerator::BuildBranch(), ANagaraRunGenerator::BuildCombat(), ANagaraRunGenerator::BuildLandmark(), ANagaraRunGenerator::BuildPath(), ANagaraRunGenerator::BuildRoom(), ANagaraRunGenerator::BuildShell(), ANagaraRunGenerator::BuildStart() (+10 more)
-
-### Community 58 - "Community 58"
-Cohesion: 0.07
-Nodes (50): Attack Animation State, Block Animation State, Dodge Animation State, Idle Animation State, Jump Animation State, Run Animation State, Animation States, Belt Detail (Emerald Buckle) (+42 more)
-
-### Community 59 - "Community 59"
-Cohesion: 0.15
-Nodes (28): ANagaraAstraEffect::SpawnChunks(), ANagaraAstraEffect::SpawnSparks(), ANagaraAstra_DivineBastion::Shatter(), ANagaraAstra_SerpentsReach::TickAstra(), ANagaraAstra_VajraBreaker::BeginAstra(), ANagaraAstra_VajraBreaker::TickAstra(), ANagaraAstra_VajraStorm::BeginAstra(), ANagaraAstra_VajraStorm::Strike() (+20 more)
-
-### Community 60 - "Community 60"
-Cohesion: 0.05
-Nodes (17): ANagaraCharacter::DoJumpStart(), ANagaraCharacter::DoJumpStart(), ANagaraCharacter::ApplyDamage(), ANagaraCharacter::DoAttackTrace(), ANagaraCharacter::DoJumpStart(), ANagaraCharacter::ForceStagger(), ANagaraCharacter::Landed(), ANagaraCharacter::Look() (+9 more)
-
-### Community 61 - "Community 61"
-Cohesion: 0.05
-Nodes (21): ANagaraCharacter::DoTogglePause(), ANagaraCharacter::NotifyControllerChanged(), ANagaraPlayerController, AppDeactivateHandle, bForceTouchControls, BoundCombat, CameraPitchMax, CameraPitchMin (+13 more)
-
-### Community 62 - "Combat Automation Tests"
-Cohesion: 0.04
-Nodes (46): FNagaraHeroAnimProxy, AttackW, bCarryInit, BlockW, BoneCache, bPrevSPositive, bSpringInit, CarryPos (+38 more)
-
-### Community 63 - "Community 63"
+### Community 52 - "AnimNotifyState_WeaponTrailLite"
 Cohesion: 0.06
-Nodes (23): ANagaraEncounter, ClearedObjective, Enemies, InitialEnemyTransforms, LockGates, OnStateChanged, PollTimer, RewardGates (+15 more)
+Nodes (27): IsOwningMontageBlendingOut(), SubsystemFor(), UAnimNotifyState_WeaponTrailLite::GetNotifyName_Implementation(), UAnimNotifyState_WeaponTrailLite::NotifyBegin(), UAnimNotifyState_WeaponTrailLite::NotifyEnd(), UAnimNotifyState_WeaponTrailLite::NotifyTick(), UAnimNotifyState_WeaponTrailLite, bDebugEndpoints (+19 more)
 
-### Community 64 - "Community 64"
-Cohesion: 0.04
-Nodes (45): FNagaraAstraSpec, Anim, AnimStartTime, BarrierHP, BarrierLeak, bGuardBreak, BlendIn, BlendOut (+37 more)
-
-### Community 65 - "Community 65"
-Cohesion: 0.06
-Nodes (16): ASideScrollingJumpPad, Box, ZStrength, UBoxComponent, UBoxComponent, ANagaraRouteGoal, bCollected, bIsSecret (+8 more)
-
-### Community 66 - "Community 66"
-Cohesion: 0.07
-Nodes (8): UNagaraDeathScreen::ContinueFromCheckpoint(), UNagaraModeScreen::OpenPendingMap(), UNagaraPauseScreen::RefreshTracker(), UNagaraStorySubsystem::RecordCheckpointDeath(), UNagaraStorySubsystem::ResetSession(), UNagaraStorySubsystem::StartOpenWorldSession(), UNagaraStorySubsystem, State
-
-### Community 67 - "Community 67"
-Cohesion: 0.05
-Nodes (32): ANagaraCharacter::GetNearestInteractable(), ANagaraCharacter, ANagaraInteractable, bBoonGranted, bConsumed, Beacon, bEliteBoonPool, bReusable (+24 more)
-
-### Community 68 - "Game Vision and Core Loop"
-Cohesion: 0.05
-Nodes (19): ANagaraCharacter::AttachSwordToBack(), ANagaraCharacter::AttachSwordToHand(), ANagaraCharacter::CanJumpInternal_Implementation(), ANagaraCharacter::CheckChargedAttack(), ANagaraCharacter::CheckCombo(), ANagaraCharacter::DoAstra(), ANagaraCharacter::DoBlockEnd(), ANagaraCharacter::DoBlockStart() (+11 more)
-
-### Community 69 - "Community 69"
-Cohesion: 0.12
-Nodes (38): Task 1: The world's outline, Task 3: Erosion, AddLakes(), ApplyPad(), ApplyPads(), ApplyProfile(), AssignSamples(), BuildBlend() (+30 more)
-
-### Community 70 - "Physics Stats Struct"
-Cohesion: 0.06
-Nodes (35): CanAcquireToken(), ENagaraEnemyTell, ChargedRed, FlankViolet, None, NormalGold, FNagaraTokenCandidate, bEligible (+27 more)
-
-### Community 71 - "Community 71"
-Cohesion: 0.05
-Nodes (12): ANagaraGameMode, FrameRateCap, RenderScalePercent, ANagaraGameMode::StartPlay(), ANagaraMenuGameMode, ACombatGameMode, CurrentPlayerStartAssignment, NumberOfLocalPlayers (+4 more)
-
-### Community 72 - "Movement Automation Tests"
-Cohesion: 0.10
-Nodes (18): ANagaraPlayerController::HandleAppWillDeactivate(), ANagaraPlayerController::OpenDeathScreenAfterDelay(), ANagaraPlayerController::TogglePause(), UNagaraDeathScreen::ReturnToTitle(), UNagaraPauseScreen::AskRestartOrAbandon(), UNagaraPauseScreen::AskReturnToTitle(), APlayerController, UNagaraUIManager::EnsureLayout() (+10 more)
-
-### Community 73 - "Community 73"
-Cohesion: 0.05
-Nodes (24): FNagaraHumanizeInputs, AttackIndex, AttackTime, bAttacking, bBlocking, bGrounded, BladeLocal, ComponentToWorld (+16 more)
-
-### Community 74 - "Community 74"
-Cohesion: 0.05
-Nodes (42): FNagaraHumanizeSettings, AccelLean, ArmAsymmetry, ArmSpreadIdle, ArmSpreadMoving, ArmSwingExtra, bClothChains, bEnabled (+34 more)
-
-### Community 75 - "Community 75"
-Cohesion: 0.18
-Nodes (6): ANagaraMapGenerator::BuildBorder(), ANagaraMapGenerator::BuildBorderV2(), ANagaraMapGenerator::BuildStoryAct1Route(), ANagaraMapGenerator::BuildUndergrowth(), ANagaraMapGenerator::ScatterForestV2(), FRandomStream
-
-### Community 76 - "Community 76"
-Cohesion: 0.14
-Nodes (33): anim_charged(), anim_cleave(), anim_dash_strike(), anim_earthshaker(), anim_evasive_slash(), anim_finisher(), anim_heavy(), anim_light01() (+25 more)
-
-### Community 77 - "Benchmark Stage Stats"
-Cohesion: 0.05
-Nodes (38): FNagaraHeroAnimProxy, AttackW, BlockW, bPrevSPositive, bSpringInit, Chains, Cycles, DebugBreath (+30 more)
-
-### Community 78 - "Community 78"
-Cohesion: 0.05
-Nodes (12): UNagaraCreditsScreen::OnScreenActivated(), UNagaraCreditsScreen, Offset, PauseAutoScroll, Scroll, UScrollBox, UNagaraCreditsScreen::OnScreenActivated(), UNagaraCreditsScreen (+4 more)
-
-### Community 79 - "Community 79"
-Cohesion: 0.05
-Nodes (39): Access Widget Elements from C++, Basic UMG Setup in C++, Bind to Widget Elements, Button, Canvas Panel (Absolute Positioning), Canvas Panel (Layout), Common UMG Widgets, CommonActivatableWidget Example (+31 more)
-
-### Community 80 - "VFX and Collectibles Art"
-Cohesion: 0.07
-Nodes (16): ANagaraPressurePlate, bActive, bLatch, CharacterMassKg, EvaluateTimer, MassOnPlate, OnPlateChanged, Plate (+8 more)
-
-### Community 81 - "Community 81"
-Cohesion: 0.06
-Nodes (9): ANagaraCharacter::ApplyDamage(), ANagaraCharacter::DoAttackTrace(), ANagaraCharacter::ForceStagger(), ANagaraCharacter::Landed(), ANagaraCharacter::Look(), ANagaraCharacter::MouseLook(), ANagaraCharacter::Move(), ANagaraCharacter::SetupPlayerInputComponent() (+1 more)
-
-### Community 82 - "Community 82"
-Cohesion: 0.05
-Nodes (39): 1.0 Pilot first: Light 1 only, 1.1 Set up a Control Rig for the hero (UNVERIFIED — check in the editor), 1.2 Bake the base clip to Control Rig (UNVERIFIED menu names), 1.3 Hand-key the greatsword swing, 1.4 Repeat for the other 12 steps — with distinct silhouettes, 1.5 Rebuild the montages and re-time the notifies, 1.6 Re-wire the combo data to the new montages, 1.7 Set AttackSpeedScale back to 1.0 (+31 more)
-
-### Community 83 - "Community 83"
-Cohesion: 0.06
-Nodes (20): UNagaraConfirmDialog::OnBack(), UNagaraConfirmDialog::UpdateBody(), UNagaraConfirmDialog, Appear, Band, bFinished, BodyBlock, BodyText (+12 more)
-
-### Community 84 - "Life Bar Widgets"
-Cohesion: 0.07
-Nodes (16): ACombatEnemy, ACombatEnemySpawner, ActivationDelay, ActorsToActivateWhenDepleted, bHasBeenActivated, bShouldSpawnEnemiesImmediately, EnemyClass, InitialSpawnDelay (+8 more)
-
-### Community 85 - "Community 85"
-Cohesion: 0.05
-Nodes (37): 1D Blend Space (Speed Blending), 2D Blend Space (Directional Movement), Animation Blueprint, Animation Curves, Animation Debug Visualization, Animation Layers (Linked Anim Graphs), Animation Montage, Animation Notify States (+29 more)
-
-### Community 86 - "Community 86"
-Cohesion: 0.05
-Nodes (37): Add Nav Mesh Bounds Volume, AI Controller & Movement, Assign AI Controller to Pawn, Basic AI Movement, Chase Player, Check if Location is Reachable, Common Patterns, Create AI Controller (+29 more)
-
-### Community 87 - "Build Targets"
-Cohesion: 0.05
-Nodes (37): Create Render Target, Custom Render Passes (Advanced), Debugging, Directional Light (Sun), Dynamic Material Instances, Enable Lumen, Enable MegaLights, Enable Nanite on Static Mesh (+29 more)
-
-### Community 88 - "Community 88"
-Cohesion: 0.07
-Nodes (28): ANagaraPickup::BeginPlay(), ANagaraPickup::ColorFor(), ANagaraPickup::Tick(), ANagaraRunGenerator::SpawnPickup(), ANagaraPickup, bBoonDraft, bCollected, bRare (+20 more)
-
-### Community 89 - "Benchmark Check Rows"
-Cohesion: 0.07
-Nodes (16): ANagaraCharacter::BeginPlay(), ANagaraCharacter::CanJumpInternal_Implementation(), ANagaraCharacter::CheckChargedAttack(), ANagaraCharacter::CheckCombo(), ANagaraCharacter::DoAstra(), ANagaraCharacter::DoBlockEnd(), ANagaraCharacter::DoBlockStart(), ANagaraCharacter::DoDodge() (+8 more)
-
-### Community 90 - "Community 90"
-Cohesion: 0.10
-Nodes (7): FStateTreeChargedAttackTask, FStateTreeComboAttackTask, FStateTreeFaceActorTask, FStateTreeFaceLocationTask, FStateTreeGetPlayerInfoTask, FStateTreeSetCharacterSpeedTask, FStateTreeWaitForLandingTask
-
-### Community 91 - "Community 91"
+### Community 53 - "NagaraCombatComponent + NagaraCombatTarget"
 Cohesion: 0.08
-Nodes (20): AddTri(), AddVert(), ANagaraTerrain::BeginPlay(), ANagaraTerrain::Build(), ANagaraTerrain::BuildTileBlocker(), ANagaraTerrain::BuildTileGround(), ANagaraTerrain::BuildTileWater(), ANagaraTerrain::CheckRecord() (+12 more)
+Nodes (8): AcquireHitSparks(), UNagaraCombatComponent::DoAstraBurst(), UNagaraCombatComponent::FindFinisherTarget(), UNagaraCombatComponent::HandleAttackTrace(), UNagaraCombatComponent::LandFinisherBlow(), UNagaraCombatComponent::TickBladeTrace(), INagaraCombatTarget, INagaraImpactReceiver
 
-### Community 92 - "Hero Astra Art Concepts"
+### Community 54 - "NagaraUIManager + NagaraRootLayout"
+Cohesion: 0.08
+Nodes (19): ANagaraPlayerController::ToggleFullMap(), UNagaraRootLayout::EnsureBuilt(), UNagaraRootLayout::RebuildWidget(), UCommonActivatableWidgetStack, UNagaraRootLayout, MenuStack, ModalStack, UNagaraTitleScreen::OpenCredits() (+11 more)
+
+### Community 55 - "Loot System"
+Cohesion: 0.07
+Nodes (44): ENagaraDropSource, Boss, Bounty, Cache, Elite, Normal, ENagaraGearMaker, AshVow (+36 more)
+
+### Community 56 - "NagaraCharacter + NagaraRunGenerator"
 Cohesion: 0.05
-Nodes (36): Blueprint Best Practices, Blueprint Performance Tips, C++ Coding, Choose the Right Rendering Features, Command Line — Build and Automation Tests (per platform), Debugging, Enhanced Input System, Gameplay Ability System (GAS) (+28 more)
+Nodes (20): ANagaraCharacter::ANagaraCharacter(), ANagaraCharacter::AttachSwordToBack(), ANagaraCharacter::AttachSwordToHand(), ANagaraCharacter::CanJumpInternal_Implementation(), ANagaraCharacter::CheckChargedAttack(), ANagaraCharacter::CheckCombo(), ANagaraCharacter::DoAstra(), ANagaraCharacter::DoBlockEnd() (+12 more)
 
-### Community 93 - "Forest Biome and Enemies Art"
+### Community 57 - "NagaraAstraTypes + NagaraAstraEffect"
+Cohesion: 0.04
+Nodes (44): FNagaraAstraSpec, Anim, AnimStartTime, BarrierHP, BarrierLeak, bGuardBreak, BlendIn, BlendOut (+36 more)
+
+### Community 58 - "NagaraCombatTypes + NagaraProfileSave"
+Cohesion: 0.06
+Nodes (36): int32, ChargedHeavy, Cleave, Count, DashStrike, Earthshaker, EvasiveSlash, Finisher (+28 more)
+
+### Community 59 - "CombatEnemySpawner + CombatActivatable"
+Cohesion: 0.06
+Nodes (20): ACombatEnemy, ACombatEnemySpawner, ActivationDelay, ActorsToActivateWhenDepleted, bHasBeenActivated, bShouldSpawnEnemiesImmediately, EnemyClass, InitialSpawnDelay (+12 more)
+
+### Community 60 - "5-generate + art-bible skill"
+Cohesion: 0.06
+Nodes (40): Adoption Plan (docs/adoption-plan-date.md), Phase 7: Offer First Action, architecture-decision Handoff Contract, Acceptance mode (Proposed to Accepted), Retrofit mode (append missing ADR sections), Step 1: Load Engine Context and knowledge gap warning, Architecture Registry Check (BLOCKING gate), Step 4: Guide the decision collaboratively (assumptions prompt) (+32 more)
+
+### Community 61 - "Five Worlds"
 Cohesion: 0.05
-Nodes (36): Always Relevant Actors, Basic Multiplayer Setup, Basic Replication, Check Owner, Client RPC (Server → Client), Conditional Replication, Create Session, Custom Relevancy (+28 more)
+Nodes (40): FNagaraWorldLayout, bMissions, Index, Name, TerrainLevel, TerrainSeed, FNagaraWorldLook, AmbientOcclusion (+32 more)
 
-### Community 94 - "Community 94"
+### Community 62 - "NagaraHeroAnimInstance"
+Cohesion: 0.07
+Nodes (20): UNagaraHeroAnimInstance::GetArmClearanceDebug(), UNagaraHeroAnimInstance::GetArmFinalDebug(), UNagaraHeroAnimInstance::GetArmInsideDebug(), UNagaraHeroAnimInstance::GetCastHand(), UNagaraHeroAnimInstance::GetCastPoseDebug(), UNagaraHeroAnimInstance::GetCastPoseEvalTime(), UNagaraHeroAnimInstance::GetClothPush(), UNagaraHeroAnimInstance::GetFootLockDebug() (+12 more)
+
+### Community 63 - "NagaraAstraTypes"
+Cohesion: 0.05
+Nodes (28): ANagaraAstraEffect, FNagaraAstraFeel, bGlobalHitStop, CameraArmPush, CameraShakeClass, ForceFeedback, FOVKick, FOVKickIn (+20 more)
+
+### Community 64 - "poi_import"
+Cohesion: 0.09
+Nodes (15): ac_moss_textures(), build_materials(), city_materials(), convex_count(), fail(), Graph, import_mesh(), import_texture() (+7 more)
+
+### Community 65 - "NagaraHUDArt + NagaraHUD"
+Cohesion: 0.09
+Nodes (19): ANagaraHUD::BuildFullMapTexture(), ANagaraHUD::DrawFullMap(), ANagaraHUD::DrawMinimapV2(), ANagaraHUD::EnsureMapColourGrid(), ANagaraHUD::GridColour(), ANagaraHUD::HudTex(), ANagaraHUD::ObjectiveWorld(), ANagaraHUD::PaintMinimap() (+11 more)
+
+### Community 66 - "NagaraPhysicsDoor + CombatDummy"
+Cohesion: 0.06
+Nodes (19): ANagaraPhysicsDoor, FloorClearance, Hinge, HingeClearance, Leaf, MassKg, PhysicsObject, ANagaraPhysicsDoor::BeginPlay() (+11 more)
+
+### Community 67 - "NagaraEncounter"
+Cohesion: 0.06
+Nodes (22): ANagaraEncounter, ClearedObjective, Enemies, InitialEnemyTransforms, LockGates, OnStateChanged, PollTimer, RewardGates (+14 more)
+
+### Community 68 - "NagaraPushableBlock + NagaraPhysicsTests"
+Cohesion: 0.07
+Nodes (26): FNagaraBodyCandidate, bAlwaysActive, bCurrentlyActive, DistanceSq, Priority, SelectActiveBodies(), SelectDebrisToRemove(), ANagaraPushableBlock (+18 more)
+
+### Community 69 - "WeaponTrailLiteGeometry + WeaponTrailLiteComponent"
+Cohesion: 0.07
+Nodes (32): UWeaponTrailLiteComponent::DrawDebugEndpoints(), UWeaponTrailLiteComponent::SampleEndpoints(), BuildStrip(), FadeAlpha(), FScratch, Points, Sections, Subdivisions (+24 more)
+
+### Community 70 - "SideScrollingGameMode + SideScrollingJumpPad"
+Cohesion: 0.06
+Nodes (15): ASideScrollingJumpPad, Box, ZStrength, UBoxComponent, ASideScrollingPickup, Sphere, USphereComponent, ASideScrollingGameMode (+7 more)
+
+### Community 71 - "NagaraTerrainValidate + NagaraTerrain"
+Cohesion: 0.13
+Nodes (31): EGround, Walk, Wall, Water, BuildWalkGrid(), CountTraps(), Flood(), FPocket (+23 more)
+
+### Community 73 - "build_handcraft_kit + build_sacred_tree"
+Cohesion: 0.13
+Nodes (22): _add_leaf_cards(), add_strata_slab(), assign_planar_uv(), build_cathedral_trunk(), build_cave_grotto(), build_cliff_overhang(), build_fallen_log(), build_jungle_canopy_cluster() (+14 more)
+
+### Community 74 - "build_highland_kit"
+Cohesion: 0.11
+Nodes (29): apply_all(), boulder_large(), boulder_small(), boulder_wedge(), box(), build(), cliff_tall(), cut() (+21 more)
+
+### Community 75 - "NagaraModeScreen"
+Cohesion: 0.06
+Nodes (22): UNagaraModeScreen::BuildTree(), UNagaraModeScreen::NativeOnHandleBackAction(), UNagaraModeScreen::OnBack(), UImage, UNagaraModeScreen, bLoading, bPendingStory, bWorldPage (+14 more)
+
+### Community 76 - "PlatformingCharacter"
+Cohesion: 0.05
+Nodes (25): APlatformingCharacter, bHasDashed, bHasDoubleJumped, bHasWallJumped, bIsDashing, CameraBoom, class, DashAction (+17 more)
+
+### Community 77 - "WeaponTrailLiteTypes + WeaponTrailLiteLibrary"
+Cohesion: 0.06
+Nodes (26): UAnimNotifyState_WeaponTrailLite::MakeSettings(), FWeaponTrailLiteSettings::Sanitize(), UWeaponTrailLiteSubsystem::ResolveMaterial(), AActor, UMeshComponent, UWeaponTrailLiteLibrary, FWeaponTrailLiteSettings, bDebugEndpoints (+18 more)
+
+### Community 78 - "NagaraBoulderSpawner"
+Cohesion: 0.07
+Nodes (20): ANagaraBoulder, ANagaraBoulderSpawner, Alive, BoulderClass, BurstInterval, BurstTimer, CurrentLimit, Lifetime (+12 more)
+
+### Community 79 - "progress + ArtDirection"
+Cohesion: 0.06
+Nodes (32): systems-designer agent, technical-artist agent, technical-director agent, tools-programmer agent, ue-blueprint-specialist agent, ue-gas-specialist agent, ue-umg-specialist agent, ui-programmer agent (+24 more)
+
+### Community 80 - "AnimNotify_CheckChargedAttack + AnimNotify_CheckCombo"
+Cohesion: 0.06
+Nodes (8): UAnimMontage, UCombatLifeBar, UWidgetComponent, UAnimNotify_CheckChargedAttack::GetNotifyName_Implementation(), UAnimNotify_CheckChargedAttack, UAnimNotify_CheckCombo::GetNotifyName_Implementation(), UAnimNotify_CheckCombo, ICombatAttacker
+
+### Community 81 - "NagaraPressurePlate"
+Cohesion: 0.07
+Nodes (17): ANagaraPressurePlate, bActive, bLatch, CharacterMassKg, EvaluateTimer, MassOnPlate, OnPlateChanged, Plate (+9 more)
+
+### Community 82 - "yaml-helper.sh"
+Cohesion: 0.14
+Nodes (32): get_effective_yaml_array(), get_effective_yaml_key(), get_legacy_key(), get_yaml_array(), get_yaml_child_keys(), get_yaml_default(), get_yaml_key(), is_always_ask_category() (+24 more)
+
+### Community 83 - "NagaraPickup"
+Cohesion: 0.06
+Nodes (28): ANagaraPickup, bBoonDraft, bCollected, bRare, bRareRoll, ConeMesh, CubeMesh, Glow (+20 more)
+
+### Community 84 - "NagaraTutorial"
+Cohesion: 0.06
+Nodes (27): ANagaraTutorial, AttackPrompt, bAttacked, bBound, bCheckActionDone, bCheckFinished, bCheckMode, bJumped (+19 more)
+
+### Community 85 - "build_nagara_materials"
+Cohesion: 0.13
+Nodes (13): assign(), build_all(), build_basalt_group(), build_granite_group(), build_obsidian_group(), coords(), Graph, main() (+5 more)
+
+### Community 86 - "CombatGameMode + PlatformingGameMode"
+Cohesion: 0.06
+Nodes (10): ANagaraMenuGameMode, ANagaraMenuGameMode::ANagaraMenuGameMode(), ACombatGameMode, CurrentPlayerStartAssignment, NumberOfLocalPlayers, ACombatGameMode::BeginPlay(), APlatformingGameMode, CurrentPlayerStartAssignment (+2 more)
+
+### Community 87 - "NagaraMissionSites + NagaraMissionSitesTests"
+Cohesion: 0.09
+Nodes (24): FNagaraMissionsAssignTest::RunTest(), FNagaraMissionsDeterminismTest::RunTest(), FNagaraMissionsFallbackTest::RunTest(), MissionBuildWorld1(), MissionDistToTrails(), MissionSameSites(), ENagaraMissionKind, Bounty (+16 more)
+
+### Community 88 - "NagaraButton + NagaraScreen"
+Cohesion: 0.09
+Nodes (19): UNagaraBoonScreen::BuildTree(), ENagaraButtonKind, BackPlate, Branch, Plate, Rail, Row, Tab (+11 more)
+
+### Community 89 - "NagaraTitleScreen + NagaraMenuPlayerController"
+Cohesion: 0.05
+Nodes (29): ANagaraMenuPlayerController::ANagaraMenuPlayerController(), UNagaraTitleScreen::TrunkX(), UCanvasPanel, UImage, UNagaraTitleScreen, Ambient, bIntroDone, bLaidOut (+21 more)
+
+### Community 90 - "SideScrollingCharacter"
+Cohesion: 0.06
+Nodes (24): ASideScrollingCharacter, ActionValueY, bHasDoubleJumped, bHasWallJumped, bMovingHorizontally, Camera, DelayBetweenWallJumps, DropAction (+16 more)
+
+### Community 91 - "NagaraHUD + NagaraHUDArt"
+Cohesion: 0.15
+Nodes (9): ANagaraHUD::DrawEnemyTellsAndPosture(), ANagaraHUD::DrawInteractPrompt(), ANagaraHUD::DrawAstraSlots(), ANagaraHUD::DrawCompass(), ANagaraHUD::DrawObjective(), ANagaraHUD::DrawQuickSlots(), ANagaraHUD::DrawVitals(), Disc() (+1 more)
+
+### Community 92 - "NagaraMapGenerator"
+Cohesion: 0.06
+Nodes (30): ANagaraBreakableActor, ANagaraCharacter, ANagaraEnemy, ANagaraGate, FBatch, bCollide, bShadow, bVisible (+22 more)
+
+### Community 93 - "one-shot-driver"
+Cohesion: 0.11
+Nodes (25): behind(), blend(), click(), clickText(), corners(), hold(), keyCodeOf(), keyOf() (+17 more)
+
+### Community 94 - "NagaraCastPose + NagaraCastPoseTests"
+Cohesion: 0.10
+Nodes (27): FNagaraCastKey, Blade, Hand, OffHand, Pitch, Sink, Time, Twist (+19 more)
+
+### Community 95 - "NagaraConfirmDialog"
 Cohesion: 0.06
 Nodes (19): UNagaraConfirmDialog::OnBack(), UNagaraConfirmDialog::UpdateBody(), UNagaraConfirmDialog, Appear, Band, bFinished, BodyBlock, BodyText (+11 more)
 
-### Community 95 - "StateTree Conditions"
+### Community 96 - "NagaraMapGenerator"
+Cohesion: 0.06
+Nodes (29): ESpawn, Block, Breakable, Enemy, Gate, Pickup, Plate, Spikes (+21 more)
+
+### Community 97 - "NagaraMapLayout"
+Cohesion: 0.06
+Nodes (32): ENagaraChunkType, Blocked, Cache, Camp, Clearing, DeepWater, Elite, Ford (+24 more)
+
+### Community 98 - "poi_check"
+Cohesion: 0.11
+Nodes (20): _bvh(), _bvh_mats(), check(), _check(), check_city(), check_kit(), _check_kit(), _city_street() (+12 more)
+
+### Community 99 - "5.5-project-yaml + scope-check skill"
+Cohesion: 0.07
+Nodes (29): scope-check skill, Bloat score and scope verdict table, Six security audit categories, setup-engine Section 11: Upgrade subcommand, Pre-upgrade deprecated API audit, setup-engine Section 12: Output Summary, setup-engine Section 2: Guided Mode, Engine honest tradeoffs (Godot, Unity, Unreal) (+21 more)
+
+### Community 100 - "NagaraRunLayout + NagaraRunGenerator"
+Cohesion: 0.07
+Nodes (26): Dir, Back, Forward, Left, NumDirs, Right, FNagaraRunLayout, NumMain (+18 more)
+
+### Community 101 - "phase6_astras"
+Cohesion: 0.10
+Nodes (18): blueprint(), box(), compile_and_save(), find_anim(), finish_material(), fresh_material(), get_or_create_action(), Graph (+10 more)
+
+### Community 102 - "prep_fab_world_assets + probe_fab_rock_kit"
+Cohesion: 0.16
+Nodes (19): build_waterfall_meshes(), clean_and_export_mesh(), downsample_box(), downsample_normal_and_ort(), find_mesh_object(), find_zip_member(), gl_to_dx_normal(), load_image_top_down() (+11 more)
+
+### Community 103 - "game-designer + creative-director"
 Cohesion: 0.17
-Nodes (5): A(), BuffColor(), ANagaraHUD::DrawEnemyTellsAndPosture(), ANagaraHUD::DrawInteractPrompt(), UNagaraRunSubsystem
+Nodes (30): Accessibility Specialist agent role, AI design principles (telegraph, 2ms budget, data-driven), Ai Programmer agent role, Art Director agent role, Visual asset naming convention and art bible, Audio Director agent role, Audio asset naming convention and sound palette, Creative Director agent role (+22 more)
 
-### Community 96 - "Community 96"
-Cohesion: 0.09
-Nodes (17): ArtBrush(), ArtSize(), Cache(), Font(), FStyleCache, bLoaded, Font, Haze (+9 more)
-
-### Community 97 - "Community 97"
-Cohesion: 0.12
-Nodes (27): EGround, Walk, Wall, Water, BuildWalkGrid(), CountTraps(), Flood(), FPocket (+19 more)
-
-### Community 98 - "Community 98"
-Cohesion: 0.07
-Nodes (17): UNagaraCombatComponent::PlayAstraFeel(), ANagaraCharacter::BeginPlay(), ANagaraCharacter::CanJumpInternal_Implementation(), ANagaraCharacter::CheckChargedAttack(), ANagaraCharacter::CheckCombo(), ANagaraCharacter::DoAstra(), ANagaraCharacter::DoBlockEnd(), ANagaraCharacter::DoBlockStart() (+9 more)
-
-### Community 99 - "Community 99"
-Cohesion: 0.08
-Nodes (28): AAIController, ACharacter, ACombatEnemy, FStateTreeAttackInstanceData, Character, FStateTreeCharacterGroundedConditionInstanceData, bMustBeOnAir, Character (+20 more)
-
-### Community 100 - "Community 100"
-Cohesion: 0.06
-Nodes (33): 3D Spatial Audio, Attenuation Override in Code, Attenuation Settings, Audio Component, Audio Component (Persistent Sound), Audio Concurrency, Audio Debug Commands, Audio Occlusion & Reverb (+25 more)
-
-### Community 101 - "Community 101"
+### Community 104 - "NAGARA_Claude_Code_Project_Brief + economy-designer"
 Cohesion: 0.11
-Nodes (25): FNagaraBiomeBlendTest::RunTest(), FNagaraBiomeEndsSoundTest::RunTest(), FNagaraBiomeGroundMatTest::RunTest(), FNagaraBiomeHighlandTest::RunTest(), FNagaraBiomeLongerLevelsTest::RunTest(), FNagaraBiomeOrderTest::RunTest(), FNagaraBiomeSeamTest::RunTest(), FNagaraBiomeTrapsTest::RunTest() (+17 more)
+Nodes (26): Sink/faucet economy model and loot tables, Loot system (gear, stash, drops), NAGARA Claude Code Project Brief, Astra abilities (Agni-inspired), Ancient Guardian boss (three phases), GTA-style third-person camera (Spring Arm), Real-time combo combat, Data-driven combo system (+18 more)
 
-### Community 102 - "Level Biomes Art"
+### Community 105 - "NagaraWindZone + CombatActivationVolume"
 Cohesion: 0.07
-Nodes (16): ANagaraCharacter::BeginPlay(), ANagaraCharacter::CanJumpInternal_Implementation(), ANagaraCharacter::CheckChargedAttack(), ANagaraCharacter::CheckCombo(), ANagaraCharacter::DoAstra(), ANagaraCharacter::DoBlockEnd(), ANagaraCharacter::DoBlockStart(), ANagaraCharacter::DoDodge() (+8 more)
+Nodes (13): ANagaraWindZone, BodyAcceleration, CharacterAcceleration, Direction, GustAmount, GustFrequency, Volume, UArrowComponent (+5 more)
 
-### Community 103 - "Asset Showcase Overview"
-Cohesion: 0.10
-Nodes (26): uint8, FlattenOut, NoGrow, None, Stretch, ThinOut, LongestStraightRun(), LongestStraightRunGrid() (+18 more)
-
-### Community 104 - "Community 104"
-Cohesion: 0.10
-Nodes (18): blueprint(), box(), compile_and_save(), find_anim(), finish_material(), fresh_material(), get_or_create_action(), Graph (+10 more)
-
-### Community 105 - "Community 105"
-Cohesion: 0.09
-Nodes (14): ANagaraEnemy::BeginPlay(), ANagaraEnemy::CancelTellAndReleaseToken(), ANagaraEnemy, UNagaraEnemyCoordinatorSubsystem::WorldNow(), UNagaraEnemyCoordinatorSubsystem, Config, Enemies, FLease (+6 more)
-
-### Community 106 - "Community 106"
-Cohesion: 0.09
-Nodes (9): ANagaraCharacter::ANagaraCharacter(), ANagaraCharacter::ANagaraCharacter(), ANagaraCharacter::TickLocomotionFeel(), ANagaraCharacter::ANagaraCharacter(), ANagaraCharacter::TickLocomotionFeel(), ANagaraCharacter::ANagaraCharacter(), ANagaraCharacter::ANagaraCharacter(), ANagaraCharacter::ANagaraCharacter() (+1 more)
-
-### Community 107 - "Community 107"
-Cohesion: 0.06
-Nodes (33): 1. Create PCG Graph, 1. Create PCG Graph, 1. **PCG Graph**, 2. Add Spline Component to PCG Volume, 2. Assign Graph to Volume, 2. **PCG Component**, 3. **PCG Data**, 4. **Nodes** (+25 more)
-
-### Community 108 - "Weapons Art"
-Cohesion: 0.10
-Nodes (22): ANagaraCharacter::DoAstraSlot(), ANagaraCharacter::DoAstraSlot(), AstraDisplayName(), UNagaraCombatComponent::AstraIndex(), UNagaraCombatComponent::CanCastAstra(), UNagaraCombatComponent::CastAstra(), UNagaraCombatComponent::CycleAstra(), UNagaraCombatComponent::FindAstraSpec() (+14 more)
-
-### Community 109 - "Community 109"
-Cohesion: 0.09
-Nodes (15): ANagaraAstraEffect::ApplyHit(), ANagaraAstraEffect::Budget(), ANagaraAstraEffect::EndPlay(), ANagaraAstraEffect::GatherCandidates(), ANagaraAstraEffect::GetLiveParticleCount(), ANagaraAstraEffect::GroundZ(), ANagaraAstraEffect::PulseLight(), ANagaraAstraEffect::SpawnChunks() (+7 more)
-
-### Community 110 - "Community 110"
-Cohesion: 0.06
-Nodes (32): FNagaraHumanizeSettings, AccelLean, ArmAsymmetry, ArmSpreadIdle, ArmSpreadMoving, ArmSwingExtra, bClothChains, bEnabled (+24 more)
-
-### Community 111 - "Community 111"
+### Community 106 - "WeaponTrailLiteComponent"
 Cohesion: 0.07
-Nodes (24): ANagaraHUD, bLookedForGenerator, CurrentRoom, FirstDrawTime, Generator, GhostHP, H, HealFlash (+16 more)
+Nodes (12): FTrailIndexBuffer, NumQuads, FTrailSceneProxy, IndexBuffer, Material, MaterialRelevance, MaxSections, NumDrawnSections (+4 more)
 
-### Community 112 - "Community 112"
-Cohesion: 0.06
-Nodes (28): 0. The AAA look: what we borrow, and from whom, 1.1 Screen list, 1.2 Flow (text diagram), 1.3 Behaviour of each screen, 1. Screens and flow, 2.1 Graphics, 2.2 Audio, 2.3 Controls (+20 more)
-
-### Community 113 - "NPC Characters Art"
-Cohesion: 0.06
-Nodes (31): 1. **Camera Rig**, 1. Create Camera Rig Asset, 1. Create Two Camera Rigs, 1. Enable Plugin, 2. Add Camera Component, 2. Build Camera Rig (Example: Third Person), 2. **Camera Director**, 2. Switch on Aim (+23 more)
-
-### Community 114 - "Community 114"
-Cohesion: 0.11
-Nodes (18): blueprint(), box(), compile_and_save(), find_anim(), finish_material(), fresh_material(), get_or_create_action(), Graph (+10 more)
-
-### Community 115 - "Community 115"
+### Community 107 - "CombatCharacter"
 Cohesion: 0.08
-Nodes (10): ANagaraBoulder::OnBoulderHit(), ANagaraPushableBlock, MassKg, Mesh, PhysicsObject, PushReach, PushSpeed, ANagaraPushableBlock::BeginPlay() (+2 more)
+Nodes (8): ACombatCharacter::ChargedAttack(), ACombatCharacter::CheckChargedAttack(), ACombatCharacter::CheckCombo(), ACombatCharacter::ComboAttack(), ACombatCharacter::DoChargedAttackEnd(), ACombatCharacter::DoComboAttackEnd(), ACombatCharacter::ResetHP(), ACombatCharacter::RespawnCharacter()
 
-### Community 116 - "Community 116"
+### Community 108 - "NagaraTerrainTrails"
+Cohesion: 0.14
+Nodes (21): BuildTrailGrid(), CheapestPath(), DistToLine(), FTrailGrid, Cell, Cost, NX, NY (+13 more)
+
+### Community 109 - "bake_and_pack_ue5"
 Cohesion: 0.12
-Nodes (7): UNagaraPhysicsObjectComponent, UNagaraPhysicsSubsystem, ActivationAccumulator, ActiveRagdolls, DebrisList, Objects, Stats
+Nodes (20): asset_name(), bake_asset(), bake_objects(), bake_resolution(), BakeTargets, channel(), EmissionOverride, ensure_uv() (+12 more)
 
-### Community 117 - "Community 117"
-Cohesion: 0.07
-Nodes (18): ANagaraGreatTree, bShots, CubeMesh, CylinderMesh, HiddenLeafMaterial, LargeScaleMaterials, LimbMeshes, PartLookup (+10 more)
-
-### Community 118 - "Community 118"
-Cohesion: 0.06
-Nodes (25): ANagaraTutorial, AttackPrompt, bAttacked, bBound, bCheckActionDone, bCheckFinished, bCheckMode, bJumped (+17 more)
-
-### Community 119 - "Community 119"
-Cohesion: 0.07
-Nodes (29): 01. Sage — The Wise Guide, 02. Priestess — The Divine Blessing, 03. Merchant — The Trade Master, 04. Villager — The Common People, 05. Guardian — The Royal Protector, 06. Shadow Warrior — The Silent Blade, 07. Demon Knight — The Fallen, 08. Forest Beast — The Wild Guardian (+21 more)
-
-### Community 120 - "Community 120"
-Cohesion: 0.07
-Nodes (29): Add Movement Input, Apply Forces, Assign Physical Material, Character Movement, Character Movement Component, Collision, Collision Channels, Collision Events (+21 more)
-
-### Community 121 - "Community 121"
-Cohesion: 0.10
-Nodes (3): UNagaraDeathScreen::BuildTree(), UNagaraPauseScreen::BuildTree(), ANagaraMapGenerator::SetUpPlayer()
-
-### Community 123 - "Community 123"
+### Community 110 - "NagaraTempleDoor + NagaraEnemy"
 Cohesion: 0.08
-Nodes (12): ASideScrollingNPC, bDeactivated, DeactivationTime, DeactivationTimer, LaunchImpulse, LaunchVerticalImpulse, ASideScrollingMovingPlatform, bMoving (+4 more)
+Nodes (10): ANagaraEnemy::ANagaraEnemy(), ANagaraEnemy::BeginPlay(), MarkEnemyUnwalkable(), ANagaraTempleDoor, bOpen, Slab, ANagaraTempleDoor::Open(), UMaterialInterface (+2 more)
 
-### Community 124 - "Community 124"
+### Community 111 - "design-review skill + day-one-patch skill"
+Cohesion: 0.08
+Nodes (26): PR-EPIC producer review gate (create-epics Phase 4), Day-one patch scope rules (fix-only, P1/P2, under 4 hours), day-one-patch skill, Adversarial specialist review (Phase 3b, full mode), Review receipt freshness check (byte-identical re-review skip), design-review skill, Entity registry (design/registry/entities.yaml) of cross-system facts, GDD required sections by tier (8 at full, 5 + conditional Formulas at standard) (+18 more)
+
+### Community 112 - "NagaraAstraEffects + NagaraCombatComponent"
+Cohesion: 0.07
+Nodes (19): ANagaraAstra_DivineBastion, BarrierShader, bShattered, CollapseFrom, DomeMID, Flash, GrowTime, MoteCarry (+11 more)
+
+### Community 113 - "NagaraPauseScreen + NagaraConfirmDialog"
+Cohesion: 0.07
+Nodes (16): UNagaraPauseScreen::AskQuit(), UNagaraPauseScreen::AskReturnToTitle(), UNagaraPauseScreen::OnScreenActivated(), UNagaraPauseScreen, Entries, EPauseItem, Gear, Moves (+8 more)
+
+### Community 114 - "NagaraTerrainHills + NagaraTerrain"
+Cohesion: 0.13
+Nodes (27): FNagaraHill, bScreen, Centre, Crest, FlatTopRadius, GentleWidth, HalfLength, Height (+19 more)
+
+### Community 115 - "build_poi_city_layout + cards_build"
+Cohesion: 0.09
+Nodes (12): build(), put(), Ground, load_source(), place(), render(), snap_z(), surface() (+4 more)
+
+### Community 116 - "NagaraLandPlanTests"
+Cohesion: 0.11
+Nodes (21): BuildClimbReach(), BuildLand(), FClimbReach, Cell, HalfY, NX, NY, Seen (+13 more)
+
+### Community 117 - "WeaponTrailLiteProjectSettings + ModularWeaponTrailsLite"
+Cohesion: 0.07
+Nodes (7): FModularWeaponTrailsLiteModule, IncludeDefaultLook(), UWeaponTrailLitePreset, UWeaponTrailLiteProjectSettings, bShowSetupErrorsOnScreen, DefaultPreset, MaxActiveTrails
+
+### Community 118 - "NagaraTerrainTests + NagaraBiomeTests"
+Cohesion: 0.13
+Nodes (22): FNagaraBiomeBlendTest::RunTest(), FNagaraBiomeEndsSoundTest::RunTest(), FNagaraBiomeGroundMatTest::RunTest(), FNagaraBiomeHighlandTest::RunTest(), FNagaraBiomeLongerLevelsTest::RunTest(), FNagaraBiomeOrderTest::RunTest(), FNagaraBiomeSeamTest::RunTest(), FNagaraBiomeTrapsTest::RunTest() (+14 more)
+
+### Community 119 - "NagaraItems + NagaraRunSubsystem"
+Cohesion: 0.09
+Nodes (21): EBlock, Busy, Cooldown, Dead, Empty, Full, None, ENagaraItem (+13 more)
+
+### Community 120 - "SideScrollingStateTreeUtility"
 Cohesion: 0.07
 Nodes (9): AAIController, FStateTreeGetPlayerInstanceData, bValidTarget, Controller, NPC, RangeMax, TargetPlayer, FStateTreeGetPlayerTask (+1 more)
 
-### Community 125 - "Hero Danger and Healing Stubs"
+### Community 121 - "NagaraCheckpoint"
 Cohesion: 0.07
 Nodes (21): ANagaraCheckpoint, bActivated, bAllowRevisit, BannerSubtitle, BannerTitle, BeatIndex, bIsCampHub, bUpdateGuideTarget (+13 more)
 
-### Community 126 - "Community 126"
+### Community 122 - "NagaraRoomModule"
 Cohesion: 0.08
-Nodes (18): UNagaraComboData::ResetToDefaultCombo(), UAnimMontage, UNagaraComboData, ChargeAttackSection, ChargedStep, ChargeLoopSection, ChargeMontage, DodgeCounterStep (+10 more)
+Nodes (14): ANagaraRoomModule, Biome, Bounds, Difficulty, DisplayName, Entrances, Exits, LandmarkTags (+6 more)
 
-### Community 127 - "Community 127"
+### Community 123 - "NagaraTerrain"
 Cohesion: 0.07
-Nodes (28): Add Modifier in Editor, Add Trigger in Editor, Bind Input in C++, Change Key Mapping, Check if Key Pressed (Quick & Dirty), Common Patterns, Create Input Actions, Create Input Mapping Context (+20 more)
+Nodes (30): FNagaraTrailSpec, bBankEase, BranchHalfWidth, CarveBlend, Cell, DistanceCap, DungeonEnds, DungeonFaceReach (+22 more)
 
-### Community 128 - "Community 128"
-Cohesion: 0.07
-Nodes (29): 1. **Ability System Component** (ASC), 1. Enable Plugin, 2. Add Ability System Component, 2. **Gameplay Abilities**, 3. **Attributes & Attribute Sets**, 3. Initialize ASC (Important for Multiplayer), 4. **Gameplay Effects**, 5. **Gameplay Tags** (+21 more)
-
-### Community 129 - "Community 129"
-Cohesion: 0.11
-Nodes (19): ANagaraWindZone, BodyAcceleration, CharacterAcceleration, Direction, GustAmount, GustFrequency, Volume, UArrowComponent (+11 more)
-
-### Community 130 - "Community 130"
+### Community 124 - "NagaraComboData"
 Cohesion: 0.08
-Nodes (14): UNagaraModeScreen::BuildTree(), UNagaraModeScreen::NativeOnHandleBackAction(), UImage, UNagaraModeScreen, bLoading, bPendingStory, FrameWidget, LoadingBar (+6 more)
+Nodes (20): UNagaraComboData::ResetToDefaultCombo(), NagaraCombat::MakeDefaultSwordCombo(), UAnimMontage, UNagaraComboData, ChargeAttackSection, ChargedStep, ChargeLoopSection, ChargeMontage (+12 more)
 
-### Community 131 - "Community 131"
+### Community 125 - "CHANGELOG"
 Cohesion: 0.08
-Nodes (9): ASideScrollingPickup, Sphere, USphereComponent, ASideScrollingGameMode, CurrentPlayerStartAssignment, NumberOfLocalPlayers, PickupsCollected, UserInterface (+1 more)
+Nodes (28): NAGARA Change Log, Blender bake-and-pack UE5 pipeline, Branching trail network, ANagaraMapGenerator::BuildHillCity, Crossed-card ferns and grass (M_CardFoliage), City terraces and height export, Coreframe Cloud Git/LFS sync scripts, NVIDIA DLSS and Reflex plugins (+20 more)
 
-### Community 132 - "Community 132"
-Cohesion: 0.07
-Nodes (21): Hollow Radial Shockwave Ring (PlaneMesh + M_AstraRing), NagaraEnemyCoordinatorSubsystem Attack Token Cap & Orbit Strafe, NAGARA Change Log, Pre-Swing Gold/Crimson Tells & Poise Hold-Break, Eternal Warrior Hero Model, Rig, 4K Re-bake & Retargeting, Four Astras (Vajra Breaker, Serpent's Reach, Divine Bastion, Vajra Storm), ANagaraHitSparks Pooled Melee Sparks & C52 Vajra Breaker, Phase 1 Foundation & PC-First Direction (UE 5.8 Project, Movement, Camera) (+13 more)
-
-### Community 133 - "Community 133"
-Cohesion: 0.07
-Nodes (27): 1. Biome profile (pure data, `World/NagaraBiome.h/.cpp`), 1a. Which way the land runs, per biome (Claude's call, from the builder check), 1b. Sites per biome (Claude's call), 1c. The Great Tree on the horizon (Claude's call), 2. Transitions, 3. Landforms per biome, 4. Cliffs and walkability, 5. Water (+19 more)
-
-### Community 134 - "Community 134"
-Cohesion: 0.11
-Nodes (15): ANagaraAstra_DivineBastion::ANagaraAstra_DivineBastion(), ANagaraAstra_DivineBastion::DomeRadius(), ANagaraAstra_DivineBastion::EndPlay(), ANagaraAstra_DivineBastion::OnBarrierAbsorb(), ANagaraAstra_SerpentsReach::ANagaraAstra_SerpentsReach(), ANagaraAstra_SerpentsReach::BeginAstra(), ANagaraAstra_SerpentsReach::DrawCrescent(), ANagaraAstra_SerpentsReach::HeadAt() (+7 more)
-
-### Community 135 - "Community 135"
+### Community 126 - "CombatStateTreeUtility"
 Cohesion: 0.10
-Nodes (16): ANagaraCharacter::BeginPlay(), ANagaraCharacter::CanJumpInternal_Implementation(), ANagaraCharacter::CheckChargedAttack(), ANagaraCharacter::CheckCombo(), ANagaraCharacter::DoAstra(), ANagaraCharacter::DoBlockEnd(), ANagaraCharacter::DoBlockStart(), ANagaraCharacter::DoDodge() (+8 more)
+Nodes (20): AAIController, ACharacter, FStateTreeCharacterGroundedConditionInstanceData, bMustBeOnAir, Character, FStateTreeFaceActorInstanceData, ActorToFaceTowards, Controller (+12 more)
 
-### Community 136 - "Community 136"
+### Community 127 - "0-load-context + create-epics skill"
+Cohesion: 0.09
+Nodes (26): vertical-slice skill, Vertical slice falsifiable validation question and PROCEED/PIVOT/KILL verdicts, Architecture phase 0: load context, Engine Knowledge Gap Inventory, Technical Requirements Baseline (TR-system-NNN), Architecture phase 1: system layer mapping, Layer model (Platform, Foundation, Core, Feature, Presentation), Architecture phase 2: module ownership map (+18 more)
+
+### Community 128 - "NagaraBloodBurst"
 Cohesion: 0.07
-Nodes (27): 1. Enable Plugin, 2. Configure Project Settings, 3. Create Common Input Settings Asset, Automatic Gamepad Navigation, Automatically Display Correct Icons, Bind Input Actions in Widget, Common Patterns, CommonActivatableWidgetStack (+19 more)
+Nodes (22): ANagaraBloodBurst, BloodColor, DropColor, DropCount, DropGravity, DropLife, DropLift, DropSizeMax (+14 more)
 
-### Community 137 - "Community 137"
+### Community 129 - "CombatStateTreeUtility"
 Cohesion: 0.14
-Nodes (8): AxisAngle(), UNagaraHeroAnimInstance::GetArmClearanceDebug(), UNagaraHeroAnimInstance::GetClothPush(), UNagaraHeroAnimInstance::GetHumanizeDebug(), UNagaraHeroAnimInstance::GetIdleDebug(), UNagaraHeroAnimInstance::GetMeleeDebug(), Ease(), SetCS()
+Nodes (6): FStateTreeChargedAttackTask, FStateTreeFaceActorTask, FStateTreeFaceLocationTask, FStateTreeGetPlayerInfoTask, FStateTreeSetCharacterSpeedTask, FStateTreeWaitForLandingTask
 
-### Community 138 - "Community 138"
-Cohesion: 0.09
-Nodes (13): UNagaraPauseScreen::AskQuit(), UNagaraPauseScreen::OnScreenActivated(), UNagaraPauseScreen, Entries, EPauseItem, Moves, Quit, Restart (+5 more)
+### Community 130 - "part2_ground_material"
+Cohesion: 0.15
+Nodes (23): binary(), colour(), const(), const4(), custom(), div(), fresh_master_material(), hblend() (+15 more)
 
-### Community 139 - "Community 139"
+### Community 131 - "NagaraTerrainShape + NagaraAstraEffect"
+Cohesion: 0.14
+Nodes (20): uint8, FlattenOut, NoGrow, None, Stretch, ThinOut, LongestStraightRun(), LongestStraightRunGrid() (+12 more)
+
+### Community 132 - "NagaraCombatComponent"
+Cohesion: 0.07
+Nodes (19): FNagaraAstraFabFX, bImpactOwnColors, CastScale, Color, Impact, ImpactFloats, ImpactForward, ImpactScale (+11 more)
+
+### Community 133 - "PlatformingCharacter + NagaraCharacter"
+Cohesion: 0.10
+Nodes (9): ANagaraCharacter::DoJumpStart(), APlatformingCharacter::DoDash(), APlatformingCharacter::DoJumpEnd(), APlatformingCharacter::EndDash(), APlatformingCharacter::HasDoubleJumped(), APlatformingCharacter::HasWallJumped(), APlatformingCharacter::MultiJump(), APlatformingCharacter::ResetWallJump() (+1 more)
+
+### Community 134 - "ed_import_curated + ed_export_curated"
+Cohesion: 0.13
+Nodes (17): collect_mi_textures(), export_fbx(), export_tga(), main(), ensure_tex(), build_mist_card_material(), import_fbx_mesh(), import_tex() (+9 more)
+
+### Community 135 - "WeaponTrailLiteLibrary + WeaponTrailLiteTypes"
 Cohesion: 0.12
-Nodes (21): FNagaraSettingsCheckModeTest::RunTest(), FNagaraSettingsFrameCapTest::RunTest(), FNagaraSettingsPresetTest::RunTest(), FNagaraSettingsSanitizeTest::RunTest(), FNagaraSettingsStepTest::RunTest(), FNagaraUIStyleTest::RunTest(), FNagaraUITitleDefaultsTest::RunTest(), BrightnessToGamma() (+13 more)
+Nodes (12): SubsystemFor(), UWeaponTrailLiteLibrary::ClearWeaponTrailSource(), UWeaponTrailLiteLibrary::IsWeaponTrailActive(), UWeaponTrailLiteLibrary::SetWeaponTrailSource(), UWeaponTrailLiteLibrary::StartWeaponTrail(), UWeaponTrailLiteLibrary::StopWeaponTrail(), UWeaponTrailLiteSubsystem::IsTrailActive(), UWeaponTrailLiteSubsystem::IsTrailEmitting() (+4 more)
 
-### Community 140 - "Community 140"
-Cohesion: 0.09
-Nodes (18): ANagaraCharacter::ReceiveCombatHit(), ANagaraCharacter::ReceiveCombatHit(), ENagaraHitResult, Blocked, Dodged, GuardBroken, Hit, Ignored (+10 more)
+### Community 137 - "NagaraMovementTuning + NagaraMovementTests"
+Cohesion: 0.11
+Nodes (19): USpringArmComponent, FNagaraMovementTuning, AutoSprintHoldTime, AutoSprintStopTiltThreshold, AutoSprintTiltThreshold, JogSpeed, MinAnalogSpeed, MovingTiltThreshold (+11 more)
 
-### Community 141 - "Community 141"
-Cohesion: 0.17
-Nodes (22): binary(), colour(), const(), const4(), custom(), div(), hblend(), layer() (+14 more)
+### Community 138 - "NagaraWorldTypes + NagaraWorldTests"
+Cohesion: 0.10
+Nodes (24): FNagaraGreatTreePlanTest::RunTest(), FNagaraMapLayoutTest::RunTest(), FNagaraRouteValidationTest::RunTest(), FNagaraRunLayoutTest::RunTest(), FNagaraSpikeCycleTest::RunTest(), FNagaraSwingTest::RunTest(), Room(), ANagaraRoomModule::MakeInfo() (+16 more)
 
-### Community 142 - "Community 142"
-Cohesion: 0.08
-Nodes (25): 1. Approved canon (21 decisions), 2.10 Tree of Life culture, 2.11 Protecting the tree and forest, 2.12 Tree's fate after the fall, 2.1 Forest regions (working descriptions, not place names), 2.2 Settlement hierarchy (four levels), 2.3 Village types, 2.4 The Great City (+17 more)
-
-### Community 143 - "Community 143"
+### Community 139 - "NagaraUIStyle"
 Cohesion: 0.13
 Nodes (19): Backdrop(), Bark(), Charcoal(), Clear(), Emerald(), EmeraldBright(), FocusGlow(), FocusRowFill() (+11 more)
 
-### Community 144 - "Community 144"
-Cohesion: 0.11
-Nodes (6): ACombatDamageableBox, CurrentHP, DeathDelayTime, DeathTimer, Mesh, ICombatDamageable
-
-### Community 145 - "Community 145"
+### Community 140 - "NagaraGreatTree"
 Cohesion: 0.08
-Nodes (20): FChunkRuntime, bActive, bAnnounced, bRevealed, CampState, KeepOut, NumEnemySpecs, Specs (+12 more)
+Nodes (17): ANagaraGreatTree, bShots, CubeMesh, CylinderMesh, HiddenLeafMaterial, LargeScaleMaterials, LimbMeshes, PartLookup (+9 more)
 
-### Community 146 - "Community 146"
-Cohesion: 0.17
-Nodes (22): binary(), colour(), const(), const4(), custom(), div(), hblend(), layer() (+14 more)
+### Community 141 - "NagaraLandPlan"
+Cohesion: 0.09
+Nodes (24): FNagaraLandPlan, BumpNoiseCut, BumpNoiseScale, BumpsPer100Ha, City, GorgeLength, GorgeWallHeight, Landforms (+16 more)
 
-### Community 147 - "Community 147"
-Cohesion: 0.13
-Nodes (14): down(), load(), save(), alpha_by_lum(), blur(), box(), erase(), fl() (+6 more)
+### Community 142 - "prep_ed_assets + fab_import_world"
+Cohesion: 0.16
+Nodes (13): downsample_box(), ensure_rgb(), main(), poisson_height(), prepare_foliage_slot(), prepare_fx_textures(), prepare_ground_surfaces(), prepare_rock_or_bark_slot() (+5 more)
 
-### Community 148 - "Community 148"
-Cohesion: 0.08
-Nodes (24): 1. How the best nature games build their worlds, 2. Visual rules that make nature read as "rich", 3. Unreal Engine 5 techniques, from a seed, at run time, 4. Free assets with commercial-friendly licences, 5. Recommendation (what gives the biggest jump for the effort, in order), Animals, Black Myth: Wukong (UE5), Ghost of Tsushima (best documented) (+16 more)
-
-### Community 149 - "Community 149"
-Cohesion: 0.08
-Nodes (24): 0. Corrections to the task brief (important), 1.1 Eternal Warrior folder, 1.2 Anim assets — 45 total, 40 of them AnimSequences, 1.3 Rig and retarget pipeline (from the scripts), 1.4 What the checks already proved (numeric only, not visual), 1. Inventory — what exists, 2. Top 5 findings (ranked by severity), 3. Per-clip table (+16 more)
-
-### Community 150 - "Community 150"
-Cohesion: 0.15
-Nodes (20): AbsorbBarrierDamage(), AddEnergy(), ANagaraAstraEffect, CanCast(), CooldownFraction(), EaseOutBack(), ExpAlpha(), IsInsideCone() (+12 more)
-
-### Community 151 - "Community 151"
-Cohesion: 0.14
-Nodes (19): Backdrop(), Bark(), Charcoal(), Clear(), Emerald(), EmeraldBright(), FocusGlow(), FocusRowFill() (+11 more)
-
-### Community 152 - "Community 152"
-Cohesion: 0.08
-Nodes (23): 1. What a piece is, 2. Pieces per biome (first set; names are PLACEHOLDER), 3. How a level is laid out, 4. Hills and erosion, 5. The world's outline, 6. Ground detail, 7. Waterfalls and rocks, 8. Assets (+15 more)
-
-### Community 153 - "Community 153"
-Cohesion: 0.08
-Nodes (23): 10. Risks and what must be measured in the running game, 11. Changes this design makes to the approved plan (for the owner), 2.1 Layout, 2.2 Import settings, 2.3 Where the packing is done, 2.4 Memory at 2K with mips, 2. Texture sets, 3. Material settings (+15 more)
-
-### Community 154 - "Community 154"
-Cohesion: 0.11
-Nodes (8): ASideScrollingCharacter, ASideScrollingPlayerController, bForceTouchControls, CharacterClass, MobileControlsWidget, MobileControlsWidgetClass, MobileExcludedMappingContexts, UInputMappingContext
-
-### Community 155 - "Community 155"
+### Community 144 - "NagaraHUD"
 Cohesion: 0.12
-Nodes (12): ffmpeg(), import_file(), log(), pack(), tiling_noise(), write_macro(), ffmpeg(), import_file() (+4 more)
+Nodes (13): BuffColor(), ANagaraHUD::DrawDevInspectPanel(), DevChunkLabel(), DevPickPrimaryTexture(), DevResolveHitMaterial(), DevShortName(), FControlLine, Action (+5 more)
 
-### Community 156 - "Community 156"
-Cohesion: 0.15
-Nodes (7): AxisAngle(), UNagaraHeroAnimInstance::GetClothPush(), UNagaraHeroAnimInstance::GetHumanizeDebug(), UNagaraHeroAnimInstance::GetIdleDebug(), UNagaraHeroAnimInstance::GetMeleeDebug(), Ease(), SetCS()
-
-### Community 157 - "Community 157"
+### Community 145 - "CombatStateTreeUtility"
 Cohesion: 0.09
-Nodes (15): ANagaraStoryCheck, EStage, BridgeCheckpointAndRetry, BridgeRaidersClear, CourtyardPuzzle, Done, EmberCampAndPortal, TorvanBoon (+7 more)
+Nodes (11): ACombatEnemy, FStateTreeAttackInstanceData, Character, FStateTreeCharacterGroundedCondition, FStateTreeComboAttackTask, FStateTreeIsInDangerCondition, FStateTreeIsInDangerConditionInstanceData, Character (+3 more)
 
-### Community 158 - "Community 158"
+### Community 146 - "test-evidence-review skill + test-helpers skill"
 Cohesion: 0.09
-Nodes (19): ANagaraBreakableActor, ANagaraCharacter, ANagaraEnemy, ANagaraGate, FBatch, bCollide, bShadow, bVisible (+11 more)
+Nodes (20): production/qa/evidence retained screenshots and evidence docs, QA cycle pipeline (6 phases), Smoke check verdict gate in QA strategy, Story classification (Logic/Integration/Visual/UI/Config), test-evidence-review skill, Assertion coverage thresholds, qa.level and testing.strict gate levels (BLOCKING vs ADVISORY), Evidence verdicts ADEQUATE/INCOMPLETE/MISSING/NOT ASSESSED/WAIVED (+12 more)
 
-### Community 159 - "Community 159"
-Cohesion: 0.13
-Nodes (11): UInstancedStaticMeshComponent, ANagaraAstra_DivineBastion::ANagaraAstra_DivineBastion(), ANagaraAstra_SerpentsReach::ANagaraAstra_SerpentsReach(), ANagaraAstra_SerpentsReach::BeginAstra(), ANagaraAstra_SerpentsReach::DrawCrescent(), ANagaraAstra_SerpentsReach::HeadAt(), ANagaraAstra_VajraStorm::PickStrikePoint(), InitExtraISM() (+3 more)
+### Community 147 - "NagaraCombatCheck"
+Cohesion: 0.08
+Nodes (25): EStage, AIFight, Astra, AstraBastion, AstraSerpent, AstraStorm, Block, Blood (+17 more)
 
-### Community 160 - "Community 160"
+### Community 148 - "NagaraAstraEffect"
+Cohesion: 0.08
+Nodes (21): FPool, bDirty, Cursor, ISM, Live, Particles, Transforms, FNagaraAstraParticle (+13 more)
+
+### Community 149 - "NagaraLoot + NagaraAstraTypes"
+Cohesion: 0.10
+Nodes (20): SlotName, FNagaraGearItem, Affixes, Id, ItemLevel, Legendary, Main, Maker (+12 more)
+
+### Community 150 - "NagaraEnemyCoordinatorSubsystem + NagaraEnemy"
+Cohesion: 0.12
+Nodes (13): ANagaraEnemy::CancelTellAndReleaseToken(), ANagaraEnemy, UNagaraEnemyCoordinatorSubsystem::WorldNow(), UNagaraEnemyCoordinatorSubsystem, Config, Enemies, FLease, bRanged (+5 more)
+
+### Community 151 - "NagaraProfileSave + NagaraGearScreen"
+Cohesion: 0.08
+Nodes (16): UNagaraProfileSubsystem::Save(), UNagaraProfileSave, Bag, BagSize, CurrentVersion, Gold, NextItemId, OwnedSetMask (+8 more)
+
+### Community 152 - "NagaraHeroAnimInstance"
+Cohesion: 0.08
+Nodes (23): FBoneCache, bValid, CalfL, CalfR, ClavR, FootL, FootR, HandL (+15 more)
+
+### Community 153 - "NagaraHeroAnimInstance"
+Cohesion: 0.08
+Nodes (23): FNagaraHumanizeInputs, AttackIndex, AttackTime, bAttacking, bBlocking, bCasting, bDodging, bGrounded (+15 more)
+
+### Community 154 - "NagaraPhysicsBenchmark"
 Cohesion: 0.09
-Nodes (8): 1.1 Channel packing: yes, two textures per layer, 1.2 Distance blending and anti-tiling: yes, but only Ground A and Ground B get a second sample, 1.3 Slope masking: vertex colour R alone for the mask; the vertex normal only picks the projection, 1.4 Runtime Virtual Texture: works as is in engine source, but do not use it; build the fallback, 1. Verdicts, 9. C++ changes (named only; none made), ANagaraMapGenerator::BeginPlay(), ANagaraMapGenerator::BuildLevel()
+Nodes (17): ANagaraPhysicsBenchmark, bDummyHitByBoulder, bFinished, bLaunchedFromCommandLine, bQuitWhenDone, bRunInPlay, bScriptedImpactsStarted, Checks (+9 more)
 
-### Community 161 - "Community 161"
+### Community 155 - "NagaraBoonScreen + NagaraStorySubsystem"
 Cohesion: 0.09
 Nodes (7): UNagaraBoonScreen::NativeOnHandleBackAction(), UNagaraBoonScreen::OnScreenActivated(), UNagaraBoonScreen, bPersistStory, Choices, MashLockTimer, SourceTitle
 
-### Community 162 - "Community 162"
-Cohesion: 0.10
-Nodes (10): ANagaraGate, bOpen, ClosedLocation, Door, OpenOffset, Root, Speed, ANagaraGate::BeginPlay() (+2 more)
-
-### Community 163 - "Community 163"
-Cohesion: 0.10
-Nodes (10): ANagaraRunGenerator::AddBox(), ANagaraRunGenerator::AddCylinder(), ANagaraRunGenerator::AddLight(), ANagaraRunGenerator::AddShape(), ANagaraRunGenerator::DirVector(), ANagaraRunGenerator::FindRoomIndexAt(), ANagaraRunGenerator::RoomCenter(), ANagaraRunGenerator::SpawnEnemy() (+2 more)
-
-### Community 164 - "Community 164"
-Cohesion: 0.12
-Nodes (7): ANagaraAstraEffect::InitPool(), ANagaraAstraEffect::MakeMID(), ANagaraAstraEffect::StartAstra(), ANagaraAstraEffect::InitPool(), ANagaraAstraEffect::MakeMID(), ANagaraAstraEffect::StartAstra(), UMaterialInstanceDynamic
-
-### Community 165 - "Community 165"
-Cohesion: 0.09
-Nodes (20): FPool, bDirty, Cursor, ISM, Live, Particles, Transforms, FNagaraAstraParticle (+12 more)
-
-### Community 166 - "Community 166"
-Cohesion: 0.15
-Nodes (4): ANagaraMapGenerator::BuildHorizon(), ANagaraMapGenerator::UpdateStreaming(), DisableNavOn(), ANagaraTerrain::TickCheck()
-
-### Community 167 - "Community 167"
-Cohesion: 0.09
-Nodes (22): FBoneCache, bValid, CalfL, CalfR, FootL, FootR, HandL, HandR (+14 more)
-
-### Community 168 - "Community 168"
-Cohesion: 0.11
-Nodes (9): UNagaraMovesScreen::BuildTree(), UNagaraMovesScreen::OnScreenActivated(), UNagaraMovesScreen::RebuildControlsColumn(), UNagaraMovesScreen, BackItemIndex, BuiltForInput, ControlsBox, HintsRowIndex (+1 more)
-
-### Community 169 - "Community 169"
-Cohesion: 0.11
-Nodes (3): USkeletalMeshComponent, UAnimNotify_CheckChargedAttack, UAnimNotify_CheckCombo
-
-### Community 170 - "Community 170"
-Cohesion: 0.09
-Nodes (21): 1. Path network (new, in the pure-data layer, tested without the engine), 2. Carving the world around the paths, 3. Waterfalls, 4. Ground textures, 5. Hiding and saving memory, 6. Side-quest hooks, Anti-goals (a failure even if it technically works), Approaches considered (+13 more)
-
-### Community 171 - "Community 171"
-Cohesion: 0.09
-Nodes (12): ANagaraRoomModule, Biome, Bounds, Difficulty, DisplayName, Entrances, Exits, LandmarkTags (+4 more)
-
-### Community 172 - "Community 172"
+### Community 156 - "NagaraStoryTrigger"
 Cohesion: 0.09
 Nodes (16): ANagaraStoryTrigger, BannerSubtitle, BannerTitle, BoxExtent, bUpdateGuideTarget, GuideTarget, NewObjective, RequireFlag (+8 more)
 
-### Community 173 - "Community 173"
-Cohesion: 0.13
-Nodes (19): FNagaraHill, bScreen, Centre, Crest, GentleWidth, HalfLength, Height, NoisePhaseA (+11 more)
+### Community 157 - "water_material + fab_update_maps"
+Cohesion: 0.15
+Nodes (17): load_sm(), load_sms(), log(), update_mystic_atmosphere(), try_set(), apply_biome_instances(), build_all(), build_master() (+9 more)
 
-### Community 174 - "Community 174"
+### Community 158 - "5-verdict + launch-checklist skill"
+Cohesion: 0.10
+Nodes (7): gate-check 5-verdict (verdict and chain-of-verification), gate-check 6-update-stage, Gate: Technical Setup to Pre-Production, launch-checklist skill, milestone-review skill, perf-profile skill, project-stage-detect skill
+
+### Community 159 - "NagaraCombatComponent + NagaraCombatTarget"
+Cohesion: 0.15
+Nodes (7): UNagaraCombatComponent::GetCurrentStepName(), UNagaraCombatComponent::HandleCheckChargedAttack(), UNagaraCombatComponent::HeavyAttackEnd(), UNagaraCombatComponent::ResolveCharge(), UNagaraCombatComponent::StartCharge(), UNagaraCombatComponent::StopAttackAnims(), UNagaraCombatComponent::TryStartFinisher()
+
+### Community 160 - "NagaraCombatTypes"
+Cohesion: 0.10
+Nodes (15): BladeSubsteps(), FOpenerContext, bDodgeCounterWindow, bRiposteWindow, bSprinting, FOpenerSteps, DodgeCounter, HeavyStart (+7 more)
+
+### Community 161 - "NagaraEnemy + CombatEnemy"
+Cohesion: 0.10
+Nodes (7): ANagaraEnemy::EndGuard(), ANagaraEnemy::IsOpenToFinisher(), ANagaraEnemy::LockAI(), ANagaraEnemy::ResetForTest(), ANagaraEnemy::UnlockAI(), FindBrain(), ANagaraEncounter::ResetForCheckpoint()
+
+### Community 162 - "NagaraGate"
+Cohesion: 0.10
+Nodes (10): ANagaraGate, bOpen, ClosedLocation, Door, OpenOffset, Root, Speed, ANagaraGate::BeginPlay() (+2 more)
+
+### Community 163 - "CombatDamageableBox"
+Cohesion: 0.13
+Nodes (7): ACombatDamageableBox, CurrentHP, DeathDelayTime, DeathTimer, Mesh, ACombatDamageableBox::HandleDeath(), ACombatDamageableBox::RemoveFromLevel()
+
+### Community 164 - "NagaraStoryTypes"
+Cohesion: 0.13
+Nodes (20): ComputeWeight(), CountBranchRanks(), DefaultPool(), ENagaraBoonBranch, Protector, Scholar, Scout, Worker (+12 more)
+
+### Community 165 - "NagaraTerrainCity"
+Cohesion: 0.19
+Nodes (16): CityAxes(), CityCoords(), CityOutsideDistance(), CityProfile(), FCityAxes, Across, Axis, HalfWidth (+8 more)
+
+### Community 166 - "GAME_NOTES + CLAUDE"
+Cohesion: 0.13
+Nodes (21): Build and check commands (UE 5.9), NAGARA GAME_NOTES working notes, ambientCG ground textures, Astra cast hand-keyed poses, Crossed-card ferns and grass, Combat Fury and free melee alternatives research, Fab/Megascans world assets pipeline, Foot lock and gait speed fix (+13 more)
+
+### Community 168 - "NagaraLoot"
+Cohesion: 0.11
+Nodes (22): ENagaraAffix, AstraCharge, AstraDamage, BlockReduction, Count, CritChance, CritDamage, Damage (+14 more)
+
+### Community 169 - "NagaraTraps + NagaraPhysicsInterfaces"
+Cohesion: 0.09
+Nodes (18): INagaraActivatable, ANagaraSpikeTrap, Area, Base, bRunning, CycleOffset, Damage, DownTime (+10 more)
+
+### Community 170 - "NagaraRouteGoal"
+Cohesion: 0.12
+Nodes (11): ANagaraRouteGoal, bCollected, bIsSecret, Glow, Relic, RewardName, Trigger, ANagaraRouteGoal::BeginPlay() (+3 more)
+
+### Community 171 - "NagaraStoryCheck"
+Cohesion: 0.09
+Nodes (15): ANagaraStoryCheck, EStage, BridgeCheckpointAndRetry, BridgeRaidersClear, CourtyardPuzzle, Done, EmberCampAndPortal, TorvanBoon (+7 more)
+
+### Community 172 - "ambientcg_damp_floor_bake + title_art"
+Cohesion: 0.15
+Nodes (11): load(), periodic_noise(), smooth(), glow(), put(), down(), load(), save() (+3 more)
+
+### Community 173 - "CombatAIController + SideScrollingAIController"
 Cohesion: 0.11
 Nodes (7): ACombatAIController, StateTreeAI, UStateTreeAIComponent, ACombatEnemy::ACombatEnemy(), ASideScrollingAIController, StateTreeAI, UStateTreeAIComponent
 
-### Community 175 - "Community 175"
-Cohesion: 0.10
-Nodes (20): Anti-goals, Approaches considered, Built on 2026-11-13: what differs from this design, Chunk types (chosen by the seed), Design (my calls unless marked as the owner's), Finding your way, Goals, Intent (+12 more)
+### Community 174 - "shot_score"
+Cohesion: 0.17
+Nodes (13): analyse(), autocorr_peak(), better(), files(), kmeans(), load(), main(), measure() (+5 more)
 
-### Community 176 - "Community 176"
-Cohesion: 0.10
-Nodes (20): Enhanced Input System (Now Default), HIGH RISK — Will Break Existing Code, HIGH RISK — Will Break Existing Code, Legacy Material System, Linux, LOW RISK — Deprecations (Still Functional), macOS, MEDIUM RISK — Behavioral Changes (+12 more)
-
-### Community 177 - "Community 177"
-Cohesion: 0.10
-Nodes (20): 0. Design stance (the rules every area follows), 10. New work vs already in the project, 11. Suggested build order (design view only; implementation is for the programmers), 12. Owner decisions (options and recommendation), 13. Acceptance for the level design (for whoever builds it), 1. Chapter overview, 1a. The Broken Gate (spawn, ruins), 1b. The Forge Yard (trainer) (+12 more)
-
-### Community 178 - "Community 178"
-Cohesion: 0.10
-Nodes (17): FNagaraRegion, BaseHeight, Difficulty, Distance, Neighbours, Seed, Type, FNagaraSite (+9 more)
-
-### Community 180 - "Community 180"
+### Community 175 - "localize skill + map-systems skill"
 Cohesion: 0.11
-Nodes (9): ANagaraBreakableActor, bBroken, BreakImpulseThreshold, Intact, MaxPieces, OnBroken, PieceBurstSpeed, TargetPieceSize (+1 more)
+Nodes (6): test-setup skill, gate-check 7-next-steps, localize skill, map-systems skill, playtest-report skill, propagate-design-change skill
 
-### Community 181 - "Community 181"
-Cohesion: 0.11
-Nodes (16): FNagaraGraphicsSnapshot, AntiAliasing, bVSync, Effects, Fog, Foliage, FrameCap, GI (+8 more)
+### Community 176 - "test-scaffold.sh"
+Cohesion: 0.19
+Nodes (20): content_of(), list_paths(), made(), need(), render(), test-scaffold.sh script, tpl_asmdef_edit(), tpl_asmdef_play() (+12 more)
 
-### Community 182 - "Community 182"
-Cohesion: 0.14
-Nodes (5): AxisAngle(), UNagaraHeroAnimInstance::GetHumanizeDebug(), UNagaraHeroAnimInstance::GetIdleDebug(), Ease(), SetCS()
-
-### Community 183 - "Community 183"
+### Community 177 - "NagaraCombatTypes"
 Cohesion: 0.10
-Nodes (19): FNagaraAttackStep, AreaRadius, bGuardBreak, Damage, ImpactImpulse, Knockback, Launch, Lunge (+11 more)
+Nodes (20): FNagaraAttackStep, AreaRadius, bGuardBreak, Damage, HitWindowLead, HitWindowTrail, ImpactImpulse, Knockback (+12 more)
 
-### Community 184 - "Community 184"
+### Community 178 - "NagaraRagdollDummy"
 Cohesion: 0.10
-Nodes (13): ANagaraBoulderSpawner, Alive, BoulderClass, BurstInterval, BurstTimer, CurrentLimit, Lifetime, MaxAlive (+5 more)
+Nodes (10): ANagaraRagdollDummy, AutoResetDelay, BodyMassKg, bRagdolling, InitialActorTransform, InitialMeshProfile, InitialMeshRelative, RagdollImpulseThreshold (+2 more)
 
-### Community 185 - "Community 185"
-Cohesion: 0.11
-Nodes (6): UNagaraDeathScreen::BeginNextLoop(), UNagaraDeathScreen::NativeOnHandleBackAction(), UNagaraDeathScreen::OnScreenActivated(), UNagaraDeathScreen, bStoryVariant, MashLockTimer
+### Community 179 - "NagaraSettingsScreen + NagaraGameUserSettings"
+Cohesion: 0.12
+Nodes (16): FNagaraSettingsPresetTest::RunTest(), FogForPreset(), IndexToWindowMode(), RenderScaleForPreset(), TextScaleForIndex(), WindowModeToIndex(), ENagaraSettingsTab, Accessibility (+8 more)
 
-### Community 186 - "Community 186"
+### Community 180 - "NagaraCreditsScreen"
+Cohesion: 0.10
+Nodes (6): UNagaraCreditsScreen::OnScreenActivated(), UNagaraCreditsScreen, Offset, PauseAutoScroll, Scroll, UScrollBox
+
+### Community 181 - "NagaraSettingsScreen"
 Cohesion: 0.10
 Nodes (18): FNagaraSettingOption, bPCOnly, bRestart, bStaged, bWrap, Choices, Cost, Default (+10 more)
 
-### Community 187 - "Community 187"
-Cohesion: 0.10
-Nodes (19): Blueprint Architecture Standards, Blueprint Assets Are Binary, Blueprint/C++ Boundary Rules, Blueprint Interfaces, Blueprint Review Checklist, Can Be Blueprint, Collaboration Protocol, Collaborative Mindset (+11 more)
-
-### Community 188 - "Community 188"
-Cohesion: 0.15
-Nodes (7): ACombatDummy, BasePlate, Dummy, PhysicsConstraint, Root, UPhysicsConstraintComponent, UStaticMeshComponent
-
-### Community 189 - "Community 189"
-Cohesion: 0.10
-Nodes (19): Animation, Audio, Audio Example, C++ Scripting, Deprecated in UE 5.8, Gameplay, Gameplay Ability System, Input (+11 more)
-
-### Community 190 - "Community 190"
+### Community 182 - "CombatLavaFloor + CombatDamageable"
 Cohesion: 0.11
-Nodes (20): Agni-inspired Astra Ability, Enemy AI State Labels (Attacking / Flanking), Astra Area-of-Effect Damage on Enemies, Automated Phase 3 Astra Verification Capture, Breakable Red Wall, Charged Heavy Attack, Sign: CHARGED HEAVY BREAKS THIS, NAGARA Combat Test Arena (UE5 grid floor) (+12 more)
+Nodes (5): ACombatLavaFloor, Damage, Mesh, UPrimitiveComponent, UStaticMeshComponent
 
-### Community 191 - "Community 191"
-Cohesion: 0.11
-Nodes (6): UNagaraSettingsSubsystem::Deinitialize(), UNagaraSettingsSubsystem, PostLoadMapHandle, UNagaraSettingsSubsystem::Deinitialize(), UNagaraSettingsSubsystem, PostLoadMapHandle
-
-### Community 192 - "Community 192"
-Cohesion: 0.11
-Nodes (5): add(), grow(), sprays(), tube(), render_key_poses()
-
-### Community 193 - "Community 193"
-Cohesion: 0.19
-Nodes (14): box(), color_material(), gate(), log(), mesh_actor(), no_nav(), point_light(), R() (+6 more)
-
-### Community 194 - "Community 194"
-Cohesion: 0.15
-Nodes (11): binary(), colour(), expr(), find_file(), import_map(), lerp(), link(), sampler_for() (+3 more)
-
-### Community 195 - "Community 195"
-Cohesion: 0.10
-Nodes (18): FNagaraAstraFeel, bGlobalHitStop, CameraArmPush, CameraShakeClass, ForceFeedback, FOVKick, FOVKickIn, FOVKickOut (+10 more)
-
-### Community 196 - "Community 196"
-Cohesion: 0.10
-Nodes (20): EStage, AIFight, Astra, AstraBastion, AstraSerpent, AstraStorm, Block, Charged (+12 more)
-
-### Community 197 - "Community 197"
-Cohesion: 0.11
-Nodes (9): UNagaraHeroAnimInstance, AttackClock, AttackCounter, bHasLast, bWasAttacking, HumanizeInputs, LastStepName, LastVelocity (+1 more)
-
-### Community 198 - "Community 198"
+### Community 183 - "SideScrollingCharacter"
 Cohesion: 0.13
-Nodes (10): ANagaraPhysicsDoor, FloorClearance, Hinge, HingeClearance, Leaf, MassKg, PhysicsObject, UNagaraPhysicsObjectComponent (+2 more)
+Nodes (4): ASideScrollingCharacter::DoJumpEnd(), ASideScrollingCharacter::HasDoubleJumped(), ASideScrollingCharacter::HasWallJumped(), ASideScrollingCharacter::ResetWallJump()
 
-### Community 199 - "Community 199"
+### Community 184 - "migrate-v1-config.sh"
+Cohesion: 0.22
+Nodes (16): agent_name(), agent_names(), is_num(), LC_ALL, legacy_conflict(), legacy_present(), manual(), null_warn() (+8 more)
+
+### Community 185 - "test-run.sh"
+Cohesion: 0.19
+Nodes (18): attr(), exe_ok(), first_line(), hl_first(), hl_num(), is_timeout(), list_failed(), list_failed_web() (+10 more)
+
+### Community 186 - "NagaraFootLock + NagaraFootLockTests"
+Cohesion: 0.13
+Nodes (14): FNagaraFootLockParams, Band, Forget, HoldLow, MaxOffset, Release, StillSpeed, StillSpeedPerBody (+6 more)
+
+### Community 187 - "NagaraDeathScreen"
 Cohesion: 0.12
-Nodes (7): UNagaraPhysicsObjectComponent, bAlwaysActive, bBudgetActive, FreezeSpeedThreshold, ManagedBody, Priority, UPrimitiveComponent
+Nodes (6): UNagaraDeathScreen::NativeOnHandleBackAction(), UNagaraDeathScreen::OnScreenActivated(), UNagaraDeathScreen::ReturnToTitle(), UNagaraDeathScreen, bStoryVariant, MashLockTimer
 
-### Community 200 - "Community 200"
-Cohesion: 0.14
-Nodes (12): ANagaraBoulder, LastReportedTarget, LastReportTime, MinImpactSpeed, ANagaraDebrisPiece, Mesh, ANagaraPhysicsProp, MassKg (+4 more)
-
-### Community 201 - "Community 201"
-Cohesion: 0.11
-Nodes (9): ANagaraRagdollDummy, AutoResetDelay, BodyMassKg, bRagdolling, InitialActorTransform, InitialMeshProfile, InitialMeshRelative, RagdollImpulseThreshold (+1 more)
-
-### Community 202 - "Community 202"
+### Community 188 - "NagaraGreatTree"
 Cohesion: 0.10
 Nodes (20): FNagaraGreatTreeSpec, Boughs, CanopyClusters, CanopyDiameter, ClusterSizeMax, ClusterSizeMin, CoreHeight, CrownStart (+12 more)
 
-### Community 203 - "Community 203"
+### Community 189 - "phase4_forest_route"
 Cohesion: 0.19
 Nodes (14): box(), color_material(), gate(), log(), mesh_actor(), no_nav(), point_light(), R() (+6 more)
 
-### Community 204 - "Community 204"
+### Community 190 - "phase5_model_materials"
 Cohesion: 0.15
 Nodes (11): binary(), colour(), expr(), find_file(), import_map(), lerp(), link(), sampler_for() (+3 more)
 
-### Community 205 - "Community 205"
-Cohesion: 0.21
-Nodes (19): Nagara Character Compendium 3, Demon Knight, Dragon Lord, Enemy Roster, Final Boss, Fire Element, Forest Beast, Friendly NPCs / Allies (+11 more)
+### Community 191 - "NagaraEditorLibrary"
+Cohesion: 0.16
+Nodes (6): UBlendSpace, UNagaraEditorLibrary, UNagaraEditorLibrary::RebuildBlendSpace(), UNiagaraSystem, USkeletalMesh, USkeleton
 
-### Community 206 - "Community 206"
+### Community 192 - "NagaraUIStyle"
+Cohesion: 0.17
+Nodes (8): ArtBrush(), ArtSize(), Cache(), Font(), LoadArt(), LoadOptional(), SoftBrush(), SolidBrush()
+
+### Community 193 - "CONTRACT + create-stories skill"
+Cohesion: 0.13
+Nodes (15): create-stories Handoff Contract, EPIC.md with GDD Requirements (TR-IDs) and Governing ADRs, QL-STORY-READY qa-lead review gate, create-stories skill, Story file (story-NNN-slug.md) with Status, Type, Manifest Version, ADR Version, Story types: Logic, Integration, Visual/Feel, UI, Config/Data, Workflow tiers (minimal / standard / full), dev-story Handoff Contract (+7 more)
+
+### Community 194 - "NagaraGameUserSettings + NagaraSettingsScreen"
 Cohesion: 0.11
-Nodes (19): FNagaraHumanizeSettings, AccelLean, ArmAsymmetry, ArmSpreadIdle, ArmSpreadMoving, ArmSwingExtra, bEnabled, bLegIK (+11 more)
+Nodes (16): FNagaraGraphicsSnapshot, AntiAliasing, bVSync, Effects, Fog, Foliage, FrameCap, GI (+8 more)
 
-### Community 207 - "Community 207"
+### Community 195 - "NagaraTraps"
 Cohesion: 0.11
-Nodes (16): FNagaraHumanizeInputs, AttackIndex, AttackTime, bAttacking, bBlocking, bGrounded, BladeLocal, bSwordInHand (+8 more)
+Nodes (17): ANagaraSwingTrap, Amplitude, bRunning, Damage, HitBox, Knockback, Launch, Log (+9 more)
 
-### Community 208 - "Community 208"
-Cohesion: 0.14
-Nodes (9): UNagaraGameUserSettings::ApplyAccessibility(), UNagaraGameUserSettings::ApplyGraphics(), UNagaraGameUserSettings::CaptureGraphics(), UNagaraGameUserSettings::Get(), UNagaraGameUserSettings::GetRenderScalePercent(), UNagaraGameUserSettings::ResetNagaraDefaults(), UNagaraGameUserSettings::SaveSettings(), UNagaraGameUserSettings::SetToDefaults() (+1 more)
+### Community 196 - "part2_ground_import + ambientcg_ground_import"
+Cohesion: 0.13
+Nodes (10): ffmpeg(), import_file(), log(), pack(), ffmpeg(), import_file(), log(), pack() (+2 more)
 
-### Community 209 - "Community 209"
+### Community 197 - "hero_material"
 Cohesion: 0.30
 Nodes (17): addN(), build_enhanced(), tex(), c3(), cmask(), divN(), import_texture_if_needed(), k() (+9 more)
 
-### Community 210 - "Community 210"
-Cohesion: 0.11
-Nodes (17): Balancing Methodology, Collaboration Protocol, Collaborative Mindset, Delegation Map, Design Document Standard, Economy Design Principles, Flow State Design (Csikszentmihalyi 1990), Key Responsibilities (+9 more)
-
-### Community 211 - "Community 211"
-Cohesion: 0.11
-Nodes (17): Asset Management, Blueprint Integration, C++ Standards, Collaboration Protocol, Collaborative Mindset, Common Pitfalls to Flag, Core Responsibilities, Delegation Map (+9 more)
-
-### Community 212 - "Community 212"
-Cohesion: 0.20
-Nodes (18): Ally / Hub NPC Cast, Demon Knight - The Fallen, Dragon Lord - The Ancient One, Emissive Aura Colour Coding, Enemy Cast, Main Protagonist - The Eternal Warrior, Forest Beast - The Wild Guardian, Guardian - The Protector (+10 more)
-
-### Community 213 - "Community 213"
-Cohesion: 0.11
-Nodes (18): 🟡 Chaos Destruction, 🟡 Chaos Vehicle, Deprecated Plugins (Avoid for New Projects), 🟡 Geometry Scripting, How to Use This Guide, 🟡 Landmass Plugin, 🟡 Mass Entity, 🟡 Motion Design Tools (+10 more)
-
-### Community 214 - "Community 214"
-Cohesion: 0.12
-Nodes (14): Constraints (carry into every agent), HANDOFF (written 2026-11-25 before quitting; read this first when resuming), How to resume (next session), Next steps, Open owner decisions (from the proposal flags F1-F9 and round reports), Owed (do not lose), Progress since (2026-11-25, later), Round 1 (parallel, each writes one file) (+6 more)
-
-### Community 215 - "Community 215"
+### Community 199 - "NagaraGameUserSettings + NagaraSettingsTests"
 Cohesion: 0.16
-Nodes (3): ANagaraAstraBurst, UNagaraCombatComponent::DoAstraBurst(), UNagaraCombatComponent::HandleAttackTrace()
+Nodes (15): FNagaraSettingsCheckModeTest::RunTest(), FNagaraSettingsFrameCapTest::RunTest(), FNagaraSettingsSanitizeTest::RunTest(), FNagaraSettingsStepTest::RunTest(), FNagaraUIStyleTest::RunTest(), FNagaraUITitleDefaultsTest::RunTest(), BrightnessToGamma(), UNagaraGameUserSettings::SanitizeNagara() (+7 more)
 
-### Community 216 - "Community 216"
-Cohesion: 0.18
-Nodes (13): anim(), blueprint(), box(), color_material(), compile_and_save(), get_or_create_action(), log(), make_key() (+5 more)
+### Community 200 - "settings skill + security-audit skill"
+Cohesion: 0.12
+Nodes (15): security-audit skill, security-engineer agent, Security severity scale (CRITICAL/HIGH/MEDIUM/LOW), settings skill, project.yaml and project.local.yaml config, modes.rigor derived knobs, yaml-helper.sh resolve_setting, balance-check skill (+7 more)
 
-### Community 217 - "Community 217"
+### Community 201 - "write-guard.sh"
+Cohesion: 0.24
+Nodes (16): abs_path(), applied(), engine_name(), overwrite_why(), phys(), rel(), rule_agent(), rule_config() (+8 more)
+
+### Community 202 - "NagaraAstraBurst"
 Cohesion: 0.14
 Nodes (10): ANagaraAstraBurst, Duration, Elapsed, Flash, FlashIntensity, Ring, RingHeightScale, TargetRadius (+2 more)
 
-### Community 218 - "Community 218"
+### Community 203 - "NagaraGameMode + NagaraMenuPlayerController"
+Cohesion: 0.11
+Nodes (12): ANagaraGameMode, FrameRateCap, RenderScalePercent, ANagaraGameMode::StartPlay(), UNagaraButton::IsReduceMotion(), UNagaraGameUserSettings::Get(), ANagaraMenuPlayerController, FirstScreenClass (+4 more)
+
+### Community 204 - "NagaraLandPlan + NagaraWorldPlans"
+Cohesion: 0.14
+Nodes (15): ENagaraLandmarkId, HillCity, StoneCircle, Watchtower, Waterfall, FNagaraPlannedLandmark, Approach, FootprintRadius (+7 more)
+
+### Community 205 - "prep_fab_rock_kit"
+Cohesion: 0.28
+Nodes (13): done(), down(), export_mesh(), ground_group(), image_array(), load_file(), log(), main() (+5 more)
+
+### Community 206 - "hero_retarget_anims"
 Cohesion: 0.20
 Nodes (13): apply_arm_clearance(), horiz_from_axis(), idle_clearance(), log(), q_of(), qaxis(), qinv(), qmul() (+5 more)
 
-### Community 219 - "Community 219"
+### Community 207 - "phase3_combat_setup"
 Cohesion: 0.18
 Nodes (13): anim(), blueprint(), box(), color_material(), compile_and_save(), get_or_create_action(), log(), make_key() (+5 more)
 
-### Community 220 - "Community 220"
-Cohesion: 0.12
-Nodes (16): Accessibility, Collaboration Protocol, Collaborative Mindset, Common UMG Anti-Patterns, CommonUI Setup, Coordination, Core Responsibilities, Data Binding (+8 more)
+### Community 209 - "NagaraHeroAnimInstance"
+Cohesion: 0.21
+Nodes (3): AxisAngle(), Ease(), SetCS()
 
-### Community 221 - "Community 221"
-Cohesion: 0.24
-Nodes (17): Dark Fantasy Enemy Roster, Dark / Shadow Magic, Demon Knight - The Fallen One, Dragon Lord - The Eternal Dragon, Fire / Hell Element, Forest Beast - The Wild Guardian, Guardian - The Protector, Merchant - The Trade Master (+9 more)
-
-### Community 222 - "Community 222"
-Cohesion: 0.16
-Nodes (17): Agni-inspired Astra Ability, Astra Status: AGNI ASTRA READY [E], Automated Phase 3 Combat Verification Capture, Combat State Text: ATTACKING Finisher, Combat Test Arena (grid floor, walled), Controls Hint Line (LMB light, F heavy hold=charge, RMB block, Ctrl dodge, E Astra, Shift sprint, Space jump), Enemy AI State Machine (Attacking / Flanking), Enemy Debug Label: Attacking (+9 more)
-
-### Community 223 - "Community 223"
-Cohesion: 0.12
-Nodes (16): 0. What this document respects, 1. The chapter in one paragraph (PROPOSED), 2. Recommended shape: six missions (Decision 1 explains the choice), 3. Missions, 4. How the hub (the camp at the forest's edge) grows, 5. Death, checkpoints and the loop inside chapter 1 (links to OPEN items), 6. Continuity and canon check, 7. Open owner decisions (+8 more)
-
-### Community 224 - "Community 224"
-Cohesion: 0.18
-Nodes (10): ComputeBreakGrid(), FNagaraBodyCandidate, bAlwaysActive, bCurrentlyActive, DistanceSq, Priority, GetHardCap(), NumRagdollsToFreeze() (+2 more)
-
-### Community 225 - "Community 225"
-Cohesion: 0.12
-Nodes (17): ENagaraChunkType, Blocked, Cache, Camp, Clearing, DeepWater, Elite, Ford (+9 more)
-
-### Community 227 - "Community 227"
-Cohesion: 0.13
-Nodes (7): ASideScrollingCameraManager, bSetup, CameraXMaxBounds, CameraXMinBounds, CameraZOffset, CurrentZ, CurrentZoom
-
-### Community 228 - "Community 228"
-Cohesion: 0.12
-Nodes (15): Collaboration Protocol, Collaborative Mindset, Decision Framework, Delegation Map, Example Interaction Pattern, Gate Verdict Format, Key Responsibilities, Output Format (+7 more)
-
-### Community 229 - "Community 229"
-Cohesion: 0.12
-Nodes (15): Automated Test Writing, Bug Report Format, Collaboration Protocol, Collaborative Mindset, Godot (GDScript / GdUnit4), Handling Ambiguous Acceptance Criteria, Implementation Workflow, Key Responsibilities (+7 more)
-
-### Community 230 - "Community 230"
-Cohesion: 0.14
-Nodes (9): ACombatCharacter, ACombatPlayerController, bForceTouchControls, CharacterClass, MobileControlsWidget, MobileControlsWidgetClass, MobileExcludedMappingContexts, RespawnTransform (+1 more)
-
-### Community 231 - "Community 231"
-Cohesion: 0.12
-Nodes (15): Anti-goals (a failure even if it technically works), Approaches considered, Build order (each part built, verified and shown to the owner before the next), Design, Goals, Left to the builder, Map generation v2: one continuous world — design, Non-goals (+7 more)
-
-### Community 232 - "Community 232"
-Cohesion: 0.12
-Nodes (16): Actor Spawner, Bounds Filter, Density Filter, Filters (Point Removal), Grid Sampler, Key Node Types, Modifiers (Point Transformation), Poisson Disk Sampler (+8 more)
-
-### Community 233 - "Community 233"
-Cohesion: 0.33
+### Community 210 - "NagaraShapeTests"
+Cohesion: 0.30
 Nodes (11): FNagaraShapeEdgeHoldsTest::RunTest(), FNagaraShapeEndsTest::RunTest(), FNagaraShapeFordsTest::RunTest(), FNagaraShapeNoWadeOutsideTest::RunTest(), FNagaraShapeShareTest::RunTest(), FNagaraShapeSitesTest::RunTest(), FNagaraShapeStraightTest::RunTest(), FNagaraShapeWidthTest::RunTest() (+3 more)
 
-### Community 234 - "Community 234"
-Cohesion: 0.17
-Nodes (9): ensure(), fail(), log(), ensure(), fail(), log(), ensure(), fail() (+1 more)
+### Community 211 - "NagaraTerrainActor"
+Cohesion: 0.19
+Nodes (3): AddTri(), AddVert(), NewMesh()
 
-### Community 235 - "Community 235"
+### Community 212 - "team-ui skill + ux-design skill"
+Cohesion: 0.15
+Nodes (13): team-ui skill, Interaction pattern library reuse, UI team pipeline (context, UX spec, review, visual, implement, review, polish), ux-design Section 2: gather context and retrofit detection, HUD aggregates UI Requirements of every system GDD, Retrofit mode: fill only empty sections of existing spec, ux-design Section 3: file skeletons, UX spec, HUD, pattern library and accessibility skeleton templates (+5 more)
+
+### Community 213 - "NagaraCombatTypes + NagaraCombatComponent"
 Cohesion: 0.12
-Nodes (16): EStage, AIFight, Astra, Block, Charged, Death, Dodge, Done (+8 more)
+Nodes (14): ENagaraHitResult, Blocked, Dodged, GuardBroken, Hit, Ignored, PerfectBlocked, FNagaraDeathTelemetry (+6 more)
 
-### Community 236 - "Community 236"
-Cohesion: 0.28
-Nodes (14): build(), addN(), c3(), cmask(), k(), mulN(), satN(), subN() (+6 more)
+### Community 214 - "NagaraCombatTypes"
+Cohesion: 0.13
+Nodes (17): FNagaraDefenseTuning, BlockConeDegrees, BlockDamageMultiplier, bPerfectBlockEnabled, DodgeIFrameEnd, DodgeIFrameStart, GuardBreakDamageMultiplier, PerfectBlockWindow (+9 more)
 
-### Community 237 - "Community 237"
-Cohesion: 0.23
-Nodes (13): binary(), channel(), colour(), lerp(), link(), log(), node(), R() (+5 more)
-
-### Community 238 - "Community 238"
-Cohesion: 0.14
-Nodes (5): UNagaraCombatComponent::DoAstraImpact(), UNagaraCombatComponent::GetEmpowerScale(), UNagaraCombatComponent::ReceiveHit(), UNagaraCombatComponent::DoAstraImpact(), UNagaraCombatComponent::GetEmpowerScale()
-
-### Community 239 - "Community 239"
+### Community 215 - "NagaraLoot + NagaraGearScreen"
 Cohesion: 0.12
-Nodes (15): 11.1 Chapter quality requirements, 11. STORY STRUCTURE --- FRAMEWORK, NOT APPROVED PLOT, 12. BOSSES AND ENEMIES --- MOTIVATION BEFORE MONSTER DESIGN, 13.1 Scene example format, 13. CINEMATICS AND SCENE WRITING, 16.1 Protagonist combat identity, 16. APPROVED GAMEPLAY CONTEXT THAT STORY MUST RESPECT, 19. QUALITY CHECKLIST --- BEFORE ACCEPTING ANY MAJOR STORY SECTION (+7 more)
+Nodes (15): ENagaraGearSlot, Amulet, Armour, Count, Helm, Ring, Weapon, ENagaraLegendary (+7 more)
 
-### Community 240 - "Community 240"
+### Community 216 - "NagaraCombatTests"
+Cohesion: 0.21
+Nodes (13): Find(), FNagaraBladeSweepTest::RunTest(), FNagaraBlockRulesTest::RunTest(), FNagaraCombatAssetsTest::RunTest(), FNagaraComboFlowTest::RunTest(), FNagaraDodgeRulesTest::RunTest(), FNagaraFinisherRulesTest::RunTest(), FNagaraHitReactRulesTest::RunTest() (+5 more)
+
+### Community 217 - "SideScrollingNPC + SideScrollingInteractable"
 Cohesion: 0.12
-Nodes (15): FNagaraGraphicsSnapshot, AntiAliasing, bVSync, Effects, Fog, Foliage, FrameCap, GI (+7 more)
+Nodes (9): ASideScrollingNPC, bDeactivated, DeactivationTime, DeactivationTimer, LaunchImpulse, LaunchVerticalImpulse, ASideScrollingNPC::ResetDeactivation(), ISideScrollingInteractable (+1 more)
 
-### Community 241 - "Community 241"
+### Community 218 - "SideScrollingSoftPlatform + SideScrollingCharacter"
+Cohesion: 0.15
+Nodes (8): ASideScrollingSoftPlatform, CollisionCheckBox, Mesh, Root, UBoxComponent, USceneComponent, UStaticMeshComponent, ASideScrollingCharacter::CheckForSoftCollision()
+
+### Community 219 - "ModularWeaponTrailsLite.Build + Nagara.Build"
+Cohesion: 0.15
+Nodes (4): ModularWeaponTrailsLite, Nagara, NagaraTarget, NagaraEditorTarget
+
+### Community 220 - "qa-plan skill + regression-suite skill"
+Cohesion: 0.13
+Nodes (12): qa-plan skill, Smoke test scope, Story type classification (Logic/Integration/Visual/UI/Config), Coverage drift detection, regression-suite skill, Regression suite manifest (tests/regression-suite.md), platform.cert_tier (none/itch/steam/console), Go / No-Go verdict (+4 more)
+
+### Community 221 - "NagaraCombatTypes"
+Cohesion: 0.12
+Nodes (13): BladePointAt(), FNagaraHit, AppliedStatus, bFinisher, bGuardBreak, Damage, ImpactPoint, Instigator (+5 more)
+
+### Community 222 - "CombatStateTreeUtility"
 Cohesion: 0.46
 Nodes (9): FStateTreeCharacterGroundedCondition::GetDescription(), FStateTreeChargedAttackTask::GetDescription(), FStateTreeComboAttackTask::GetDescription(), FStateTreeFaceActorTask::GetDescription(), FStateTreeFaceLocationTask::GetDescription(), FStateTreeGetPlayerInfoTask::GetDescription(), FStateTreeIsInDangerCondition::GetDescription(), FStateTreeSetCharacterSpeedTask::GetDescription() (+1 more)
 
-### Community 242 - "Community 242"
-Cohesion: 0.16
-Nodes (7): ASideScrollingSoftPlatform, CollisionCheckBox, Mesh, Root, UBoxComponent, USceneComponent, UStaticMeshComponent
-
-### Community 243 - "Community 243"
+### Community 223 - "phase5_terrain"
 Cohesion: 0.23
 Nodes (13): binary(), channel(), colour(), lerp(), link(), log(), node(), R() (+5 more)
 
-### Community 244 - "Community 244"
-Cohesion: 0.13
-Nodes (10): Map V2 Terrain Architecture (Lvl_ForestWorldV2, Biomes, Hills, Erosion, Outline), Phase 4 Handcrafted Route (Lvl_ForgottenForest & Combos), Phase 5 Procedural Runs (Lvl_ForestRun, NagaraRunLayout, Loop Subsystem), Continuous Story Act I Trail (BuildStoryAct1Route & Lvl_Mission1), C31 Game Plays Invalid World Without Seed Re-Roll, C36 1080p Frame-Rate Failure on Biome Levels 2-4, C39 Ground Material V2 Frame-Rate Cost, C44 Mood Shot Issues (Sword Bar, Ruin Camera, Trails, Marker Glow) (+2 more)
-
-### Community 245 - "Community 245"
-Cohesion: 0.13
-Nodes (14): Ability Design, Ability Tasks, Attribute Sets, Collaboration Protocol, Collaborative Mindset, Common GAS Anti-Patterns to Flag, Coordination, Core Responsibilities (+6 more)
-
-### Community 246 - "Community 246"
+### Community 224 - "CLAUDE + README"
 Cohesion: 0.15
-Nodes (4): ACombatActivationVolume, ActorsToActivate, Box, UBoxComponent
+Nodes (11): Unreal automation test pattern (IMPLEMENT_SIMPLE_AUTOMATION_TEST), .claude README for NAGARA, 29 specialist agents in .claude/agents, CHANGELOG.md, Repo layout table, Lvl_ForestWorld old chunk map, Lvl_ForestWorldV2 main open map, NAGARA: The Forgotten Yuga (game) (+3 more)
 
-### Community 247 - "Community 247"
-Cohesion: 0.15
-Nodes (5): ACombatLavaFloor, Damage, Mesh, UPrimitiveComponent, UStaticMeshComponent
+### Community 225 - "CHANGELOG"
+Cohesion: 0.14
+Nodes (15): Astra casts with Fab effects, Blade-timed hit trace, Sword swing blade trail (ModularWeaponTrailsLite), Procedural blood (NagaraBloodBurst), Hand-keyed Astra cast poses (NagaraCastPose), UNagaraCombatComponent, Enemy factions, story, abilities, items (PROPOSED designs), Attack token coordinator and enemy tells (+7 more)
 
-### Community 248 - "Community 248"
+### Community 226 - "CombatCharacter + CombatCheckpointVolume"
+Cohesion: 0.13
+Nodes (8): ACombatCharacter::BeginPlay(), ACombatCharacter::HandleDeath(), FInputActionValue, UCameraComponent, UCombatLifeBar, UInputAction, USpringArmComponent, UWidgetComponent
+
+### Community 227 - "NagaraCombatComponent"
+Cohesion: 0.14
+Nodes (4): UNagaraCombatComponent::BeginPlay(), UNagaraCombatComponent::TickAstraHitStop(), FNagaraBladeTraceTickFunction, Target
+
+### Community 228 - "3-choose-path + 1-question"
+Cohesion: 0.13
+Nodes (15): Falsifiable hypothesis (prototype question), PIVOT-NOTE carry-forward check, Load concept context (game-concept/brief, engine), Prototype path: Engine, Prototype path: HTML, Prototype path: Paper, Plan and session checkpoint (active.md), Prototype relaxed standards and header (+7 more)
+
+### Community 229 - "one-shot-grow.sh"
+Cohesion: 0.27
+Nodes (14): accept(), claude_md(), copy(), firstdiff(), guard(), isgit(), norm(), put() (+6 more)
+
+### Community 230 - "NagaraCombatComponent + NagaraCombatTypes"
+Cohesion: 0.16
+Nodes (9): UNagaraCombatComponent::BlockStart(), UNagaraCombatComponent::HandleCheckCombo(), UNagaraCombatComponent::HeavyAttackStart(), UNagaraCombatComponent::LightAttack(), UNagaraCombatComponent::ReturnToNeutral(), ENagaraAttackInput, Heavy, Light (+1 more)
+
+### Community 231 - "NagaraEnemyRules"
+Cohesion: 0.17
+Nodes (7): CanAcquireToken(), FNagaraTokenPoolState, ActiveRangedTokens, ActiveTokens, LastGrantTime, ReleaseToken(), TryAcquireToken()
+
+### Community 232 - "NagaraFootLock + NagaraHeroAnimInstance"
+Cohesion: 0.13
+Nodes (13): FNagaraFootLockState, bInit, bLocked, Breaks, bWaitLift, DebugEvalWorld, Locks, LockWorld (+5 more)
+
+### Community 233 - "NagaraCityLayout"
+Cohesion: 0.14
+Nodes (7): FNagaraCityPiece, Local, Mesh, Tag, NagaraCity::PickClimbSpawns(), UNagaraCityLayout, UStaticMesh
+
+### Community 234 - "NagaraGreatTree"
 Cohesion: 0.15
 Nodes (10): FNagaraTreePiece, Anchor, Part, Rotation, Size, Variant, Leaning(), NagaraGreatTree::Plan() (+2 more)
 
-### Community 249 - "Community 249"
-Cohesion: 0.20
-Nodes (9): FNagaraRunLayout, NumMain, Rooms, Seed, NagaraRun::Describe(), NagaraRun::DirOffset(), NagaraRun::Generate(), NagaraRun::NextSeed() (+1 more)
+### Community 235 - "NagaraTerrainLandforms"
+Cohesion: 0.35
+Nodes (11): BuildPlannedWaterfall(), CarveWaterfall(), LandmarkDistToRoute(), LandmarkDistToSegment(), LandSmooth01(), NagaraTerrain::ApplyHighland(), NagaraTerrain::ApplyWetlands(), NagaraTerrain::BuildScenicLandmarks() (+3 more)
 
-### Community 250 - "Community 250"
+### Community 236 - "HANDOFF_CLAUDE_CODE + nagara-ue5-workflow skill"
 Cohesion: 0.14
-Nodes (13): Accessibility Audit Checklist, Accessibility Standards, Audio Accessibility, Cognitive Accessibility, Collaboration Protocol, Collaborative Mindset, Coordination, Core Responsibilities (+5 more)
+Nodes (13): MotionLLM Assistant (blocked: cloud and paid), Kimodo text-to-motion plugins (MotionForge, MotionSmith), nagara-ue5-workflow skill (.agents), Tools/hero_qa.ps1 numerical QA, Tools/run_game.ps1 and build_and_test.ps1, NAGARA Antigravity to Claude Code handoff, Build and check commands (PowerShell), Dev Pin HUD (DrawDevInspectPanel) (+5 more)
 
-### Community 251 - "Community 251"
-Cohesion: 0.18
-Nodes (3): UNagaraCombatComponent::Die(), UNagaraCombatComponent::Stagger(), UNagaraCombatComponent::TickComponent()
+### Community 238 - "team-live-ops skill + team-narrative skill"
+Cohesion: 0.15
+Nodes (7): team-live-ops skill, Live-ops season planning pipeline (7 phases), team-narrative skill, Narrative team pipeline (5 phases), ND-CONSISTENCY gate, team-qa skill, Gate: Production to Polish
 
-### Community 252 - "Community 252"
-Cohesion: 0.18
-Nodes (4): Nagara, Nagara, NagaraTarget, NagaraEditorTarget
+### Community 239 - "NagaraLootTests"
+Cohesion: 0.25
+Nodes (11): FNagaraLootAffixTest::RunTest(), FNagaraLootColoursTest::RunTest(), FNagaraLootCompareTest::RunTest(), FNagaraLootDeathStatsTest::RunTest(), FNagaraLootDropsTest::RunTest(), FNagaraLootFightTest::RunTest(), FNagaraLootSetsTest::RunTest(), FNagaraLootTierOddsTest::RunTest() (+3 more)
 
-### Community 253 - "Community 253"
-Cohesion: 0.23
-Nodes (9): blueprint(), box(), color_material(), finish(), log(), R(), sign(), spawn() (+1 more)
+### Community 240 - "NagaraWorldsTests"
+Cohesion: 0.25
+Nodes (10): FNagaraWorldsAllValidTest::RunTest(), FNagaraWorldsClosedTest::RunTest(), FNagaraWorldsJourneyTest::RunTest(), FNagaraWorldsLooksDifferTest::RunTest(), FNagaraWorldsMissionsWorld1OnlyTest::RunTest(), FNagaraWorldsSeedSurveyTest::RunTest(), FNagaraWorldsTableTest::RunTest(), FNagaraWorldsWorld1ClearLightTest::RunTest() (+2 more)
 
-### Community 255 - "Community 255"
-Cohesion: 0.14
-Nodes (8): ANagaraHitSparks, BlockRingLife, BlockRingRadius, BlockSparkCount, SparkCount, SparkLife, SparkSpeedMax, SparkSpeedMin
-
-### Community 256 - "Community 256"
+### Community 241 - "SideScrollingMovingPlatform"
 Cohesion: 0.16
-Nodes (8): APlatformingCharacter, APlatformingPlayerController, bForceTouchControls, CharacterClass, MobileControlsWidget, MobileControlsWidgetClass, MobileExcludedMappingContexts, UInputMappingContext
+Nodes (6): ASideScrollingMovingPlatform, bMoving, bOneShot, MoveDuration, PlatformTarget, ASideScrollingMovingPlatform::ResetInteraction()
 
-### Community 257 - "Community 257"
+### Community 242 - "NagaraTerrain + NagaraTerrainTrails"
+Cohesion: 0.14
+Nodes (14): ENagaraTrailEnd, Dungeon, Goal, Landmark, None, SideQuest, Site, FEnd (+6 more)
+
+### Community 243 - "fab_import_world"
+Cohesion: 0.21
+Nodes (10): conn(), custom_wind_wpo(), import_tex(), lin(), log(), make_expr(), open_master(), scalar_p() (+2 more)
+
+### Community 244 - "phase2_physics_arena"
 Cohesion: 0.23
 Nodes (9): blueprint(), box(), color_material(), finish(), log(), R(), sign(), spawn() (+1 more)
 
-### Community 259 - "Community 259"
-Cohesion: 0.23
-Nodes (8): FNagaraHillsHideTest::RunTest(), FNagaraHillsSizesTest::RunTest(), FNagaraHillsWalkTest::RunTest(), HillsHiddenShare(), HillsSteepest(), FNagaraBoonAndStoryRulesTest::RunTest(), FNagaraCLIFlagsTest::RunTest(), FNagaraEnemyRulesTest::RunTest()
-
-### Community 260 - "Community 260"
-Cohesion: 0.24
-Nodes (8): Find(), FNagaraBlockRulesTest::RunTest(), FNagaraCombatAssetsTest::RunTest(), FNagaraComboFlowTest::RunTest(), FNagaraDodgeRulesTest::RunTest(), FNagaraInputBufferTest::RunTest(), FNagaraMoreCombosTest::RunTest(), FNagaraPoiseTest::RunTest()
-
-### Community 262 - "Community 262"
-Cohesion: 0.15
-Nodes (11): Forgotten Forest Look (Ancient Temple + Mystic Forest), Core Gameplay Loop (Sanctuary to expedition and back), The Forgotten Forest (first realm), Game Vision (third-person action roguelite), Proposed Generation Systems (RunSeedManager, PathGenerator, ...), Mandatory Generation Validation (deterministic seeds), Hybrid Procedural Generation, Roguelite Retention Rules (+3 more)
-
-### Community 263 - "Community 263"
-Cohesion: 0.15
-Nodes (12): 1. Undead Archer: "The Forsaken", 2. Shadow Warrior: "The Silent Blade", 3. Demon Knight: "The Fallen", 4. Sorcerer: "The Arcane Master", 5. Forest Beast: "The Wild Guardian", After Meshy (per character), Decisions I made (change any of them), Meshy prompts: enemy characters and weapons (+4 more)
-
-### Community 264 - "Community 264"
-Cohesion: 0.15
-Nodes (12): 1. Mood, all biomes (the biggest change for the least work), 2. Pockets: enclosed places in an open world, 3. Obsidian and gold ruins, 4. Waterfalls and rock ledges, 5. Trees, Build order (each step built, checked at 28 FPS and shown to the owner), Dark forest look: misty pockets in an open world (design, AWAITING OWNER APPROVAL), Decisions the owner made (2026-11-16) (+4 more)
-
-### Community 265 - "Community 265"
+### Community 246 - "NagaraHillsTests + NagaraReachMatchTests"
 Cohesion: 0.22
-Nodes (6): UNagaraRootLayout::EnsureBuilt(), UNagaraRootLayout::RebuildWidget(), UCommonActivatableWidgetStack, UNagaraRootLayout, MenuStack, ModalStack
+Nodes (7): FNagaraHillsHideTest::RunTest(), FNagaraHillsSizesTest::RunTest(), FNagaraHillsWalkTest::RunTest(), HillsHiddenShare(), HillsSteepest(), FNagaraReachMatchBentTest::RunTest(), FNagaraReachMatchStraightTest::RunTest()
 
-### Community 266 - "Community 266"
-Cohesion: 0.28
-Nodes (10): ANagaraBreakableActor, ANagaraCharacter, ANagaraEncounter, ANagaraGate, ANagaraPressurePlate, ANagaraPushableBlock, ANagaraRoomModule, ANagaraRouteGoal (+2 more)
-
-### Community 267 - "Community 267"
+### Community 247 - "GrandTemple_InLevel + GreatTree_1_Front"
 Cohesion: 0.15
-Nodes (13): EStage, Done, Glade, Goal, Perf, Puzzle, RoomTour, Secret (+5 more)
+Nodes (13): Great Tree front view render (broad mushroom canopy, twisted multi-trunk base, on flat tan ground), Great Tree side view render, Great Tree back view render (backlit, dark canopy, long shadow), Great Tree top-down view of dense green canopy, Great Tree perspective view showing canopy, dead-branch underlayer and buttress trunks, Great Tree hero scale shot: mannequin with sword dwarfed by giant trunks and roots, Great Tree root close-up with mossy bark slabs and loose bark pieces, Great Tree bark close-up (green moss, stretched/blotchy texture, possible UV issue) (+5 more)
 
-### Community 268 - "Community 268"
+### Community 248 - "cc0-downloads + fab-library-inventory"
+Cohesion: 0.17
+Nodes (12): CC0 downloads second batch (Poly Haven, Quaternius), Quaternius Ultimate Animated Animal Pack (placeholders), Fab library: free Quixel assets claimed, Megaplants (Nanite-only trees and plants), Fab install checklist, Modular Weapon Trails Lite, Fab My Library complete catalog (816 listings), Electric Dreams Env (Fab tutorial listing) (+4 more)
+
+### Community 249 - "highland-missions-loot-cave-design + highland-valley-land-de"
+Cohesion: 0.18
+Nodes (11): Branching trail network design, NagaraTerrain::PlanTrailNetwork (trunk, branches, sub-branches), Trail rock clusters (replace straight wall lining), Highland Valley side missions, loot and cave design, Cave warden boss (placeholder, two phases), Five side mission kinds (bounty, rescue, cave, cache hunt, shrine trial), Shuffled cave level (approach C) with boss, Highland Valley land design (planned pine and birch forest) (+3 more)
+
+### Community 250 - "loot-and-mechanics-brainstorm + items-and-loot-PROPOSED"
+Cohesion: 0.21
+Nodes (12): Diablo-style loot tiers, slots, affixes, sets, Loot and mechanics brainstorm (PROPOSED), Legendary powers built on combat (Executioner's Oath, Breaker's Weight, Astra Weave), Temple lamps as meta-progression and gold re-temper, Three build paths (Guardian, Astra-weaver, Duelist), Named elites and bosses (Factor of the Keep, Assessor, Old Thornback), Items and loot: looks, stories, effects, asset specs (PROPOSED), Four faction crafting materials and camp NPC spending (+4 more)
+
+### Community 251 - "world1-places-A-models-plan + poi-reference-research"
+Cohesion: 0.22
+Nodes (11): World 1 Places Part A: kit and models plan, SM_POI_MossCave and WaterfallCave, poi_check.py (model spec checker), poi_kit.py (Blender ruin kit builders), poi_render.py (studio render views), SM_POI_RaidersKeep, SM_POI_Watchtower, POI reference research (+3 more)
+
+### Community 253 - "NagaraEnemyRules"
+Cohesion: 0.18
+Nodes (11): FNagaraTokenCandidate, bEligible, bRanged, CameraDot, DistanceCm, Id, LastReleaseTime, TokenCost (+3 more)
+
+### Community 254 - "NagaraItems + NagaraMapGenerator"
 Cohesion: 0.15
-Nodes (12): 0. What changed since revision 1 (owner answers, 2026-11-17), 10. Open questions, 1. Files and destinations, 2. Unapplied diffs (`_staging_ui\diffs\`), 3. Build and setup order (owner or integrator; nothing here was run), 4. Behaviour (unchanged rules, CommonUI plumbing), 5. Layout concept (own design, from the Story Bible), 6. Motion and reduce-motion (+4 more)
+Nodes (13): FNagaraItemTuning, CampItemsMax, CampItemsMin, EnemyDropChance, HerbDuration, HerbSpeedBonus, MaxCarry, PotionHealShare (+5 more)
 
-### Community 269 - "Community 269"
+### Community 255 - "NagaraLoot"
+Cohesion: 0.17
+Nodes (12): FNagaraLootTuning, AffixGrowthPerLevel, CapCritChance, CapDamage, CapDodgeCost, CapHealth, CapLifesteal, CapMoveSpeed (+4 more)
+
+### Community 256 - "NagaraGameUserSettings + NagaraSettingsSubsystem"
 Cohesion: 0.22
 Nodes (3): SetBoolProp(), SetCVarInt(), SetFloatProp()
 
-### Community 271 - "Community 271"
+### Community 257 - "NagaraLoadingScreen"
+Cohesion: 0.17
+Nodes (6): UNagaraLoadingScreenSubsystem::Deinitialize(), UNagaraLoadingScreenSubsystem, Backdrop, Loads, PreLoadHandle, UTexture2D
+
+### Community 258 - "NagaraBiome"
+Cohesion: 0.21
+Nodes (10): ENagaraBiome, Deepwood, Highland, Riverlands, Wetlands, MakeProfiles(), NagaraBiome::ForLevel(), NagaraBiome::Next() (+2 more)
+
+### Community 259 - "NagaraRouteCheck"
+Cohesion: 0.15
+Nodes (13): EStage, Done, Glade, Goal, Perf, Puzzle, RoomTour, Secret (+5 more)
+
+### Community 260 - "NagaraTerrainActor"
+Cohesion: 0.15
+Nodes (10): ANagaraCharacter, FTile, bCollision, Blocker, Ground, Step, Water, ANavMeshBoundsVolume (+2 more)
+
+### Community 261 - "NagaraTerrainPlan"
+Cohesion: 0.32
+Nodes (8): Cross(), DistanceToPolygonEdges(), NagaraTerrain::BuildPlannedOutline(), NagaraTerrain::PlanToLocal(), NagaraTerrain::ValidatePlan(), PointInPolygon(), SegmentsCross(), ToCm()
+
+### Community 262 - "NagaraTraps"
+Cohesion: 0.23
+Nodes (3): ANagaraSwingTrap::GetLogLocation(), ANagaraSwingTrap::LayoutParts(), HitOverlaps()
+
+### Community 263 - "update_crack_decal"
 Cohesion: 0.36
 Nodes (10): const(), lin(), link(), log(), mask_comp(), mul(), node(), op() (+2 more)
 
-### Community 272 - "Community 272"
+### Community 266 - "Eternal_Warrior_Character_Sheet + Nagara_Asset_Showcase"
 Cohesion: 0.18
-Nodes (8): FNagaraScaledText, bBold, LetterSpacing, Size, Text, UNagaraUIManager, UPanelWidget, UTextBlock
+Nodes (12): Divine Transformation (Ultimate Form), Greatsword (emerald-hilt weapon), Eternal Warrior Character Sheet (Reference), Main Character Model Turnaround (front/side/back, T-pose), Procedural world biomes (temple, forest, dragon ruins, floating islands, citadel, underworld), Nagara Asset Showcase (Complete Visual Library), Character Compendium 2 (detailed models and designs), Character Compendium 3 (role, age, height, attire, weapon, abilities cards) (+4 more)
 
-### Community 273 - "Community 273"
+### Community 267 - "WeaponTrailLiteComponent"
 Cohesion: 0.17
-Nodes (11): 1. What was inspected, 2. The project today, 3. Reusable existing assets, 4. Missing: what would have to be created, 5. Conflicts found (decisions only the owner can make), 6. Technical risks, 7. Performance today (measured, not invented), 8. Proposed implementation plan (after your decisions) (+3 more)
+Nodes (8): EWeaponTrailLiteStopReason, MontageBlendOut, None, NotifyStalled, Requested, SourceLost, UMaterialInstanceDynamic, UWeaponTrailLiteSubsystem
 
-### Community 274 - "Community 274"
-Cohesion: 0.17
-Nodes (11): 1. Shared language (so the player learns it once), 1. Undead Archer, "The Forsaken" (ranged pressure), 2. Enemies, 2. Shadow Warrior, "The Silent Blade" (flanker), 3. Demon Knight, "The Fallen" (heavy elite), 3. Encounter mixes (what makes it a game, not five fights), 4. How to build it (smallest change), 4. Sorcerer, "The Arcane Master" (caster / area control) (+3 more)
-
-### Community 275 - "Community 275"
-Cohesion: 0.17
-Nodes (12): Camera Lag, Camera Nodes, Camera Shake, Fixed Position Node, Follow Node (Smooth Follow), Look At Node, Match Actor Rotation, Modifier Nodes (+4 more)
-
-### Community 276 - "Community 276"
-Cohesion: 0.17
-Nodes (11): 0. What the game is, in player terms, 1. First-launch flow, 2. Chapter 1 flow, mission by mission, 3. End of chapter 1 and what carries forward, 4. "Is this a real game" checklist (a stranger finishes chapter 1 unaided), 5. Owner decisions (options and recommendation), Checkpoints, Failure and retry loop (PROPOSED) (+3 more)
-
-### Community 277 - "Community 277"
+### Community 268 - "3-design-holism + quick-design skill"
 Cohesion: 0.18
-Nodes (7): built(), flat_instance(), log(), R(), spawn(), V(), water_material()
+Nodes (12): Change categories (Tuning/Tweak/Addition/New Small System), quick-design skill, Quick Design Spec, Phase 1: Load everything (summary scan, registry, sections), Phase 2: Cross-GDD consistency checks 2a-2f, Phase 3: Game design holism checks 3a-3g, Dominant strategy detection, Economic loop analysis (sources and sinks) (+4 more)
 
-### Community 278 - "Community 278"
-Cohesion: 0.29
-Nodes (8): FNagaraCameraDefaultsTest::RunTest(), FNagaraInputWiringTest::RunTest(), FNagaraSpeedCapTest::RunTest(), FNagaraSprintAutoTest::RunTest(), FNagaraSprintHeldTest::RunTest(), FNagaraSprintKeyboardNoAutoTest::RunTest(), FNagaraZoomClampTest::RunTest(), RunFrames()
+### Community 269 - "one-shot-check.sh"
+Cohesion: 0.30
+Nodes (10): brief_words(), checklist_rows(), emoji_rows(), keep_rows(), lane_rows(), need(), run(), say() (+2 more)
 
-### Community 279 - "Community 279"
-Cohesion: 0.17
-Nodes (9): ANagaraGreatTree::Build(), ENagaraTreePart, Bough, Canopy, Core, Limb, PrimaryRoot, SecondaryRoot (+1 more)
-
-### Community 280 - "Community 280"
-Cohesion: 0.29
-Nodes (8): build_single_montage(), import_anim_fbx(), main(), rescale_imported_anim_cm(), set_montage_blend(), update_charged_montage(), update_legacy_combo_montage(), wire_combo_data()
-
-### Community 281 - "Community 281"
+### Community 270 - "review-receipts.sh"
 Cohesion: 0.33
-Nodes (7): ACharacter, ANagaraAstraBurst, UAnimInstance, UAnimMontage, UAnimSequenceBase, UNagaraComboData, UPrimitiveComponent
+Nodes (10): compare_stamp(), hash_file(), is_unexpanded_glob(), LC_ALL, norm_path(), section_hash(), review-receipts.sh script, sha1_stdin() (+2 more)
 
-### Community 282 - "Community 282"
+### Community 271 - "hotfix skill + bug-report skill"
+Cohesion: 0.20
+Nodes (7): bug-report skill, Severity S1-S4 / Priority P1-P4 ladder, Bug verify and close lifecycle, bug-triage skill, Bug triage report (production/qa/bug-triage), hotfix skill, patch-notes skill
+
+### Community 272 - "NagaraEnemyRules"
+Cohesion: 0.17
+Nodes (12): FNagaraTokenConfig, DistanceCapCm, GlobalStaggerGap, MaxAttackTokens, MaxRangedTokens, RecencyDecayTime, TokenLeaseTimeout, WaitCapSec (+4 more)
+
+### Community 273 - "NagaraLoot + NagaraGearScreen"
+Cohesion: 0.17
+Nodes (10): ENagaraGearTier, Common, Count, Legendary, Magic, Rare, Set, NagaraLoot::AffixCount() (+2 more)
+
+### Community 274 - "NagaraLoot"
+Cohesion: 0.17
+Nodes (12): ENagaraAffixPath, AstraWeaver, Count, Duelist, Guardian, FLootAffixDef, Hi, Lo (+4 more)
+
+### Community 276 - "NagaraErosionTests + NagaraTerrain"
+Cohesion: 0.32
+Nodes (8): ErosionDrainShare(), ErosionWallDeg(), ErosionWaterThrough(), FNagaraErosionDeterminismTest::RunTest(), FNagaraErosionGulliesTest::RunTest(), FNagaraErosionHillWallsTest::RunTest(), FNagaraErosionProtectTest::RunTest(), FNagaraErosionValidTest::RunTest()
+
+### Community 277 - "NagaraSettingsSubsystem"
+Cohesion: 0.20
+Nodes (3): UNagaraSettingsSubsystem::Deinitialize(), UNagaraSettingsSubsystem, PostLoadMapHandle
+
+### Community 278 - "NagaraLandPlan"
+Cohesion: 0.17
+Nodes (12): ENagaraLandformKind, Hilltop, Hollow, Knoll, Ridge, FNagaraPlannedLandform, FlatTopRadius, Height (+4 more)
+
+### Community 279 - "NagaraRouteCheck"
+Cohesion: 0.17
+Nodes (10): ANagaraBreakableActor, ANagaraCharacter, ANagaraEncounter, ANagaraGate, ANagaraPressurePlate, ANagaraPushableBlock, ANagaraRoomModule, ANagaraRouteGoal (+2 more)
+
+### Community 280 - "NagaraTerrain + NagaraTerrainTrails"
+Cohesion: 0.17
+Nodes (12): ENagaraRockSpotKind, Bend, Fork, FNagaraRockClusterSpot, Kind, Local, Outward, Radius (+4 more)
+
+### Community 281 - "build_poi_raider_props"
+Cohesion: 0.32
+Nodes (7): axis_rot(), band(), barricade(), brazier(), build(), log(), rack()
+
+### Community 282 - "cards_import"
+Cohesion: 0.29
+Nodes (10): build_instance(), build_master(), e(), mul(), sca(), tex(), vec(), import_meshes() (+2 more)
+
+### Community 283 - "NagaraAstraTests"
 Cohesion: 0.27
 Nodes (6): FindSpec(), FNagaraAstraAssetsTest::RunTest(), FNagaraAstraDefaultsTest::RunTest(), FNagaraAstraEnergyTest::RunTest(), FNagaraAstraShapeTest::RunTest(), FNagaraAstraSmoothTest::RunTest()
 
-### Community 283 - "Community 283"
+### Community 284 - "nature-world-research + world1-places-A-models-plan"
+Cohesion: 0.22
+Nodes (9): poi_import.py (Unreal POI import), stone_master material upgrade, NAGARA nature world research, Free CC0 assets (Poly Haven, ambientCG, Quaternius, Megascans), HISM instanced foliage (recommended base), Horizon GPU run-time procedural placement, Nanite foliage (experimental, risky on 4 GB), PCG surface sampling fails on runtime meshes (+1 more)
+
+### Community 285 - "world1-hill-city-plan + hill-city-texture-pass-plan"
+Cohesion: 0.20
+Nodes (10): World 1 Hill City implementation plan, NagaraTerrain::ApplyCityTerraces, ANagaraMapGenerator::BuildHillCity, City kit pieces (poi_city_kit.py), UNagaraCityLayout data asset, Hand-laid city layout pipeline (heights JSON to Blender to layout JSON to data asset), ANagaraTempleDoor, Hill city texture pass plan (+2 more)
+
+### Community 286 - "fab_import_handcraft + phase5_import_models"
+Cohesion: 0.20
+Nodes (4): ensure_nanite_and_ism_flags(), log(), local_copy(), log()
+
+### Community 287 - "NagaraTrailsTests"
+Cohesion: 0.38
+Nodes (7): BuildWorld(), DeepestTrail(), FNagaraTrailsDeterminismTest::RunTest(), FNagaraTrailsNetworkTest::RunTest(), FNagaraTrailsOffByDefaultTest::RunTest(), FNagaraTrailsRockClustersTest::RunTest(), FNagaraTrailsShotTest::RunTest()
+
+### Community 288 - "project-coherence.sh"
+Cohesion: 0.38
+Nodes (9): differs(), LC_ALL, match(), say(), project-coherence.sh script, skipped(), summarise(), vmm() (+1 more)
+
+### Community 289 - "full-concept + prototype skill"
 Cohesion: 0.18
-Nodes (10): Collaboration Protocol, Collaborative Mindset, Coordinates with: `systems-designer`, `analytics-engineer`, `live-ops-designer`, Key Responsibilities, Question-First Workflow, Registry Awareness, Reports to: `game-designer`, Reward Output Format (When Applicable) (+2 more)
+Nodes (8): brainstorm full-concept flow, Director gates (CD-PILLARS, AD-CONCEPT-VISUAL, TD-FEASIBILITY, PR-SCOPE), game-concept.md (GDD concept doc), Game pillars and anti-pillars, brainstorm skill, Lean Brief flow (game-brief.md, minimal workflow), Gate: Concept to Systems Design, prototype skill
 
-### Community 284 - "Community 284"
+### Community 291 - "NagaraPhysicsBenchmark"
 Cohesion: 0.18
-Nodes (10): Collaboration Protocol, Collaborative Mindset, Coordinates with: `narrative-director`, `art-director`, `audio-director`, Escalates to: `creative-director`, Key Responsibilities, Level Document Standard, Question-First Workflow, Reports to: `game-designer` (+2 more)
+Nodes (11): FStageStats, FrameMsMax, FrameMsSum, Frames, GameMsSum, GpuMsSum, PeakAwake, PeakDebris (+3 more)
 
-### Community 285 - "Community 285"
+### Community 292 - "CombatCheckpointVolume + CombatCharacter"
 Cohesion: 0.18
-Nodes (10): Collaboration Protocol, Collaborative Mindset, Delegation Map, Gate Verdict Format, Key Responsibilities, Output Format, Sprint Planning Rules, Strategic Decision Workflow (+2 more)
+Nodes (3): ACombatCharacter::NotifyControllerChanged(), ACombatCheckpointVolume, Box
 
-### Community 286 - "Community 286"
+### Community 293 - "NagaraTraits"
+Cohesion: 0.22
+Nodes (7): FMods, AstraGain, HeavyPoise, Move, PotionHeal, Line(), ModsFor()
+
+### Community 294 - "NagaraWorldTypes"
 Cohesion: 0.18
-Nodes (10): Collaboration Protocol, Collaborative Mindset, Decision Framework, Delegation Map, Gate Verdict Format, Key Responsibilities, Output Format, Strategic Decision Workflow (+2 more)
+Nodes (7): ENagaraSpikePhase, Down, Rest, Up, Warn, NagaraWorld::SpikePhaseAt(), NagaraWorld::ValidateRoute()
 
-### Community 287 - "Community 287"
-Cohesion: 0.29
-Nodes (5): Hero Budget (80-120k tris PC, 30-50k mobile LOD, ORM packing), NAGARA Decision Log, PC Performance Targets (60 FPS 1080p High on mid-range laptop), Mobile Performance Targets (30/60 FPS Android), Brief Phase 8: Mobile Optimization
+### Community 295 - "hero_gait_speeds + hero_gait_fix"
+Cohesion: 0.27
+Nodes (6): clip_speed(), log(), log(), measure(), median(), report()
 
-### Community 288 - "Community 288"
-Cohesion: 0.18
-Nodes (11): Health Potion, Items & Collectibles, Key, Mana Potion, Treasure Chest, Astra Energy VFX, VFX & Effects, Heal VFX (+3 more)
-
-### Community 289 - "Community 289"
-Cohesion: 0.18
-Nodes (10): Breaking Changes, Deprecated Systems, Installed-Version Gap Warning, Knowledge Gap Warning, Major Changes from UE 5.3 to UE 5.8, New Features (Post-Cutoff), Post-Cutoff Version Timeline, Unreal Engine 5 Releases Before the Cutoff (+2 more)
-
-### Community 290 - "Community 290"
-Cohesion: 0.18
-Nodes (10): Global constraints, Layers per biome (the material takes five layers), Map pieces, part 2: ground material — Implementation Plan, Not in this part, Review focus, Task 0: video memory runs out on the second loop, Task 1: import the ground sets, Task 2: the ground material v2 (+2 more)
-
-### Community 291 - "Community 291"
-Cohesion: 0.18
-Nodes (10): A. Owner decisions applied, B. Chapter 1 at a glance (6 missions), D. Playthrough and build order, E. Look plan, F. Conflicts, Flagged (owner or director input needed), G. Open owner decisions (not covered by 2026-11-25), H. Acceptance checks per build step (+2 more)
-
-### Community 292 - "Community 292"
-Cohesion: 0.18
-Nodes (4): local_copy(), log(), local_copy(), log()
-
-### Community 293 - "Community 293"
+### Community 296 - "highland_kit_import"
 Cohesion: 0.33
-Nodes (8): ErosionDrainShare(), ErosionWallDeg(), ErosionWaterThrough(), FNagaraErosionDeterminismTest::RunTest(), FNagaraErosionGulliesTest::RunTest(), FNagaraErosionHillWallsTest::RunTest(), FNagaraErosionProtectTest::RunTest(), FNagaraErosionValidTest::RunTest()
+Nodes (9): build_master(), scalar_p(), tex_p(), conn(), expr(), import_mesh(), import_tex(), log() (+1 more)
 
-### Community 294 - "Community 294"
+### Community 297 - "SideScrollingCameraManager"
+Cohesion: 0.20
+Nodes (7): ASideScrollingCameraManager, bSetup, CameraXMaxBounds, CameraXMinBounds, CameraZOffset, CurrentZ, CurrentZoom
+
+### Community 298 - "02_Nagara_HUD_Component_Sheet + 04_Nagara_Boon_Draft_Mockup"
+Cohesion: 0.27
+Nodes (9): Astra diamond slots (Vajra Breaker, ultimate), Boons (roguelite upgrades: Astra Surge, Wind Step, Bastion Echo, Lightning Riposte, Unyielding Stance), HUD Combat Mockup (third-person forest, objective, minimap, Astra slots), HUD Component Sheet (vitals, Astra diamond slots, minimap frame, compass, boss bar, prompts), Pause Screen Mockup (menu plus controls and combos), Owner HUD In-Game reference (waterfall valley, compass, quick-slot consumables, round minimap), Specialist Boon Draft Mockup (three technique cards), Owner HUD Component Sheet (quest/directional system, vitality meters, quick-slots, minimap controls) (+1 more)
+
+### Community 299 - "branching-trails-owner-sketch + world1-places-map"
+Cohesion: 0.20
+Nodes (10): Branching trails level layout concept, Owner hand sketch of branching trail tree (starting point, small group of enemies, random side quest, cave and underground dungeon mission), Branching trails map W2 seed 3333 (top-down island with lakes, rock spires, main yellow path, orange side trails, start/goal markers), Branching trails map W3 seed 3333 (hillshaded terrain, rivers, lakes, looping main path, side trails), Branching trails map W4 seed 3333 (canyon fingers, river, lake, red dead-end branches), Branching trails map W5 seed 3333 (zigzag main path between chasms, rivers, many side branches), Highland land W1 plan map (hillshaded highland with river, lake, branching trails), World 1 places map (numbered POIs: Raiders Keep, Stone Circle, Watchtower, Moss Cave, Grand Temple, Waterfall Cave; START and GOAL) (+2 more)
+
+### Community 300 - "CharacterBlueprint + ArtistBrief_EternalWarrior"
+Cohesion: 0.20
+Nodes (10): Artist brief: the Eternal Warrior, UE5 Mannequin (Manny) skeleton requirement, Character Modelling and UE5 Production Blueprint, Mobile performance and LOD standards, UE5 character class and Animation Blueprint architecture, Enemy origin: people and a forest in conflict, Enemy roster design, Enemy build order: Archer, Shadow Warrior, Demon Knight, Sorcerer, Beast (+2 more)
+
+### Community 301 - "abilities-vfx-animation-PROPOSED + animation"
 Cohesion: 0.22
-Nodes (5): ANagaraMenuGameMode::ANagaraMenuGameMode(), ANagaraMenuPlayerController, FirstScreenClass, ANagaraMenuPlayerController::BeginPlay(), UNagaraScreen
+Nodes (9): Abilities, VFX and animation A-to-Z reference (PROPOSED), Focus resource (three pips for sword techniques), Four built Astras (Vajra Breaker, Serpent's Reach, Divine Bastion, Vajra Storm), Nine new abilities (Echo Edge, Coil Step, Lantern Seam, techniques, relic actives), Shared VFX library (master materials, Niagara emitters), Relics: specialists' tools with charges and synergies, UE 5.8 animation module reference, IK Rig and IK Retargeter (+1 more)
 
-### Community 297 - "Community 297"
-Cohesion: 0.18
-Nodes (10): FNagaraRunRoom, Cell, Difficulty, Doors, EntranceDir, ExitDir, MainIndex, ParentRoom (+2 more)
-
-### Community 298 - "Community 298"
-Cohesion: 0.18
-Nodes (11): ENagaraRoomType, Boss, Combat, Elite, Landmark, Path, Secret, Start (+3 more)
-
-### Community 301 - "Community 301"
+### Community 302 - "networking + gameplay-ability-system"
 Cohesion: 0.20
-Nodes (9): AI Design Principles, Collaboration Protocol, Collaborative Mindset, Coordinates with: `gameplay-programmer` where AI behavior meets player-facing gameplay code, Implementation Workflow, Implements specs from: `game-designer`, `level-designer`, Key Responsibilities, Reports to: `lead-programmer` (+1 more)
+Nodes (9): Iris replication system (production-ready 5.8), Network relevancy and bandwidth, Replication and replicated variables, RPCs (Server, Client, NetMulticast), Gameplay Ability, Ability System Component, Attribute Set and clamping, Gameplay Effect (+1 more)
 
-### Community 302 - "Community 302"
+### Community 304 - "debt-register.sh"
+Cohesion: 0.36
+Nodes (8): effort_n(), effort_name(), impact_n(), impact_name(), is_date(), not_judged(), debt-register.sh script, usage()
+
+### Community 305 - "door-in.sh"
+Cohesion: 0.36
+Nodes (8): has(), inpage(), isgit(), mkname(), door-in.sh script, sha(), steps(), use()
+
+### Community 306 - "web-detect.sh"
+Cohesion: 0.40
+Nodes (9): dep(), has_dir(), pm_names(), pmcmd(), script(), web-detect.sh script, tget(), usage() (+1 more)
+
+### Community 307 - "NagaraHitSparks"
 Cohesion: 0.20
-Nodes (9): Asset Naming Convention, Collaboration Protocol, Collaborative Mindset, Delegation Map, Gate Verdict Format, Key Responsibilities, Question-First Workflow, Structured Decisions (+1 more)
+Nodes (8): ANagaraHitSparks, BlockRingLife, BlockRingRadius, BlockSparkCount, SparkCount, SparkLife, SparkSpeedMax, SparkSpeedMin
 
-### Community 303 - "Community 303"
+### Community 308 - "NagaraHUD"
 Cohesion: 0.20
-Nodes (9): Code Standards (Engine-Specific), Collaboration Protocol, Collaborative Mindset, Coordinates with: `technical-artist` for rendering, `performance-analyst`, Engine Version Safety, Implementation Workflow, Key Responsibilities, Reports to: `lead-programmer`, `technical-director` (+1 more)
+Nodes (7): ANagaraMapGenerator, ANagaraRunGenerator, FNagaraTerrain, UNagaraCombatComponent, UNagaraRouteSubsystem, UNagaraRunSubsystem, UTexture2D
 
-### Community 304 - "Community 304"
+### Community 309 - "NagaraPhysicsBenchmark"
 Cohesion: 0.20
-Nodes (9): Bug Severity Definitions, Collaboration Protocol, Collaborative Mindset, Delegation Map, Drafting Workflow, Key Responsibilities, QA Workflow Integration, Story Type → Test Evidence Requirements (+1 more)
+Nodes (8): FCheck, bPass, Detail, Name, FStage, Duration, Name, OnEnter
 
-### Community 305 - "Community 305"
-Cohesion: 0.20
-Nodes (9): Collaboration and Escalation, Collaboration Protocol, Collaborative Mindset, Formula Output Format (Mandatory), Key Responsibilities, Question-First Workflow, Registry Awareness, Structured Decisions (+1 more)
-
-### Community 306 - "Community 306"
-Cohesion: 0.20
-Nodes (9): Collaboration Protocol, Collaborative Mindset, Coordinates with: `engine-programmer` for rendering systems,, Engine Version Safety, Implementation Workflow, Key Responsibilities, Performance Budgets, Reports to: `art-director` for visual direction, `lead-programmer` for (+1 more)
-
-### Community 307 - "Community 307"
-Cohesion: 0.20
-Nodes (9): Collaboration Protocol, Collaborative Mindset, Coordinates with: `technical-artist` for art pipeline tools,, Engine Version Safety, Implementation Workflow, Key Responsibilities, Reports to: `lead-programmer`, Tool Design Principles (+1 more)
-
-### Community 308 - "Community 308"
-Cohesion: 0.20
-Nodes (9): Collaboration Protocol, Collaborative Mindset, Engine Version Safety, Implementation Workflow, Implements specs from: `art-director`, `ux-designer`, Key Responsibilities, Reports to: `lead-programmer`, UI Code Principles (+1 more)
-
-### Community 309 - "Community 309"
-Cohesion: 0.20
-Nodes (9): Accessibility Checklist, Collaboration Protocol, Collaborative Mindset, Coordinates with: `ui-programmer` for implementation feasibility,, Key Responsibilities, Question-First Workflow, Reports to: `art-director` for visual UX, `game-designer` for gameplay UX, Structured Decisions (+1 more)
-
-### Community 310 - "Community 310"
-Cohesion: 0.20
-Nodes (9): Collaboration Protocol, Collaborative Mindset, Coordinates with: `level-designer` for environmental lore,, Key Responsibilities, Lore Document Standard, Question-First Workflow, Reports to: `narrative-director`, Structured Decisions (+1 more)
-
-### Community 311 - "Community 311"
-Cohesion: 0.20
-Nodes (9): Collaboration Protocol, Collaborative Mindset, Coordinates with: `game-designer` for mechanical clarity in text,, Drafting Workflow, Key Responsibilities, Reports to: `narrative-director`, Structured Decisions, What This Agent Must NOT Do (+1 more)
-
-### Community 312 - "Community 312"
-Cohesion: 0.22
-Nodes (10): Forest Beast (candidate Ancient Guardian), Guardian (candidate Temple Guardian), Shadow Warrior (candidate Spirit Hunter), Ancient Guardian (three-phase boss), GTA-style Third-person Follow Camera, Finalized Core Decisions, Forest Raider (basic melee enemy), Prototype 0.2 (first playable) (+2 more)
-
-### Community 313 - "Community 313"
-Cohesion: 0.20
-Nodes (5): ✅ CommonUI, ✅ Gameplay Ability System (GAS), ✅ Gameplay Camera System, ✅ PCG (Procedural Content Generation), Production-Ready Systems (Detailed Docs Available)
-
-### Community 314 - "Community 314"
-Cohesion: 0.20
-Nodes (9): Art direction, NAGARA — Project Prompt, Rules for anything you produce, Story and tone [CANON], The game in one paragraph, The kingdom [CANON], The protagonist [CANON], The world journey (approved design; biome names are working names) (+1 more)
-
-### Community 315 - "Community 315"
-Cohesion: 0.29
-Nodes (5): add(), column(), pilaster(), sorted_box(), window()
-
-### Community 316 - "Community 316"
+### Community 310 - "NagaraTerrainErosion"
 Cohesion: 0.31
-Nodes (6): FindSpec(), FNagaraAstraAssetsTest::RunTest(), FNagaraAstraDefaultsTest::RunTest(), FNagaraAstraEnergyTest::RunTest(), FNagaraAstraShapeTest::RunTest(), FNagaraAstraSmoothTest::RunTest()
+Nodes (7): ErosionBrush(), FErosionBrushTap, DX, DY, Weight, NagaraTerrain::Erode(), NagaraTerrain::ErosionProtectMask()
 
-### Community 317 - "Community 317"
-Cohesion: 0.24
-Nodes (7): Decisions Still Open (17), Brief Phase 3: Combat gate, Development Order and Phase Gates (Phase 0-8), NAGARA: The Forgotten Yuga Project Brief, Required Reporting Format, Proposed Source Organization, Unreal Engine Technology Direction
-
-### Community 318 - "Community 318"
-Cohesion: 0.20
-Nodes (9): Attacks — current punch clips (watch before replacing), Fix 5 — Visual QA watch pass checklist, Hand clipping — the owner-reported fault (F3), Hit reactions, Jumps, dash, deaths, Locomotion (16 clips — walk/jog, 8 directions each), Missing verbs (confirm missing, then author in Fix 2), Sign-off (+1 more)
-
-### Community 319 - "Community 319"
-Cohesion: 0.20
-Nodes (10): FNagaraMovementTuning, AutoSprintHoldTime, AutoSprintStopTiltThreshold, AutoSprintTiltThreshold, JogSpeed, MinAnalogSpeed, MovingTiltThreshold, SprintSpeed (+2 more)
-
-### Community 321 - "Community 321"
+### Community 311 - "NagaraTutorial"
 Cohesion: 0.24
 Nodes (6): ENagaraTutorialStep, Attack, Block, Dodge, Done, Move
 
-### Community 322 - "Community 322"
-Cohesion: 0.22
-Nodes (8): Commands (Windows, engine at `D:\UE\UE_5.8`), Commit messages, Layout, NAGARA: The Forgotten Yuga, Read these before working, Rules that always apply, Specialist agents, Verification standard
+### Community 312 - "gen_loot_sounds"
+Cohesion: 0.31
+Nodes (6): attack(), bell(), drop(), legendary(), pickup(), write()
 
-### Community 323 - "Community 323"
-Cohesion: 0.22
-Nodes (8): Audio Naming Convention, Collaboration Protocol, Collaborative Mindset, Delegation Map, Key Responsibilities, Question-First Workflow, Structured Decisions, What This Agent Must NOT Do
+### Community 313 - "poi_preview_map"
+Cohesion: 0.29
+Nodes (6): camera(), ground(), hfov(), log(), spawn(), ue()
 
-### Community 324 - "Community 324"
+### Community 314 - "NAGARA_Project_Prompt + 001_GreatTree"
 Cohesion: 0.22
-Nodes (8): Code Standards, Collaboration Protocol, Collaborative Mindset, Delegation Map, Engine Version Safety, Implementation Workflow, Key Responsibilities, What This Agent Must NOT Do
+Nodes (9): Asset 001: The Great Tree, ANagaraGreatTree (blockout actor), M_NagaraBark and M_NagaraFoliage materials, Journey inward: Highland, Wetlands, Riverlands, Deepwood, repeating, NAGARA Project Prompt, Forest kingdom ruled by generational covenant, Four-biome world journey, NAGARA: The Forgotten Yuga (game) (+1 more)
 
-### Community 325 - "Community 325"
+### Community 315 - "four-biome-audit + closed-world-paths-design"
 Cohesion: 0.22
-Nodes (8): Collaboration Protocol, Collaborative Mindset, Delegation Map, Key Responsibilities, Question-First Workflow, Structured Decisions, What This Agent Must NOT Do, World-Building Standards
+Nodes (8): Four-biome environment system: Phase 1 audit, Biomes vs approved canon regions conflict, NagaraTerrain v2 height-field generator, Story Mode on Lvl_ForgottenForest, Seeded height field with Voronoi regions and mesh tiles, Closed world paths design, Path network with carved valleys and saddles, Three modes: open world, story, endless
 
-### Community 326 - "Community 326"
-Cohesion: 0.22
-Nodes (8): Collaboration Protocol, Collaborative Mindset, Coordinates with: `engine-programmer`, `technical-artist`, `devops-engineer`, Drafting Workflow, Key Responsibilities, Performance Report Format, Reports to: `technical-director`, What This Agent Must NOT Do
-
-### Community 327 - "Community 327"
+### Community 316 - "OpenChecks + biome-map-generation-design"
 Cohesion: 0.28
-Nodes (9): NAGARA Art Direction, Chaos Cloth Cape with Bone Fallback, Character Roster (twelve types), Concept Art Sheets (Docs/Concept), Dark Mythic Fantasy Style (black, gold, emerald), Ornate Emerald-veined Greatsword, The Eternal Warrior (protagonist), Parked Content (Dragon Lord, Demon Knight, extra biomes) (+1 more)
+Nodes (9): Validator: walls, trap pockets, two routes, seed pool levels 1-8, Stretch-based hiding and unloading for memory, Open checks: everything owed, C70 first packaged build, C85 combat-souls branch (finishers, hit reactions, blood), C95-C97 hill city texture and VRAM passes, C98 UE 5.9 port verification, NagaraMapCheck scripted check (+1 more)
 
-### Community 328 - "Community 328"
+### Community 317 - "five-authored-worlds-design + world-looks-menu-loading-build"
 Cohesion: 0.22
-Nodes (8): Ambient audio, Atmosphere, Combat and Astra VFX (Niagara), Dropped (do not install), Fab install checklist for NAGARA (2026-11-22), Loot and UI, Next, Ruins and environment
+Nodes (7): Five hand-built open worlds design, NagaraWorlds table (world layouts 1-5), FNagaraWorldPlan (hand-made plan per world), Five world looks, world picker, loading screen, packaged build, UNagaraLoadingScreenSubsystem (Slate loading screen), FNagaraWorldLook per-world look sets, PCG (Procedural Content Generation) plugin
 
-### Community 329 - "Community 329"
+### Community 318 - "navigation + map-v2-part1-ground"
 Cohesion: 0.22
-Nodes (8): Acceptance checklist, Artist brief: the Eternal Warrior (protagonist), Deliverables, Not part of this brief, References, Technical requirements, What to build, Who he is (for the artist's feel, not for inventing lore)
+Nodes (8): AI Controller and path following, Detour Crowd avoidance, Custom Nav Areas and Nav Modifier Volumes, Dynamic nav mesh and Navigation Invokers, Nav Mesh and Nav Bounds Volume, v2 map check stages (Layout, Reach, Walk, TileBorders, Fps), ANagaraTerrain (dynamic mesh tiles, collision streaming), M_NagaraGroundV2 five-layer ground material
 
-### Community 330 - "Community 330"
-Cohesion: 0.33
-Nodes (9): Astra Blade (Ability), Astra Shard, Character Turnaround (Front/Side/Back Views), Divine Transformation (Astra Activation), Emerald-and-Gold Visual Motif, Indian Mythology Motifs, Protagonist Hero (Emerald-Gold Armored Warrior), Protagonist Close-up Portrait (+1 more)
+### Community 319 - "loot-core-plan + highland-step1-trails-mission-sites"
+Cohesion: 0.28
+Nodes (9): Five mission kinds (Bounty, Rescue, Cave, CacheHunt, ShrineTrial), Imortal Loot Drop VFX and DrapEffet, Loot core implementation plan, DeathKeep (one piece kept on death), FNagaraGearItem and gear tiers, Legendary powers and sets, ANagaraLootDrop, NagaraLoot pure rules (+1 more)
 
-### Community 331 - "Community 331"
+### Community 320 - "hindu-temple-research + world1-places-A-models-plan"
+Cohesion: 0.28
+Nodes (8): SM_POI_GrandTemple, Bigger temple with boss hall, Nagara temple buildable facts research, Adhishthana plinth mouldings and jangha wall zone, Mandapa halls with stepped phamsana roofs, Nagara shikhara versus Dravidian vimana and gopuram, Shikhara tower (curved, amalaka and kalasha crown), Grand temple on high ground traits
+
+### Community 321 - "hero-animation-diagnosis + fab-animation-shortlist"
+Cohesion: 0.31
+Nodes (8): JTW Root Motion Source Plus plugin, Fab and UE animation tools shortlist, Epic Game Animation Sample (GASP), Hero animation diagnosis, Fix 2: NagaraFootLock IK foot lock, Foot sliding diagnosis (walk and jog), Fix 1: play-rate matching (hero_gait_fix.py), nagara-hero-animation skill (.agents)
+
+### Community 323 - "project-state.sh"
+Cohesion: 0.47
+Nodes (8): code_root_check(), count(), first_line(), is_stage(), row(), project-state.sh script, stage_rows(), yaml_get()
+
+### Community 324 - "skill.yaml + nagara-hero-animation skill"
 Cohesion: 0.22
-Nodes (9): Forest Biome, Dragon Lord (Boss), Dragon Ruins, Enemies & Bosses, Forest Beast, Mystic Forest, Shadow Warrior, Sorcerer (+1 more)
+Nodes (6): category, description, Eternal Warrior hero (Meshy model), include_in_prompt, name, title
 
-### Community 332 - "Community 332"
-Cohesion: 0.22
-Nodes (8): Acceptance (test in the running game, not only in code), Beats (in order), Canon this mission respects, Map and encounter notes (for the level designer), Open for the owner, Player goal and feeling, Rewards, Story mission 1: Waking in the ruins
-
-### Community 333 - "Community 333"
-Cohesion: 0.22
-Nodes (9): C. Level plan per mission, Hub: Ember Camp (reused from the levels report, one change), Level pieces dropped or merged, Mission 1: Waking in the ruins (levels 1a-1d, unchanged), Mission 2: The camp (Mossbank Trail), Mission 3: The sunken shrine (Tarn Shrine, first waterfall, first interior), Mission 4: The cold courtyard (OPTIONAL; gorge approach plus compound), Mission 5: The Forest Guardian (Guardian valley, from Drowned Terraces) (+1 more)
-
-### Community 336 - "Community 336"
-Cohesion: 0.25
-Nodes (5): instance(), log(), R(), spawn(), V()
-
-### Community 337 - "Community 337"
-Cohesion: 0.33
-Nodes (7): expr(), import_texture(), link(), log(), scalar(), tex_param(), world_aligned()
-
-### Community 338 - "Community 338"
-Cohesion: 0.22
-Nodes (7): FNagaraDeathTelemetry, AttackLabel, bWasGuardBreak, bWasSideHit, bWasTrap, FatalHitResult, KillerName
-
-### Community 339 - "Community 339"
+### Community 325 - "NagaraEnemyRules"
 Cohesion: 0.25
 Nodes (8): ComputeOffscreenIndicator(), FNagaraDangerArcSample, Alpha, AngleRad, bGuardBreak, bVisible, Scale, ScreenPos1080
 
-### Community 340 - "Community 340"
+### Community 326 - "NagaraTitleScreen"
 Cohesion: 0.22
-Nodes (7): FNagaraPhysicsStats, ActiveRagdolls, AwakeBodies, Debris, MaxActiveBodies, RegisteredBodies, SimulatingBodies
+Nodes (8): FMote, bLive, Life, MaxLife, Phase, Pos, Size, Speed
 
-### Community 341 - "Community 341"
+### Community 327 - "PlatformingCharacter"
+Cohesion: 0.22
+Nodes (5): FInputActionValue, UAnimMontage, UCameraComponent, UInputAction, USpringArmComponent
+
+### Community 328 - "NagaraTraps"
+Cohesion: 0.22
+Nodes (3): ANagaraSpikeTrap::ANagaraSpikeTrap(), ANagaraSwingTrap::ANagaraSwingTrap(), MakeVisualMesh()
+
+### Community 329 - "boss_flame_material"
 Cohesion: 0.39
-Nodes (7): FNagaraGreatTreePlanTest::RunTest(), FNagaraMapLayoutTest::RunTest(), FNagaraRouteValidationTest::RunTest(), FNagaraRunLayoutTest::RunTest(), FNagaraSpikeCycleTest::RunTest(), FNagaraSwingTest::RunTest(), Room()
+Nodes (7): binop(), const(), link(), log(), mask(), node(), scalar()
 
-### Community 342 - "Community 342"
-Cohesion: 0.22
-Nodes (9): ESpawn, Block, Breakable, Enemy, Gate, Pickup, Plate, Spikes (+1 more)
+### Community 330 - "boss_fungus_material"
+Cohesion: 0.33
+Nodes (6): const(), log(), node(), op(), scalar(), vec()
 
-### Community 343 - "Community 343"
-Cohesion: 0.22
-Nodes (7): ANagaraRoomModule::MakeInfo(), FNagaraRoomInfo, NumEntrances, NumExits, RouteIndex, Type, NagaraWorld::ValidateRoute()
-
-### Community 344 - "Community 344"
-Cohesion: 0.22
-Nodes (6): Dir, Back, Forward, Left, NumDirs, Right
-
-### Community 345 - "Community 345"
+### Community 331 - "phase5_great_tree_map"
 Cohesion: 0.25
 Nodes (5): instance(), log(), R(), spawn(), V()
 
-### Community 346 - "Community 346"
+### Community 332 - "phase5_textures"
 Cohesion: 0.33
 Nodes (7): expr(), import_texture(), link(), log(), scalar(), tex_param(), world_aligned()
 
-### Community 348 - "Community 348"
-Cohesion: 0.25
-Nodes (7): Coding Standards Enforcement, Collaboration Protocol, Collaborative Mindset, Delegation Map, Implementation Workflow, Key Responsibilities, What This Agent Must NOT Do
+### Community 333 - "settings_art"
+Cohesion: 0.42
+Nodes (8): alpha_by_lum(), blur(), box(), erase(), fl(), flat(), P(), tab()
 
-### Community 349 - "Community 349"
-Cohesion: 0.25
-Nodes (3): NAGARA gameplay code rules, INagaraCombatTarget, INagaraImpactReceiver
-
-### Community 350 - "Community 350"
-Cohesion: 0.25
-Nodes (8): Ancient Temple, Desert Biome, Lava Biome, Snow Biome, Temple Biome, Demon Knight, Level Biomes & Themes, Underworld Realm
-
-### Community 351 - "Community 351"
-Cohesion: 0.36
-Nodes (8): Dark Fantasy Painterly Style, Floating Islands, Materials & Textures, Modular Assets, NAGARA: The Forgotten Yuga (Visual Library), Nature & World Props, Environments - Procedurally Generated Worlds, Sacred Citadel
-
-### Community 352 - "Community 352"
-Cohesion: 0.39
-Nodes (5): Pipeline (all deterministic from the seed), ANagaraCharacter, ANavMeshBoundsVolume, UDynamicMeshComponent, UMaterialInterface
-
-### Community 353 - "Community 353"
-Cohesion: 0.25
-Nodes (7): Closed world, part 1: finish C42, then the path network and carved valleys (implementation plan), Global Constraints, Review Focus, Self-review, Task 0: Finish and commit C42 (video-memory fix and mood), Task 2: Carve the valleys and saddles, Task 3: Previews, the map in the running game, and the owner's look
-
-### Community 354 - "Community 354"
-Cohesion: 0.25
-Nodes (7): First 5 fixes to try, and how to check each, Gap table, Owner decisions, Ranking by gain per cost, Risks to watch, Studio round 1: look gap analysis (design only, AWAITING OWNER REVIEW), What exists already (so we do not redo it)
-
-### Community 355 - "Community 355"
-Cohesion: 0.25
-Nodes (7): FControlLine, Action, Key, FMoveLine, Input, Name, Step
-
-### Community 357 - "Community 357"
+### Community 335 - "CHANGELOG"
 Cohesion: 0.32
-Nodes (6): instance(), lin(), log(), node(), num(), vec()
+Nodes (8): Biome profiles (Highland, Wetlands, Riverlands, Deepwood), Five authored open worlds, Triangle hills and screening hill, Map v2 generated terrain (NagaraTerrain), Open chunk map Lvl_ForestWorld (old), Rain erosion pass (Erode), Run loop (NagaraRunSubsystem), Water material fix (water_material.py)
 
-### Community 358 - "Community 358"
-Cohesion: 0.29
-Nodes (4): log(), R(), spawn(), V()
-
-### Community 360 - "Community 360"
+### Community 337 - "Decisions + game-shell-ux-design"
 Cohesion: 0.25
-Nodes (7): FControlLine, Action, Key, FMoveLine, Input, Name, Step
+Nodes (7): NAGARA Decision Log, Loot structure: relics plus survivors, PC first, mobile port later, Game shell UX design, CommonUI plugin adoption, Screen flow: splash, title, settings, loading, pause, run over, UNagaraGameUserSettings (settings store)
 
-### Community 362 - "Community 362"
+### Community 338 - "open-chunk-map-design + map-generation-v2-design"
+Cohesion: 0.32
+Nodes (8): Open chunk map design, Open grid of 30 m chunks with barriers and two routes, Nagara on the horizon (distant Great Tree silhouette), Tiered highlands terrain, Map generation v2: one continuous world, Shared occupancy map for placement, Swimming with breath and drowning (part 3), Map generation v2 owner requests
+
+### Community 339 - "enemy-factions-and-roster-PROPOSED + PLUGINS"
+Cohesion: 0.29
+Nodes (7): Shared buff and debuff status catalogue, Enemy factions and roster (PROPOSED), Four factions (Salt Company, Ash Vow, Rootborn, Tollkeepers), Tollkeeper toll mechanic, Every item has a maker (five makers), UE 5.8 optional plugins and systems index, Gameplay Ability System plugin
+
+### Community 340 - "breaking-changes + deprecated-apis"
+Cohesion: 0.29
+Nodes (7): UE breaking changes (5.8 to 5.9 port, 5.8 changes), C++20 minimum in UE 5.8, 5.8 to 5.9 NAGARA port breaks (RoundToInt int64, Cascade removed), UE 5.8 current best practices, UE 5.8 deprecated APIs lookup, UE_LOGF replacing UE_LOG, Unreal Engine version reference (5.9 current, 5.8 history)
+
+### Community 341 - "NagaraHeroAnimInstance"
 Cohesion: 0.25
 Nodes (5): FChain, bInit, Bones, Pos, Prev
 
-### Community 363 - "Community 363"
-Cohesion: 0.25
-Nodes (6): FDebrisEntry, Actor, SpawnTime, FRagdollEntry, Mesh, StartTime
+### Community 342 - "sections-hud + sections-ux-spec"
+Cohesion: 0.29
+Nodes (8): HUD Design Mode Section Guidance, HUD Information Architecture (Must Show / Contextual / On Demand / Hidden), HUD Visual Budget and Information Hierarchy, Interaction Pattern Library Mode Guidance, UX Spec Mode Section Guidance, UX Spec Acceptance Criteria, ux-review skill, UX Review verdict levels (APPROVED / NOT ASSESSED / NEEDS REVISION / MAJOR REVISION)
 
-### Community 366 - "Community 366"
-Cohesion: 0.25
-Nodes (6): ENagaraSpikePhase, Down, Rest, Up, Warn, NagaraWorld::SpikePhaseAt()
+### Community 343 - "page-shot.sh"
+Cohesion: 0.46
+Nodes (6): find_browser(), find_shell(), how_stopped(), need(), page-shot.sh script, shoot()
 
-### Community 367 - "Community 367"
+### Community 344 - "registry.sh"
+Cohesion: 0.46
+Nodes (7): abs_path(), files(), is_slug(), next_seen(), reg_path(), registry.sh script, usage()
+
+### Community 346 - "NagaraCombatTypes"
+Cohesion: 0.25
+Nodes (8): ENagaraCombatState, Attacking, Blocking, CastingAstra, Dead, Dodging, Idle, Staggered
+
+### Community 348 - "NagaraGreatTree"
+Cohesion: 0.25
+Nodes (8): ENagaraTreePart, Bough, Canopy, Core, Limb, PrimaryRoot, SecondaryRoot, Stem
+
+### Community 350 - "phase5_blender_assets"
 Cohesion: 0.32
 Nodes (6): instance(), lin(), log(), node(), num(), vec()
 
-### Community 368 - "Community 368"
+### Community 351 - "phase5_run_map"
 Cohesion: 0.29
 Nodes (4): log(), R(), spawn(), V()
 
-### Community 369 - "Community 369"
+### Community 352 - "WeaponTrailLitePreset"
 Cohesion: 0.29
-Nodes (6): Collaboration Protocol, Collaborative Mindset, Drafting Workflow, Key Responsibilities, Reports to: `audio-director`, What This Agent Must NOT Do
+Nodes (3): UMaterialInterface, UWeaponTrailLitePreset, DisplayName
 
-### Community 370 - "Community 370"
+### Community 353 - "CharacterBlueprint"
+Cohesion: 0.33
+Nodes (7): Demon Knight, Dragon Lord (separate boss project), Forest Beast (quadruped), Character roster (Sage, Priestess, Merchant, Villager, Guardian, enemies, Dragon Lord), Shadow Warrior, Sorcerer, Undead Archer
+
+### Community 354 - "MeshyPrompts_Enemies + dark-forest-look-design"
 Cohesion: 0.29
-Nodes (6): NAGARA test rules, Open Checks Tracker, Done, Open checks: everything owed, run or skipped, Owed, PerfGoalFps()
+Nodes (5): Meshy prompts: enemy characters and weapons, Dark forest look design, Misty teal mood: fog, volumetric light, grading, Enclosed forest pockets around sites, Art direction: black, gold, emerald dark mythic
 
-### Community 371 - "Community 371"
+### Community 355 - "handmade-pieces-map-design + biome-map-generation-design"
+Cohesion: 0.38
+Nodes (7): Biome map generation design, FNagaraBiomeProfile (per-biome data), Per-biome landform passes (mountains, pools, stepped lakes, gorge), Handmade pieces map design, Triangle hills and rain erosion pass, Natural irregular world outline (no rectangle), Map piece (designed place pressed into height field)
+
+### Community 356 - "world1-hill-city-temple-design + world1-dungeon-places-desig"
+Cohesion: 0.33
+Nodes (5): World 1 fixed places design (keep, caves, watchtower, temple), Hand-built Blender kit by script (poi_kit, role-named materials), World 1 abandoned hill city and great temple design, City hard budgets (150 MB, 800k tris, 3000 instances, +300 ms), Ruined city wall ringing the footprint
+
+### Community 357 - "studio-pass-RESUME + studio-pass-PROPOSAL"
 Cohesion: 0.29
-Nodes (6): Astra Activation: Divine Transformation VFX Overlay, Palette (black base, gold accent, emerald signature, crimson enemy), Agni-inspired Astra, Combat Design (real-time, animation-led), Example Combo: Light, Light, Heavy, Finisher (data-driven), Mobile Touch Controls Layout
+Nodes (7): Post-process volume and scalability, Mood pass (fog, grading, taller trees, sky haze), Chapter 1: six missions (hub camp), Owed checks C51 hero idle arms, C52 Vajra Breaker, Studio pass resume point and handoff, Sword animation import and C44 sword attachment, Seven-mission level flow (superseded by six)
 
-### Community 372 - "Community 372"
+### Community 358 - "highland-land-step1-plan + biome-map-generation"
 Cohesion: 0.29
-Nodes (6): Asset 001: The Great Tree, Gaps against the blueprint, How it is built, Materials, Story, Targets and what the blockout measures
+Nodes (7): Riverlands biome (stepped lakes, waterfalls), bClosedWorld spec switch (default false), Landmarks as forced trail ends (waterfall, watchtower, stone circle), FNagaraLandPlan (hand-made world 1 plan), OthersUnchanged checksum gate, CarvePlannedRiver and waterfall step, NagaraWorlds::WorldSpec and LandPlan
 
-### Community 373 - "Community 373"
+### Community 359 - "map-pieces-part1-hills-erosion-outline + closed-world-part1-"
+Cohesion: 0.33
+Nodes (7): World border, forest band and maps follow the outline, Erode (hydraulic and thermal erosion, protect mask), PlaceHills (triangle hills of three sizes), BuildOutline and ShapeOutside (irregular world outline), BuildPaths (main route, branches, pockets), CarveValleys (valley floor, walls, saddles), PlacePlannedLandforms (ridges, knolls, hilltop, hollows)
+
+### Community 360 - "studio-round1-story + studio-round1-levels"
 Cohesion: 0.29
-Nodes (7): Divine Bow, Greatsword (Primary Weapon), Relic, Shield, Spellbook, Sword Slash VFX, Weapons & Equipment
+Nodes (6): Ember Camp hub (safe, fire checkpoint), Waterfall and cave pieces (new work), Chapter 1 story arc (first reunion is a favour), Placeholder cast: Maren, Torvan, Ysa, Old Haddu, hooded stranger, First relic: forest worker's survey tool, Forest Guardian territorial beast boss
 
-### Community 374 - "Community 374"
+### Community 361 - "fab-assets-plan"
+Cohesion: 0.33
+Nodes (6): Plan: using Fab packs and plugins, GoodSkyV3 sky trial, Knife_light slash particles, Texture to PBR plugin, Vefects impact frames, Modular Weapon Trails Lite plugin
+
+### Community 362 - "test-flakiness skill + 4-ci"
 Cohesion: 0.29
-Nodes (6): Build steps (in order), Mission 1 map: one continuous handcrafted route (replaces the five-room layout), Not in this plan, Open decisions (owner), Owner's added requirements (2026-11-23), Route (one map, left to right)
+Nodes (7): test-flakiness skill, Flaky-test cause classification, Flakiness thresholds (>25%, 5-25%, 1-5%; suspected under 3 runs), Quarantine in tests/regression-suite.md, Unreal automation log parsing (Result={Success}/{Fail}), test-setup Phase 4: CI/CD workflow, Unreal CI on self-hosted Windows runner (UnrealBuildTool + UnrealEditor-Cmd)
 
-### Community 375 - "Community 375"
-Cohesion: 0.29
-Nodes (6): Diagnose before fixing, Make it handmade, not retargeted-generic, Nagara facts to start from, Nagara Hero Animation, Research first, Verify in the game
+### Community 363 - "config-set.sh"
+Cohesion: 0.48
+Nodes (5): replace_file(), config-set.sh script, usage(), yget(), yh_const()
 
-### Community 377 - "Community 377"
-Cohesion: 0.29
-Nodes (5): Advanced Physics, Performance First, Brief Phase 2: Physics Test Arena gate, Proposed Physics Architecture, Physics Performance Controls (budget, activation, caps), Physics Test Arena (ordered tests)
+### Community 364 - "web-scaffold.sh"
+Cohesion: 0.48
+Nodes (5): fill(), list_paths(), web-scaffold.sh script, usage(), write_new()
 
-### Community 378 - "Community 378"
-Cohesion: 0.29
-Nodes (6): Diagnose before fixing, Make it handmade, not retargeted-generic, Nagara facts to start from, Nagara Hero Animation, Research first, Verify in the game
-
-### Community 379 - "Community 379"
+### Community 365 - "NagaraAstraEffect"
 Cohesion: 0.29
 Nodes (7): Type, Count, Energy, Gold, GoldRing, Ring, Stone
 
-### Community 380 - "Community 380"
+### Community 366 - "NagaraAstraEffects"
 Cohesion: 0.29
-Nodes (7): ENagaraSettingsTab, Accessibility, Audio, Controls, Gameplay, Graphics, Num
+Nodes (3): ANagaraAstra_DivineBastion::ANagaraAstra_DivineBastion(), ANagaraAstra_SerpentsReach::ANagaraAstra_SerpentsReach(), MakeExtraISM()
 
-### Community 381 - "Community 381"
+### Community 367 - "NagaraCombatTypes"
+Cohesion: 0.29
+Nodes (7): FNagaraDefenseState, bBlocking, bDead, bDodging, BlockHeldTime, DodgeElapsed, FacingDot
+
+### Community 369 - "NagaraEnemyRules"
+Cohesion: 0.29
+Nodes (6): EHitReact, Back, Heavy, Light, Medium, PickHitReact()
+
+### Community 370 - "NagaraItemsTests"
 Cohesion: 0.48
-Nodes (4): ACameraActor, UHierarchicalInstancedStaticMeshComponent, UMaterialInterface, UStaticMesh
+Nodes (5): FNagaraItemsCanUseTest::RunTest(), FNagaraItemsCarryTest::RunTest(), FNagaraItemsCycleTest::RunTest(), FNagaraItemsDropsTest::RunTest(), FNagaraItemsRationTest::RunTest()
 
-### Community 382 - "Community 382"
-Cohesion: 0.29
-Nodes (6): FTile, bCollision, Blocker, Ground, Step, Water
-
-### Community 383 - "Community 383"
+### Community 371 - "NagaraUIStyle"
 Cohesion: 0.29
 Nodes (4): FStyleCache, bLoaded, Font, Haze
 
-### Community 384 - "Community 384"
-Cohesion: 0.29
-Nodes (3): get_or_create_action(), log(), make_key()
-
-### Community 386 - "Community 386"
-Cohesion: 0.33
-Nodes (5): CC0 downloads, 2026-11-15 (second batch), Poly Haven models, 2K glTF, Poly Haven textures, 4K, Quaternius Ultimate Animated Animal Pack (placeholders), Still missing (no free source found)
-
-### Community 387 - "Community 387"
-Cohesion: 0.33
-Nodes (5): Fab library: free Quixel assets claimed for NAGARA (2026-11-15), Ground cover, flowers and small plants (scans with LODs), Ground textures (surfaces), Rocks, cliffs, logs, roots (scans with LODs), Trees and large plants (Megaplants)
-
-### Community 388 - "Community 388"
-Cohesion: 0.33
-Nodes (6): Guardian, Merchant, NPCs & Characters, Priestess, Sage, Villager
-
-### Community 389 - "Community 389"
-Cohesion: 0.33
-Nodes (5): Build order and proposed behaviour (my calls), Constraints, Enemy roster — design, Not decided, What the owner decided
-
-### Community 390 - "Community 390"
-Cohesion: 0.33
-Nodes (5): Bugs observed by the owner, Feature requests, Map generation v2: owner requests (backlog), Questions for the owner before design, Starting points (PROPOSED, not decided)
-
-### Community 391 - "Community 391"
-Cohesion: 0.33
-Nodes (6): ⚠️ AI Assistant (UE 5.7+), Experimental Plugins (Use with Caution), ⚠️ MCP Server (UE 5.8+), ⚠️ Mover / ChaosMover, ⚠️ Online Subsystem (EOS, Steam, etc.), ⚠️ OpenXR (VR/AR)
-
-### Community 393 - "Community 393"
-Cohesion: 0.33
-Nodes (5): category, description, include_in_prompt, name, title
-
-### Community 394 - "Community 394"
-Cohesion: 0.33
-Nodes (6): 15.1 Work collaboratively, 15.2 Do not generate generic story content, 15.3 Research and cultural respect, 15.4 No unapproved implementation, 15.5 Deliverables should be usable, 15. CLAUDE CODE WORKING INSTRUCTIONS
-
-### Community 395 - "Community 395"
-Cohesion: 0.33
-Nodes (6): 18. IMMEDIATE NEXT DEVELOPMENT PHASE, Phase A --- The world when it was alive, Phase B --- The people, Phase C --- The historical catastrophe, Phase D --- The cosmic system, Phase E --- The playable story
-
-### Community 396 - "Community 396"
-Cohesion: 0.33
-Nodes (6): 2.1 Story and emotional direction, 2.2 Universe and mythology, 2.3 Protagonist, 2.4 Time loop and death, 2.5 Central ending direction, 2. APPROVED CANON --- DO NOT CHANGE WITHOUT USER APPROVAL
-
-### Community 397 - "Community 397"
-Cohesion: 0.33
-Nodes (6): 2A.1 Existing decisions that must be preserved, 2A.2 Conflicts that need reconciliation, 2A.3 Rules for future development, 2A.4 Phase A --- Kingdom development (decided 2026-11-13), 2A.5 Relics and survivors (decided 2026-11-16), 2A. EXISTING DEVELOPMENT RECONCILIATION --- IMPORTANT
-
-### Community 398 - "Community 398"
-Cohesion: 0.60
+### Community 372 - "NagaraTerrainRoute"
+Cohesion: 0.52
 Nodes (3): DistToSegment(), NagaraTerrain::CarvePath(), NagaraTerrain::Mission1Route()
 
-### Community 399 - "Community 399"
+### Community 373 - "blood_materials"
+Cohesion: 0.38
+Nodes (5): colour_param(), const(), fresh(), log(), node()
+
+### Community 374 - "poi_boss_import"
+Cohesion: 0.52
+Nodes (5): convex_count(), fail(), import_mesh(), log(), place()
+
+### Community 375 - "world_looks"
+Cohesion: 0.43
+Nodes (4): build_ground(), ground_texture(), load_list(), log()
+
+### Community 376 - "nagara-ai-code + nagara-gameplay-code"
+Cohesion: 0.33
+Nodes (3): NAGARA enemy AI rules, NAGARA gameplay code rules, NAGARA test rules
+
+### Community 377 - "EternalWarrior_front + Emerald Dragon Warlord"
+Cohesion: 0.33
+Nodes (6): Eternal Warrior character design (black armor, gold filigree, emerald green), Emerald Dragon Warlord concept art (black and gold dragon armor, green cloth, greatsword), Eternal Warrior back view reference, Eternal Warrior front view reference, Eternal Warrior side view reference, Eternal Warrior sword reference (three views, gold and emerald)
+
+### Community 378 - "Nagara_Kingdom_Map_1 + Nagara_Kingdom_Map_2_Regions"
+Cohesion: 0.33
+Nodes (6): Nagara Kingdom Map 1 (illustrated aerial concept: The Forest Kingdom), The Great Tree (Heart of the Kingdom), Map 1 landmarks: Frostpeak Ridge, Ancient Ruins, Grand Market, Royal Assembly, Scholar's Quarter, Canopy Village, Forest Temple, Farmlands, Riverside Town, Stonebridge Village, Mystic Grove, Nagara Kingdom Map 2 Regions (annotated map with region vignettes), Map 2 regions: Great Tree City, Forest Temple, Riverside Town, Mystic Grove, Ancient Ruins, Stonebridge Village, Farmlands, Shadowed Hollow, Frostpeak Range, Shadowed Hollow (dungeon, red danger region)
+
+### Community 379 - "input + common-ui"
+Cohesion: 0.40
+Nodes (5): Enhanced Input System (UE 5.8), Input Action and Input Mapping Context, Legacy Input (deprecated), Input Triggers and Modifiers, CommonUI input routing and platform icons
+
+### Community 380 - "pcg + map-v2-part1-ground"
+Cohesion: 0.33
+Nodes (4): PCG Graph and component, PCG samplers, filters, modifiers, spawners, Site adapter (v2 sites as one-row chunk layout), NagaraTerrain (pure-data regions, height field, water, sites)
+
+### Community 381 - "biome-map-generation + studio-round1-look-gap"
+Cohesion: 0.33
+Nodes (4): FNagaraBiomeProfile and NagaraBiome::ForLevel, Deepwood biome (gorge, trails), Wetlands biome (water table, pools, islands), Look gap table (fog, grading, canopy, trail, obsidian)
+
+### Community 382 - "highland-step1-trails-mission-sites + world1-hill-city-plan"
+Cohesion: 0.47
+Nodes (6): Highland step 1: trails and mission sites plan, NagaraMissions::AssignSites, FNagaraWorldLayout bMissions flag (world 1 only), NagaraTerrain::TrailRockClusterSpots, -NagaraTrailShot tour, FNagaraPlannedCity and HillCity landmark
+
+### Community 383 - "skill-test skill + skill-improve skill"
+Cohesion: 0.47
+Nodes (6): skill-improve skill, Test-fix-retest keep-or-revert loop, skill-test skill, studio-tests catalog.yaml, skill-test modes (static, spec, category, audit), Seven static structural checks
+
+### Community 384 - "team-release skill"
+Cohesion: 0.33
+Nodes (4): team-release skill, Producer go/no-go decision, Release pipeline (plan, candidate, quality gate, go/no-go, deploy, post-release), Release stage check (gate-check release must pass)
+
+### Community 385 - "cut-apply.sh"
+Cohesion: 0.73
+Nodes (5): line(), num(), put(), cut-apply.sh script, use()
+
+### Community 386 - "inputs-check.sh"
+Cohesion: 0.60
+Nodes (5): add_spec(), glob_matches(), has_content(), inputs-check.sh script, slashes()
+
+### Community 387 - "session-state.sh"
+Cohesion: 0.60
+Nodes (4): emit(), emit_text(), lines(), session-state.sh script
+
+### Community 388 - "1-detect + 2-format-audit"
+Cohesion: 0.60
+Nodes (6): adopt phase 1: detect project state, adopt phase 2: format audit, adopt phase 3: classify gaps (BLOCKING/HIGH/MEDIUM/LOW), adopt phase 4: migration plan, adopt phase 5: summary and ask to write, adopt skill (brownfield audit)
+
+### Community 389 - "CombatDamageable + NagaraCombatComponent"
+Cohesion: 0.33
+Nodes (3): UNagaraCombatComponent::NotifyDangerAhead(), ACombatCharacter::NotifyEnemiesOfIncomingAttack(), ICombatDamageable
+
+### Community 390 - "NagaraEnemyRules + NagaraEnemy"
+Cohesion: 0.33
+Nodes (5): ENagaraEnemyTell, ChargedRed, FlankViolet, None, NormalGold
+
+### Community 392 - "NagaraGreatTree"
+Cohesion: 0.33
+Nodes (4): ACameraActor, UHierarchicalInstancedStaticMeshComponent, UMaterialInterface, UStaticMesh
+
+### Community 394 - "NagaraMapGenerator"
+Cohesion: 0.33
+Nodes (5): FRimPlan, bNarrow, Foot, Height, Inward
+
+### Community 397 - "phase1_input_setup"
 Cohesion: 0.40
 Nodes (3): get_or_create_action(), log(), make_key()
 
-### Community 400 - "Community 400"
-Cohesion: 0.40
-Nodes (5): CommonActionWidget (Input Prompts), CommonActivatableWidget (Screen Management), CommonButtonBase (Input-Aware Button), CommonTextBlock (Styled Text), Core Widgets
+### Community 398 - "poi_shot_editor"
+Cohesion: 0.60
+Nodes (4): finish(), is_fallback_shot(), on_tick(), shot_name()
 
-### Community 401 - "Community 401"
-Cohesion: 0.40
-Nodes (4): Biome map generation: implementation plan, Global constraints, Review focus, Self-review notes
+### Community 399 - "CHANGELOG"
+Cohesion: 0.50
+Nodes (5): Eternal Warrior hero, Hero foot lock (NagaraFootLock), Hero arm clearance (anim instance), NagaraReachMatch attack reach, Second hero Emerald Thorn Sovereign
 
-### Community 402 - "Community 402"
+### Community 401 - "ground-master-material"
 Cohesion: 0.40
-Nodes (5): NAGARA Working Notes, Hero character (started 2026-11-17), NAGARA: working notes (paths, commands, decisions; read before exploring), Performance, Skills
+Nodes (4): Ground master material design, DH and NRA channel packing of texture sets, Height-aware layer blending and one-plane rock projection, M_NagaraGroundV2 master material
 
-### Community 403 - "Community 403"
+### Community 402 - "enemy-experience-and-attack-patterns + enemy-factions-and-ro"
 Cohesion: 0.40
-Nodes (4): Build & Automation Tests (`Tools/build_and_test.ps1`), Editor Python Scripts, Navmesh & Map Checks (`Tools/run_game.ps1`), Hero Numerical QA (`Tools/hero_qa.ps1`), Nagara UE 5.8 Build, Script, and QA Workflow
+Nodes (3): Enemy experience and attack patterns (PROPOSED), Five-enemy roster (Archer, Shadow Warrior, Demon Knight, Sorcerer, Forest Beast), Five roster enemies re-read (Husk Archer, Hush Knife, Salt Breaker, Moss Reciter, Thornback)
 
-### Community 406 - "Community 406"
+### Community 403 - "ui + common-ui"
 Cohesion: 0.40
-Nodes (5): 3.1 What the story should feel like, 3.2 Emotional range, 3.3 Human imperfection, 3.4 Dialogue principles, 3. THE GAME'S NARRATIVE IDENTITY
+Nodes (5): AHUD class alternative, Slate (5.8 renames), UMG widgets and BindWidget, CommonActivatableWidget and widget stack, CommonButtonBase and CommonActionWidget
 
-### Community 407 - "Community 407"
+### Community 404 - "NagaraHUD_Moves + NagaraWorld_Start"
 Cohesion: 0.40
-Nodes (5): 6.1 Death is a narrative event, 6.2 Sanctuary or return point, 6.3 Permanent and temporary progression, 6.4 Repeated encounters, 6. ROGUELITE STRUCTURE AND NARRATIVE CONTINUITY
+Nodes (5): Nagara HUD (health bar, Astra gauge, objective, minimap, moves panel), Screenshot: Nagara start area with Controls and Combos overlay, Screenshot: HUD low health state (24/100, Might x2, Ward buffs) untextured room, Screenshot: HUD Moves panel (controls and combos list) untextured room, Screenshot: Textured run room 1/7 low health HUD
 
-### Community 408 - "Community 408"
+### Community 405 - "V2_Camp + V2_HudMap"
 Cohesion: 0.40
-Nodes (4): FRow, bPass, Detail, Name
+Nodes (5): Nagara HUD (health bar, Astra ready, objective, minimap, level/loop), V2 Camp screenshot: enemy camp with green humanoids among olive trees, objective and minimap HUD, V2 HudMap screenshot: controls and combos overlay panel with minimap, V2 Start screenshot: start area, hero facing open grove with two green enemies, NagaraWorld Camp screenshot: combat with flanking enemies near spike trap and logs
 
-### Community 410 - "Community 410"
+### Community 407 - "6-write + 7-handoff"
+Cohesion: 0.40
+Nodes (4): review-all-gdds Phase 6: Write Report and Flag GDDs, Session state extract (production/session-state/active.md), review-all-gdds Phase 7: Handoff, Dynamic closing option widget
+
+### Community 408 - "team-polish skill"
+Cohesion: 0.40
+Nodes (3): team-polish skill, Optimisation list (performance-analyst output), Polish pipeline (assess, optimize, visual, audio, harden, sign-off)
+
+### Community 409 - "tech-debt skill"
+Cohesion: 0.50
+Nodes (4): tech-debt skill, Technical debt register (docs/tech-debt-register.md), Priority score impact divided by effort, Scan mode (TODO/FIXME/HACK, big files)
+
+### Community 410 - "cut-read.sh"
+Cohesion: 0.70
+Nodes (4): okdate(), cut-read.sh script, use(), yget()
+
+### Community 411 - "gdd-structure-check.sh"
+Cohesion: 0.70
+Nodes (4): check_file(), not_a_system_gdd(), placeholders(), gdd-structure-check.sh script
+
+### Community 412 - "hook-input.sh"
+Cohesion: 0.60
+Nodes (3): phys(), hook-input.sh script, usage()
+
+### Community 413 - "itch-zip.sh"
+Cohesion: 0.60
+Nodes (3): not_assessed(), itch-zip.sh script, usage()
+
+### Community 414 - "plan-math.sh"
+Cohesion: 0.70
+Nodes (4): is_date(), is_num(), plan-math.sh script, usage()
+
+### Community 416 - "NagaraPhysicsBenchmark"
+Cohesion: 0.40
+Nodes (3): ANagaraPhysicsBenchmark::CheckImpactsBeforeScripted(), ANagaraPhysicsBenchmark::CheckPuzzleAndDoor(), ANagaraPhysicsBenchmark::CheckWind()
+
+### Community 417 - "NagaraStoryTests"
+Cohesion: 0.60
+Nodes (3): FNagaraBoonAndStoryRulesTest::RunTest(), FNagaraCLIFlagsTest::RunTest(), FNagaraEnemyRulesTest::RunTest()
+
+### Community 419 - "NagaraTitleScreen"
+Cohesion: 0.40
+Nodes (5): EEntry, Credits, Quit, Settings, Start
+
+### Community 422 - "SideScrollingCharacter"
+Cohesion: 0.40
+Nodes (3): FInputActionValue, UCameraComponent, UInputAction
+
+### Community 423 - "NagaraBiome"
+Cohesion: 0.40
+Nodes (5): ENagaraTrend, Climb, ClimbThenDrop, Fall, Flat
+
+### Community 424 - "NagaraMapGenerator"
 Cohesion: 0.40
 Nodes (5): FCheckRamp, Base, Dir, LowDistance, TopZ
 
-### Community 411 - "Community 411"
+### Community 425 - "NagaraRouteCheck"
 Cohesion: 0.40
 Nodes (4): FRow, bPass, Detail, Name
 
-### Community 412 - "Community 412"
+### Community 426 - "fab_import_kit"
 Cohesion: 0.50
-Nodes (4): Blender Architecture Models (Grand Temple, Sacred Tree, Modular Kit), Unreal MCP Material Fixes (MI_Build_* & MI_Nagara_Raider) & Antigravity Migration, C38 Asset Manager GameFeatureData Log Error, Enemy Glow Rule: Emerald Reserved for Player
+Nodes (3): import_file(), import_tex(), log()
 
-### Community 413 - "Community 413"
+### Community 427 - "T_UI_BtnIdle + T_UI_Backdrop"
+Cohesion: 0.40
+Nodes (5): UI Backdrop (dark blurred green-black), Menu button focused state (emerald glow, ornate gold), Menu button idle state (dark panel, ornate gold), Title frame (ornate gold filigree on black glass), UI art style: dark fantasy, gold trim, emerald glow
+
+### Community 428 - "GAME_NOTES + performance-analyst"
+Cohesion: 0.67
+Nodes (4): Performance report format and budgets, 30 FPS cap and performance budget, VRAM budget cuts (DefaultEngine.ini), Mobile performance targets (30/60 FPS)
+
+### Community 429 - "story-mission-1-waking-in-the-ruins + mission1-continuous-ma"
+Cohesion: 0.67
+Nodes (4): Story mission 1: Waking in the ruins, Maren (placeholder healer, camp), Mission 1 continuous handcrafted map (Lvl_Mission1), Torvan (placeholder smith, combat trainer)
+
+### Community 430 - "hud-and-items-design"
+Cohesion: 0.67
+Nodes (4): HUD restyle, quick-slot items and full map design, NagaraHUDArt (objective, compass, vitals, minimap, Tab map), NagaraItems (pure item rules) and UNagaraRunSubsystem counts, Four consumables (Health Potion, Astra Elixir, Herb Pouch, Ration)
+
+### Community 431 - "NagaraRoute_Puzzle + NagaraRoute_Room0"
 Cohesion: 0.50
-Nodes (4): Attributes & Attribute Sets, Clamping Attributes, Create Attribute Set, Implement Attribute Set
+Nodes (4): Route check screenshot: push the stone puzzle, Route check screenshot: The Forgotten Forest room, Route check screenshot: Whispering Path room, Route check screenshot: Raider Glade room
 
-### Community 414 - "Community 414"
+### Community 432 - "Highland_Start + NagaraRoute_Room3"
 Cohesion: 0.50
-Nodes (4): 1. Enable Plugin, 2. Create PCG Volume, 3. Create PCG Graph, Setup
+Nodes (4): Route check screenshot: Ruined Courtyard (Room 3) with spike traps and combo HUD, Route check screenshot: The Forgotten Shrine (Room 4), overexposed approach to shrine, Highland biome screenshot: start area with lamps, controls and combos panel, Controls and combos HUD panel
 
-### Community 415 - "Community 415"
+### Community 433 - "Wetlands_Start + Wetlands_Clearing"
 Cohesion: 0.50
-Nodes (4): Data Sources, Landscape, Splines, Textures
+Nodes (4): Wetlands Clearing screenshot: open dirt clearing with olive trees, water at left, giant mushroom-shaped placeholder landmark in distance, grey humanoid with sword, HUD and minimap, Wetlands Forest screenshot: olive tree grove, water on left horizon, mushroom landmark, goal 1748 m; near-identical to Clearing view, Wetlands Start screenshot: start area with stone lantern shrine plinth, pink blossom tree, and Controls and Combos help panel, Nagara in-game HUD (health bar, Astra ready, objective, minimap, level/loop)
 
-### Community 416 - "Community 416"
+### Community 434 - "biome-map-generation + map-v2-part1-ground"
+Cohesion: 0.50
+Nodes (4): Highland biome (mountain walls, saddle, plateaus), Seed pool commandlet (levels 1-8 validate), Validator: walls, trap pockets, wall-edge clearance, NagaraTerrain::Validate and route counting
+
+### Community 435 - "studio-round1-playthrough + studio-pass-PROPOSAL"
+Cohesion: 0.67
+Nodes (4): Build order: shell gaps, Lvl_Mission1, NPCs, relic, boss, Is-this-a-real-game checklist (29 items), Story death: retry from checkpoint, Autosave at checkpoints and quit (Phase 6)
+
+### Community 436 - "adr-status.sh"
+Cohesion: 0.83
+Nodes (3): add_file(), adr_id(), adr-status.sh script
+
+### Community 437 - "asset-scan.sh"
+Cohesion: 0.83
+Nodes (3): cell(), asset-scan.sh script, usage()
+
+### Community 438 - "content-count.sh"
+Cohesion: 0.83
+Nodes (3): cell(), content-count.sh script, usage()
+
+### Community 441 - "one-shot-run.sh"
+Cohesion: 0.83
+Nodes (3): enc(), need(), one-shot-run.sh script
+
+### Community 442 - "read-guard.sh"
+Cohesion: 0.83
+Nodes (3): rg_get(), read-guard.sh script, usage()
+
+### Community 443 - "review-scope.sh"
+Cohesion: 1.00
+Nodes (3): all_gdds(), not_a_system_gdd(), review-scope.sh script
+
+### Community 444 - "asset-spec skill"
+Cohesion: 0.50
+Nodes (4): asset-spec skill, Art bible (anchor for asset specs), Asset Manifest (ASSET-NNN ids), Entity & Screen Inventory (entity-inventory.md)
+
+### Community 445 - "characters-and-story-PROPOSED"
+Cohesion: 0.50
+Nodes (4): The Assessor (Ash Vow), Old Haddu the knowledge keeper, Tav the Hush Knife (Ash Vow), Ysa the scout
+
+### Community 446 - "NagaraHUD"
 Cohesion: 0.50
 Nodes (4): EAlign, Center, Left, Right
 
-### Community 425 - "Community 425"
+### Community 450 - "NagaraLandPlan"
 Cohesion: 0.50
-Nodes (3): UNagaraCombatComponent::Astra(), What was verified from the code (not from memory), UNagaraCombatComponent::Astra()
+Nodes (4): FNagaraCityTerrace, Along, Bank, Height
 
-### Community 430 - "Community 430"
-Cohesion: 0.50
-Nodes (4): 10.1 The ages or Yuga cycle, 10.2 Astra and relics, 10.3 Cosmic entities and institutions, 10. WORLD AND COSMOLOGY DEVELOPMENT --- NOT YET FINAL
+### Community 456 - "start menu + setteing"
+Cohesion: 1.00
+Nodes (3): Settings Menu UI Mockup (Graphics tab), Start Menu UI Mockup (Start Game, Settings, Quit), Black, gold and emerald palette
 
-### Community 431 - "Community 431"
-Cohesion: 0.50
-Nodes (4): 4.1 Layer One --- The human story, 4.2 Layer Two --- The kingdom's history, 4.3 Layer Three --- The cosmic mystery, 4. THE THREE INTERCONNECTED STORY LAYERS
-
-### Community 432 - "Community 432"
-Cohesion: 0.50
-Nodes (4): 5.1 Questions to preserve, 5.2 Fair mystery rules, 5.3 Reveal pacing, 5. MYSTERY DESIGN --- QUESTIONS, CLUES AND REVELATIONS
-
-### Community 433 - "Community 433"
-Cohesion: 0.50
-Nodes (4): 7.1 Personality on screen, 7.2 Voice and dialogue, 7.3 The sword and Astra power, 7. PROTAGONIST --- NARRATIVE AND PERFORMANCE GUIDELINES
-
-### Community 434 - "Community 434"
-Cohesion: 0.50
-Nodes (4): EAlign, Center, Left, Right
-
-### Community 439 - "Community 439"
+### Community 457 - "2_reffrece + 3"
 Cohesion: 0.67
-Nodes (3): CommonUI Modals (Mode, Pause, Moves, Death, Boon, UIManager), Start Menu, Mode Select & Settings Rebuild (CommonUI), NagaraCLI::IsAutomatedCheck Strict Gate
+Nodes (3): Reference shot: Raiders at ruined gatehouse, Reference shot: Overgrown stairs to great hall door, Reference shot: Glowing cave mouth in forest rocks
 
-### Community 442 - "Community 442"
+### Community 459 - "L1_Goal + L2_Goal"
+Cohesion: 1.00
+Nodes (3): Goal shrine (relic location), L1 Goal screenshot: green-roofed stone shrine with gold ornaments, relic objective, hero in front, L2 Goal screenshot: shrine seen through trees with red banners
+
+### Community 460 - "Highland_Clearing + Highland_Forest"
 Cohesion: 0.67
-Nodes (3): 14.1 Canon status labels, 14.2 Continuity checks, 14. CONTINUITY AND STORY STATE MANAGEMENT
+Nodes (3): Highland biome screenshot: clearing with large gnarled tree and distant hills, Highland biome screenshot: forest view (near-duplicate of clearing shot), Level 1 screenshot: dense olive-tree forest
 
-### Community 443 - "Community 443"
+### Community 461 - "L1_Start + L2_Start"
+Cohesion: 1.00
+Nodes (3): In-game HUD: objective, health bar, Astra gauge, minimap, level/loop label, L1 Start screenshot: olive trees, lantern plinth, controls and combos panel, L2 Start screenshot: misty forest, lantern plinth, controls and combos panel
+
+### Community 462 - "L3_Goal + L4_Goal"
 Cohesion: 0.67
-Nodes (3): 17.1 Approved, 17.2 Still open --- do not assume answers, 17. CURRENT APPROVED DECISIONS AND OPEN QUESTIONS
+Nodes (3): L3 Goal screenshot: green-roofed stone shrine with banners and golden relic egg, hero in front, Level 3, L4 Goal screenshot: shrine goal seen through trees, Level 4, Goal shrine with relic (green roof, gold finials)
 
-### Community 444 - "Community 444"
+### Community 463 - "L3_Start + L4_Start"
 Cohesion: 0.67
-Nodes (3): 9.1 Environmental narrative rules, 9.2 Visual storytelling and mobile performance, 9. ENVIRONMENTAL STORYTELLING
+Nodes (3): L3 Start screenshot: controls and combos panel over forest start plaza, Level 3, L4 Start screenshot: controls and combos panel over start plaza, Level 4, Nagara HUD: objective text, minimap, health and Astra bar
 
-### Community 445 - "Community 445"
+### Community 464 - "NagaraWorld_Goal + NagaraWorld_Overview"
 Cohesion: 0.67
-Nodes (3): Claude Code Project Document, Master Story Bible & Narrative Development Brief, NAGARA: THE FORGOTTEN YUGA
+Nodes (3): NagaraWorld Goal screenshot: player facing yellow goal pillar in stylized forest, HUD with objective and minimap, NagaraWorld Overview: top-down view of forest map with water bands, controls and combos panel, NagaraWorld Ramp screenshot: mannequin climbing a dirt ramp in blobby-tree forest
 
-## Ambiguous Edges - Review These
-- `Shadow Warrior - The Silent Blade` → `Dark Fantasy Enemy Roster`  [AMBIGUOUS]
-  Docs/Concept/Nagara_Character_Compendium_2.png · relation: conceptually_related_to
-- `Forest Beast - The Wild Guardian` → `Dark Fantasy Enemy Roster`  [AMBIGUOUS]
-  Docs/Concept/Nagara_Character_Compendium_2.png · relation: conceptually_related_to
-- `Sorcerer` → `Shadow Warrior`  [AMBIGUOUS]
-  Docs/Concept/Nagara_Character_Compendium_3.png · relation: semantically_similar_to
-- `Shadow Warrior` → `Enemy Roster`  [AMBIGUOUS]
-  Docs/Concept/Nagara_Character_Compendium_3.png · relation: conceptually_related_to
-- `Guardian` → `Protagonist Hero (Emerald-Gold Armored Warrior)`  [AMBIGUOUS]
-  Docs/Concept/Nagara_Asset_Showcase.png · relation: semantically_similar_to
-- `Floating Physics Crates` → `Agni Astra Fire Ring Burst`  [AMBIGUOUS]
-  Docs/Phase3/NagaraCombat_Astra.png · relation: conceptually_related_to
-- `Ragdoll Training Dummy` → `Sign: TRAINING (passive)`  [AMBIGUOUS]
-  Docs/Phase3/NagaraCombat_Astra.png · relation: references
-- `Ally / Hub NPC Cast` → `Guardian - The Protector`  [AMBIGUOUS]
-  Docs/Concept/Nagara_Character_Roster_1.png · relation: conceptually_related_to
-- `Enemy Debug Label: Flanking` → `Enemy Raider (green mannequin)`  [AMBIGUOUS]
-  Docs/Phase3/NagaraCombat_Finisher.png · relation: references
-- `NAGARA: The Forgotten Yuga` → `Serpent / Naga-Dragon Motif`  [AMBIGUOUS]
-  Docs/Concept/Nagara_Eternal_Warrior_Character_Sheet.png · relation: conceptually_related_to
-- `Astra Shard` → `Divine Transformation (Astra Activation)`  [AMBIGUOUS]
-  Docs/Concept/Nagara_Asset_Showcase.png · relation: conceptually_related_to
+### Community 475 - "Weapon 2 + weapon_3"
+Cohesion: 0.67
+Nodes (3): Obsidian and gold broadsword with green crackle (weapon reference), Curved gold and obsidian saber with green cracks (weapon reference), Obsidian and gold round-headed mace with green cracks (weapon reference)
+
+### Community 476 - "Nagara_ The Forest Kingdom Map + Sunlit Elven City Beneath t"
+Cohesion: 1.00
+Nodes (3): The Great Tree (heart of the kingdom), Nagara: The Forest Kingdom illustrated map, Sunlit elven city beneath the Great Tree concept art
+
+### Community 480 - "T_HUD_AstraDiamond + T_HUD_Chevrons"
+Cohesion: 0.67
+Nodes (3): HUD Astra diamond emerald icon, HUD teal dash chevrons, HUD ornate compass bar
+
+### Community 481 - "T_HUD_HealthFill + T_HUD_HealthTip"
+Cohesion: 0.67
+Nodes (3): HUD Health Bar Fill (green glossy bar with gold edge), HUD Health Bar Tip (glowing green end cap), HUD Small Bar Fill (green glossy strip)
+
+### Community 482 - "T_UI_SettingsFrame + T_UI_TabActive"
+Cohesion: 0.67
+Nodes (3): Settings screen frame (gold border, header divider), Settings tab active (emerald), Settings tab idle (dark)
 
 ## Knowledge Gaps
-- **3315 isolated node(s):** `AttackInputCacheTimeTolerance`, `bHasLoopedChargedAttack`, `bHasReleasedChargedAttack`, `bIsAttacking`, `bIsChargingAttack` (+3310 more)
-  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 6543 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
-- **94 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
+- **3558 isolated node(s):** `LC_ALL`, `LC_ALL`, `LC_ALL`, `Vertices`, `NumQuads` (+3553 more)
+  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 5640 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
+- **126 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `int32` connect `Community 32` to `Template Combat Character State`, `Community 2`, `Community 3`, `Eternal Warrior Character Sheet`, `Community 9`, `Enemy StateTree Tasks`, `Community 11`, `Community 12`, `StateTree Instance Data`, `Combat Check Runner State`, `Community 15`, `Community 16`, `Community 17`, `Community 18`, `Template Combat Controller`, `Community 20`, `Ragdoll Dummy`, `Community 23`, `Community 24`, `SideScrolling Player Controller`, `Platforming Player Controller`, `Community 29`, `Hinged Physics Door`, `Astra Screenshot Evidence`, `Combo Data Asset`, `Astra Burst Effect`, `Community 40`, `Community 41`, `Community 42`, `Community 43`, `Character Roster Sheet 1`, `Community 47`, `Character Compendium Sheet 2`, `Physics Budget Rules`, `Community 51`, `Community 52`, `Combat Activation Volume`, `Community 54`, `Community 57`, `Community 59`, `Combat Automation Tests`, `Community 63`, `Community 64`, `Community 66`, `Community 67`, `Community 69`, `Physics Stats Struct`, `Community 73`, `Community 74`, `Community 75`, `Benchmark Stage Stats`, `Community 78`, `Community 83`, `Community 91`, `Community 94`, `StateTree Conditions`, `Community 96`, `Community 97`, `Community 101`, `Asset Showcase Overview`, `Community 105`, `Weapons Art`, `Community 109`, `Community 110`, `Community 111`, `Community 117`, `Community 118`, `Community 121`, `Hero Danger and Healing Stubs`, `Community 126`, `Community 130`, `Community 134`, `Community 138`, `Community 139`, `Community 143`, `Community 145`, `Community 150`, `Community 151`, `Community 157`, `Community 159`, `Community 160`, `Community 161`, `Community 163`, `Community 164`, `Community 165`, `Community 166`, `Community 168`, `Community 171`, `Community 178`, `Community 181`, `Community 183`, `Community 185`, `Community 197`, `Community 202`, `Community 206`, `Community 207`, `Community 225`, `Community 226`, `Community 233`, `Community 240`, `Community 248`, `Community 249`, `Community 255`, `Community 259`, `Community 260`, `Community 269`, `Community 272`, `Community 282`, `Community 293`, `Community 297`, `Community 316`, `Community 341`, `Community 343`, `Community 347`, `Community 365`, `Community 376`, `Community 382`, `Community 385`, `Community 404`, `Community 405`, `Community 409`, `Community 410`?**
-  _High betweenness centrality (0.314) - this node is a cross-community bridge._
-- **Are the 10 inferred relationships involving `int32` (e.g. with `FNagaraAstraAssetsTest::RunTest()` and `FNagaraAstraDefaultsTest::RunTest()`) actually correct?**
-  _`int32` has 10 INFERRED edges - model-reasoned connections that need verification._
-- **What connects `AttackInputCacheTimeTolerance`, `bHasLoopedChargedAttack`, `bHasReleasedChargedAttack` to the rest of the system?**
-  _3315 weakly-connected nodes found - possible documentation gaps or missing edges._
-- **Should `Community 0` be split into smaller, more focused modules?**
-  _Cohesion score 0.01407068062827225 - nodes in this community are weakly interconnected._
-- **Why does `UNagaraCombatComponent` connect `Template Combat Character State` to `Template Combat Enemy State`, `Community 140`, `Community 18`, `Template Combat Controller`, `Community 32`, `Astra Burst Effect`, `Community 425`, `Character Compendium Sheet 2`, `Community 51`, `Community 52`, `Community 59`, `Community 66`, `Movement Automation Tests`, `Community 458`, `Community 459`, `Community 207`, `Community 338`, `Community 215`, `StateTree Conditions`, `Weapons Art`, `Community 238`, `Community 121`, `Community 251`, `Community 254`?**
-  _High betweenness centrality (0.032) - this node is a cross-community bridge._
-
-### Low-confidence Hints
-_AMBIGUOUS edges — the extractor was unsure. Verify before acting on these._
-
-- **What is the exact relationship between `Shadow Warrior - The Silent Blade` and `Dark Fantasy Enemy Roster`?**
-  _Edge tagged AMBIGUOUS (relation: conceptually_related_to) - confidence is low._
-- **What is the exact relationship between `Forest Beast - The Wild Guardian` and `Dark Fantasy Enemy Roster`?**
-  _Edge tagged AMBIGUOUS (relation: conceptually_related_to) - confidence is low._
+- **Why does `int32` connect `NagaraCombatTypes + NagaraProfileSave` to `Combat Component & Events`, `Map Generator (open world)`, `Player Character`, `Weapon Trail Plugin Subsystem`, `Player Controllers & Input`, `Run Generator & Route`, `Physics Commands & Benchmark`, `Enemy AI`, `Hero Anim Humanize`, `WeaponTrailLiteComponent`, `Astra Types & Combat`, `NagaraPhysicsSubsystem + NagaraPhysicsObjectComponent`, `Combat Variant Enemy/Character`, `NagaraMapGenerator + NagaraPickup`, `Terrain Regions & Landmarks`, `Game Settings`, `CombatCharacter`, `Astra Effects`, `NagaraCombatComponent + NagaraGearScreen`, `Combat Check Harness`, `NagaraScreen`, `Story Subsystem`, `NagaraTerrain`, `NagaraButton + NagaraScreen`, `NagaraAstraEffects + NagaraAstraTypes`, `NagaraHeroAnimInstance + NagaraCombatComponent`, `HUD & Game Mode`, `NagaraAstraEffects + NagaraAstraEffect`, `NagaraRunSubsystem + NagaraDeathScreen`, `NagaraSettingsScreen`, `NagaraRouteSubsystem + NagaraHUD`, `NagaraGearScreen + NagaraMovesScreen`, `Loot Drops`, `NagaraTerrainActor`, `NagaraMapLayout + NagaraMapGenerator`, `NagaraPhysicsProp + NagaraBreakableActor`, `NagaraInteractable + NagaraCharacter`, `NagaraBiome`, `NagaraTerrain + NagaraLandPlan`, `NagaraRouteCheck`, `AnimNotifyState_WeaponTrailLite`, `Loot System`, `NagaraCharacter + NagaraRunGenerator`, `NagaraAstraTypes + NagaraAstraEffect`, `CombatEnemySpawner + CombatActivatable`, `Five Worlds`, `NagaraHeroAnimInstance`, `NagaraAstraTypes`, `NagaraHUDArt + NagaraHUD`, `NagaraEncounter`, `NagaraPushableBlock + NagaraPhysicsTests`, `WeaponTrailLiteGeometry + WeaponTrailLiteComponent`, `SideScrollingGameMode + SideScrollingJumpPad`, `NagaraTerrainValidate + NagaraTerrain`, `NagaraRunGenerator + NagaraEncounter`, `NagaraModeScreen`, `WeaponTrailLiteTypes + WeaponTrailLiteLibrary`, `NagaraBoulderSpawner`, `NagaraPressurePlate`, `NagaraTutorial`, `CombatGameMode + PlatformingGameMode`, `NagaraMissionSites + NagaraMissionSitesTests`, `NagaraButton + NagaraScreen`, `NagaraHUD + NagaraHUDArt`, `NagaraConfirmDialog`, `NagaraMapGenerator`, `NagaraMapLayout`, `NagaraRunLayout + NagaraRunGenerator`, `NagaraWindZone + CombatActivationVolume`, `WeaponTrailLiteComponent`, `NagaraTerrainTrails`, `NagaraAstraEffects + NagaraCombatComponent`, `NagaraPauseScreen + NagaraConfirmDialog`, `NagaraLandPlanTests`, `WeaponTrailLiteProjectSettings + ModularWeaponTrailsLite`, `NagaraTerrainTests + NagaraBiomeTests`, `NagaraItems + NagaraRunSubsystem`, `NagaraCheckpoint`, `NagaraRoomModule`, `NagaraTerrain`, `NagaraComboData`, `NagaraBloodBurst`, `NagaraTerrainShape + NagaraAstraEffect`, `NagaraCombatComponent`, `WeaponTrailLiteLibrary + WeaponTrailLiteTypes`, `NagaraCombatCheck + NagaraEnemy`, `NagaraMovementTuning + NagaraMovementTests`, `NagaraWorldTypes + NagaraWorldTests`, `NagaraUIStyle`, `NagaraGreatTree`, `NagaraTerrainActor`, `NagaraAstraEffect`, `NagaraLoot + NagaraAstraTypes`, `NagaraEnemyCoordinatorSubsystem + NagaraEnemy`, `NagaraProfileSave + NagaraGearScreen`, `NagaraHeroAnimInstance`, `NagaraPhysicsBenchmark`, `NagaraBoonScreen + NagaraStorySubsystem`, `NagaraCombatComponent + NagaraCombatTarget`, `NagaraCombatTypes`, `NagaraStoryTypes`, `NagaraLoot`, `NagaraStoryCheck`, `NagaraCombatTypes`, `NagaraSettingsScreen + NagaraGameUserSettings`, `NagaraCreditsScreen`, `NagaraDeathScreen`, `NagaraGreatTree`, `NagaraEditorLibrary`, `NagaraUIStyle`, `NagaraGameUserSettings + NagaraSettingsScreen`, `NagaraGameUserSettings + NagaraSettingsTests`, `NagaraLandPlan + NagaraWorldPlans`, `NagaraRouteCheck + NagaraRouteSubsystem`, `NagaraShapeTests`, `NagaraTerrainActor`, `NagaraLoot + NagaraGearScreen`, `NagaraCombatTests`, `SideScrollingSoftPlatform + SideScrollingCharacter`, `NagaraCombatComponent + NagaraCombatTypes`, `NagaraEnemyRules`, `NagaraFootLock + NagaraHeroAnimInstance`, `NagaraCityLayout`, `NagaraGreatTree`, `NagaraTerrainLandforms`, `NagaraLootTests`, `NagaraWorldsTests`, `NagaraTerrain + NagaraTerrainTrails`, `NagaraHillsTests + NagaraReachMatchTests`, `NagaraMapGenerator + NagaraEnemy`, `NagaraEnemyRules`, `NagaraItems + NagaraMapGenerator`, `NagaraLoot`, `NagaraGameUserSettings + NagaraSettingsSubsystem`, `NagaraBiome`, `NagaraTerrainActor`, `NagaraTerrainPlan`, `NagaraTraps`, `NagaraEnemyRules`, `NagaraLoot + NagaraGearScreen`, `NagaraLoot`, `NagaraErosionTests + NagaraTerrain`, `NagaraTerrain + NagaraTerrainTrails`, `NagaraAstraTests`, `NagaraTrailsTests`, `NagaraMapGenerator + NagaraHUD`, `NagaraPhysicsBenchmark`, `CombatCheckpointVolume + CombatCharacter`, `NagaraHitSparks`, `NagaraTerrainErosion`, `NagaraCharacter + NagaraInteractable`, `NagaraAstraEffect`, `NagaraPhysicsBenchmark + NagaraPhysicsSubsystem`, `NagaraEnemy`, `NagaraItemsTests`, `NagaraLoadingScreen`, `NagaraMapGenerator`, `NagaraTerrainActor`, `NagaraTitleScreen + NagaraScreen`, `NagaraMapGenerator`, `NagaraTitleScreen`?**
+  _High betweenness centrality (0.311) - this node is a cross-community bridge._
+- **Are the 19 inferred relationships involving `int32` (e.g. with `FNagaraAstraAssetsTest::RunTest()` and `FNagaraAstraDefaultsTest::RunTest()`) actually correct?**
+  _`int32` has 19 INFERRED edges - model-reasoned connections that need verification._
+- **What connects `LC_ALL`, `LC_ALL`, `LC_ALL` to the rest of the system?**
+  _3558 weakly-connected nodes found - possible documentation gaps or missing edges._
+- **Should `Combat Component & Events` be split into smaller, more focused modules?**
+  _Cohesion score 0.00806425702811245 - nodes in this community are weakly interconnected._
+- **Why does `UNagaraCombatComponent` connect `Combat Component & Events` to `NagaraCombatComponent`, `CombatDamageable + NagaraCombatComponent`, `UI Screens & Gear Screen`, `WeaponTrailLiteLibrary + WeaponTrailLiteTypes`, `NagaraCombatCheck + NagaraEnemy`, `Astra Types & Combat`, `NagaraCombatComponent + NagaraGearScreen`, `Story Subsystem`, `NagaraAstraEffects + NagaraAstraTypes`, `NagaraHeroAnimInstance + NagaraCombatComponent`, `NagaraCombatComponent + NagaraCombatTarget`, `NagaraAstraEffects + NagaraAstraEffect`, `NagaraGearScreen + NagaraUIManager`, `NagaraCombatComponent + NagaraCombatTarget`, `NagaraUIManager + NagaraRootLayout`, `Loot System`, `NagaraAstraTypes + NagaraAstraEffect`, `NagaraCombatTypes + NagaraProfileSave`, `NagaraCombatTypes + NagaraCombatComponent`, `NagaraCombatTypes`, `NagaraCombatTypes`, `NagaraHUD + NagaraHUDArt`, `NagaraCombatComponent`, `NagaraCombatComponent + NagaraCombatTypes`, `NagaraAstraEffects + NagaraCombatComponent`, `NagaraItems + NagaraMapGenerator`?**
+  _High betweenness centrality (0.072) - this node is a cross-community bridge._
+- **Are the 22 inferred relationships involving `UNagaraCombatComponent` (e.g. with `.GroundZ()` and `.TickAstra()`) actually correct?**
+  _`UNagaraCombatComponent` has 22 INFERRED edges - model-reasoned connections that need verification._
+- **Should `Map Generator (open world)` be split into smaller, more focused modules?**
+  _Cohesion score 0.009925780202092461 - nodes in this community are weakly interconnected._

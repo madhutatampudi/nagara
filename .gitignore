@@ -146,3 +146,7 @@ Nagara/Plugins/Untitleddd764f0e7d49V5/Content/Demo/
 # graphify tool cache
 Nagara/graphify-out/cache/
 Nagara/graphify-out/.graphify_python
+# graphify query scratch files
+Nagara/graphify-out/.q_*.txt
+Nagara/graphify-out/.vocab.txt
+Nagara/graphify-out/.*_nodes.txt
