@@ -78,9 +78,9 @@ Rig the body and test it in the hall **before** wave 2.
 4. SK_Enemy_HuskArcher + RootBow + RootArrow;
 5. SK_Enemy_Thornback (if E4; custom rig in Blender).
 
-**Wave 4: the hero.**
-1. SM_Wpn_Hero_Greatsword;
-2. SK_Hero_EternalWarrior (only if H1 says regenerate).
+**Wave 4: the camp (S1 = yes, 2026-12-09).** The hero is kept for the slice (H1), so this wave is the camp instead.
+1. SK_NPC_Haddu, SK_NPC_Nesh, SK_NPC_OldTamo, SK_NPC_Torvan, SK_NPC_Maren, SK_NPC_Ysa (each image-to-3D + head close-up, auto-rig, retarget to Manny);
+2. SM_Camp_Forge, SM_Camp_CookPot, SM_Camp_Tent, SM_Camp_GardenBed.
 
 **Wave 5: the hill city discoveries and the loop items.**
 1. SK_NPC_Pell;
@@ -96,8 +96,8 @@ Rig the body and test it in the hall **before** wave 2.
 
 **Then P2, in this order:**
 1. the world 1 P2 enemies (Hook Hauler, Pot Thrower, Salt Breaker, Factor, Old Thornback);
-2. the hero sets A and B;
-3. the camp NPCs and camp props (or earlier if S1 puts the camp in the slice);
+2. the hero sets A and B, then SM_Wpn_Hero_Greatsword and SK_Hero_EternalWarrior only if the kept hero fails the in-game look check (H1);
+3. the camp extras (Pell_Camp, Tamo's pack and staff, Torvan's hammer, Haddu's notebook, fish basket);
 4. the world 2 roster (Ash Sworn, Hush Knife, Moss Reciter, Moss Warden, Reed Lurker) and the **world 2 boss once decided** (E3);
 5. the maker armours and helms;
 6. the legendaries, set jewellery and maker jewellery;
@@ -140,8 +140,8 @@ Rig the body and test it in the hall **before** wave 2.
 
 | ID | Pri | File | Mode | Att. | Status | Meshy task ID | Credits |
 |---|---|---|---|---|---|---|---|
-| SK_Hero_EternalWarrior | P1 (H1) | 02 | I3 | 3-5 | todo | | |
-| SM_Wpn_Hero_Greatsword | P1 | 02 | I1 | 2-3 | todo | | |
+| SK_Hero_EternalWarrior | P2 (H1: kept for slice) | 02 | I3 | 3-5 | todo | | |
+| SM_Wpn_Hero_Greatsword | P2 (H1: kept for slice) | 02 | I1 | 2-3 | todo | | |
 | SK_Boss_GraveClawScuttler | P1 | 03 | I3 | 4-6 | todo | | |
 | SM_Boss_Mask | P1 | 03 | I1 | 1-2 | todo | | |
 | SM_Boss_Mask_Cracked | P1 | 03 | B | 0 | todo | | |
@@ -256,15 +256,15 @@ Rig the body and test it in the hall **before** wave 2.
 | SK_Enemy_MossWarden | P2 | 04 | I3 | 2-3 | todo | | |
 | SM_Wpn_CenserFlail | P2 | 04 | T | 1 | todo | | |
 | SK_NPC_Pell_Camp | P2 | 05 | RT | 1 | todo | | |
-| SK_NPC_Haddu | P2 (S1) | 05 | I3 + head | 3-4 | todo | | |
-| SK_NPC_Nesh | P2 (S1) | 05 | I3 + head | 3-4 | todo | | |
-| SK_NPC_OldTamo | P2 (S1) | 05 | I3 + head | 3-4 | todo | | |
+| SK_NPC_Haddu | P1 (S1: camp in slice) | 05 | I3 + head | 3-4 | todo | | |
+| SK_NPC_Nesh | P1 (S1: camp in slice) | 05 | I3 + head | 3-4 | todo | | |
+| SK_NPC_OldTamo | P1 (S1: camp in slice) | 05 | I3 + head | 3-4 | todo | | |
 | SM_NPC_TamoPack | P2 | 05 | T | 1-2 | todo | | |
 | SM_NPC_TamoStaff | P2 | 05 | T | 1 | todo | | |
-| SK_NPC_Torvan | P2 (S1) | 05 | I3 + head | 3-4 | todo | | |
+| SK_NPC_Torvan | P1 (S1: camp in slice) | 05 | I3 + head | 3-4 | todo | | |
 | SM_NPC_TorvanHammer | P2 | 05 | T | 1 | todo | | |
-| SK_NPC_Maren | P2 (S1) | 05 | I3 + head | 3-4 | todo | | |
-| SK_NPC_Ysa | P2 (S1) | 05 | I3 + head | 3-4 | todo | | |
+| SK_NPC_Maren | P1 (S1: camp in slice) | 05 | I3 + head | 3-4 | todo | | |
+| SK_NPC_Ysa | P1 (S1: camp in slice) | 05 | I3 + head | 3-4 | todo | | |
 | SK_NPC_Teju | P2 | 05 | I3 + head | 3-4 | todo | | |
 | SK_NPC_Survivor_Man | P2 | 05 | I3 | 2 | todo | | |
 | SK_NPC_Survivor_Woman | P2 | 05 | I3 | 2 | todo | | |
@@ -300,10 +300,10 @@ Rig the body and test it in the hall **before** wave 2.
 | SM_Company_TallyBoard | P2 | 07 | T | 1 | todo | | |
 | SM_Company_PlateRack | P2 | 07 | T | 1-2 | todo | | |
 | SM_Sign_KingdomWaymark | P2 | 07 | T | 1 | todo | | |
-| SM_Camp_Forge | P2 (S1) | 07 | I1 | 2 | todo | | |
-| SM_Camp_CookPot | P2 (S1) | 07 | T | 1 | todo | | |
-| SM_Camp_Tent | P2 (S1) | 07 | T | 1 | todo | | |
-| SM_Camp_GardenBed | P2 (S1) | 07 | T | 1 | todo | | |
+| SM_Camp_Forge | P1 (S1: camp in slice) | 07 | I1 | 2 | todo | | |
+| SM_Camp_CookPot | P1 (S1: camp in slice) | 07 | T | 1 | todo | | |
+| SM_Camp_Tent | P1 (S1: camp in slice) | 07 | T | 1 | todo | | |
+| SM_Camp_GardenBed | P1 (S1: camp in slice) | 07 | T | 1 | todo | | |
 | SM_Prop_HadduNotebook | P2 | 07 | T | 1 | todo | | |
 | SM_Prop_FishBasket | P2 | 07 | T | 1 | todo | | |
 | SM_Ruin_InlayStele | P2 | 07 | I1 | 2 | todo | | |
@@ -325,17 +325,21 @@ Rig the body and test it in the hall **before** wave 2.
 
 | | P1 | P2 | P3 | Total |
 |---|---|---|---|---|
-| 02 | 2 | 18 | 4 | 24 |
+| 02 | 0 | 20 | 4 | 24 |
 | 03 | 17 | 6 | 0 | 23 |
 | 04 | 13 | 21 | 1 | 35 |
-| 05 | 1 | 16 | 3 | 20 |
+| 05 | 7 | 10 | 3 | 20 |
 | 06 | 16 | 21 | 2 | 39 |
-| 07 | 21 | 17 | 1 | 39 |
-| **All** | **70** | **99** | **11** | **180** |
+| 07 | 25 | 13 | 1 | 39 |
+| **All** | **78** | **91** | **11** | **180** |
 
 About 15 of these rows are Blender, decal or retexture work, not new Meshy generations.
 
 ## 5. Owner decisions collected from all files
+
+**Owner answer, 2026-12-09:** "keep current hero, camp yes, choose best for the rest". So H1 = keep (hero and greatsword moved to P2), S1 = yes (6 camp NPCs and 4 camp props moved to P1), and every other row below takes its recommendation. Recorded in `Docs/Decisions.md` (2026-12-09, Meshy asset bible). Counts after the move: P1 78, P2 91, P3 11.
+
+**P1 credits after the answers (estimate, VERIFY on day 1):** about 3,400 - 160 (hero) + 700 (camp) = **about 3,950**. With M1 (c) (Blender stand-ins kept for low-visibility props, about -900): **about 3,050**. Month 1: wave 0 calibration, then boss, hall and world 1 enemies (about 1,700). Month 2: camp NPCs and props, items, relics, the rest of the world props.
 
 | # | Decision | Recommendation |
 |---|---|---|

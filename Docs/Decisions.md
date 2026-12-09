@@ -93,3 +93,25 @@ From the design round `Docs/Design/2026-12-08-design-round/` (file 20 short list
 | Hill city side quests | **Allowed as discoveries:** found on the climb and after the boss (Twelve Kilos, Quick, Bread for the Toll), with no fights before the boss | The city stays the climax; story still lives there | Merged list in design round file 20 |
 
 **Still the owner's:** the other design-round items (file 06 #8-28, file 14 #7-20) default to their recommendations, marked PROPOSED, until their milestone.
+
+## Meshy asset bible, 2026-12-09 ("keep current hero, camp yes, choose best for the rest")
+
+From `Docs/Design/2026-12-09-meshy-asset-bible/08-generation-order-and-budget.md` §5. Counts after the answers: P1 78, P2 91, P3 11.
+
+| # | Decision | Choice |
+|---|---|---|
+| H1 | Hero | **Keep the current Eternal Warrior model and sword for the world 1 slice.** Regenerate in P2 only if it fails the in-game look check. |
+| S1 | Camp in the world 1 slice | **Yes.** The 6 camp NPCs (Haddu, Nesh, Old Tamo, Torvan, Maren, Ysa) and 4 camp props move to P1 (about +700 credits). |
+| M1 | Credit budget | **Month 1:** calibration, then boss, hall and world 1 enemies. **Month 2:** camp, items, props. Blender stand-ins stay for low-visibility props (barrels, banners, pickups). P1 is about 3,050-3,950 credits (estimate, VERIFY day 1). |
+| H2 | Hero ultimate form | After release |
+| 9.1 | Weapon loot | Sword fittings (keeps the canon blade) |
+| B1 | Salt Company stamp | A balance scale over one tally stroke |
+| B2 | Boss height | 225 cm upright; check against the hall doors |
+| B3 | Boss source | Crop the owner's picture first |
+| E1 | Shield Raider | Added (teaches the guard break before the Breaker) |
+| E2 | Hush Knife | Moved to world 2 |
+| E3 | World 2 boss | Needs a design pass before any model (open work, not decided) |
+| E4 | Thornback in the slice | Yes |
+| 6.1 | Rootborn glow | Cyan-teal `#3FE0D0`, matching the boss fungus |
+| S2 | NPC looks | Approved, subject to the OpenChecks C99 cross-check with the characters doc |
+| I1-I4 | Items | The three legendaries already built; relics 3-4 from the items doc §6; ghee lamp, oil and medallion uses checked against code; the Root-Hook is the boss reward |

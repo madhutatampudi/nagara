@@ -12,6 +12,7 @@
   - the fall = C;
   - sealed doors and looter adds.
 - **Meshy asset bible** (`Docs/Design/2026-12-09-meshy-asset-bible/`): 180 asset rows (hero, boss, enemies, NPCs, items, props). Each has a Meshy text prompt, a detailed image prompt, a polycount and UE notes. Generation order and credit budget are in file 08. No images or models were generated: the owner waits for the Meshy subscription.
+- **Owner answers to the asset bible** (same day): keep the current hero for the slice, camp in the slice, the rest by recommendation. File 08 updated (P1 78, P2 91, P3 11; wave 4 is now the camp); recorded in `Docs/Decisions.md`.
 - **Verified:** documents only. No banned AI-cliché words in the story files. Side-quest places match between files 04 and 11.
 - **Not verified:** Meshy facts and several cross-checks, listed in OpenChecks C99.
 
