@@ -382,4 +382,26 @@ bool FNagaraCombatAssetsTest::RunTest(const FString&)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FNagaraDodgeSpeedCurveTest, "Nagara.Combat.Dodge.SpeedCurve", NagaraCombatTestFlags)
+bool FNagaraDodgeSpeedCurveTest::RunTest(const FString&)
+{
+	const float Peak = 1800.f, Blend = 0.04f, Drive = 0.34f, Pow = 1.2f;
+	TestEqual(TEXT("starts at rest"), NagaraCombat::DodgeSpeedAt(0.f, Peak, Blend, Drive, Pow), 0.f);
+	TestTrue(TEXT("no one-frame pop"), NagaraCombat::DodgeSpeedAt(1.f / 60.f, Peak, Blend, Drive, Pow) < Peak * 0.5f);
+	TestTrue(TEXT("fast by 0.06 s"), NagaraCombat::DodgeSpeedAt(0.06f, Peak, Blend, Drive, Pow) > Peak * 0.6f);
+	TestEqual(TEXT("stopped after the drive"), NagaraCombat::DodgeSpeedAt(Drive, Peak, Blend, Drive, Pow), 0.f);
+	float Dist = 0.f, Prev = 0.f;
+	bool bEases = true;
+	for (float T = 0.f; T < Drive; T += 0.001f)
+	{
+		const float V = NagaraCombat::DodgeSpeedAt(T, Peak, Blend, Drive, Pow);
+		Dist += V * 0.001f;
+		if (T > Blend && V > Prev + 0.01f) { bEases = false; }
+		Prev = V;
+	}
+	TestTrue(TEXT("eases out after the ramp"), bEases);
+	TestTrue(TEXT("travels 240-320 cm"), Dist > 240.f && Dist < 320.f);
+	return true;
+}
+
 #endif

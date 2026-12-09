@@ -674,19 +674,24 @@ void UNagaraCombatComponent::TickComponent(float DeltaTime, ELevelTick TickType,
 	switch (State)
 	{
 	case ENagaraCombatState::Dodging:
+	{
 		if (T - DodgeStartTime < DodgeDriveTime)
 		{
 			if (ACharacter* Char = GetCharacter())
 			{
 				FVector& Vel = Char->GetCharacterMovement()->Velocity;
-				Vel = FVector(DodgeDir.X * DodgeSpeed, DodgeDir.Y * DodgeSpeed, Vel.Z);
+				const float Speed = NagaraCombat::DodgeSpeedAt(float(T - DodgeStartTime), DodgeSpeed, DodgeBlendInTime, DodgeDriveTime, DodgeEaseOutPower);
+				Vel = FVector(DodgeDir.X * Speed, DodgeDir.Y * Speed, Vel.Z);
 			}
 		}
-		if (T - DodgeStartTime >= DodgeDuration)
+		// recovery cancel: a fresh attack press after the burst ends the dodge early and the attack comes out
+		const bool bCancel = T - DodgeStartTime >= DodgeCancelTime && NagaraCombat::IsInputFresh(T, LastAttackInputTime, 0.3f);
+		if (bCancel || T - DodgeStartTime >= DodgeDuration)
 		{
 			ReturnToNeutral();
 		}
 		break;
+	}
 
 	case ENagaraCombatState::Staggered:
 		if (T >= StateEndTime)

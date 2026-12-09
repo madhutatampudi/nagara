@@ -190,11 +190,23 @@ public:
 	FVector GetHardLockChest() const;
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Combat|Dodge", meta=(ClampMin=0, Units="cm/s"))
-	float DodgeSpeed = 1100.f;
+	float DodgeSpeed = 1800.f; // PEAK burst speed (2026-12-10: was a flat 1100); ~280 cm travelled with the curve below
 
-	/** Seconds the dodge drives the character at DodgeSpeed */
+	/** Seconds the dodge speed ramps up from 0 to DodgeSpeed (no one-frame pop) */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Combat|Dodge", meta=(ClampMin=0.001, Units="s"))
+	float DodgeBlendInTime = 0.04f;
+
+	/** Ease-out exponent of the burst: 1 = linear fade to a stop, higher = fast start, soft landing */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Combat|Dodge", meta=(ClampMin=0.1))
+	float DodgeEaseOutPower = 1.2f;
+
+	/** From this many seconds into the dodge a buffered attack cancels the recovery and comes out (the dodge is still 0.45 s otherwise) */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Combat|Dodge", meta=(ClampMin=0, Units="s"))
-	float DodgeDriveTime = 0.28f;
+	float DodgeCancelTime = 0.34f;
+
+	/** Seconds the dodge drives the character (the speed curve runs over this time) */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Combat|Dodge", meta=(ClampMin=0, Units="s"))
+	float DodgeDriveTime = 0.34f;
 
 	/** Total dodge time before control returns */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Combat|Dodge", meta=(ClampMin=0, Units="s"))

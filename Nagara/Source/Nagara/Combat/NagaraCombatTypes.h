@@ -307,6 +307,21 @@ namespace NagaraCombat
 		return DodgeElapsed >= Tuning.DodgeIFrameStart && DodgeElapsed <= Tuning.DodgeIFrameEnd;
 	}
 
+	/**
+	 * Dodge burst speed (cm/s) T seconds after the dodge began: a short smooth ramp up to Peak (no one-frame pop), then an
+	 * ease-out to 0 at DriveTime. Distance covered ~ Peak * DriveTime / (EaseOutPower + 1), less the ramp. 2026-12-10 combat feel.
+	 */
+	inline float DodgeSpeedAt(float T, float Peak, float BlendIn, float DriveTime, float EaseOutPower)
+	{
+		if (T < 0.f || T >= DriveTime || DriveTime <= 0.f)
+		{
+			return 0.f;
+		}
+		const float Up = FMath::Clamp(T / FMath::Max(BlendIn, 0.0001f), 0.f, 1.f);
+		const float Ramp = Up * Up * (3.f - 2.f * Up);
+		return Peak * Ramp * FMath::Pow(1.f - T / DriveTime, FMath::Max(EaseOutPower, 0.01f));
+	}
+
 	/** True if an attack from FacingDot is inside the block cone */
 	inline bool IsInsideBlockCone(float FacingDot, const FNagaraDefenseTuning& Tuning)
 	{

@@ -284,6 +284,7 @@ void ANagaraCharacter::Tick(float DeltaSeconds)
 	static const bool bCmdIdleShot = FParse::Param(FCommandLine::Get(), TEXT("NagaraIdleShot"));
 	static const bool bCmdGaitClip = FParse::Param(FCommandLine::Get(), TEXT("NagaraGaitClip"));
 	static const bool bCmdIdleClip = FParse::Param(FCommandLine::Get(), TEXT("NagaraIdleClip"));
+	static const bool bCmdCombatClip = FParse::Param(FCommandLine::Get(), TEXT("NagaraCombatClip"));
 	static const bool bCmdCastClip = FParse::Param(FCommandLine::Get(), TEXT("NagaraCastClip"));
 	static const bool bCmdHeroDebug = FParse::Param(FCommandLine::Get(), TEXT("NagaraHeroDebug"));
 	static const bool bCmdHasCamParam = FCString::Strstr(FCommandLine::Get(), TEXT("-NagaraCam=")) != nullptr;
@@ -294,7 +295,7 @@ void ANagaraCharacter::Tick(float DeltaSeconds)
 	static const bool bCmdCombatCheck = FParse::Param(FCommandLine::Get(), TEXT("NagaraCombatCheck"));
 	static TWeakObjectPtr<UWorld> QuietedQAWorld;
 	if (!bCmdCombatCheck && QuietedQAWorld.Get() != GetWorld()
-		&& (bCmdHeroQA || bCmdIdleShot || bCmdIdleClip || bCmdSwordClip || bCmdGaitClip))
+		&& (bCmdHeroQA || bCmdIdleShot || bCmdIdleClip || bCmdSwordClip || bCmdGaitClip || bCmdCombatClip))
 	{
 		QuietedQAWorld = GetWorld();
 		for (TActorIterator<ANagaraEnemy> It(GetWorld()); It; ++It)
@@ -790,6 +791,70 @@ void ANagaraCharacter::Tick(float DeltaSeconds)
 				(AI && Mon) ? *AI->Montage_GetCurrentSection().ToString() : TEXT("-"), M.X, M.Y, M.Z, M.W, Cloth, GripAngle, GripGap);
 		}
 		if (SwordT > 24.f) { FPlatformMisc::RequestExit(false, TEXT("NagaraSwordClip")); }
+	}
+
+	// combat feel clip (2026-12-10, launch with -NagaraCombatClip [-NagaraCam=side] on Lvl_CombatArena): backstep, forward dodge,
+	// guarded left and right dodge, light x3, tapped heavy, charged heavy. Every frame of a dodge logs NAGARA_DODGE: seconds
+	// since the dodge began, distance from the start (cm), speed (cm/s), each foot's height and its speed along the ground,
+	// so travel can be compared with the feet (a foot on the ground that moves slower than the body is a slide).
+	{
+		static float CcT = 0.f;
+		static int32 CcStep = 0;
+		static bool bWasDodging = false;
+		static FVector DodgeStartLoc = FVector::ZeroVector;
+		static float DodgeT0 = 0.f;
+		static FVector FootPrev[2];
+		if (bCmdCombatClip && GetMesh() && Combat)
+		{
+			CcT += DeltaSeconds;
+			struct FCue { float T; int32 Act; };   // 0 light, 1 heavy press, 2 heavy release, 3 block on, 4 block off, 5 dodge, 6 hold fwd, 7 hold left, 8 hold right
+			static const FCue Cues[] = { {1.0f,5}, {2.6f,6}, {4.4f,3}, {5.2f,7}, {6.7f,8}, {8.6f,4},
+				{9.5f,0}, {10.1f,0}, {10.7f,0}, {13.0f,1}, {13.15f,2}, {16.0f,1}, {17.9f,2} };
+			if (CcStep < int32(UE_ARRAY_COUNT(Cues)))
+			{
+				const FCue& C = Cues[CcStep];
+				// held-input cues push the stick for 0.45 s and dodge 0.3 s in (the dodge reads last frame's acceleration)
+				if (C.Act >= 6 && CcT >= C.T - 0.0f && CcT < C.T + 0.45f)
+				{
+					const FVector Dir = C.Act == 6 ? GetActorForwardVector() : (C.Act == 7 ? -GetActorRightVector() : GetActorRightVector());
+					AddMovementInput(Dir, 1.f);
+					static int32 DodgedStep = -1;
+					if (CcT >= C.T + 0.30f && DodgedStep != CcStep) { DodgedStep = CcStep; DoDodge(); }
+				}
+				else if (C.Act < 6 && CcT >= C.T)
+				{
+					switch (C.Act)
+					{
+					case 0: DoLightAttack(); break;
+					case 1: DoHeavyAttackStart(); break;
+					case 2: DoHeavyAttackEnd(); break;
+					case 3: DoBlockStart(); break;
+					case 4: DoBlockEnd(); break;
+					default: DoDodge(); break;
+					}
+					++CcStep;
+				}
+				else if (C.Act >= 6 && CcT >= C.T + 0.45f) { ++CcStep; }
+			}
+			const bool bDodging = Combat->GetState() == ENagaraCombatState::Dodging;
+			if (bDodging && !bWasDodging)
+			{
+				DodgeStartLoc = GetActorLocation(); DodgeT0 = CcT;
+				FootPrev[0] = EvalFoot(0); FootPrev[1] = EvalFoot(1);
+			}
+			if (bDodging || bWasDodging)
+			{
+				const FVector FL = EvalFoot(0), FR = EvalFoot(1);
+				const float Dt = FMath::Max(DeltaSeconds, 1.e-4f);
+				UE_LOG(LogTemp, Display, TEXT("NAGARA_DODGE t=%.3f dist=%.1f speed=%.0f footLz=%.1f footRz=%.1f footLv=%.0f footRv=%.0f done=%d"),
+					CcT - DodgeT0, FVector::Dist2D(GetActorLocation(), DodgeStartLoc), GetVelocity().Size2D(),
+					FL.Z - GetActorLocation().Z, FR.Z - GetActorLocation().Z,
+					FVector::Dist2D(FL, FootPrev[0]) / Dt, FVector::Dist2D(FR, FootPrev[1]) / Dt, bDodging ? 0 : 1);
+				FootPrev[0] = FL; FootPrev[1] = FR;
+			}
+			bWasDodging = bDodging;
+			if (CcT > 22.f) { FPlatformMisc::RequestExit(false, TEXT("NagaraCombatClip")); }
+		}
 	}
 
 	// debug (launch with -NagaraHeroDebug): once a second, where the hero's body really is
