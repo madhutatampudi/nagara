@@ -3393,13 +3393,14 @@ void ANagaraMapGenerator::TickCheck(float DeltaSeconds)
 			CheckStep = FParse::Param(FCommandLine::Get(), TEXT("NagaraHallShots")) ? 70 : 8; CheckStageTime = Now;
 			return;
 		}
-		if (CheckStep >= 70 && CheckStep < 76)   // -NagaraHallShots: three more views of the boss hall (hall-local cm: stand, look at)
+		if (CheckStep >= 70 && CheckStep < 78)   // -NagaraHallShots: four more views of the boss hall (hall-local cm: stand, look at)
 		{
 			struct FHallView { FVector Stand, Target; const TCHAR* Name; };
-			static const FHallView Views[3] = {
-				{ FVector(1500.f, 0.f, 0.f), FVector(3650.f, 0.f, 250.f), TEXT("City_Hall_Throne") },   // from the front door end, the dais and throne
-				{ FVector(3200.f, 0.f, 0.f), FVector(900.f, 0.f, 300.f), TEXT("City_Hall_ToDoor") },     // from the throne's foot back to the great door
-				{ FVector(2700.f, -850.f, 0.f), FVector(3350.f, 1500.f, 300.f), TEXT("City_Hall_Wall") } };   // one side wall with torches and banners
+			static const FHallView Views[4] = {
+				{ FVector(1500.f, -700.f, 0.f), FVector(3650.f, 0.f, 250.f), TEXT("City_Hall_Throne") },   // from the front door end, the dais and throne
+				{ FVector(3200.f, 700.f, 0.f), FVector(900.f, 0.f, 300.f), TEXT("City_Hall_ToDoor") },     // from the throne's foot back to the great door
+				{ FVector(2700.f, -850.f, 0.f), FVector(3350.f, 1500.f, 300.f), TEXT("City_Hall_Wall") },
+				{ FVector(3000.f, 150.f, 0.f), FVector(3600.f, -520.f, 150.f), TEXT("City_Hall_Brazier") } };   // a brazier close up, flame and light   // one side wall with torches and banners
 			const int32 View = (CheckStep - 70) / 2;
 			if ((CheckStep & 1) == 0)
 			{
@@ -3415,7 +3416,7 @@ void ANagaraMapGenerator::TickCheck(float DeltaSeconds)
 			else if (T > 3.0)
 			{
 				Shot(Views[View].Name);
-				CheckStep = View == 2 ? 8 : CheckStep + 1; CheckStageTime = Now;
+				CheckStep = View == 3 ? 8 : CheckStep + 1; CheckStageTime = Now;
 			}
 			return;
 		}
@@ -6601,7 +6602,7 @@ void ANagaraMapGenerator::BuildBossHall(const FTransform& HallW)
 	}
 	for (const TPair<int32, TPair<FVector, int32>>& G : GroupLight)
 	{
-		Lamp(G.Value.Key / float(G.Value.Value), 2500.f, Fire, 800.f);   // one light per torch group
+		Lamp(G.Value.Key / float(G.Value.Value), 4000.f, Fire, 900.f);   // one light per torch group
 	}
 	// banners above the side-wall torches, chains with their anchors over the fight-floor edge
 	UStaticMesh* BannerA = Load(TEXT("Banner_Torn_A"));
@@ -6626,12 +6627,12 @@ void ANagaraMapGenerator::BuildBossHall(const FTransform& HallW)
 	// back centre: dais with the throne, two braziers beside it (the dais edge reaches 3.2 m into the +-10 m fight square)
 	Put(Dais, FVector(3655.f, 0.f, 0.f), 0.f, 1.f, true);
 	Put(Throne, FVector(3685.f, 0.f, 66.f), 0.f, 1.f, true);
-	Lamp(FVector(3655.f, 0.f, 256.f), 600.f, Cold, 350.f);
+	Lamp(FVector(3655.f, 0.f, 256.f), 1500.f, Cold, 500.f);
 	for (float Y : { 440.f, -520.f })
 	{
 		Put(Brazier, FVector(3600.f, Y, 0.f), 0.f, 1.f, true);
 		Put(Flame, FVector(3600.f, Y, 127.f), 0.f, 1.5f, false, false);
-		Lamp(FVector(3600.f, Y, 180.f), 6000.f, Fire, 1100.f);
+		Lamp(FVector(3600.f, Y, 180.f), 12000.f, Fire, 1400.f);
 	}
 	// wall dressing in the gaps between the pillars (the back wall: relief B, mask; the -y wall: relief A)
 	Put(Load(TEXT("WallRelief_B")), FVector(BackX, -890.f, 0.f), 0.f);

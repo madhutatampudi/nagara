@@ -2,6 +2,14 @@
 
 ## 2026-12-09 (Claude Code) - Commit editor-written EngineWire settings and two map resaves (NOT TESTED)
 
+## 2026-12-10 (Claude Code) - Boss hall kit on UE 5.9 and placed in the temple hall
+
+- Editor target moved to BuildSettingsVersion V8 (no more Target Upgrade Required prompt).
+- Unreal 5.9 import: all 23 `SM_Boss_*` (BossHall folder), `poi_boss_import.py` fails=0; `M_BossFlame`, `M_BossFungusGlow` (recoloured pale cyan), `MI_Boss_Cloth` (dark banners). `boss_fungus_material.py` fixed for 5.9 (delete_all_material_expressions, explicit ComponentMask).
+- C++ `ANagaraMapGenerator::BuildBossHall` (from `BuildHillCity`): 9 wall torches + flame cards, 7 banners, 6 chains with anchors, dais + throne at the back centre, 2 braziers, relief A/B + mask, back-door grate (no collision), column / rubble / bones / 4 fungus clusters off the fight floor; 57 pieces, 9 shadowless lights. Existing warm rims left as they were. Flags `-NagaraNoBossHall`, `-NagaraHallShots` (4 extra hall views in the map check).
+- Verified: build clean; map check world 1 seeds 1234 and 7 25/25 (before the light retune), seed 42 see OpenChecks; shots in `Nagara/Saved/Review/boss_hall_5_9/`. NOT verified: flame look up close (cards are small), a play-through of the throne passage (the dais blocks the sanctum passage behind it).
+- Learned: re-running `boss_flame_material.py` deletes M_BossFlame, so FlameCard must be reimported after (`POI_ONLY=SM_Boss_FlameCard`).
+
 ### 2026-12-10 Skeleton shrine round 2 (textures, geometry, collision, lighting)
 - Blender: plinth 2.8 m with bark roots, 5 m wide 11-step stairs with balustrades and skull newels, hall with a walkable 2.9 m vestibule ending at the closed iron door, dome with balcony + arched drum + thick ribs and buttresses, pointed belfry arches, bigger skeletons, domed masks, 9 baked fungus clusters. Assembled mesh 20.4 x 20.4 x 18.7 m, footprint radius 12.59 m, 12 hulls, 7 slots. Bone and Porcelain 2K seamless tiling sets (`bake_shrine_textures.py`). Preview rig in `poi_render.py`.
 - Unreal: `poi_import.py` roles Bone/Porcelain/Bark/FungiGlow (`MI_Shrine_*`, `M_POIGlow`), shrine stone MI. C++: KeepOut 1300, 4-6 loose fungi at the stair foot, one cyan door light (no shadows), mesh collision via AddShape, `-NagaraShotShrine` shot option.
