@@ -52,7 +52,7 @@ private:
 
 	enum class EStage : uint8
 	{
-		Warmup, LightCombo, MeleeSparks, Blood, Finisher, HeavyString, Charged, Block, PerfectBlock, GuardBreak, Dodge, PlainHit, HitReacts, Riposte, PostureFinisher, Astra, AstraSerpent, AstraBastion, AstraStorm, HitTiming, Death, AIFight, CrowdFinisher, Done
+		Warmup, LightCombo, MeleeSparks, Blood, Finisher, HeavyString, Charged, Block, PerfectBlock, GuardBreak, Dodge, PlainHit, HitReacts, Riposte, PostureFinisher, Astra, AstraSerpent, AstraBastion, AstraStorm, HitTiming, Death, AIFight, CrowdFinisher, LockShare, Done
 	};
 
 	struct FRow
@@ -109,6 +109,12 @@ private:
 	/** CrowdFinisher stage: the second awake attacker, and what was seen while the execution ran */
 	TWeakObjectPtr<ANagaraEnemy> Crowd2;
 	bool bCrowdFinisherSeen = false;
+	/** LockShare stage: the elite the lock is on, the chest screen-height range seen while it ran across the arena, and the lock-held flag */
+	TWeakObjectPtr<ANagaraEnemy> LockElite;
+	float LockFracMin = 1.f, LockFracMax = 0.f, LockXMin = 1.f, LockXMax = 0.f;
+	int32 LockSamples = 0;
+	bool bLockHeldThroughRun = true;
+	float LockEliteHPBefore = 0.f;
 	float CrowdHPAtFinisherEnd = 0.f;
 	FVector StartLocation = FVector::ZeroVector;
 	/** HitReacts stage: where the enemy stood before the heavy blow, and whether the heavy reaction was playing */

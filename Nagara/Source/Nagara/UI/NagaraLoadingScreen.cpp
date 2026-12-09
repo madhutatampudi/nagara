@@ -32,8 +32,8 @@ namespace
 
 		void Construct(const FArguments& Args)
 		{
-			const FLinearColor Gold = NagaraUI::Gold();
-			const FLinearColor Parchment = NagaraUI::Parchment();
+			const FLinearColor LoadGold = NagaraUI::Gold();
+			const FLinearColor LoadParchment = NagaraUI::Parchment();
 			const FLinearColor Muted = NagaraUI::Muted();
 			ChildSlot
 			[
@@ -51,7 +51,7 @@ namespace
 					SNew(SVerticalBox)
 					+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)
 					[
-						SNew(STextBlock).Text(LOCTEXT("Name", "NAGARA")).Font(FCoreStyle::GetDefaultFontStyle("Bold", 64)).ColorAndOpacity(Gold)
+						SNew(STextBlock).Text(LOCTEXT("Name", "NAGARA")).Font(FCoreStyle::GetDefaultFontStyle("Bold", 64)).ColorAndOpacity(LoadGold)
 					]
 					+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0.f, 6.f, 0.f, 0.f)
 					[
@@ -59,7 +59,7 @@ namespace
 					]
 					+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0.f, 48.f, 0.f, 18.f)
 					[
-						SNew(STextBlock).Text(Args._Destination).Font(FCoreStyle::GetDefaultFontStyle("Bold", 22)).ColorAndOpacity(Parchment)
+						SNew(STextBlock).Text(Args._Destination).Font(FCoreStyle::GetDefaultFontStyle("Bold", 22)).ColorAndOpacity(LoadParchment)
 					]
 					+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)
 					[
@@ -68,7 +68,7 @@ namespace
 				]
 				+ SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Bottom).Padding(0.f, 0.f, 0.f, 56.f)
 				[
-					SNew(STextBlock).Text(Args._Tip).Font(FCoreStyle::GetDefaultFontStyle("Regular", 15)).ColorAndOpacity(Parchment)
+					SNew(STextBlock).Text(Args._Tip).Font(FCoreStyle::GetDefaultFontStyle("Regular", 15)).ColorAndOpacity(LoadParchment)
 				]
 			];
 		}

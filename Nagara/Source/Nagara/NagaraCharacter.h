@@ -123,6 +123,10 @@ protected:
 	UPROPERTY(EditAnywhere, Category="Input")
 	UInputAction* PauseAction = nullptr;
 
+	/** Hard target lock toggle (middle mouse / right stick click) */
+	UPROPERTY(EditAnywhere, Category="Input")
+	UInputAction* LockOnAction = nullptr;
+
 	// ---------------- Movement ----------------
 
 	/** Speeds and sprint behaviour */
@@ -313,6 +317,10 @@ public:
 
 	UFUNCTION(BlueprintCallable, Category="Input|Interact")
 	virtual void DoInteract();
+
+	/** Toggles the hard target lock */
+	UFUNCTION(BlueprintCallable, Category="Input|Combat")
+	void DoToggleLock();
 
 	UFUNCTION(BlueprintCallable, Category="Input|UI")
 	virtual void DoTogglePause();

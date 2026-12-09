@@ -1,5 +1,14 @@
 # NAGARA — Change Log
 
+## 2026-12-09 (Claude Code) - M2 step 1: hard target lock, per-attack enemy data, elite finisher share (BUILT, COMBAT CHECKED)
+
+- **Hard lock** (boss doc section 8): toggle on middle mouse or right-stick click (`IA_LockOn` in `IMC_Default`, wired by `Tools/Python/lockon_setup.py`). Picks the nearest live enemy within 20 m in a 100° cone around the camera; keeps its chest 40% down the screen; the hero faces it when attacking; breaks on death, beyond 25 m, or after 1.5 s without line of sight. Soft lock unchanged when not locked. Gold bracket marker on the HUD. Rules `NagaraCombat::HardLockHolds` / `LockCameraPitch` are pure.
+- **Per-attack data:** `FNagaraEnemyAttackSpec` (tell, active, recovery, damage, guard break, tokens) and `ANagaraEnemy::Attacks`. Empty = today's two attacks (tell 0.36 / 0.56 s, tokens 1 / 2), so enemies behave as before.
+- **Finisher share:** wardens (elites) now take 50% of max HP from a finisher instead of dying (`ApplyEliteTuning`, called by both spawners); normal enemies still die; a boss will set 0.15.
+- Also fixed: a C4459 shadowing error in `UI/NagaraLoadingScreen.cpp` that broke the game target under `-DisableAdaptiveUnity`.
+- **Verified:** both targets build; `Nagara.Combat` unit tests 17/17 (incl. `Finisher.Rules`). CombatCheck new stages: lock acquires on the elite at 8 m, holds a target running 9 m/s for 7 s (chest 41% down the screen, x 45-55%), hero faces within 0-8°, elite finisher took 110 of 220 HP and it lived, normal finisher kills, toggle off, range break at 28 m, death break. Runs after fixing the check's setup (the elite parked "behind" was still picked): 49/49, 48/49 (AstraBreaker), 49/49, 49/49; one more run crashed at startup in engine Slate code while another editor was open. World 1 map check 23/25 (Layout flake; VideoMem over a low 2054 MB budget, game use unchanged at about 2.3 GB).
+- **Not verified:** the lock by hand and the HUD marker by eye; the watch-it-fail flags; the packaged exe (not re-packaged). LightCombo failed once in an earlier batch of 3. See OpenChecks C101.
+
 ## 2026-12-09 (Claude Code) - M0: packaged UE 5.9 build (BUILT, PACKAGED MAP CHECK 24/25)
 
 - **Scope:** owner: "lets just build the world 1". World 1 slice work starts with M0 (design round file 02).

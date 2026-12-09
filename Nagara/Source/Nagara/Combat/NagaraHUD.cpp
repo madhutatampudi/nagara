@@ -1189,6 +1189,21 @@ void ANagaraHUD::DrawEnemyTellsAndPosture()
 		const FVector ELoc = E->GetActorLocation();
 		const FVector2D ToE2D(ELoc.X - HeroPos.X, ELoc.Y - HeroPos.Y);
 		const float DistCm = ToE2D.Size();
+		// hard-lock marker: a gold bracket frame on the locked target's chest (shape, not only colour)
+		if (const ANagaraCharacter* LockHero = Cast<ANagaraCharacter>(Pawn))
+		{
+			if (LockHero->GetCombat() && LockHero->GetCombat()->GetHardLockTarget() == E)
+			{
+				FVector2D ChestPx;
+				if (PC->ProjectWorldLocationToScreen(LockHero->GetCombat()->GetHardLockChest(), ChestPx, true))
+				{
+					const float LX = ChestPx.X / FMath::Max(S, 0.01f);
+					const float LY = ChestPx.Y / FMath::Max(S, 0.01f);
+					Frame(LX - 22.f, LY - 22.f, 44.f, 44.f, Gold, 2.f);
+					Diamond(LX, LY, 4.f, Gold);
+				}
+			}
+		}
 		if (DistCm > 1600.f)
 		{
 			continue;

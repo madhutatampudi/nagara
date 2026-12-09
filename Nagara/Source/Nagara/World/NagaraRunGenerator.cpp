@@ -375,8 +375,7 @@ ANagaraEnemy* ANagaraRunGenerator::SpawnEnemy(const FVector& Location, const FVe
 		if (bWarden)
 		{
 			E->ConfigureStats(220.f, 18.f, 28.f);
-			E->MaxPoise = 60.f;
-			E->GuardChance = 0.4f;
+			E->ApplyEliteTuning();
 		}
 		else
 		{

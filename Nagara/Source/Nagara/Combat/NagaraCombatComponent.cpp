@@ -37,6 +37,7 @@
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/ForceFeedbackEffect.h"
 #include "Camera/CameraShakeBase.h"
+#include "Camera/CameraComponent.h"
 #include "Kismet/GameplayStatics.h"
 #include "HAL/PlatformTime.h"
 #include "HAL/IConsoleManager.h"
@@ -559,6 +560,7 @@ void UNagaraCombatComponent::ApplyBoonRadialStrike(float Radius, float Damage, f
 void UNagaraCombatComponent::TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction)
 {
 	Super::TickComponent(DeltaTime, TickType, ThisTickFunction);
+	TickHardLock(DeltaTime);
 
 	const double T = Now();
 
@@ -1129,7 +1131,13 @@ void UNagaraCombatComponent::FaceBestTarget()
 
 	StepInDistance = 0.f;
 	StepInElapsed = 0.f;
-	if (AActor* Best = FindTarget(Desired, SoftLockRadius, SoftLockAngle))
+	// a hard lock overrides the soft lock: every swing turns toward the locked target
+	AActor* Best = HardLockTarget.Get();
+	if (!Best)
+	{
+		Best = FindTarget(Desired, SoftLockRadius, SoftLockAngle);
+	}
+	if (Best)
 	{
 		SetDesiredYawToward(Best, false);
 		// a swing at an enemy just out of blade reach (the last hit knocked it back) steps in so the blade can land
@@ -2853,4 +2861,116 @@ void UNagaraCombatComponent::EndPlay(const EEndPlayReason::Type EndPlayReason)
 		FX->Destroy();
 	}
 	Super::EndPlay(EndPlayReason);
+}
+
+// ------------------------------------------------------------------ hard target lock (boss doc section 8)
+
+FVector UNagaraCombatComponent::GetHardLockChest() const
+{
+	const AActor* T = HardLockTarget.Get();
+	if (!T)
+	{
+		return FVector::ZeroVector;
+	}
+	float HalfHeight = 90.f;
+	if (const ACharacter* TC = Cast<ACharacter>(T))
+	{
+		HalfHeight = TC->GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
+	}
+	return T->GetActorLocation() + FVector(0.f, 0.f, HalfHeight * HardLockChestHeightShare);
+}
+
+bool UNagaraCombatComponent::ToggleHardLock()
+{
+	if (HardLockTarget.IsValid())
+	{
+		ClearHardLock(TEXT("toggled off"));
+		return false;
+	}
+	const ACharacter* Char = GetCharacter();
+	if (!Char || State == ENagaraCombatState::Dead)
+	{
+		return false;
+	}
+	// the cone is around where the camera looks, not where the hero faces
+	const FRotator View = Char->GetController() ? Char->GetController()->GetControlRotation() : Char->GetActorRotation();
+	AActor* Best = FindTarget(FRotator(0.f, View.Yaw, 0.f).Vector(), HardLockAcquireRadius, HardLockAcquireAngle);
+	if (!Best)
+	{
+		SetFeedback(TEXT("NO TARGET"), FLinearColor(0.7f, 0.7f, 0.7f));
+		return false;
+	}
+	HardLockTarget = Best;
+	HardLockNoLosTime = 0.f;
+	HardLockLosTimer = 0.f;
+	bHardLockLosClear = true;
+	UE_LOG(LogNagaraCombat, Log, TEXT("Hard lock -> %s"), *Best->GetName());
+	return true;
+}
+
+void UNagaraCombatComponent::ClearHardLock(const TCHAR* Why)
+{
+	if (HardLockTarget.IsValid())
+	{
+		UE_LOG(LogNagaraCombat, Log, TEXT("Hard lock off: %s"), Why);
+	}
+	HardLockTarget.Reset();
+	HardLockNoLosTime = 0.f;
+}
+
+void UNagaraCombatComponent::TickHardLock(float DeltaTime)
+{
+	AActor* T = HardLockTarget.Get();
+	if (!T)
+	{
+		return;
+	}
+	ACharacter* Char = GetCharacter();
+	const INagaraCombatTarget* CT = Cast<INagaraCombatTarget>(T);
+	if (!Char || State == ENagaraCombatState::Dead)
+	{
+		ClearHardLock(TEXT("hero gone or dead"));
+		return;
+	}
+	const FVector Chest = GetHardLockChest();
+	const UCameraComponent* Cam = Char->FindComponentByClass<UCameraComponent>();
+	const FVector Eye = Cam ? Cam->GetComponentLocation() : Char->GetActorLocation() + FVector(0.f, 0.f, 60.f);
+
+	// line of sight, sampled 10 times a second
+	HardLockLosTimer += DeltaTime;
+	if (HardLockLosTimer >= 0.1f)
+	{
+		HardLockLosTimer = 0.f;
+		FCollisionQueryParams Params(SCENE_QUERY_STAT(NagaraHardLockLos), false, Char);
+		Params.AddIgnoredActor(T);
+		bHardLockLosClear = !GetWorld()->LineTraceTestByChannel(Char->GetActorLocation() + FVector(0.f, 0.f, 60.f), Chest, ECC_Visibility, Params);
+	}
+	HardLockNoLosTime = bHardLockLosClear ? 0.f : HardLockNoLosTime + DeltaTime;
+
+	const float Dist = float(FVector::Dist(Char->GetActorLocation(), T->GetActorLocation()));
+	if (!NagaraCombat::HardLockHolds(CT && CT->IsCombatAlive(), Dist, HardLockMaxRange, HardLockNoLosTime, HardLockLosGrace))
+	{
+		ClearHardLock(!CT || !CT->IsCombatAlive() ? TEXT("target died") : Dist > HardLockMaxRange ? TEXT("out of range") : TEXT("line of sight lost"));
+		return;
+	}
+
+	// camera: aim so the chest sits HardLockChestScreenFrac down the screen
+	AController* PC = Char->GetController();
+	if (!PC)
+	{
+		return;
+	}
+	const FVector To = Chest - Eye;
+	const float PitchToChest = FMath::RadiansToDegrees(FMath::Atan2(To.Z, To.Size2D()));
+	float HFov = Cam ? Cam->FieldOfView : 90.f;
+	int32 VW = 16, VH = 9;
+	if (const APlayerController* P = Cast<APlayerController>(PC))
+	{
+		int32 W = 0, H = 0;
+		P->GetViewportSize(W, H);
+		if (W > 0 && H > 0) { VW = W; VH = H; }
+	}
+	const float VFov = FMath::RadiansToDegrees(2.f * FMath::Atan(FMath::Tan(FMath::DegreesToRadians(HFov * 0.5f)) * float(VH) / float(VW)));
+	const FRotator Want(NagaraCombat::LockCameraPitch(PitchToChest, VFov, HardLockChestScreenFrac), To.Rotation().Yaw, 0.f);
+	PC->SetControlRotation(FMath::RInterpTo(PC->GetControlRotation(), Want, DeltaTime, HardLockCameraSpeed));
 }

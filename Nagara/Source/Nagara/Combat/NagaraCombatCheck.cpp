@@ -233,7 +233,7 @@ void ANagaraCombatCheck::Tick(float DeltaSeconds)
 	}
 
 	// AIFight and CrowdFinisher come after the Death stage killed the test enemy: they spawn their own and need only the player
-	const bool bOwnEnemies = Stage == EStage::AIFight || Stage == EStage::CrowdFinisher;
+	const bool bOwnEnemies = Stage == EStage::AIFight || Stage == EStage::CrowdFinisher || Stage == EStage::LockShare;
 	const bool bNeedsActors = Stage != EStage::Warmup && !bOwnEnemies && Stage != EStage::Done;
 	if (bNeedsActors && (!P || !E))
 	{
@@ -1192,10 +1192,188 @@ void ANagaraCombatCheck::Tick(float DeltaSeconds)
 				Record(TEXT("CrowdResumes"), bHit, FString::Printf(TEXT("after the execution the raiders %s the hero within %.1f s (limit 10)"),
 					bHit ? TEXT("hit") : TEXT("did NOT hit"), T));
 				if (ANagaraEnemy* A = Crowd2.Get()) { A->Destroy(); }
-				EnterStage(EStage::Done);
+				EnterStage(EStage::LockShare);
 			}
 		}
 		break;
+
+	case EStage::LockShare:
+	{
+		// M2 step 1 (2026-12-09): hard target lock (acquire, hold while the target runs across the arena at 9 m/s, face on attack,
+		// release on toggle, on range, on death) and the per-class finisher share (a warden survives with half its health; a normal
+		// enemy still dies). Measured on the screen position of the chest and on the elite's health, not on flags.
+		// Watch it fail: -NagaraLockRange=0 (lock breaks at once), -NagaraEliteShare=1 (warden dies to the finisher).
+		ANagaraEnemy* L = LockElite.Get();
+		auto Next = [this](int32 S) { Step = S; StageStart = GetWorld()->GetTimeSeconds(); };
+		const FVector Right = FVector::CrossProduct(FVector::UpVector, StartForward).GetSafeNormal();
+		if (Step == 0 && T > 0.5)
+		{
+			for (ANagaraEnemy* X : { Fighter.Get(), Crowd2.Get(), Victim.Get() }) { if (X) { X->Destroy(); } }
+			C->ResetCombat();
+			P->SetActorLocation(StartLocation, false, nullptr, ETeleportType::TeleportPhysics);
+			P->GetCharacterMovement()->StopMovementImmediately();
+			FacePlayerToward(StartLocation + StartForward * 100.f);
+			float RangeOverride = -1.f;
+			if (FParse::Value(FCommandLine::Get(), TEXT("NagaraLockRange="), RangeOverride)) { C->HardLockMaxRange = RangeOverride; }
+			LockElite = SpawnEnemy(StartLocation + StartForward * 800.f, true);
+			L = LockElite.Get();
+			if (!L)
+			{
+				Record(TEXT("LockAcquire"), false, TEXT("could not spawn the elite"));
+				EnterStage(EStage::Done);
+				break;
+			}
+			L->ConfigureStats(220.f, L->SwingDamage, L->ChargedSwingDamage);   // a warden's health, as the generators set it
+			L->ApplyEliteTuning();                                              // the one warden path every spawner uses
+			float ShareOverride = -1.f;
+			if (FParse::Value(FCommandLine::Get(), TEXT("NagaraEliteShare="), ShareOverride)) { L->FinisherHealthShare = ShareOverride; }
+			L->SetActorLocation(StartLocation + StartForward * 800.f + FVector(0, 0, 5.f), false, nullptr, ETeleportType::TeleportPhysics);
+			const bool bOn = C->ToggleHardLock();
+			Record(TEXT("LockAcquire"), bOn && C->GetHardLockTarget() == L,
+				FString::Printf(TEXT("toggle on picks the elite 800 cm ahead: %s"), C->GetHardLockTarget() == L ? TEXT("locked") : TEXT("NOT locked")));
+			LockFracMin = 1.f; LockFracMax = 0.f; LockXMin = 1.f; LockXMax = 0.f; LockSamples = 0; bLockHeldThroughRun = true;
+			Next(1);
+		}
+		else if (Step == 1)
+		{
+			// the elite runs 9 m/s back and forth across a 24 m line, 8 m ahead of the hero (a triangle wave)
+			const float Speed = 900.f, Half = 1200.f;
+			const float Phase = FMath::Fmod(float(T) * Speed + Half, 4.f * Half);
+			const float Lat = Phase < 2.f * Half ? Phase - Half : 3.f * Half - Phase;
+			L->SetActorLocation(StartLocation + StartForward * 800.f + Right * Lat + FVector(0, 0, 5.f), false, nullptr, ETeleportType::TeleportPhysics);
+			bLockHeldThroughRun &= C->GetHardLockTarget() == L;
+			APlayerController* PC = Cast<APlayerController>(P->GetController());
+			if (PC && T > 1.2) // the camera needs about a second to swing onto the target first
+			{
+				int32 VW = 0, VH = 0;
+				PC->GetViewportSize(VW, VH);
+				FVector2D Px;
+				if (VW > 0 && VH > 0 && PC->ProjectWorldLocationToScreen(C->GetHardLockChest(), Px, false))
+				{
+					LockFracMin = FMath::Min(LockFracMin, Px.Y / VH); LockFracMax = FMath::Max(LockFracMax, Px.Y / VH);
+					LockXMin = FMath::Min(LockXMin, Px.X / VW); LockXMax = FMath::Max(LockXMax, Px.X / VW);
+					++LockSamples;
+				}
+			}
+			if (T > 7.0)
+			{
+				const bool bFrame = LockSamples > 100 && LockFracMin >= 0.30f && LockFracMax <= 0.50f && LockXMin > 0.02f && LockXMax < 0.98f;
+				Record(TEXT("LockHold"), bLockHeldThroughRun && bFrame,
+					FString::Printf(TEXT("target at 9 m/s for 7 s: lock held %s, chest %.0f-%.0f%% down the screen (want 30-50), x %.0f-%.0f%%, %d samples"),
+						bLockHeldThroughRun ? TEXT("yes") : TEXT("NO"), LockFracMin * 100.f, LockFracMax * 100.f, LockXMin * 100.f, LockXMax * 100.f, LockSamples));
+				Screenshot(TEXT("HardLock"));
+				// a swing at a target to the side: the hero turns to the locked target, not to where it faces
+				L->SetActorLocation(StartLocation + StartForward * 150.f + Right * 150.f + FVector(0, 0, 5.f), false, nullptr, ETeleportType::TeleportPhysics);
+				C->ResetCombat();
+				P->DoLightAttack();
+				Next(2);
+			}
+		}
+		else if (Step == 2 && T > 0.35)
+		{
+			const FVector To = (L->GetActorLocation() - P->GetActorLocation()).GetSafeNormal2D();
+			const float Err = FMath::RadiansToDegrees(FMath::Acos(FMath::Clamp(float(FVector::DotProduct(P->GetActorForwardVector().GetSafeNormal2D(), To)), -1.f, 1.f)));
+			Record(TEXT("LockFacing"), C->IsHardLocked() && Err < 30.f,
+				FString::Printf(TEXT("a swing with the elite 45 deg to the side: hero facing error %.0f deg (want under 30), locked %s"), Err, C->IsHardLocked() ? TEXT("yes") : TEXT("NO")));
+			Next(3);
+		}
+		else if (Step == 3 && T > 1.5 && PlayerIdle())
+		{
+			// elite finisher: survives with half its health, is not stuck, and can still be hurt
+			C->ResetCombat();
+			L->ResetForTest();
+			PlaceEnemyInFront(L, 160.f);
+			FacePlayerToward(L->GetActorLocation());
+			LockEliteHPBefore = L->CurrentHP;
+			L->OpenToFinisher(3.f);
+			HistoryBefore = C->GetStepHistory().Num();
+			P->DoLightAttack();
+			Next(4);
+		}
+		else if (Step == 4 && ((T > 1.0 && PlayerIdle()) || T > 5.0))
+		{
+			const TArray<FName>& H = C->GetStepHistory();
+			const FName First = H.Num() > HistoryBefore ? H[HistoryBefore] : NAME_None;
+			const float Taken = LockEliteHPBefore - L->CurrentHP;
+			const float Want = L->GetMaxHP() * L->FinisherHealthShare;
+			Record(TEXT("EliteFinisher"), First == TEXT("Execution") && L->IsCombatAlive() && FMath::Abs(Taken - Want) < 1.f && FMath::IsNearlyEqual(L->FinisherHealthShare, 0.5f),
+				FString::Printf(TEXT("%s on a warden (share %.2f): took %.0f of %.0f max HP (want %.0f), %s"), *First.ToString(), L->FinisherHealthShare,
+					Taken, L->GetMaxHP(), Want, L->IsCombatAlive() ? TEXT("alive") : TEXT("DEAD")));
+			Next(5);
+		}
+		else if (Step == 5 && T > 2.5)
+		{
+			// after its reel the survivor is free again (not stuck in the finisher state) and takes ordinary damage
+			const float Before = L->CurrentHP;
+			FNagaraHit Poke;
+			Poke.Damage = 5.f; Poke.PoiseDamage = 1.f; Poke.Instigator = P; Poke.Origin = P->GetActorLocation();
+			L->ReceiveCombatHit(Poke);
+			Record(TEXT("EliteSurvives"), L->IsCombatAlive() && !L->IsStaggered() && Before - L->CurrentHP > 0.f && !L->IsOpenToFinisher() && C->IsHardLocked(),
+				FString::Printf(TEXT("2.5 s after the finisher: staggered %s, took %.0f from a 5-damage poke, lock still on %s"),
+					L->IsStaggered() ? TEXT("YES") : TEXT("no"), Before - L->CurrentHP, C->IsHardLocked() ? TEXT("yes") : TEXT("NO")));
+			// toggling again switches the lock off
+			C->ToggleHardLock();
+			Record(TEXT("LockToggleOff"), !C->IsHardLocked(), FString::Printf(TEXT("second toggle: locked %s"), C->IsHardLocked() ? TEXT("YES") : TEXT("no")));
+			// a normal enemy's finisher still kills
+			ANagaraEnemy* V = SpawnVictim(160.f);
+			if (V) { FacePlayerToward(V->GetActorLocation()); V->OpenToFinisher(3.f); }
+			HistoryBefore = C->GetStepHistory().Num();
+			P->DoLightAttack();
+			Next(6);
+		}
+		else if (Step == 6 && ((T > 1.0 && PlayerIdle()) || T > 5.0))
+		{
+			const ANagaraEnemy* V = Victim.Get();
+			const TArray<FName>& H = C->GetStepHistory();
+			const FName First = H.Num() > HistoryBefore ? H[HistoryBefore] : NAME_None;
+			const bool bDead = !V || !V->IsCombatAlive();
+			Record(TEXT("NormalFinisher"), First == TEXT("Execution") && bDead,
+				FString::Printf(TEXT("%s on a normal enemy (share 1.0): %s"), *First.ToString(), bDead ? TEXT("killed") : TEXT("ALIVE")));
+			// range break: park the elite beyond the acquire radius (behind the hero was not enough: the toggle still picked it),
+			// lock a fresh enemy, then move it past the max range
+			if (C->IsHardLocked()) { C->ToggleHardLock(); }
+			L->SetActorLocation(StartLocation - StartForward * (C->HardLockAcquireRadius + 1000.f) + FVector(0, 0, 5.f), false, nullptr, ETeleportType::TeleportPhysics);
+			ANagaraEnemy* R = SpawnVictim(500.f);
+			if (R) { FacePlayerToward(R->GetActorLocation()); }
+			const bool bOn = R && C->ToggleHardLock() && C->GetHardLockTarget() == R;
+			if (!bOn) { UE_LOG(LogTemp, Warning, TEXT("NAGARA_LOCKDBG range stage: wanted %s, locked %s"), R ? *R->GetName() : TEXT("none"), C->GetHardLockTarget() ? *C->GetHardLockTarget()->GetName() : TEXT("none")); }
+			if (R) { R->SetActorLocation(StartLocation + StartForward * (C->HardLockMaxRange + 300.f) + FVector(0, 0, 5.f), false, nullptr, ETeleportType::TeleportPhysics); }
+			Rows.Add({ TEXT("_lockon"), bOn, TEXT("") });
+			Next(7);
+		}
+		else if (Step == 7 && T > 0.3)
+		{
+			const FRow On = Rows.Pop();
+			Record(TEXT("LockRangeBreak"), On.bPass && !C->IsHardLocked(),
+				FString::Printf(TEXT("locked at 5 m: %s; moved %.0f m away: lock %s"), On.bPass ? TEXT("yes") : TEXT("NO"), (C->HardLockMaxRange + 300.f) / 100.f, C->IsHardLocked() ? TEXT("STILL ON") : TEXT("off")));
+			if (ANagaraEnemy* V = Victim.Get()) { V->Destroy(); }
+			// death break: lock the elite again and kill it
+			if (C->IsHardLocked()) { C->ToggleHardLock(); }   // independent of the range stage's result
+			L->ResetForTest();
+			PlaceEnemyInFront(L, 400.f);
+			FacePlayerToward(L->GetActorLocation());
+			const bool bOn = C->ToggleHardLock() && C->GetHardLockTarget() == L;
+			if (!bOn) { UE_LOG(LogTemp, Warning, TEXT("NAGARA_LOCKDBG death stage: wanted %s, locked %s"), *L->GetName(), C->GetHardLockTarget() ? *C->GetHardLockTarget()->GetName() : TEXT("none")); }
+			FNagaraHit Kill;
+			Kill.Damage = 9999.f; Kill.Instigator = P; Kill.Origin = P->GetActorLocation();
+			L->ReceiveCombatHit(Kill);
+			Rows.Add({ TEXT("_lockon"), bOn, TEXT("") });
+			Next(8);
+		}
+		else if (Step == 8 && T > 0.3)
+		{
+			const FRow On = Rows.Pop();
+			Record(TEXT("LockDeathBreak"), On.bPass && !L->IsCombatAlive() && !C->IsHardLocked(),
+				FString::Printf(TEXT("locked the elite: %s; killed it: lock %s"), On.bPass ? TEXT("yes") : TEXT("NO"), C->IsHardLocked() ? TEXT("STILL ON") : TEXT("off")));
+			EnterStage(EStage::Done);
+		}
+		else if (T > 40.0)
+		{
+			Record(TEXT("LockShare"), false, FString::Printf(TEXT("stage stuck at step %d"), Step));
+			EnterStage(EStage::Done);
+		}
+		break;
+	}
 
 	case EStage::Done:
 		if (Step == 0)

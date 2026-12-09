@@ -1043,6 +1043,10 @@ void ANagaraCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputCom
 		{
 			EnhancedInputComponent->BindAction(PauseAction, ETriggerEvent::Started, this, &ANagaraCharacter::DoTogglePause);
 		}
+		if (LockOnAction)
+		{
+			EnhancedInputComponent->BindAction(LockOnAction, ETriggerEvent::Started, this, &ANagaraCharacter::DoToggleLock);
+		}
 	}
 	else
 	{
@@ -1092,7 +1096,8 @@ bool ANagaraCharacter::IsFullMapOpen() const
 
 void ANagaraCharacter::ApplyLook(float Yaw, float Pitch, float Sensitivity)
 {
-	if (GetController() != nullptr)
+	// while hard-locked the camera belongs to the lock (no free look)
+	if (GetController() != nullptr && !(Combat && Combat->IsHardLocked()))
 	{
 		AddControllerYawInput(Yaw * Sensitivity);
 		AddControllerPitchInput(Pitch * Sensitivity * (bInvertLookY ? -1.f : 1.f));
@@ -1327,6 +1332,14 @@ ANagaraInteractable* ANagaraCharacter::GetNearestInteractable() const
 		}
 	}
 	return Best;
+}
+
+void ANagaraCharacter::DoToggleLock()
+{
+	if (Combat && !IsFullMapOpen())
+	{
+		Combat->ToggleHardLock();
+	}
 }
 
 void ANagaraCharacter::DoInteract()

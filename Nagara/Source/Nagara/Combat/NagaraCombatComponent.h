@@ -146,6 +146,49 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Combat|Targeting", meta=(ClampMin=0, ClampMax=360))
 	float SoftLockAngle = 120.f;
 
+	// ---- Hard target lock (boss doc section 8). Toggle: middle mouse / right stick click. Soft lock is unchanged when not locked.
+
+	/** Toggling the lock picks the nearest enemy inside this radius... */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Combat|HardLock", meta=(ClampMin=0, Units="cm"))
+	float HardLockAcquireRadius = 2000.f;
+
+	/** ...and inside this cone (full angle) around where the camera looks */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Combat|HardLock", meta=(ClampMin=0, ClampMax=360))
+	float HardLockAcquireAngle = 100.f;
+
+	/** The lock breaks when the target is farther than this (a boss charge covers 18 m, so 25 m) */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Combat|HardLock", meta=(ClampMin=0, Units="cm"))
+	float HardLockMaxRange = 2500.f;
+
+	/** The lock breaks after the target has been out of line of sight this long */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Combat|HardLock", meta=(ClampMin=0, Units="s"))
+	float HardLockLosGrace = 1.5f;
+
+	/** Where the target's chest sits on screen while locked: 0 = top edge, 1 = bottom (0.35-0.45 per the boss doc) */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Combat|HardLock", meta=(ClampMin=0.2, ClampMax=0.8))
+	float HardLockChestScreenFrac = 0.4f;
+
+	/** How fast the camera turns onto the target (higher = snappier) */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Combat|HardLock", meta=(ClampMin=1))
+	float HardLockCameraSpeed = 12.f;
+
+	/** Chest height above the target's origin as a share of its capsule half height */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Combat|HardLock", meta=(ClampMin=0, ClampMax=1))
+	float HardLockChestHeightShare = 0.35f;
+
+	/** Toggles the hard lock: on picks the nearest valid enemy in the forward cone (false if none), off clears it */
+	UFUNCTION(BlueprintCallable, Category="Combat|HardLock")
+	bool ToggleHardLock();
+
+	UFUNCTION(BlueprintPure, Category="Combat|HardLock")
+	AActor* GetHardLockTarget() const { return HardLockTarget.Get(); }
+
+	UFUNCTION(BlueprintPure, Category="Combat|HardLock")
+	bool IsHardLocked() const { return HardLockTarget.IsValid(); }
+
+	/** World position of the locked target's chest (the camera's aim point) */
+	FVector GetHardLockChest() const;
+
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Combat|Dodge", meta=(ClampMin=0, Units="cm/s"))
 	float DodgeSpeed = 1100.f;
 
@@ -859,6 +902,13 @@ private:
 
 	/** The finisher in progress: its target, and whether the current swing is one */
 	TWeakObjectPtr<AActor> FinisherTarget;
+
+	TWeakObjectPtr<AActor> HardLockTarget;
+	float HardLockNoLosTime = 0.f;
+	float HardLockLosTimer = 0.f;
+	bool bHardLockLosClear = true;
+	void TickHardLock(float DeltaTime);
+	void ClearHardLock(const TCHAR* Why);
 	bool bFinisherActive = false;
 
 	/** Step-in toward the soft-lock target at the start of the current swing (cm still to cover at the start, direction, time done) */

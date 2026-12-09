@@ -1885,8 +1885,7 @@ AActor* ANagaraMapGenerator::SpawnSpec(int32 Index, FSpawnSpec& Spec)
 			if (Spec.bFlag)
 			{
 				E->ConfigureStats(220.f + 20.f * (D - 1), 18.f + D, 28.f + D);
-				E->MaxPoise = 60.f;
-				E->GuardChance = 0.4f;
+				E->ApplyEliteTuning();
 			}
 			else
 			{

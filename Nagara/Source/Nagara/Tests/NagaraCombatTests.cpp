@@ -297,6 +297,17 @@ bool FNagaraFinisherRulesTest::RunTest(const FString&)
 	TestEqual(TEXT("share 1 deals full max health (kills)"), NagaraEnemyRules::FinisherDamage(100.f, 1.f, 35.f), 100.f);
 	TestEqual(TEXT("a boss share of 0.3 deals 30% of max health"), NagaraEnemyRules::FinisherDamage(500.f, 0.3f, 35.f), 150.f);
 	TestEqual(TEXT("never less than the swing itself"), NagaraEnemyRules::FinisherDamage(50.f, 0.1f, 35.f), 35.f);
+	TestEqual(TEXT("an elite share of 0.5 deals half of max health"), NagaraEnemyRules::FinisherDamage(220.f, 0.5f, 35.f), 110.f);
+	TestEqual(TEXT("a boss share of 0.15 deals 15% of max health"), NagaraEnemyRules::FinisherDamage(1000.f, 0.15f, 35.f), 150.f);
+
+	// hard lock rules
+	TestTrue(TEXT("lock holds on a live, near, visible target"), NagaraCombat::HardLockHolds(true, 1000.f, 2500.f, 0.f, 1.5f));
+	TestFalse(TEXT("lock breaks when the target is dead"), NagaraCombat::HardLockHolds(false, 1000.f, 2500.f, 0.f, 1.5f));
+	TestFalse(TEXT("lock breaks beyond max range"), NagaraCombat::HardLockHolds(true, 2600.f, 2500.f, 0.f, 1.5f));
+	TestTrue(TEXT("lock survives a short loss of sight"), NagaraCombat::HardLockHolds(true, 1000.f, 2500.f, 1.4f, 1.5f));
+	TestFalse(TEXT("lock breaks after more than 1.5 s without sight"), NagaraCombat::HardLockHolds(true, 1000.f, 2500.f, 1.6f, 1.5f));
+	TestEqual(TEXT("chest at 40% from the top aims 10% of the fov below the chest"), NagaraCombat::LockCameraPitch(0.f, 60.f, 0.4f), -6.f);
+	TestEqual(TEXT("chest at centre needs no offset"), NagaraCombat::LockCameraPitch(5.f, 60.f, 0.5f), 5.f);
 
 	// souls-like: one full L L H L string must not open a free finisher with the shipped numbers; two strings may
 	TArray<FNagaraAttackStep> S;

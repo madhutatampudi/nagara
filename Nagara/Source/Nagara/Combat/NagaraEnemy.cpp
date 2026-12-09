@@ -107,17 +107,50 @@ float ANagaraEnemy::GetTellProgress() const
 	return FMath::Clamp(float((GetWorld()->GetTimeSeconds() - TellStartTime) / Len), 0.f, 1.f);
 }
 
-void ANagaraEnemy::StartTell(bool bCharged)
+const TArray<FNagaraEnemyAttackSpec>& ANagaraEnemy::GetAttackSpecs() const
+{
+	if (Attacks.Num() > 0)
+	{
+		return Attacks;
+	}
+	// the two legacy attacks, rebuilt from the fields each call so a per-instance change to them still counts
+	LegacyAttacks.SetNum(2, EAllowShrinking::No);
+	LegacyAttacks[0].TellTime = NormalTellDuration;
+	LegacyAttacks[0].Damage = 0.f; // 0 = SwingDamage
+	LegacyAttacks[0].bGuardBreak = false;
+	LegacyAttacks[0].TokenCost = NormalTokenCost;
+	LegacyAttacks[1].TellTime = ChargedTellDuration;
+	LegacyAttacks[1].Damage = 0.f; // 0 = ChargedSwingDamage
+	LegacyAttacks[1].bGuardBreak = true;
+	LegacyAttacks[1].TokenCost = ChargedTokenCost;
+	return LegacyAttacks;
+}
+
+float ANagaraEnemy::GetTellTime(int32 AttackIndex) const
+{
+	const TArray<FNagaraEnemyAttackSpec>& Specs = GetAttackSpecs();
+	return Specs.IsValidIndex(AttackIndex) ? Specs[AttackIndex].TellTime : NormalTellDuration;
+}
+
+void ANagaraEnemy::ApplyEliteTuning()
+{
+	MaxPoise = 60.f;
+	GuardChance = 0.4f;
+	FinisherHealthShare = EliteFinisherHealthShare;
+}
+
+void ANagaraEnemy::StartTell(int32 AttackIndex)
 {
 	if (!GetWorld())
 	{
 		return;
 	}
-	bTellCharged = bCharged;
+	const TArray<FNagaraEnemyAttackSpec>& Specs = GetAttackSpecs();
+	ActiveAttackIndex = Specs.IsValidIndex(AttackIndex) ? AttackIndex : 0;
+	const bool bCharged = Specs.IsValidIndex(ActiveAttackIndex) && Specs[ActiveAttackIndex].bGuardBreak;
 	ActiveTell = bCharged ? ENagaraEnemyTell::ChargedRed : ENagaraEnemyTell::NormalGold;
 	TellStartTime = GetWorld()->GetTimeSeconds();
-	const float Dur = bCharged ? ChargedTellDuration : NormalTellDuration;
-	TellFireTime = TellStartTime + Dur;
+	TellFireTime = TellStartTime + GetTellTime(ActiveAttackIndex);
 	if (TellLight)
 	{
 		TellLight->SetLightColor(bCharged ? FLinearColor(1.f, 0.14f, 0.10f) : FLinearColor(1.f, 0.78f, 0.22f));
@@ -128,7 +161,8 @@ void ANagaraEnemy::StartTell(bool bCharged)
 
 void ANagaraEnemy::FireTelegraphedAttack(APawn* Target)
 {
-	const bool bCharged = bTellCharged;
+	const TArray<FNagaraEnemyAttackSpec>& Specs = GetAttackSpecs();
+	const bool bCharged = Specs.IsValidIndex(ActiveAttackIndex) && Specs[ActiveAttackIndex].bGuardBreak;
 	ActiveTell = ENagaraEnemyTell::None;
 	if (TellLight)
 	{
@@ -289,14 +323,17 @@ void ANagaraEnemy::Tick(float DeltaSeconds)
 		else if (bInReach && !bIsAttacking && TimeInReach >= NextAttackDelay)
 		{
 			const bool bWantCharged = FMath::FRand() < ChargedAttackChance;
-			const int32 Cost = bWantCharged ? ChargedTokenCost : NormalTokenCost;
+			// the single charged-or-not draw stays; custom Attacks lists map it to index 1 (guard-break) or 0
+			const int32 AttackIdx = bWantCharged ? 1 : 0;
+			const TArray<FNagaraEnemyAttackSpec>& AtkSpecs = GetAttackSpecs();
+			const int32 Cost = AtkSpecs.IsValidIndex(AttackIdx) ? AtkSpecs[AttackIdx].TokenCost : (bWantCharged ? ChargedTokenCost : NormalTokenCost);
 			UNagaraEnemyCoordinatorSubsystem* Coord = GetWorld()->GetSubsystem<UNagaraEnemyCoordinatorSubsystem>();
 			const bool bAcquired = !Coord || Coord->TryAcquireAttackToken(this, Cost, false);
 			if (bAcquired)
 			{
 				bHoldingAttackToken = (Coord != nullptr);
 				HeldTokenCost = Cost;
-				StartTell(bWantCharged);
+				StartTell(AttackIdx);
 			}
 			else if (Target)
 			{
@@ -778,6 +815,15 @@ ENagaraHitResult ANagaraEnemy::DeliverSwingTo(AActor* Target, bool bChargedSwing
 	}
 	FNagaraHit Hit;
 	Hit.Damage = bChargedSwing ? ChargedSwingDamage : SwingDamage;
+	{
+		// an attack's own Damage (> 0) wins over the enemy-wide field; legacy specs carry 0, so nothing changes for them
+		const TArray<FNagaraEnemyAttackSpec>& Specs = GetAttackSpecs();
+		const int32 Idx = bChargedSwing ? 1 : 0;
+		if (Specs.IsValidIndex(Idx) && Specs[Idx].Damage > 0.f)
+		{
+			Hit.Damage = Specs[Idx].Damage;
+		}
+	}
 	Hit.PoiseDamage = Hit.Damage;
 	Hit.Knockback = bChargedSwing ? 500.f : MeleeKnockbackImpulse;
 	Hit.Launch = bChargedSwing ? 200.f : 0.f;

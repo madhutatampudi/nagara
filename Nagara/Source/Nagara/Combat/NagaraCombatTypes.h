@@ -222,6 +222,25 @@ struct FNagaraHitOutcome
 
 namespace NagaraCombat
 {
+	/**
+	 * Hard target lock (boss doc section 8): the lock holds while the target lives, stays within MaxRange (cm) and has not been out of
+	 * line of sight for more than LosGrace seconds. NoLosTime is how long line of sight has been lost (0 while it is clear).
+	 */
+	inline bool HardLockHolds(bool bTargetAlive, float DistanceCm, float MaxRangeCm, float NoLosTime, float LosGrace)
+	{
+		return bTargetAlive && DistanceCm <= MaxRangeCm && NoLosTime <= LosGrace;
+	}
+
+	/**
+	 * The camera pitch (degrees) that puts the target's chest ChestScreenFrac of the way down the screen (0 = top, 0.5 = centre):
+	 * the pitch straight at the chest, lowered by the offset from centre, as a share of the vertical field of view.
+	 * Positive pitch looks up; a chest above centre (frac < 0.5) needs the camera aimed lower than the chest.
+	 */
+	inline float LockCameraPitch(float PitchToChestDeg, float VerticalFovDeg, float ChestScreenFrac)
+	{
+		return PitchToChestDeg - (0.5f - ChestScreenFrac) * VerticalFovDeg;
+	}
+
 	/** Next step for an input: from no step it is the input's opener, otherwise the current step's link. INDEX_NONE if none. */
 	inline int32 ResolveNextStep(const TArray<FNagaraAttackStep>& Steps, int32 Current, ENagaraAttackInput Input, int32 LightStart, int32 HeavyStart)
 	{
