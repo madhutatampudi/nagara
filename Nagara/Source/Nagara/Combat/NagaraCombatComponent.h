@@ -63,6 +63,37 @@ struct FNagaraBladeStats
 
 /** Fab effects for one Astra (owner's packs, 2026-11-30; Docs/Plans/2026-11-30-fab-assets-plan.md rows 5-9): a Niagara
  *  system under the feet while it is cast, and one where it lands. Colour goes to the systems' Color* user parameters. */
+/** How one weight of blow feels when it lands (2026-12-10 combat feel). Units in each comment. */
+USTRUCT(BlueprintType)
+struct FNagaraHitFeel
+{
+	GENERATED_BODY()
+
+	/** Freeze of attacker and target, seconds (world time at the 0.05 dilation) */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Feel", meta=(ClampMin=0, Units="s"))
+	float HitStop = 0.05f;
+
+	/** Camera shake size, cm of camera offset (scaled by the player's Camera Shake setting, 0 with Reduce Motion) */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Feel", meta=(ClampMin=0, Units="cm"))
+	float ShakeAmplitude = 0.f;
+
+	/** Camera shake length, seconds */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Feel", meta=(ClampMin=0, Units="s"))
+	float ShakeDuration = 0.1f;
+
+	/** Field-of-view kick on impact, degrees (negative = push in; scaled like the shake) */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Feel", meta=(Units="deg"))
+	float FOVKick = 0.f;
+
+	/** Camera arm push on impact, cm (negative = toward the hero; scaled like the shake) */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Feel", meta=(Units="cm"))
+	float ArmPush = 0.f;
+
+	/** Full-screen impact frame length, seconds; 0 = none (also off with Reduce Motion) */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Feel", meta=(ClampMin=0, Units="s"))
+	float ImpactFrame = 0.f;
+};
+
 USTRUCT(BlueprintType)
 struct FNagaraAstraFabFX
 {
@@ -254,6 +285,20 @@ public:
 	/** Stagger given to an attacker whose hit was perfect-blocked */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Combat|Reactions", meta=(ClampMin=0, Units="s"))
 	float PerfectBlockStaggerTime = 1.5f;
+
+	/** Per-weight impact feel: light blows are tiny, heavy medium, charged / Earthshaker / Skyfall strong with an impact frame */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Combat|Feel")
+	FNagaraHitFeel LightFeel = FNagaraHitFeel{0.055f, 1.5f, 0.10f, 0.f, 0.f, 0.f};
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Combat|Feel")
+	FNagaraHitFeel HeavyFeel = FNagaraHitFeel{0.10f, 4.f, 0.18f, -1.5f, -10.f, 0.f};
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Combat|Feel")
+	FNagaraHitFeel ChargedFeel = FNagaraHitFeel{0.14f, 8.f, 0.28f, -3.5f, -30.f, 0.07f};
+
+	/** Impact frame (seconds) when a guard is broken or a perfect parry lands */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Combat|Feel", meta=(ClampMin=0, Units="s"))
+	float ParryImpactFrame = 0.06f;
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Combat|Reactions")
 	TArray<TObjectPtr<UAnimSequenceBase>> LightHitReacts;

@@ -910,6 +910,12 @@ void ANagaraCharacter::Tick(float DeltaSeconds)
 
 void ANagaraCharacter::AddCameraPunch(float FOVKick, float InTime, float OutTime, float ArmPush, float ShakeAmplitude, float ShakeDuration, float ShakeFrequency)
 {
+	// the player's Camera Shake setting scales every punch and shake; Reduce Motion makes it 0 (accessibility)
+	if (const UNagaraGameUserSettings* Settings = UNagaraGameUserSettings::Get())
+	{
+		const float K = Settings->GetEffectiveCameraShake();
+		FOVKick *= K; ArmPush *= K; ShakeAmplitude *= K;
+	}
 	// a stronger punch replaces a weaker one in progress; a weaker one never cuts a stronger one short
 	const float Current = PunchFOV * NagaraAstra::PunchEnvelope(PunchTime, PunchIn, PunchOut);
 	if (FMath::Abs(FOVKick) >= FMath::Abs(Current) || FMath::Abs(ArmPush) > FMath::Abs(PunchArm))

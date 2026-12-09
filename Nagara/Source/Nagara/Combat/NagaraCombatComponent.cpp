@@ -1673,6 +1673,7 @@ void UNagaraCombatComponent::ApplyStepToActor(AActor* Target, UPrimitiveComponen
 			else if (R == ENagaraHitResult::GuardBroken)
 			{
 				SetFeedback(TEXT("GUARD BREAK!"), FLinearColor(1.f, 0.6f, 0.1f));
+				if (ANagaraCharacter* Hero = Cast<ANagaraCharacter>(Owner)) { Hero->PlayImpactFrame(ParryImpactFrame); }
 			}
 			if (bLanded && (Step.Name == TEXT("ChargedHeavy") || Step.Name == TEXT("Earthshaker")))
 			{
@@ -1706,7 +1707,16 @@ void UNagaraCombatComponent::ApplyStepToActor(AActor* Target, UPrimitiveComponen
 
 	if (bLanded)
 	{
-		HitStop(Target);
+		// per-weight feel: hit-stop, camera shake and (charged only) the impact frame
+		const bool bChargedBlow = Step.Name == TEXT("ChargedHeavy") || Step.Name == TEXT("Earthshaker") || Step.Name == TEXT("Skyfall");
+		const bool bHeavyBlow = bChargedBlow || Step.Name == TEXT("Heavy") || Step.Name == TEXT("Cleave") || Step.Name == TEXT("RisingSlash");
+		const FNagaraHitFeel& Feel = bChargedBlow ? ChargedFeel : (bHeavyBlow ? HeavyFeel : LightFeel);
+		HitStop(Target, Feel.HitStop);
+		if (ANagaraCharacter* Hero = Cast<ANagaraCharacter>(Owner))
+		{
+			Hero->AddCameraPunch(Feel.FOVKick, 0.03f, 0.16f, Feel.ArmPush, Feel.ShakeAmplitude, Feel.ShakeDuration, 26.f);
+			if (Feel.ImpactFrame > 0.f) { Hero->PlayImpactFrame(Feel.ImpactFrame); }
+		}
 		AddAstraEnergy(AstraEnergyPerHit); // Astra energy is charged through attacks (bible §16)
 	}
 	if (bLanded || bBlocked)
@@ -2005,6 +2015,7 @@ ENagaraHitResult UNagaraCombatComponent::ReceiveHit(const FNagaraHit& Hit)
 		if (ANagaraCharacter* Hero = Cast<ANagaraCharacter>(Char))
 		{
 			Hero->AddCameraPunch(-2.f, 0.03f, 0.14f, -15.f, 2.2f, 0.12f, 28.f);
+			Hero->PlayImpactFrame(ParryImpactFrame);
 		}
 		SpawnFX(PerfectBlockFXClass, Owner->GetActorLocation() + Owner->GetActorForwardVector() * 60.f, 120.f);
 		if (INagaraCombatTarget* Attacker = Cast<INagaraCombatTarget>(Hit.Instigator))
