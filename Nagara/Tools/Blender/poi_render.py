@@ -157,6 +157,22 @@ def render_views(name, out_dir):
     for label, direction in views:
         _look(cam, centre + direction.normalized() * dist, centre)
         paths.append(_render(scene, out_dir, name, label))
+    if obj.get("poi_turnaround"):
+        # orthographic front / side / back / top-down like a turnaround sheet (entrance -X: side view has the stairs on the left,
+        # top view has the entrance at the bottom)
+        scene.render.resolution_x, scene.render.resolution_y = 1000, 1000
+        cam_data.type = "ORTHO"
+        cam_data.ortho_scale = max(mx.z - mn.z, mx.y - mn.y, mx.x - mn.x) * 1.12
+        far = 300.0
+        for label, d, extent in (("turn_front", Vector((-1, 0, 0)), None), ("turn_side", Vector((0, -1, 0)), None),
+                                 ("turn_back", Vector((1, 0, 0)), None)):
+            _look(cam, centre + d * far, centre)
+            paths.append(_render(scene, out_dir, name, label))
+        cam.location = Vector((centre.x, centre.y, centre.z + far))
+        cam.rotation_euler = (0.0, 0.0, -math.pi / 2)
+        paths.append(_render(scene, out_dir, name, "turn_top"))
+        cam_data.type = "PERSP"
+        scene.render.resolution_x, scene.render.resolution_y = RES
     if spots:
         x, y, z, h, depth = spots[0]
         cam_data.lens = 26

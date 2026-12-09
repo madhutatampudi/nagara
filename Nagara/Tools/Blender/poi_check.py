@@ -19,7 +19,7 @@ import bpy
 from mathutils import Matrix, Vector
 from mathutils.bvhtree import BVHTree
 
-ROLE_SLOTS = {"Stone", "StoneTrim", "Gold", "Rock", "Wood", "Iron", "Cloth", "Door", "Mist", "Ivy", "Rust"}   # Ivy: owner 2026-11-29
+ROLE_SLOTS = {"Stone", "StoneTrim", "Gold", "Rock", "Wood", "Iron", "Cloth", "Door", "Mist", "Ivy", "Rust", "Bone", "Porcelain", "FungiGlow"}   # Ivy: owner 2026-11-29; Bone/Porcelain/FungiGlow: skeleton shrine 2026-12-10
 # hill city kit (2026-12-01, plan 2026-12-01-world1-hill-city-plan.md task 1): the design's role list plus Rust (rusted market
 # metal replaces the clean Iron look in the city). No Iron, Door or Mist in the city.
 KIT_SLOTS = {"Stone", "StoneTrim", "Rock", "Gold", "Wood", "Cloth", "Ivy", "Rust"}
@@ -68,6 +68,9 @@ SPECS = {
                             max_tris=1_500_000, mouth=((7, 9), (5.5, 7), (6, 8)), behind=6.0),
     "SM_POI_WaterfallCave": dict(size=((10, 28), (12, 28), (8, 16)), slots={"Rock", "Mist"}, min_blocks=0,
                                  max_tris=1_000_000, mouth=((5, 8), (4, 6), (6, 8)), behind=6.0),
+    # 2026-12-10 skeleton shrine (replaces the old trap sites; stand-in art): plinth + stairs + hall + dome + turrets, door closed
+    "SM_POI_SkeletonShrine": dict(size=((16, 22), (13, 22), (14, 19)), slots={"Stone", "StoneTrim", "Bone", "Porcelain", "Iron", "Ivy"},
+                                  min_blocks=100, max_tris=400_000, stairs=1),
     "SM_POI_Watchtower": dict(size=((7, 11), (7, 11), (14, 18)), slots={"Stone", "StoneTrim", "Gold", "Door", "Wood"},
                               min_blocks=300, max_tris=800_000, doors=((1.6, 2.4), (2.8, 3.6), 0.5), stairs=0),
 }
