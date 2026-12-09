@@ -1594,6 +1594,50 @@ void ANagaraMapGenerator::BuildContent(int32 Index)
 	case ENagaraChunkType::TrapGround:
 	{
 		ScatterTrees(Index, Rng, 4, 800.f);
+		if (CurrentWorld == 1)
+		{
+			// world 1: a ruined skeleton shrine (PLACEHOLDER name) instead of the traps. No mesh: a plain clearing.
+			static const TCHAR* ShrinePath = TEXT("/Game/World/POI/SM_POI_SkeletonShrine/SM_POI_SkeletonShrine.SM_POI_SkeletonShrine");
+			static const TCHAR* FungiPath = TEXT("/Game/World/POI/SM_Shrine_Prop_FungiCluster/SM_Shrine_Prop_FungiCluster.SM_Shrine_Prop_FungiCluster");
+			UStaticMesh* Shrine = LoadObject<UStaticMesh>(nullptr, ShrinePath);
+			UStaticMesh* Fungi = LoadObject<UStaticMesh>(nullptr, FungiPath);
+			if (!Shrine || !Fungi)
+			{
+				static bool bLogged = false;
+				if (!bLogged)
+				{
+					bLogged = true;
+					UE_LOG(LogNagaraMap, Warning, TEXT("NAGARA_MAP skeleton shrine mesh missing (shrine %d, fungi %d): world 1 trap sites stay plain clearings"), Shrine != nullptr, Fungi != nullptr);
+				}
+				break;
+			}
+			const float ShrineKeepOut = 1200.f; // cm, footprint radius from the model origin (PLACEHOLDER until the mesh is final)
+			const float StairFoot = 1100.f;     // cm in front of the origin, along the entrance (-X in model space)
+			auto Ground = [&](const FVector& P) { return Terrain ? float(Terrain->GroundZAt(P)) : float(C.Z); };
+			// the entrance faces the start site, where the hero arrives from; random if this site is the start
+			const FVector From = SiteCenters.IsValidIndex(Layout.Start.X) ? SiteCenters[Layout.Start.X] : C;
+			const bool bToStart = FVector::Dist2D(From, C) > 100.f;
+			const float Yaw = bToStart ? FMath::RadiansToDegrees(FMath::Atan2(From.Y - C.Y, From.X - C.X)) + 180.f : Rng.FRandRange(0.f, 360.f);
+			const FVector Out = FRotator(0.f, Yaw + 180.f, 0.f).Vector(); // the way the door looks
+			// level with the mean ground under the footprint, sunk 50 cm so the plinth grows out of a slope
+			float Sum = Ground(C);
+			for (const FVector2D& O : { FVector2D(600, 0), FVector2D(-600, 0), FVector2D(0, 600), FVector2D(0, -600) })
+			{
+				Sum += Ground(C + FVector(O.X, O.Y, 0.f));
+			}
+			const FVector Base(C.X, C.Y, Sum / 5.f - 50.f);
+			AddBuilding(Shrine, Base, Yaw, true);
+			RT.KeepOut.Add(FVector(C.X, C.Y, ShrineKeepOut));
+			const int32 NumFungi = Rng.RandRange(6, 10);
+			for (int32 k = 0; k < NumFungi; ++k)
+			{
+				const FVector P = RingPoint(Rng.FRandRange(0.65f, 0.95f) * ShrineKeepOut, Rng.FRandRange(0.f, 360.f));
+				AddShape(Fungi, nullptr, FTransform(FRotator(0.f, Rng.FRandRange(0.f, 360.f), 0.f).Quaternion(), FVector(P.X, P.Y, Ground(P) - 5.f), FVector(Rng.FRandRange(0.8f, 1.3f))), false, true, false, Rng.FRandRange(1500.f, 2500.f));
+			}
+			const FVector Reward = C + Out * StairFoot;
+			AddSpec(Index, ESpawn::Pickup, FVector(Reward.X, Reward.Y, Ground(Reward) + 90.f), 0.f, RandomPickup(false));
+			break;
+		}
 		TArray<FVector> Plates;
 		Plates.Add(C); // the reward sits on a plate
 		for (int32 k = 0; k < 60 && Plates.Num() < 7; ++k)
@@ -2205,7 +2249,7 @@ void ANagaraMapGenerator::UpdateStreaming()
 		switch (Layout.At(PlayerCell).Type) // descriptive placeholders, not lore
 		{
 		case ENagaraChunkType::Ruin: Name = TEXT("OLD RUIN"); break;
-		case ENagaraChunkType::TrapGround: Name = TEXT("OLD TRAPS"); break;
+		case ENagaraChunkType::TrapGround: Name = CurrentWorld == 1 ? TEXT("SHRINE") : TEXT("OLD TRAPS"); break; // SHRINE is a PLACEHOLDER
 		case ENagaraChunkType::Puzzle: Name = TEXT("SEALED CACHE"); Objective = TEXT("Push the stone onto the plate to open the cache"); break;
 		case ENagaraChunkType::Ford: Name = TEXT("RIVER FORD"); break;
 		case ENagaraChunkType::Goal: Name = TEXT("THE SHRINE"); Objective = TEXT("Reach the relic beyond the flame"); break;
@@ -6552,7 +6596,7 @@ void ANagaraMapGenerator::UpdateStreamingV2(const FVector& PlayerLocation)
 		switch (Layout.Chunks[Here].Type) // descriptive placeholders, not lore
 		{
 		case ENagaraChunkType::Ruin: Name = TEXT("OLD RUIN"); break;
-		case ENagaraChunkType::TrapGround: Name = TEXT("OLD TRAPS"); break;
+		case ENagaraChunkType::TrapGround: Name = CurrentWorld == 1 ? TEXT("SHRINE") : TEXT("OLD TRAPS"); break; // SHRINE is a PLACEHOLDER
 		case ENagaraChunkType::Puzzle: Name = TEXT("SEALED CACHE"); Objective = TEXT("Push the stone onto the plate to open the cache"); break;
 		case ENagaraChunkType::Goal: Name = TEXT("THE SHRINE"); Objective = TEXT("Reach the relic beyond the flame"); break;
 		default: break;
