@@ -115,3 +115,11 @@ From `Docs/Design/2026-12-09-meshy-asset-bible/08-generation-order-and-budget.md
 | 6.1 | Rootborn glow | Cyan-teal `#3FE0D0`, matching the boss fungus |
 | S2 | NPC looks | Approved, subject to the OpenChecks C99 cross-check with the characters doc |
 | I1-I4 | Items | The three legendaries already built; relics 3-4 from the items doc §6; ghee lamp, oil and medallion uses checked against code; the Root-Hook is the boss reward |
+
+## World 1 only, 2026-12-09 ("lets just build the world 1, lets worry about the rest of the worlds later")
+
+| Decision | Choice | Notes |
+|---|---|---|
+| Build scope | **World 1 only** until the world 1 slice is finished (title → world 1 → hill city → temple boss → back to camp). World 2 and later wait; their layouts stay in code, untouched. | ⚑ Amends the 2026-12-09 cut list, which kept world 2 for release. Whether release ships with one world or two: **revisit after world 1.** |
+| Meshy | The world 2 enemies and weapons (11 rows) move out of P2 to "W2 (later)"; the world 2 boss design (E3) waits. | File 08 of the asset bible |
+| Build order | Unchanged slice-first order: M0 packaged 5.9 build → M1 shell gaps → M2 world 1 slice (target lock, boss on a stand-in body, side missions). | Design round file 02 |

@@ -98,7 +98,7 @@ Rig the body and test it in the hall **before** wave 2.
 1. the world 1 P2 enemies (Hook Hauler, Pot Thrower, Salt Breaker, Factor, Old Thornback);
 2. the hero sets A and B, then SM_Wpn_Hero_Greatsword and SK_Hero_EternalWarrior only if the kept hero fails the in-game look check (H1);
 3. the camp extras (Pell_Camp, Tamo's pack and staff, Torvan's hammer, Haddu's notebook, fish basket);
-4. the world 2 roster (Ash Sworn, Hush Knife, Moss Reciter, Moss Warden, Reed Lurker) and the **world 2 boss once decided** (E3);
+4. ~~the world 2 roster~~ DEFERRED 2026-12-09 (owner: world 1 only for now): Ash Sworn, Hush Knife, Moss Reciter, Moss Warden, Reed Lurker and the world 2 boss (E3) wait until world 1 is finished;
 5. the maker armours and helms;
 6. the legendaries, set jewellery and maker jewellery;
 7. the hall P2 props and the ruin one-offs.
@@ -244,17 +244,17 @@ Rig the body and test it in the hall **before** wave 2.
 | SM_Factor_FamilyTokens | P2 | 04 | T | 1 | todo | | |
 | SM_Factor_TallyBoard | P2 | 04 | T | 1 | todo | | |
 | SK_Enemy_OldThornback | P2 | 04 | I3 | 3-5 | todo | | |
-| SK_Enemy_ReedLurker | P2 | 04 | I3 | 3-4 | todo | | |
-| SK_Enemy_AshSworn | P2 | 04 | I3 | 2-3 | todo | | |
-| SM_Wpn_WoodAxe | P2 | 04 | T | 1 | todo | | |
-| SM_Wpn_Torch | P2 | 04 | T | 1 | todo | | |
-| SK_Enemy_HushKnife | P2 | 04 | I3 | 2-4 | todo | | |
-| SM_Wpn_HookBlade | P2 | 04 | T | 1-2 | todo | | |
-| SM_Wpn_ThrowKnife | P2 | 04 | T | 1 | todo | | |
-| SK_Enemy_MossReciter | P2 | 04 | I3 | 2-4 | todo | | |
-| SM_Wpn_CenserStaff | P2 | 04 | T | 1-2 | todo | | |
-| SK_Enemy_MossWarden | P2 | 04 | I3 | 2-3 | todo | | |
-| SM_Wpn_CenserFlail | P2 | 04 | T | 1 | todo | | |
+| SK_Enemy_ReedLurker | W2 (later) | 04 | I3 | 3-4 | todo | | |
+| SK_Enemy_AshSworn | W2 (later) | 04 | I3 | 2-3 | todo | | |
+| SM_Wpn_WoodAxe | W2 (later) | 04 | T | 1 | todo | | |
+| SM_Wpn_Torch | W2 (later) | 04 | T | 1 | todo | | |
+| SK_Enemy_HushKnife | W2 (later) | 04 | I3 | 2-4 | todo | | |
+| SM_Wpn_HookBlade | W2 (later) | 04 | T | 1-2 | todo | | |
+| SM_Wpn_ThrowKnife | W2 (later) | 04 | T | 1 | todo | | |
+| SK_Enemy_MossReciter | W2 (later) | 04 | I3 | 2-4 | todo | | |
+| SM_Wpn_CenserStaff | W2 (later) | 04 | T | 1-2 | todo | | |
+| SK_Enemy_MossWarden | W2 (later) | 04 | I3 | 2-3 | todo | | |
+| SM_Wpn_CenserFlail | W2 (later) | 04 | T | 1 | todo | | |
 | SK_NPC_Pell_Camp | P2 | 05 | RT | 1 | todo | | |
 | SK_NPC_Haddu | P1 (S1: camp in slice) | 05 | I3 + head | 3-4 | todo | | |
 | SK_NPC_Nesh | P1 (S1: camp in slice) | 05 | I3 + head | 3-4 | todo | | |
@@ -323,15 +323,17 @@ Rig the body and test it in the hall **before** wave 2.
 
 **Row counts (the same as each file's ID list):**
 
-| | P1 | P2 | P3 | Total |
-|---|---|---|---|---|
-| 02 | 0 | 20 | 4 | 24 |
-| 03 | 17 | 6 | 0 | 23 |
-| 04 | 13 | 21 | 1 | 35 |
-| 05 | 7 | 10 | 3 | 20 |
-| 06 | 16 | 21 | 2 | 39 |
-| 07 | 25 | 13 | 1 | 39 |
-| **All** | **78** | **91** | **11** | **180** |
+| | P1 | P2 | W2 (later) | P3 | Total |
+|---|---|---|---|---|---|
+| 02 | 0 | 20 | 0 | 4 | 24 |
+| 03 | 17 | 6 | 0 | 0 | 23 |
+| 04 | 13 | 10 | 11 | 1 | 35 |
+| 05 | 7 | 10 | 0 | 3 | 20 |
+| 06 | 16 | 21 | 0 | 2 | 39 |
+| 07 | 25 | 13 | 0 | 1 | 39 |
+| **All** | **78** | **80** | **11** | **11** | **180** |
+
+W2 (later) = the world 2 enemies and their weapons, deferred 2026-12-09 (owner: "lets just build the world 1, lets worry about the rest of the worlds later"). The world 2 boss (E3) has no rows yet; its design pass waits too.
 
 About 15 of these rows are Blender, decal or retexture work, not new Meshy generations.
 
@@ -351,7 +353,7 @@ About 15 of these rows are Blender, decal or retexture work, not new Meshy gener
 | B3 | The boss source: crop the owner's picture (A) or a new clean sheet (B) | A first |
 | E1 | Shield Raider (NEW) | add it: it teaches the guard break before the Breaker |
 | E2 | Hush Knife moved to world 2 | yes (release scope) |
-| E3 | The world 2 boss | needs a design pass; no model yet |
+| E3 | The world 2 boss | DEFERRED 2026-12-09 with all of world 2 |
 | E4 | Thornback in the world 1 slice | yes, if the slice has the "first Rootborn" beat |
 | 6.1 | Rootborn glow colour (existing) | cyan-teal `#3FE0D0`, matching the boss fungus |
 | S1 | Is the camp in the world 1 slice | if yes, 6 camp NPCs + 4 props move to P1 (about +700 credits) |
