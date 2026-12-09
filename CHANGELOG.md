@@ -1,5 +1,13 @@
 # NAGARA — Change Log
 
+## 2026-12-09 (Claude Code) - M0: packaged UE 5.9 build (BUILT, PACKAGED MAP CHECK 24/25)
+
+- **Scope:** owner: "lets just build the world 1". World 1 slice work starts with M0 (design round file 02).
+- **Fix 1:** the game target `Nagara.Target.cs` now uses `BuildSettingsVersion.V8`. In 5.9, V7 keeps `Tests/` folders in the game build, which the shared UnrealGame environment refuses (UBT: "Nagara modifies the values of properties: IncludeTestsFolder"). V8 changes only that. The editor target stays V7 and still builds the tests; the scripted checks live outside `Tests/`.
+- **Fix 2:** the `DefaultGame.ini` cook list gains 6 folders the code loads by path: `/Game/World/City` (without it the packaged game had **no hill city or temple**), `/Game/Characters/EmeraldThornSovereign` (main hero body), `/Game/Free_Magic/VFX_Niagara`, `/Game/World/Loot`, `/Game/StylizedBarrierShader/Materials`, `/ModularWeaponTrailsLite/Presets`.
+- **Verified:** the package succeeds (about 6 min, 2.3 GB). Packaged map check world 1 seed 1234: 24/25. City, temple hall, climb fight and back door pass; 30 fps at start, middle and goal; City walk 29 fps average; video memory peak 2672 MB, 0 over budget (the November package was 500 MB over). The only FAIL is Layout (first build 5822 ms, the known warm-up flake). The exe with no arguments loads `Lvl_Title` and runs.
+- **Not verified:** a 20-minute hand play through the menus, the blade trail in the package (its preset is still not cooked: the plugin is marked 5.8), seeds 7 and 42 packaged. See OpenChecks C100.
+
 ## 2026-12-09 (Claude Code) - Design round and Meshy asset bible (DESIGN ONLY, nothing built)
 
 - **Design round** (`Docs/Design/2026-12-08-design-round/`, commit 120374b): a game-director agent and a story-director agent wrote the next plan, gameplay systems, side-quest mechanics and stories, story development, and the Grave-Claw Scuttler boss fight and origin. Review and merged side-quest list: file 20.
