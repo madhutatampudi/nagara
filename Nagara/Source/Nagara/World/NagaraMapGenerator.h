@@ -567,6 +567,8 @@ private:
 	void CheckTeleport(const FVector& Location);
 	// ---- the hill city (PLACEHOLDER names), built in world 1 when its plan has a city
 	void BuildHillCity();
+	/** The boss hall's dressing (PLACEHOLDER kit SM_Boss_*): torches, braziers, dais + throne, banners, chains, reliefs, bones, fungus. HallW = the temple's world frame (model z 0 = hall floor) */
+	void BuildBossHall(const FTransform& HallW);
 	/** Spawns the climb enemies once the hero comes within 100 m of the market */
 	void UpdateCityEnemies(const FVector& PlayerLocation, bool bForce = false);
 	/** The street centreline, market first (world cm); the hall centre; the main gate; the back door */
@@ -576,6 +578,8 @@ private:
 	TArray<TWeakObjectPtr<AActor>> CityEnemies;
 	/** City frame in world space; the wall pieces' extent in that frame; where the wall may be entered (gates, breaches) */
 	FTransform CityWorldFrame;
+	/** The temple's world frame (hall-local cm: x 900..3900 inside, y +-1500, floor z 0, entrance at -X, Unreal y = -Blender y) */
+	FTransform CityHallFrame;
 	FBox2D CityWallRect = FBox2D(ForceInit);
 	TArray<FVector> CityEntries;
 	bool bCityEnemiesSpawned = false;

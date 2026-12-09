@@ -3390,7 +3390,33 @@ void ANagaraMapGenerator::TickCheck(float DeltaSeconds)
 		if (CheckStep == 7 && T > 9.0)   // the eye adapts to the dark hall
 		{
 			Shot(TEXT("City_Hall"));   // the frame is taken after this tick: move on only after the next
-			CheckStep = 8; CheckStageTime = Now;
+			CheckStep = FParse::Param(FCommandLine::Get(), TEXT("NagaraHallShots")) ? 70 : 8; CheckStageTime = Now;
+			return;
+		}
+		if (CheckStep >= 70 && CheckStep < 76)   // -NagaraHallShots: three more views of the boss hall (hall-local cm: stand, look at)
+		{
+			struct FHallView { FVector Stand, Target; const TCHAR* Name; };
+			static const FHallView Views[3] = {
+				{ FVector(1500.f, 0.f, 0.f), FVector(3650.f, 0.f, 250.f), TEXT("City_Hall_Throne") },   // from the front door end, the dais and throne
+				{ FVector(3200.f, 0.f, 0.f), FVector(900.f, 0.f, 300.f), TEXT("City_Hall_ToDoor") },     // from the throne's foot back to the great door
+				{ FVector(2700.f, -850.f, 0.f), FVector(3350.f, 1500.f, 300.f), TEXT("City_Hall_Wall") } };   // one side wall with torches and banners
+			const int32 View = (CheckStep - 70) / 2;
+			if ((CheckStep & 1) == 0)
+			{
+				const FVector At = CityHallFrame.TransformPosition(Views[View].Stand);
+				CheckTeleport(At + FVector(0.f, 0.f, FeetUp));
+				if (PC)
+				{
+					const FVector Dir = CityHallFrame.TransformPosition(Views[View].Target) - (At + FVector(0.f, 0.f, 160.f));
+					PC->SetControlRotation(FRotator(FMath::RadiansToDegrees(FMath::Atan2(Dir.Z, Dir.Size2D())), Dir.Rotation().Yaw, 0.f));
+				}
+				CheckStep++; CheckStageTime = Now;
+			}
+			else if (T > 3.0)
+			{
+				Shot(Views[View].Name);
+				CheckStep = View == 2 ? 8 : CheckStep + 1; CheckStageTime = Now;
+			}
 			return;
 		}
 		if (CheckStep == 8 && T > 1.0) // the city from 300 m down the axis and 50 m up
@@ -6253,6 +6279,7 @@ void ANagaraMapGenerator::BuildHillCity()
 			AddShape(Mesh, nullptr, W, true);
 			++Placed;
 			const FString Name = Mesh->GetName();
+			if (Tag == TEXT("temple")) { CityHallFrame = W; }
 			if (Name.StartsWith(TEXT("SM_City_Wall_")) || Name.StartsWith(TEXT("SM_City_Gate_")))
 			{
 				CityWallRect += FVector2D(Piece.Local.GetLocation());
@@ -6519,8 +6546,115 @@ void ANagaraMapGenerator::BuildHillCity()
 			AddLight(CityHallCentre + Side * (RimOut * Sgn) + FVector(0.f, 0.f, 120.f), 8000.f, FLinearColor(1.f, 0.66f, 0.30f), 1700.f);
 		}
 	}
+	BuildBossHall(CityHallFrame);
 	UE_LOG(LogNagaraMap, Display, TEXT("NAGARA_CITY built: %d pieces, %d street points, %d climb spawn candidates, %d forest instances cleared, door %s"),
 		Placed, CityStreet.Num(), CityClimbSpawns.Num(), Cleared, TempleDoor ? TEXT("yes") : TEXT("NO"));
+}
+
+void ANagaraMapGenerator::BuildBossHall(const FTransform& HallW)
+{
+	// PLACEHOLDER kit (SM_Boss_*, Blender-made): everything is placed in the temple frame, floor z 0, inside x 900..3900, y +-1500, entrance at -X.
+	// The fight floor is the square of +-1000 around x 2400; nothing but the dais edge reaches into it. Lights: shadowless, 9 in all.
+	if (FParse::Param(FCommandLine::Get(), TEXT("NagaraNoBossHall")))
+	{
+		return;
+	}
+	auto Load = [](const TCHAR* Name) { return LoadObject<UStaticMesh>(nullptr, *FString::Printf(TEXT("/Game/World/City/BossHall/SM_Boss_%s/SM_Boss_%s.SM_Boss_%s"), Name, Name, Name)); };
+	UStaticMesh* Torch = Load(TEXT("Torch_Wall_A"));
+	UStaticMesh* Flame = Load(TEXT("FlameCard"));
+	UStaticMesh* Brazier = Load(TEXT("Brazier_Tall_A"));
+	UStaticMesh* Dais = Load(TEXT("Dais_Altar_A"));
+	UStaticMesh* Throne = Load(TEXT("Throne"));
+	if (!Torch || !Flame || !Brazier || !Dais || !Throne)
+	{
+		UE_LOG(LogNagaraMap, Warning, TEXT("NAGARA_CITY bosshall: kit meshes missing, hall left bare"));
+		return;
+	}
+	int32 Pieces = 0, Torches = 0, Lights = 0;
+	auto Put = [&](UStaticMesh* M, const FVector& L, float Yaw, float Scale = 1.f, bool bCollide = false, bool bShadow = true)
+	{
+		if (!M) { return; }
+		AddShape(M, nullptr, FTransform(HallW.GetRotation() * FRotator(0.f, Yaw, 0.f).Quaternion(), HallW.TransformPosition(L), FVector(Scale)), bCollide, true, bShadow);
+		++Pieces;
+	};
+	auto Lamp = [&](const FVector& L, float Intensity, const FLinearColor& Color, float Radius) { AddLight(HallW.TransformPosition(L), Intensity, Color, Radius); ++Lights; };
+	const FLinearColor Fire(1.f, 0.55f, 0.22f), Cold(0.4f, 0.85f, 1.f);
+	const float WallY = 1498.f, BackX = 3898.f, TorchZ = 280.f;
+
+	// wall torches: socket Flame (-46.6,0,60.7), Light (-58.1,0,78.8) in the torch's frame (it points -X from the mount)
+	struct FTorchSpot { float X, Y, Yaw; int32 Group; };
+	const TArray<FTorchSpot> Spots = {
+		{ 1230.f, WallY, 90.f, 0 }, { 1675.f, WallY, 90.f, 0 }, { 3125.f, WallY, 90.f, 1 }, { 3570.f, WallY, 90.f, 1 },
+		{ 1230.f, -WallY, -90.f, 2 }, { 1675.f, -WallY, -90.f, 2 }, { 3125.f, -WallY, -90.f, 3 },
+		{ BackX, -420.f, 0.f, 4 }, { BackX, 420.f, 0.f, 4 } };
+	TMap<int32, TPair<FVector, int32>> GroupLight;
+	for (const FTorchSpot& S : Spots)
+	{
+		const FRotator R(0.f, S.Yaw, 0.f);
+		const FVector Mount(S.X, S.Y, TorchZ);
+		Put(Torch, Mount, S.Yaw);
+		Put(Flame, Mount + R.RotateVector(FVector(-46.6f, 0.f, 60.7f)), S.Yaw, 1.f, false, false);
+		TPair<FVector, int32>& G = GroupLight.FindOrAdd(S.Group);
+		G.Key += Mount + R.RotateVector(FVector(-58.1f, 0.f, 78.8f));
+		++G.Value;
+		++Torches;
+	}
+	for (const TPair<int32, TPair<FVector, int32>>& G : GroupLight)
+	{
+		Lamp(G.Value.Key / float(G.Value.Value), 2500.f, Fire, 800.f);   // one light per torch group
+	}
+	// banners above the side-wall torches, chains with their anchors over the fight-floor edge
+	UStaticMesh* BannerA = Load(TEXT("Banner_Torn_A"));
+	UStaticMesh* BannerB = Load(TEXT("Banner_Torn_B"));
+	int32 Alt = 0;
+	for (const FTorchSpot& S : Spots)
+	{
+		if (S.Group < 4) { Put((Alt++ & 1) ? BannerB : BannerA, FVector(S.X, S.Y, 960.f), S.Yaw); }
+	}
+	UStaticMesh* ChainA = Load(TEXT("Chain_Hang_A"));
+	UStaticMesh* ChainB = Load(TEXT("Chain_Hang_B"));
+	UStaticMesh* Anchor = Load(TEXT("Chain_Anchor"));
+	Alt = 0;
+	for (float Y : { -1290.f, 1290.f })
+	{
+		for (float X : { 1675.f, 2400.f, 3125.f })
+		{
+			Put(Anchor, FVector(X, Y, 1232.f), 0.f);
+			Put((Alt++ & 1) ? ChainB : ChainA, FVector(X, Y, 1245.f), 0.f);
+		}
+	}
+	// back centre: dais with the throne, two braziers beside it (the dais edge reaches 3.2 m into the +-10 m fight square)
+	Put(Dais, FVector(3655.f, 0.f, 0.f), 0.f, 1.f, true);
+	Put(Throne, FVector(3685.f, 0.f, 66.f), 0.f, 1.f, true);
+	Lamp(FVector(3655.f, 0.f, 256.f), 600.f, Cold, 350.f);
+	for (float Y : { 440.f, -520.f })
+	{
+		Put(Brazier, FVector(3600.f, Y, 0.f), 0.f, 1.f, true);
+		Put(Flame, FVector(3600.f, Y, 127.f), 0.f, 1.5f, false, false);
+		Lamp(FVector(3600.f, Y, 180.f), 6000.f, Fire, 1100.f);
+	}
+	// wall dressing in the gaps between the pillars (the back wall: relief B, mask; the -y wall: relief A)
+	Put(Load(TEXT("WallRelief_B")), FVector(BackX, -890.f, 0.f), 0.f);
+	Put(Load(TEXT("MaskRelief")), FVector(BackX, 1215.f, 200.f), 0.f);
+	Put(Load(TEXT("WallRelief_A")), FVector(3570.f, -WallY, 0.f), -90.f);
+	// the back door: a grate on the hall side of the slab, no collision so the opened door stays clear
+	Put(Load(TEXT("Grate_BackDoor_A")), FVector(3890.f, -1275.f, 0.f), 0.f);
+	// dressing off the fight floor, all without collision except the fallen column
+	Put(Load(TEXT("Column_Fallen_A")), FVector(3560.f, 960.f, 30.f), 90.f, 0.6f, true);
+	Put(Load(TEXT("Rubble_A")), FVector(1250.f, 880.f, 0.f), 30.f, 0.6f);
+	Put(Load(TEXT("Rubble_B")), FVector(3560.f, -880.f, 0.f), 200.f, 0.5f);
+	Put(Load(TEXT("Bones_A")), FVector(1250.f, -880.f, 0.f), 70.f);
+	Put(Load(TEXT("Bones_B")), FVector(1280.f, 560.f, 0.f), 160.f, 0.8f);
+	Put(Load(TEXT("Bones_C")), FVector(1250.f, 1200.f, 0.f), 20.f);
+	// pale cyan fungus in four corners; only the cluster with a light socket lights
+	UStaticMesh* FungusA = Load(TEXT("Fungus_A"));
+	UStaticMesh* FungusB = Load(TEXT("Fungus_B"));
+	Put(FungusA, FVector(1130.f, 1420.f, 0.f), 0.f);
+	Put(Load(TEXT("Fungus_C")), FVector(1130.f, -1420.f, 0.f), 40.f);
+	Put(FungusB, FVector(3560.f, 1420.f, 0.f), 0.f);
+	Put(FungusA, FVector(3560.f, -1420.f, 0.f), 90.f);
+	Lamp(FVector(3560.f, 1420.f, 70.f), 500.f, Cold, 280.f);
+	UE_LOG(LogNagaraMap, Display, TEXT("NAGARA_CITY bosshall: %d pieces, %d torches, %d lights; hall frame %s"), Pieces, Torches, Lights, *HallW.GetLocation().ToCompactString());
 }
 
 void ANagaraMapGenerator::UpdateCityEnemies(const FVector& PlayerLocation, bool bForce)

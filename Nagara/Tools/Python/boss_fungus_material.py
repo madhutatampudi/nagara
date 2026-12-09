@@ -1,7 +1,7 @@
 """NAGARA boss hall: /Game/World/City/BossHall/M_BossFungusGlow (glowing teal-green mushroom caps, SM_Boss_Fungus_*, throne) and
 MI_Boss_Cloth (the banners' dark, desaturated cloth: a child of MI_City_Cloth with a dark LeafColor; MI_City_Cloth itself is only read).
 
-M_BossFungusGlow: opaque, lit (so Lumen picks the glow up as a faint cold bounce), dark teal base colour, emissive = FungusColor x
+M_BossFungusGlow: opaque, lit (so Lumen picks the glow up as a faint cold bounce), dark blue-teal base colour, emissive = FungusColor x
 EmissiveScale (default 2.5, modest: no bloom blowout) x a slow pulse (0.85..1.0, a different phase per placed object). Nanite safe.
 Run (PowerShell, editor closed):  Tools/run_game.ps1 -Script boss_fungus_material.py     Log: NAGARA: BOSS_FUNGUS ...
 """
@@ -59,7 +59,7 @@ def op(cls, a, b, x, y):
 
 
 M, A = unreal.MaterialExpressionMultiply, unreal.MaterialExpressionAdd
-color = vec("FungusColor", (0.08, 1.0, 0.6), -600, 0)
+color = vec("FungusColor", (0.30, 0.85, 1.0), -600, 0)
 gain = scalar("EmissiveScale", 2.5, -600, 140)
 time = node(unreal.MaterialExpressionTime, -800, 260)
 pos = node(unreal.MaterialExpressionObjectPositionWS, -800, 340)
@@ -76,7 +76,7 @@ mel.connect_material_expressions(op(A, t, ph, -500, 260), "", sine, "")
 pulse = op(A, op(M, sine, const(0.075, -350, 380), -200, 300), const(0.925, -350, 440), -80, 300)
 emis = op(M, op(M, color, gain, -250, 60), pulse, 0, 120)
 mel.connect_material_property(emis, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR)
-mel.connect_material_property(vec("BaseTint", (0.015, 0.09, 0.06), -300, -120), "", unreal.MaterialProperty.MP_BASE_COLOR)
+mel.connect_material_property(vec("BaseTint", (0.015, 0.06, 0.09), -300, -120), "", unreal.MaterialProperty.MP_BASE_COLOR)
 mel.connect_material_property(const(0.35, -300, -40), "", unreal.MaterialProperty.MP_ROUGHNESS)
 mel.recompile_material(mat)
 assets.save_loaded_asset(mat, False)
