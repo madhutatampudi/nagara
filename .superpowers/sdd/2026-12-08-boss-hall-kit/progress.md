@@ -59,3 +59,8 @@ Unreal (5.9 engine path in run_game.ps1 / CLAUDE.md must be updated first). Orde
   3. Tools/run_game.ps1 -Script poi_boss_import.py          (all SM_Boss_*; env POI_ONLY=a,b limits)
   4. Tools/run_game.ps1 -Script boss_hall_preview_map.py, then UnrealEditor.exe Nagara.uproject /Game/World/City/BossHall/Lvl_BossHallPreview "-ExecCmds=py D:/AI/Game/Nagara/Tools/Python/poi_shot_editor.py" with env POI_SHOT_FILTER=Boss POI_SHOT_WAIT=60
 Notes: UnrealEditor-Cmd startup takes minutes when another build/editor is running; do not run it during someone else's C++ build (it hangs loading DLLs).
+
+## Round 2 (5.9) - 2026-12-10
+- Step 0 DONE: editor target V8 built clean, committed.
+- Step 1 DONE (5.9): ran boss_flame_material.py, boss_fungus_material.py (fixed: delete_all_material_expressions + explicit ComponentMask g/b/a False; compiles clean), poi_boss_import.py -> `BOSS_IMPORT DONE fails=0`, all 23 SM_Boss_* (incl. Dais rework, Throne, Chain_Anchor, MaskRelief, Bones A-C, Fungus A-C), MI_Boss_Cloth on banners. Nothing outside BossHall changed (git status). NOTE: run script logs go to Saved/Logs/Nagara.log (grep "LogPython: NAGARA:"), not stdout.
+  Sizes (cm, X x Y x Z): Throne 512x417x446, Dais 574x554x75, Torch 53x21x90, Brazier 132x132x141, Banner A 26x176x374, Grate 38x313x418, MaskRelief 64x255x333, WallRelief A 80x326x401 / B 163x332x419, Column_Fallen 765x575x166. Sockets: Torch Flame(-46.6,0,60.7) Light(-58.1,0,78.8); Brazier Flame z127 Light z180; Fungus_B Light z70; Throne Light(-30,0,190).

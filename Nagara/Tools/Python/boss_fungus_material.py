@@ -24,8 +24,7 @@ def fresh(name, cls, factory):
 
 
 mat = fresh("M_BossFungusGlow", unreal.Material, unreal.MaterialFactoryNew())
-for e in list(mat.get_editor_property("expressions") or []):
-    mel.delete_material_expression(mat, e)
+mel.delete_all_material_expressions(mat)
 
 
 def node(cls, x, y):
@@ -66,6 +65,9 @@ time = node(unreal.MaterialExpressionTime, -800, 260)
 pos = node(unreal.MaterialExpressionObjectPositionWS, -800, 340)
 px = node(unreal.MaterialExpressionComponentMask, -650, 340)
 px.set_editor_property("r", True)
+px.set_editor_property("g", False)
+px.set_editor_property("b", False)
+px.set_editor_property("a", False)
 mel.connect_material_expressions(pos, "", px, "")
 ph = op(M, px, const(0.011, -650, 420), -500, 340)
 t = op(M, time, const(0.8, -800, 420), -650, 260)
