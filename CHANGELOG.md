@@ -2,6 +2,13 @@
 
 ## 2026-12-09 (Claude Code) - Commit editor-written EngineWire settings and two map resaves (NOT TESTED)
 
+### 2026-12-10 Skeleton shrine round 2 (textures, geometry, collision, lighting)
+- Blender: plinth 2.8 m with bark roots, 5 m wide 11-step stairs with balustrades and skull newels, hall with a walkable 2.9 m vestibule ending at the closed iron door, dome with balcony + arched drum + thick ribs and buttresses, pointed belfry arches, bigger skeletons, domed masks, 9 baked fungus clusters. Assembled mesh 20.4 x 20.4 x 18.7 m, footprint radius 12.59 m, 12 hulls, 7 slots. Bone and Porcelain 2K seamless tiling sets (`bake_shrine_textures.py`). Preview rig in `poi_render.py`.
+- Unreal: `poi_import.py` roles Bone/Porcelain/Bark/FungiGlow (`MI_Shrine_*`, `M_POIGlow`), shrine stone MI. C++: KeepOut 1300, 4-6 loose fungi at the stair foot, one cyan door light (no shadows), mesh collision via AddShape, `-NagaraShotShrine` shot option.
+- **Verified:** build clean; poi_import fails=0; Blender check PASS incl. stair walk; MapCheck Lvl_ForestWorldV2: 12/15, VideoMem PASS (peak 2207 MB, 2114 MB loop 2), Perf 30/30/30 fps, NavReach 6/6; Layout FAIL x2 (build time, known C62) and Camp FAIL (known flake C65). In-game shot `Saved/Review/shrine_game/NagaraWorld_Highland.png` (seed 1172895533, first trap site, not the owner's exact pin).
+- **Not verified:** walking the stairs/vestibule in game (only the Blender stair-walk check); stone reads brown not slate in game; no unit tests run (small change).
+
+
 - `Config/DefaultGame.ini`: `[/Script/EngineWire.EngineWireSettings]` block written by the editor (loopback-only listener on 8090/8091, capability token required, render/take-recorder limits). Owner: commit as is.
 - `Lvl_ForestWorld.umap` (old chunk map) and `Lvl_Mission1.umap`: editor resaves, content changes unknown.
 - **Not verified:** no build, tests or checks run; this commit only records the files.

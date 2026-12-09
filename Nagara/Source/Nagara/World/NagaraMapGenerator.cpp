@@ -782,6 +782,20 @@ void ANagaraMapGenerator::Tick(float DeltaSeconds)
 					const ENagaraChunkType Type = Layout.Chunks[i].Type;
 					if ((Type == ENagaraChunkType::Clearing || Type == ENagaraChunkType::TrapGround) && FVector::Dist2D(SiteCenters[i], Want) < FVector::Dist2D(SiteCenters[Best], Want)) { Best = i; }
 				}
+				if (FParse::Param(FCommandLine::Get(), TEXT("NagaraShotShrine")))
+				{
+					// -NagaraShotShrine: stand 23 m in front of the first trap-ground site's shrine (its door looks at the start), facing it
+					for (int32 i = 0; i < Layout.Chunks.Num(); ++i)
+					{
+						if (Layout.Chunks[i].Type == ENagaraChunkType::TrapGround && FVector::Dist2D(SiteCenters[i], SiteCenters[Layout.Start.X]) > 100.f) { Best = i; break; }
+					}
+					const FVector ToStart = (SiteCenters[Layout.Start.X] - SiteCenters[Best]).GetSafeNormal2D();
+					CheckTeleport(SiteCenters[Best] + ToStart * 2300.f + FVector(0.f, 0.f, 110.f));
+					P->SetActorRotation(FRotator(0.f, float((-ToStart).Rotation().Yaw), 0.f));
+					Look(6.f, float((-ToStart).Rotation().Yaw));
+					CheckStage = 2;
+					return;
+				}
 				CheckTeleport(SiteCenters[Best] + FVector(-1400.f, 0.f, 110.f));
 				Look(2.f);
 				CheckStage = 2;
