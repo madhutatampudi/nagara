@@ -1328,10 +1328,27 @@ def anim_dodge_right(f, N):
                             grip_p=(-0.14, -0.36, -0.10), blade_ae=(44, 38))
 
 
+def _with_lead_step(fn, strike_f, step=0.14, back_start=None):
+    """2026-12-10 combat feel: the lead (left) foot lifts at strike_f-4 and plants forward by `step` m at strike_f (the body
+    drives into the blow), holds through the follow-through, then eases back to stance by the last frame. Timing of the
+    blow itself is unchanged (damage windows stay put)."""
+    def wrapped(f, N):
+        d = fn(f, N)
+        up = ease_in_out((f - (strike_f - 4.0)) / 4.0)
+        bs = back_start if back_start is not None else strike_f + 6.0
+        down = ease_in_out((f - bs) / max(1.0, (N - 1) - bs))
+        e = up * (1.0 - down)
+        lift = 0.09 * math.sin(math.pi * clamp((f - (strike_f - 4.0)) / 4.0, 0.0, 1.0))
+        base = d["foot_l"]
+        d["foot_l"] = Vector((base.x, base.y - step * e, base.z + lift))
+        return d
+    return wrapped
+
+
 CLIPS = [
-    ("EW_MM_Sword_Light01",      26, anim_light01),
-    ("EW_MM_Sword_Light02",      26, anim_light02),
-    ("EW_MM_Sword_Light03",      32, anim_light03),
+    ("EW_MM_Sword_Light01",      26, _with_lead_step(anim_light01, 8)),
+    ("EW_MM_Sword_Light02",      26, _with_lead_step(anim_light02, 8)),
+    ("EW_MM_Sword_Light03",      32, _with_lead_step(anim_light03, 10)),
     ("EW_MM_Sword_Heavy",        34, anim_heavy),
     ("EW_MM_Sword_Finisher",     38, anim_finisher),
     ("EW_MM_Sword_Charged",      48, anim_charged),

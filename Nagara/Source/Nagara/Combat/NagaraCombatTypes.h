@@ -153,7 +153,7 @@ struct FNagaraDefenseTuning
 
 	/** ...and ends this long after the dodge begins */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Dodge", meta=(ClampMin=0, Units="s"))
-	float DodgeIFrameEnd = 0.35f;
+	float DodgeIFrameEnd = 0.30f; // the airborne part of the dodge clip (feet land ~0.30 s)
 
 	/** Grace invulnerability after an unblocked hit so packs never frame-trap/stunlock in 1 frame */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Dodge", meta=(ClampMin=0, Units="s"))

@@ -1859,9 +1859,11 @@ void UNagaraCombatComponent::Dodge()
 	{
 		ChosenDodge = DodgeBackAnim ? DodgeBackAnim.Get() : DodgeAnim.Get();
 	}
-	else if (bFromBlock)
+	else if (bFromBlock || IsHardLocked())
 	{
-		if (AActor* Threat = FindTarget(FVector::ForwardVector, BlockTrackRadius, 360.f))
+		// guarded or hard-locked: keep facing the enemy and pick the clip relative to it (free movement turns into the dodge instead)
+		AActor* Threat = HardLockTarget.IsValid() ? HardLockTarget.Get() : FindTarget(FVector::ForwardVector, BlockTrackRadius, 360.f);
+		if (Threat)
 		{
 			SetDesiredYawToward(Threat, true);
 			Char->SetActorRotation(FRotator(0.f, DesiredYaw, 0.f));
