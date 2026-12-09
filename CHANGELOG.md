@@ -5,6 +5,7 @@
 - `Config/DefaultGame.ini`: `[/Script/EngineWire.EngineWireSettings]` block written by the editor (loopback-only listener on 8090/8091, capability token required, render/take-recorder limits). Owner: commit as is.
 - `Lvl_ForestWorld.umap` (old chunk map) and `Lvl_Mission1.umap`: editor resaves, content changes unknown.
 - **Not verified:** no build, tests or checks run; this commit only records the files.
+- Texture round 6 review page (online, 110 shots, before vs rounds 5-10b) linked from OpenChecks C96: https://claude.ai/artifact/YUcbvkADQSL8Jt3S3jX3mR
 
 ## 2026-12-09 (Claude Code) - M2 step 1: hard target lock, per-attack enemy data, elite finisher share (BUILT, COMBAT CHECKED)
 
