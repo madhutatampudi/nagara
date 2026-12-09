@@ -1,12 +1,12 @@
 ---
 name: nagara-hero-animation
 description: >-
-  Use when fixing the Eternal Warrior hero animation in Nagara (Unreal Engine 5.8, C++, third-person action roguelite), including hand-keyed polish, hand clipping into the body, stiff retargeted clips, and root motion for attacks.
+  Use when fixing the Eternal Warrior hero animation in Nagara (Unreal Engine 5.9, C++, third-person action roguelite), including hand-keyed polish, hand clipping into the body, stiff retargeted clips, and root motion for attacks.
 ---
 
 # Nagara Hero Animation
 
-Use when fixing the Eternal Warrior hero animation in Nagara, Unreal Engine 5.8, C++, single-player third-person action roguelite. This covers hand-keyed and handmade-feeling animation, hand clipping into the body, stiff retargeted clips, and root motion for attacks.
+Use when fixing the Eternal Warrior hero animation in Nagara, Unreal Engine 5.9, C++, single-player third-person action roguelite. This covers hand-keyed and handmade-feeling animation, hand clipping into the body, stiff retargeted clips, and root motion for attacks.
 
 ## Nagara facts to start from
 
@@ -33,8 +33,8 @@ Use when fixing the Eternal Warrior hero animation in Nagara, Unreal Engine 5.8,
 
 ## Research first
 
-- Search Epic documentation for IK Rig retargeting and root motion in UE 5.8, plus Unreal forums and Game Anim articles on AAA third-person combat animation, before proposing a fix.
-- Verify every UE 5.8 menu path and setting against the installed engine at `D:\UE\UE_5.8` and the project files. Do not write a setting from memory if the editor shows something different.
+- Search Epic documentation for IK Rig retargeting and root motion in UE 5.9, plus Unreal forums and Game Anim articles on AAA third-person combat animation, before proposing a fix.
+- Verify every UE 5.9 menu path and setting against the installed engine at `D:\UE\UE_5.9` and the project files. Do not write a setting from memory if the editor shows something different.
 - Report findings as a short table per clip: clip name, what is wrong, likely cause, proposed fix, and what to watch in the game to verify it.
 
 ## Verify in the game

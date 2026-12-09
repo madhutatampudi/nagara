@@ -86,7 +86,7 @@ Nagara/Content/__ExternalObjects__/Free_Magic/
 # plugins not in use: AnimGen sample content (later), MotionLLM Assistant (owner: unused, cloud credits)
 Nagara/Plugins/AnimGenExample/
 Nagara/Plugins/MotionLL5ba4c7366fe3V1/
-# NVIDIA DLSS 4.5 + Streamline Reflex UE 5.8 plugins (v8.9.0, 2026-12-01): ~3 GB with binaries/pdbs; source zip in Downloads/NVIDIA/DLSS
+# NVIDIA DLSS plugins (the 5.8 build was deleted 2026-12-09 after the 5.9 port; install the 5.9 build here if it ships)
 Nagara/Plugins/NVIDIA/
 
 # Fab/marketplace packs and plugins not used by the game (2026-12-01, owner option 1). Asset-registry scan: no map,

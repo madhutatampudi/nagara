@@ -11,7 +11,7 @@ PC first; Android and iOS later.
 - `Nagara/Narrative/NAGARA_Master_Story_Bible_Claude_Code.md` and `PHASE_A_KINGDOM_DECISIONS.md`: story canon. Only APPROVED CANON is fact.
 - `Docs/Design/`: approved designs (open chunk map, enemy roster). Build to these; changes to them need the owner.
 - `Docs/`: art direction, character blueprint, decisions, performance results.
-- `Docs/EngineReference/unreal/`: Unreal 5.8 notes (breaking changes, deprecated APIs, per-module guides). Check here before relying on memory for engine APIs.
+- `Docs/EngineReference/unreal/`: Unreal notes written for 5.8 (the project is on 5.9 now; breaking changes, deprecated APIs, per-module guides). Check here before relying on memory for engine APIs.
 
 ## Rules that always apply
 

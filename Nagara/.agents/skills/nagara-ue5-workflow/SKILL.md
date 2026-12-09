@@ -1,12 +1,12 @@
 ---
 name: nagara-ue5-workflow
 description: >-
-  Use when building Nagara C++ code, running Unreal Engine 5.8 automation tests, running headless editor Python scripts, baking navmeshes, or running Nagara map and hero QA checks.
+  Use when building Nagara C++ code, running Unreal Engine 5.9 automation tests, running headless editor Python scripts, baking navmeshes, or running Nagara map and hero QA checks.
 ---
 
-# Nagara UE 5.8 Build, Script, and QA Workflow
+# Nagara UE 5.9 Build, Script, and QA Workflow
 
-Project: **NAGARA: The Forgotten Yuga** (`Nagara.uproject`), Unreal Engine 5.8 (`D:\UE\UE_5.8`), targeting `Windows` and `Android`.
+Project: **NAGARA: The Forgotten Yuga** (`Nagara.uproject`), Unreal Engine 5.9 (`D:\UE\UE_5.9`), targeting `Windows` and `Android`.
 Key enabled plugins: `CommonUI`, `StateTree`, `GameplayStateTree`, `GeometryCollectionPlugin`, `Fracture`, `ModelingToolsEditorMode`, `PythonScriptPlugin`, `ModelContextProtocol`.
 
 ## Build & Automation Tests (`Tools/build_and_test.ps1`)
