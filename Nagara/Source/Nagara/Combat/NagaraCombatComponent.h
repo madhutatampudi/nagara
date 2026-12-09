@@ -190,7 +190,7 @@ public:
 	FVector GetHardLockChest() const;
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Combat|Dodge", meta=(ClampMin=0, Units="cm/s"))
-	float DodgeSpeed = 1800.f; // PEAK burst speed (2026-12-10: was a flat 1100); ~280 cm travelled with the curve below
+	float DodgeSpeed = 2300.f; // PEAK burst speed (2026-12-10: was a flat 1100); measured ~250 cm travelled with the curve below
 
 	/** Seconds the dodge speed ramps up from 0 to DodgeSpeed (no one-frame pop) */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Combat|Dodge", meta=(ClampMin=0.001, Units="s"))

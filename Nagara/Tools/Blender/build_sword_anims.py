@@ -1269,11 +1269,26 @@ def anim_block_guard_break(f, N):
     }
 
 
+def _bump(f, a, b, c):
+    """0 before a, smooth rise to 1 at b, smooth fall to 0 at c (frames)."""
+    if f <= a or f >= c:
+        return 0.0
+    return ease_in_out((f - a) / max(1e-6, b - a)) if f <= b else ease_in_out((c - f) / max(1e-6, c - b))
+
+
 def _anim_dodge_step(f, N, lean_ypr, p_dip, fl_off, fr_off, grip_p, blade_ae):
-    s_arc = math.sin(math.pi * f / max(1, N - 1))
-    pel = Vector((p_dip[0], p_dip[1], p_dip[2])) * s_arc + Vector((0, 0, -0.05))
-    f_lift_l = 0.09 + 0.10 * s_arc
-    f_lift_r = 0.09 + 0.08 * math.sin(math.pi * max(0, f - 2) / max(1, N - 3))
+    # 2026-12-10 combat-feel re-key (was a symmetric sine with the feet 10 cm off the ground while the capsule slid 3 m):
+    # f0-2 coil (crouch, weight back), f3-11 AIRBORNE burst (both feet clear of the ground, so nothing can skate; the game's
+    # speed curve is 0->peak in 0.04 s then eases out, so the capsule is still moving ~0.27 s = f11 at game rate 1.4),
+    # f11-15 landing compression, f16-21 rise to the guard (matches the old end pose so the blend out stays clean).
+    s_arc = _bump(f, 1.0, 6.0, 16.0)                 # lean / stretch envelope
+    air = ease_in_out((f - 2.0) / 2.0) * (1.0 - ease_in_out((f - 10.0) / 2.5))   # feet off the ground f2-12
+    antic = _bump(f, -1.0, 1.5, 4.0)                 # coil before the launch
+    land = _bump(f, 10.5, 13.0, 18.0)                # landing compression
+    pel = (Vector((p_dip[0], p_dip[1], p_dip[2])) * s_arc + Vector((0, 0, -0.05))
+           + Vector((0, 0.04 * antic, -0.07 * antic - 0.11 * land)))
+    f_lift_l = 0.09 + 0.17 * air
+    f_lift_r = 0.09 + 0.13 * air
     co = chest_origin(pel)
     return {
         "pelvis_off": pel,
@@ -1283,9 +1298,9 @@ def _anim_dodge_step(f, N, lean_ypr, p_dip, fl_off, fr_off, grip_p, blade_ae):
         "blade_dir": swing_arc_dir(blade_ae[0], blade_ae[1]),
         "palm_hint": LEFT_W,
         "hand_l_mode": Vector((co.x + 0.34, co.y - 0.32, co.z - 0.18)),
-        "foot_l": Vector((CX + 0.16 + fl_off[0] * s_arc, CY - 0.15 + fl_off[1] * s_arc, f_lift_l)),
-        "foot_r": Vector((CX - 0.16 + fr_off[0] * s_arc, CY + 0.15 + fr_off[1] * s_arc, f_lift_r)),
-        "cape_flare": 8.0 + 18.0 * s_arc,
+        "foot_l": Vector((CX + 0.16 + fl_off[0] * air * 1.4, CY - 0.15 + fl_off[1] * air * 1.4, f_lift_l)),
+        "foot_r": Vector((CX - 0.16 + fr_off[0] * air * 1.4, CY + 0.15 + fr_off[1] * air * 1.4, f_lift_r)),
+        "cape_flare": 8.0 + 18.0 * max(s_arc, land),
     }
 
 
