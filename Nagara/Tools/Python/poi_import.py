@@ -59,8 +59,18 @@ def fail(msg):
 
 
 # ------------------------------------------------------------------ textures
+SHRINE_SETS = ("Bone", "Porcelain")     # 2K tiling sets from Tools/Blender/bake_shrine_textures.py (Downloads/Blender/POI/Textures)
+
+
 def import_texture(set_name, kind, city=False):
-    if city:      # hill city: 2K jpg sets (owner 2026-12-01: 2K, inside the +150 MB video budget)
+    shrine = set_name in SHRINE_SETS
+    if shrine:
+        src = f"{FBX_DIR}/Textures/T_Shrine_{set_name}_{ {'D': 'BC', 'N': 'N', 'ARM': 'ORM'}[kind] }.png"
+        city = True        # 2K, own folder below
+    elif set_name == "bark_brown_02":     # shrine roots: Poly Haven 2K at the top of Downloads/PolyHaven
+        src = f"{PH}/{set_name}/{set_name}_{ {'D': 'diff', 'N': 'nor_dx', 'ARM': 'arm'}[kind] }_2k.jpg"
+        city = True
+    elif city:      # hill city: 2K jpg sets (owner 2026-12-01: 2K, inside the +150 MB video budget)
         src = {"D": f"{CITY_PH}/{set_name}/{set_name}_diff_2k.jpg", "N": f"{CITY_PH}/{set_name}/{set_name}_nor_dx_2k.jpg",
                "ARM": f"{CITY_PH}/{set_name}/{set_name}_arm_2k.jpg"}[kind]
     else:
@@ -68,7 +78,7 @@ def import_texture(set_name, kind, city=False):
                "N": f"{PH}/{set_name}/{set_name}_nor_dx_4k.png",
                "ARM": f"{PH}/{set_name}/{set_name}_arm_4k.png"}[kind]
     name = f"T_{set_name}_{kind}"
-    folder = f"{CITY}/Textures/{set_name}" if city else f"{TEX}/{set_name}"
+    folder = f"{ROOT}/Textures/{set_name}" if (shrine or set_name == "bark_brown_02") else (f"{CITY}/Textures/{set_name}" if city else f"{TEX}/{set_name}")
     path = f"{folder}/{name}"
     if not assets.does_asset_exist(path):
         if not os.path.exists(src):
@@ -415,7 +425,19 @@ def ivy_master(tex):
 
 # role -> material instance name; (master, params)
 ROLE_MI = {"Stone": "MI_POI_Stone", "StoneTrim": "MI_POI_StoneTrim", "Gold": "MI_POI_Gold", "Door": "MI_POI_Door",
-           "Ivy": "MI_POI_Ivy", "Iron": "MI_POI_Iron", "Wood": "MI_POI_Wood", "Cloth": "MI_POI_Cloth"}
+           "Ivy": "MI_POI_Ivy", "Iron": "MI_POI_Iron", "Wood": "MI_POI_Wood", "Cloth": "MI_POI_Cloth",
+           # skeleton shrine (2026-12-10): bone, glazed porcelain masks, gnarled bark roots, pale glacial-cyan fungus glow (never emerald)
+           "Bone": "MI_Shrine_Bone", "Porcelain": "MI_Shrine_Porcelain", "Bark": "MI_Shrine_Bark", "FungiGlow": "MI_Shrine_FungiGlow"}
+
+
+def glow_master():
+    """Emissive fungus: GlowColor x Intensity into Emissive (bloom picks it up), a dim glossy cap as the base."""
+    g = Graph("M_POIGlow")
+    col = g.vec3("GlowColor", (0.42, 0.9, 0.91))
+    mel.connect_material_property(g.mul(col, g.scalar("Intensity", 4.0)), "", unreal.MaterialProperty.MP_EMISSIVE_COLOR)
+    mel.connect_material_property(g.mul(col, g.scalar("BaseDim", 0.25)), "", unreal.MaterialProperty.MP_BASE_COLOR)
+    mel.connect_material_property(g.scalar("Roughness", 0.4), "", unreal.MaterialProperty.MP_ROUGHNESS)
+    return g.finish()
 
 
 # hill city roles (2026-12-01): MI_City_<Role> under /Game/World/City/Materials; Gold and Ivy are the POI ones
@@ -482,6 +504,7 @@ def build_materials():
     instance("MI_POI_Cloth", ivy, scalars={"MaskGamma": 2.2, "Translucency": 0.15, "Roughness": 0.85, "Specular": 0.2},
              vectors={"LeafColor": (0.085, 0.006, 0.006)})   # round 3: 0.16 still read bright orange in sun: deep crimson
     city_materials(stone, ivy, {**moss, **moss_p5}, moss_tint)
+    shrine_materials(stone, moss, moss_tint)
     try:     # instruction count of the stone master (texture pass plan: before / after)
         st = mel.get_statistics(stone)
         log(f"POI_STATS M_POIStone ps={st.num_pixel_shader_instructions} vs={st.num_vertex_shader_instructions} "
@@ -535,6 +558,37 @@ def city_materials(stone, ivy, moss, moss_tint):
     # faded cloth (C91: the raiders' crimson means enemies; the city's awnings are old, sun-bleached ochre)
     instance("MI_City_Cloth", ivy, folder=f, scalars={"MaskGamma": 2.2, "Translucency": 0.2, "Roughness": 0.9, "Specular": 0.15},
              vectors={"LeafColor": (0.16, 0.11, 0.06)})
+
+
+def shrine_materials(stone, moss, moss_tint):
+    """Skeleton shrine MIs (stone master, own textures): Bone and Porcelain are tiling 2K sets with no moss; Bark is the Poly Haven
+    bark_brown_02 with moss only on top; FungiGlow is flat emissive; MI_Shrine_Stone = the temple's stone set tinted slate."""
+    f = MAT
+    t = {s: {k: import_texture(s, k) for k in ("D", "N", "ARM")} for s in SHRINE_SETS}
+    ct = {s: {k: import_texture(s, k, city=True) for k in ("D", "N", "ARM")} for s in ("mossy_stone_wall",)}
+    bark = {k: import_texture("bark_brown_02", k) for k in ("D", "N", "ARM")}
+    nomoss = {"MaskGamma": 2.2, "MossAmount": 0.0, "MossTop": 0.0, "MossJoint": 0.0, "BaseMoss": 0.0, "LichenAmount": 0.0}
+
+    def tx(d):
+        return {"BaseTex": d["D"], "ARMTex": d["ARM"], "NormalTex": d["N"]}
+    instance("MI_Shrine_Bone", stone, folder=f, textures=tx(t["Bone"]),
+             scalars={**nomoss, "TileSize": 110.0, "Desaturation": 0.0, "Brightness": 1.0, "PieceVar": 0.15, "NormalStrength": 0.9, "CavityDark": 0.4},
+             vectors={"Tint": (1.0, 1.0, 1.0)})
+    instance("MI_Shrine_Porcelain", stone, folder=f, textures=tx(t["Porcelain"]),
+             scalars={**nomoss, "TileSize": 90.0, "Desaturation": 0.0, "Brightness": 1.0, "PieceVar": 0.0, "NormalStrength": 0.6, "CavityDark": 0.2},
+             vectors={"Tint": (1.0, 1.0, 1.0)})
+    instance("MI_Shrine_Bark", stone, folder=f, textures=tx(bark),
+             scalars={**nomoss, "TileSize": 120.0, "Desaturation": 0.35, "Brightness": 0.55, "PieceVar": 0.25, "NormalStrength": 0.9, "MossTop": 0.6,
+                      "MossThreshold": 0.5, "MossBrightness": 0.6},
+             vectors={"Tint": (0.7, 0.64, 0.56), **moss_tint})
+    instance("MI_Shrine_FungiGlow", glow_master(), folder=f, scalars={"Intensity": 4.0, "BaseDim": 0.25},
+             vectors={"GlowColor": (0.42, 0.9, 0.91)})
+    # the shrine's stone: the temple's stone set (mossy_stone_wall, 2K) tinted slate, a little mossy at the foot only
+    instance("MI_Shrine_Stone", stone, folder=f, textures=tx(ct["mossy_stone_wall"]),
+             scalars={"MaskGamma": 2.2, "TileSize": 380.0, "Desaturation": 0.85, "Brightness": 0.62, "PieceVar": 0.7, "MacroTint": 0.8, "MacroRough": 0.3,
+                      "CreviceDark": 0.9, "MossTop": 0.2, "MossJoint": 0.5, "MossTopPenalty": 0.2, "BaseDamp": 1.0, "DampDark": 0.45, "BaseMoss": 0.5,
+                      "LichenAmount": 0.0, "MossThreshold": 0.5, "MossBrightness": 0.6},
+             vectors={"Tint": (0.52, 0.58, 0.68), **moss_tint})
 
 
 def role_materials(city=False):
@@ -591,6 +645,8 @@ def convex_count(sm):
 
 def temple_override(name, role):
     """SM_POI_GrandTemple uses its own stone MIs (see city_materials); None for everything else."""
+    if name == "SM_POI_SkeletonShrine" and role in ("Stone", "StoneTrim"):
+        return assets.load_asset(f"{MAT}/MI_Shrine_Stone")
     if name != "SM_POI_GrandTemple" or role not in ("Stone", "StoneTrim"):
         return None
     return assets.load_asset(f"{CITY}/Materials/MI_Temple_{role}")
@@ -614,8 +670,8 @@ def place_mesh(name, mats):
             fail(f"{name} slot '{role}' has no role material")
             continue
         sm.set_material(idx, temple_override(name, role) or mats[role])
-    if len(slots) > 6:
-        fail(f"{name} has {len(slots)} slots (max 6)")
+    if len(slots) > (7 if name == "SM_POI_SkeletonShrine" else 6):
+        fail(f"{name} has {len(slots)} slots (max 6; shrine 7)")
     nanite = sm.get_editor_property("nanite_settings")
     nanite.set_editor_property("enabled", True)
     sm.set_editor_property("nanite_settings", nanite)
