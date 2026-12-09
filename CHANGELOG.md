@@ -1,5 +1,15 @@
 # NAGARA — Change Log
 
+## 2026-12-10 (Claude Code) - Combat feel pass: dodge, light combo, no punches, per-weight impact
+
+- Diagnosis (clips, `-NagaraCombatClip` + `NAGARA_DODGE` log): dodge travelled 308-337 cm in a one-frame jump from ~200 to 1100 cm/s, held flat, then dropped; the in-place clips lifted the feet only ~10 cm, so both feet skated on the ground at body speed; the non-block dodge always played the forward clip. Lights: tall wind-up and wide cut but planted feet, no step.
+- Dodge: `NagaraCombat::DodgeSpeedAt` (smooth 0.04 s ramp then ease-out, test `Nagara.Combat.Dodge.SpeedCurve`), `DodgeSpeed` is now a 2950 cm/s peak, `DodgeDriveTime` 0.34, `DodgeCancelTime` 0.34 (a buffered attack ends the recovery), i-frames end 0.30 (airborne part). The four `EW_MM_Dodge_*` clips re-keyed (`build_sword_anims.py _anim_dodge_step`): coil, airborne burst with both feet +17 cm, landing compression, recovery to the old end pose. Hard-locked or guarded dodges use the four directional clips and face the target; free movement still turns into the forward clip. Measured after: travel 333-348 cm all four directions, feet +18 cm in the burst, land at ~0.30 s as speed reaches 0; same on `-NagaraHero=ew`.
+- Light 1-3: lead foot lifts and plants 14 cm forward at the strike frame (`_with_lead_step`); strike frames unchanged so damage windows hold (CombatCheck Hit_Light1-3 blade contact before authored hit).
+- No punches: audit (`audit_attack_montages.py`) found the hero's charged-heavy montage (`EW_AM_ChargedAttack`) and `astra_anim` on the unarmed template clips; now `EW_MM_Sword_Charged` and `EW_MM_Sword_Light03` (`hero_fix_punches.py`). Enemies (BP_ForestRaider, BP_CombatEnemy) are unarmed Manny and still punch: no sword clip exists for that skeleton (not changed).
+- Impact: `FNagaraHitFeel` Light/Heavy/Charged on the combat component (hit-stop 0.055/0.10/0.14 s, camera shake 1.5/4/8 cm, FOV/arm punch, impact frame 0.07 s on charged); impact frame 0.06 s on guard break and perfect parry. `AddCameraPunch` now scales by the Camera Shake setting (0 with Reduce Motion; before, nothing read it); the impact frame was already off with Reduce Motion.
+- Tools: `hero_reimport_clips.py` (UE 5.9: the full `hero_import_sword_anims.py` fails in its montage step), `-NagaraCombatClip` clip mode.
+- Verified: build clean, `Nagara.Combat` 18/18, CombatCheck on Lvl_CombatArena 49/49 three times (Dodge PASS, moved 333 cm), frames of dodge back/forward (both heroes) and light combo + charged looked at. NOT verified: a blow landing on an enemy by eye, guard break / parry clip, hard-locked dodge, re-keyed heavy/charged. Skipped: slash arcs, Vefects impact frames, enemy weapons (C103).
+
 ## 2026-12-09 (Claude Code) - Commit editor-written EngineWire settings and two map resaves (NOT TESTED)
 
 ## 2026-12-10 (Claude Code) - Boss hall kit on UE 5.9 and placed in the temple hall
