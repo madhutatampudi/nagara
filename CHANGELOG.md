@@ -1,5 +1,11 @@
 # NAGARA — Change Log
 
+## 2026-12-09 (Claude Code) - Commit editor-written EngineWire settings and two map resaves (NOT TESTED)
+
+- `Config/DefaultGame.ini`: `[/Script/EngineWire.EngineWireSettings]` block written by the editor (loopback-only listener on 8090/8091, capability token required, render/take-recorder limits). Owner: commit as is.
+- `Lvl_ForestWorld.umap` (old chunk map) and `Lvl_Mission1.umap`: editor resaves, content changes unknown.
+- **Not verified:** no build, tests or checks run; this commit only records the files.
+
 ## 2026-12-09 (Claude Code) - M2 step 1: hard target lock, per-attack enemy data, elite finisher share (BUILT, COMBAT CHECKED)
 
 - **Hard lock** (boss doc section 8): toggle on middle mouse or right-stick click (`IA_LockOn` in `IMC_Default`, wired by `Tools/Python/lockon_setup.py`). Picks the nearest live enemy within 20 m in a 100° cone around the camera; keeps its chest 40% down the screen; the hero faces it when attacking; breaks on death, beyond 25 m, or after 1.5 s without line of sight. Soft lock unchanged when not locked. Gold bracket marker on the HUD. Rules `NagaraCombat::HardLockHolds` / `LockCameraPitch` are pure.
