@@ -1611,8 +1611,8 @@ void ANagaraMapGenerator::BuildContent(int32 Index)
 				}
 				break;
 			}
-			const float ShrineKeepOut = 1200.f; // cm, footprint radius from the model origin (PLACEHOLDER until the mesh is final)
-			const float StairFoot = 1100.f;     // cm in front of the origin, along the entrance (-X in model space)
+			const float ShrineKeepOut = 1300.f; // cm, footprint radius 1259 from the model origin (Blender report 2026-12-10, round 2)
+			const float StairFoot = 1250.f;     // cm in front of the origin along the entrance (stairs start at 1100)
 			auto Ground = [&](const FVector& P) { return Terrain ? float(Terrain->GroundZAt(P)) : float(C.Z); };
 			// the entrance faces the start site, where the hero arrives from; random if this site is the start
 			const FVector From = SiteCenters.IsValidIndex(Layout.Start.X) ? SiteCenters[Layout.Start.X] : C;
@@ -1626,14 +1626,19 @@ void ANagaraMapGenerator::BuildContent(int32 Index)
 				Sum += Ground(C + FVector(O.X, O.Y, 0.f));
 			}
 			const FVector Base(C.X, C.Y, Sum / 5.f - 50.f);
-			AddBuilding(Shrine, Base, Yaw, true);
+			// the mesh's own hulls collide (poi_kit), so the stairs and plinth stay walkable; AddBuilding's block box would not
+			AddShape(Shrine, nullptr, FTransform(FRotator(0.f, Yaw, 0.f).Quaternion(), Base), true);
 			RT.KeepOut.Add(FVector(C.X, C.Y, ShrineKeepOut));
-			const int32 NumFungi = Rng.RandRange(6, 10);
+			// a few loose glowing clusters round the stair foot (the mesh has its own baked ones), and one small cyan light at the door
+			const FVector Side(-Out.Y, Out.X, 0.f);
+			const int32 NumFungi = Rng.RandRange(4, 6);
 			for (int32 k = 0; k < NumFungi; ++k)
 			{
-				const FVector P = RingPoint(Rng.FRandRange(0.65f, 0.95f) * ShrineKeepOut, Rng.FRandRange(0.f, 360.f));
-				AddShape(Fungi, nullptr, FTransform(FRotator(0.f, Rng.FRandRange(0.f, 360.f), 0.f).Quaternion(), FVector(P.X, P.Y, Ground(P) - 5.f), FVector(Rng.FRandRange(0.8f, 1.3f))), false, true, false, Rng.FRandRange(1500.f, 2500.f));
+				const FVector P = C + Out * Rng.FRandRange(950.f, 1300.f) + Side * Rng.FRandRange(-520.f, 520.f);
+				AddShape(Fungi, nullptr, FTransform(FRotator(0.f, Rng.FRandRange(0.f, 360.f), 0.f).Quaternion(), FVector(P.X, P.Y, Ground(P) - 5.f), FVector(Rng.FRandRange(1.0f, 1.8f))), false, true, false, Rng.FRandRange(1500.f, 2500.f));
 			}
+			// door at model x -425, deck 280 cm above the stair foot; light 120 cm above the deck, no shadows (AddLight)
+			AddLight(Base + FRotator(0.f, Yaw, 0.f).RotateVector(FVector(-500.f, 0.f, 400.f)), 800.f, FLinearColor(0.42f, 0.9f, 0.92f), 450.f);
 			const FVector Reward = C + Out * StairFoot;
 			AddSpec(Index, ESpawn::Pickup, FVector(Reward.X, Reward.Y, Ground(Reward) + 90.f), 0.f, RandomPickup(false));
 			break;
