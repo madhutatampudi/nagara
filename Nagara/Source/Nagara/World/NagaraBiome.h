@@ -70,6 +70,9 @@ struct FNagaraBiomeProfile
 	float FogFalloff = 0.12f;
 	/** cm from the camera where the height fog starts (900 = old behaviour; world 1 lively look pass pushes it out so the near ground is clear) */
 	float FogStartDistance = 900.f;
+	/** Second fog layer (ground mist): density 0 = none (default), falloff high = hugs the ground (lively look pass) */
+	float FogMistDensity = 0.f;
+	float FogMistFalloff = 2.f;
 	/** Sunlight colour and brightness */
 	FLinearColor SunColor = FLinearColor(1.f, 0.89f, 0.71f);
 	float SunIntensity = 5.f;

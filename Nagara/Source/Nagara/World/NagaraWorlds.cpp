@@ -103,6 +103,8 @@ namespace
 		L.ShadowTint = FLinearColor(0.94f, 0.98f, 1.06f);   // cool shadows against the warm sun
 		L.FogFalloff = 0.22f;                               // the fog thins with height: it lies in the valley
 		L.FogStartDistance = 6500.f;                        // lively look pass 2026-12-10: clear near ground, the far ridges fade into the haze
+		L.FogMistDensity = 0.06f;                           // ground mist: the exponential fog's second layer, hugging the ground
+		L.FogMistFalloff = 1.5f;
 		L.SkyBlue = 0.9f;
 		L.SkyHaze = 1.0f;                                  // round 9: 1.5 left a beige wash through the gate
 		L.SunShafts = 1.6f;                                // round 9b: the warm sun scattered by teal fog went olive through the gate
@@ -165,6 +167,8 @@ FNagaraBiomeProfile NagaraWorlds::ApplyLook(const FNagaraBiomeProfile& Base, int
 	auto Keep = [](float Look, float Own) { return Look >= 0.f ? Look : Own; };
 	P.FogFalloff = Keep(L.FogFalloff, P.FogFalloff);
 	P.FogStartDistance = L.FogStartDistance;
+	P.FogMistDensity = L.FogMistDensity;
+	P.FogMistFalloff = L.FogMistFalloff;
 	P.SkyBlue = Keep(L.SkyBlue, P.SkyBlue);
 	P.SkyHaze = Keep(L.SkyHaze, P.SkyHaze);
 	P.SunShafts = Keep(L.SunShafts, P.SunShafts);

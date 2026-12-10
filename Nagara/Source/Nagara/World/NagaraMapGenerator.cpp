@@ -6058,6 +6058,14 @@ void ANagaraMapGenerator::ApplyAtmosphere(const FVector& At)
 		Fog->SetFogDensity(FMath::Lerp(Here.FogDensity, Other.FogDensity, A));
 		Fog->SetFogHeightFalloff(FMath::Lerp(Here.FogFalloff, Other.FogFalloff, A));
 		Fog->SetFogInscatteringColor(FMath::Lerp(Here.FogColor, Other.FogColor, A));
+		{
+			// ground mist: the second fog layer (lively look pass); density 0 in every other look = off
+			FExponentialHeightFogData Mist = Fog->SecondFogData;
+			Mist.FogDensity = FMath::Lerp(Here.FogMistDensity, Other.FogMistDensity, A);
+			Mist.FogHeightFalloff = FMath::Lerp(Here.FogMistFalloff, Other.FogMistFalloff, A);
+			Mist.FogHeightOffset = 0.f;
+			Fog->SetSecondFogData(Mist);
+		}
 	}
 
 	// the rest of the mood changes only when the biome blend moves: setting render state every update is not free

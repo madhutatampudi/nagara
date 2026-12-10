@@ -48,6 +48,9 @@ struct FNagaraWorldLook
 	float FogFalloff = -1.f;
 	/** cm; 900 = the old fixed start (lively look pass 2026-12-10) */
 	float FogStartDistance = 900.f;
+	/** Second fog layer (ground mist): density 0 = none (default), falloff high = hugs the ground (lively look pass) */
+	float FogMistDensity = 0.f;
+	float FogMistFalloff = 2.f;
 	float SkyBlue = -1.f;
 	float SkyHaze = -1.f;
 	float SunShafts = -1.f;
