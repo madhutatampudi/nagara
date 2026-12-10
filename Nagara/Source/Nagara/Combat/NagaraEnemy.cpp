@@ -179,7 +179,7 @@ void ANagaraEnemy::ApplyEliteTuning()
 	}
 }
 
-void ANagaraEnemy::StartTell(int32 AttackIndex)
+void ANagaraEnemy::StartTell(int32 AttackIndex, bool bForceRed)
 {
 	if (!GetWorld())
 	{
@@ -187,7 +187,7 @@ void ANagaraEnemy::StartTell(int32 AttackIndex)
 	}
 	const TArray<FNagaraEnemyAttackSpec>& Specs = GetAttackSpecs();
 	ActiveAttackIndex = Specs.IsValidIndex(AttackIndex) ? AttackIndex : 0;
-	const bool bCharged = Specs.IsValidIndex(ActiveAttackIndex) && Specs[ActiveAttackIndex].bGuardBreak;
+	const bool bCharged = bForceRed || (Specs.IsValidIndex(ActiveAttackIndex) && Specs[ActiveAttackIndex].bGuardBreak);
 	ActiveTell = bCharged ? ENagaraEnemyTell::ChargedRed : ENagaraEnemyTell::NormalGold;
 	TellStartTime = GetWorld()->GetTimeSeconds();
 	TellFireTime = TellStartTime + GetTellTime(ActiveAttackIndex);
@@ -314,8 +314,12 @@ void ANagaraEnemy::Tick(float DeltaSeconds)
 		}
 	}
 
-	// Attack pressure + Attack Token coordination + Tell flash
-	if (!bPassive && !bAILocked && !bStaggered && !bGuarding && IsCombatAlive())
+	// Attack pressure + Attack Token coordination + Tell flash (the boss runs its own, see UsesBasePressure)
+	if (!UsesBasePressure())
+	{
+		// nothing: the subclass owns attack choice, movement and tells
+	}
+	else if (!bPassive && !bAILocked && !bStaggered && !bGuarding && IsCombatAlive())
 	{
 		const UAnimInstance* Anim = GetMesh()->GetAnimInstance();
 		const bool bMontagePlaying = Anim && Anim->IsAnyMontagePlaying();
@@ -592,6 +596,12 @@ ENagaraHitResult ANagaraEnemy::ReceiveCombatHit(const FNagaraHit& Hit)
 	bool bStagger = false;
 	bool bOpenFinisher = false;
 	float PostureGain = Hit.PoiseDamage;
+	{
+		float DmgScale = 1.f, PostureScale = 1.f;
+		ModifyIncomingHit(Hit, DmgScale, PostureScale);
+		Damage *= DmgScale;
+		PostureGain *= PostureScale;
+	}
 
 	if (bGuarding && bFacing)
 	{
@@ -793,6 +803,11 @@ bool ANagaraEnemy::IsPlayingReact(const UAnimSequenceBase* AnimAsset) const
 void ANagaraEnemy::ApplyHP(float Amount)
 {
 	if (Amount <= 0.f || !IsCombatAlive())
+	{
+		return;
+	}
+	Amount = ModifyIncomingDamage(Amount);
+	if (Amount <= 0.f)
 	{
 		return;
 	}

@@ -12,6 +12,7 @@
 
 class ANagaraCharacter;
 class ANagaraEnemy;
+class ANagaraBoss;
 
 UCLASS()
 class ANagaraCombatCheck : public AActor
@@ -52,7 +53,7 @@ private:
 
 	enum class EStage : uint8
 	{
-		Warmup, LightCombo, MeleeSparks, Blood, Finisher, HeavyString, Charged, Block, PerfectBlock, GuardBreak, Dodge, PlainHit, HitReacts, Riposte, PostureFinisher, Astra, AstraSerpent, AstraBastion, AstraStorm, HitTiming, Death, AIFight, CrowdFinisher, LockShare, Done
+		Warmup, LightCombo, MeleeSparks, Blood, Finisher, HeavyString, Charged, Block, PerfectBlock, GuardBreak, Dodge, PlainHit, HitReacts, Riposte, PostureFinisher, Astra, AstraSerpent, AstraBastion, AstraStorm, HitTiming, Death, AIFight, CrowdFinisher, LockShare, Boss, Done
 	};
 
 	struct FRow
@@ -69,6 +70,9 @@ private:
 	bool PlayerIdle() const;
 	void Screenshot(const FString& Tag);
 	void Finish();
+	/** Boss stage: a fresh boss at Ground facing FaceDir, asleep, auto-attack off, tether centred on Ground */
+	ANagaraBoss* SpawnBoss(const FVector& Ground, const FVector& FaceDir, float WakeHold);
+	void TickBossStage(double T);
 	ANagaraEnemy* SpawnEnemy(const FVector& Location, bool bPassive);
 	/** Fresh player and dummy, full Astra energy, all slots ready, dummy Distance cm in front */
 	void PrepareAstra(float Distance);
@@ -138,6 +142,24 @@ private:
 	float ClosestFighter = 1.0e9f;
 	float BarrierBefore = 0.f;
 	double FinishTime = 0.0;
+
+	// Boss stage (M2 step 2): the boss under test, which row and step, the clock of the attack under test and what was measured
+	TWeakObjectPtr<ANagaraBoss> BossActor;
+	/** -NagaraBossOnly: run only the Boss stage (fast loop while tuning) */
+	bool bBossOnly = false;
+	int32 BossRow = 0;
+	double BossT0 = 0.0;
+	FVector BossCentre = FVector::ZeroVector;
+	FVector BossDir = FVector::ForwardVector;
+	float BossTell[4] = { -1.f, -1.f, -1.f, -1.f };
+	float BossStaggerSecs = 0.f;
+	float BossMaxDist = 0.f;
+	float BossMinDist = 1.0e9f;
+	int32 BossStaggersBefore = 0;
+	int32 BossPhase = 0;
+	bool bBossBlockHeld = false;
+	bool bBossActed = false;
+	bool bBossActed2 = false;
 
 	TArray<FRow> Rows;
 };

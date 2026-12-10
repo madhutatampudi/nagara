@@ -1999,7 +1999,7 @@ ENagaraHitResult UNagaraCombatComponent::ReceiveHit(const FNagaraHit& Hit)
 		return LastHitResult;
 	}
 
-	const FNagaraHitOutcome Out = NagaraCombat::ResolveIncomingHit(D, Hit.Damage * DamageTakenMultiplier, Hit.bGuardBreak, Defense);
+	const FNagaraHitOutcome Out = NagaraCombat::ResolveIncomingHit(D, Hit.Damage * DamageTakenMultiplier, Hit.bGuardBreak, Defense, Hit.bUnblockable, Hit.bPerfectBlockable);
 	LastHitResult = Out.Result;
 	DeathTelemetry.FatalHitResult = Out.Result;
 	DeathTelemetry.bWasGuardBreak = (Out.Result == ENagaraHitResult::GuardBroken || Hit.bGuardBreak);
@@ -2093,7 +2093,7 @@ ENagaraHitResult UNagaraCombatComponent::ReceiveHit(const FNagaraHit& Hit)
 		{
 			SetFeedback(TEXT("GUARD BROKEN - dodge charged attacks"), FLinearColor(1.f, 0.25f, 0.2f));
 		}
-		else if (D.bBlocking)
+		else if (D.bBlocking && !Hit.bUnblockable)
 		{
 			SetFeedback(TEXT("HIT FROM THE SIDE - face the enemy"), FLinearColor(1.f, 0.4f, 0.3f));
 		}
@@ -2313,6 +2313,7 @@ void UNagaraCombatComponent::DoAstraBurst()
 				Hit.Knockback = AstraKnockback;
 				Hit.Launch = AstraLaunch;
 				Hit.bGuardBreak = true; // fire ignores guards
+				Hit.bFromAstra = true;
 				Hit.Instigator = Char;
 				Hit.Origin = Center;
 				Hit.ImpactPoint = A->GetActorLocation();
@@ -2754,7 +2755,7 @@ bool UNagaraCombatComponent::ApplyAstraHit(AActor* Target, UPrimitiveComponent* 
 			Hit.PoiseDamage = Spec.PoiseDamage;
 			Hit.Knockback = Spec.Knockback * ForceScale;
 			Hit.Launch = Spec.Launch * ForceScale;
-			Hit.bGuardBreak = Spec.bGuardBreak;
+			Hit.bGuardBreak = Spec.bGuardBreak; Hit.bFromAstra = true;
 			if (Spec.Type == ENagaraAstraType::VajraBreaker) { Hit.AppliedStatus = 1; Hit.StatusSeconds = 3.f; }
 			else if (Spec.Type == ENagaraAstraType::SerpentsReach) { Hit.AppliedStatus = 2; Hit.StatusSeconds = 5.f; }
 			Hit.Instigator = Owner;

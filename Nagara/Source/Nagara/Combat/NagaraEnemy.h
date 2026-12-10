@@ -312,21 +312,39 @@ protected:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Components")
 	TObjectPtr<UPointLightComponent> TellLight;
 
+	/** Starts the tell light, HUD tell and fire time of attack AttackIndex. bForceRed shows the red tell without a guard break (boss unblockable grab) */
+	void StartTell(int32 AttackIndex, bool bForceRed = false);
+	void CancelTellAndReleaseToken();
+	void ApplyHP(float Amount);
+
+	/** Attack token held for the active tell (the boss acquires its own and sets these so CancelTellAndReleaseToken frees it) */
+	bool bHoldingAttackToken = false;
+	int32 HeldTokenCost = 1;
+
+	/** False = a subclass (the boss) runs its own attack pressure: Tick skips attack choice, walk-to-target and the stuck cancel */
+	virtual bool UsesBasePressure() const { return true; }
+
+	/** Scales for one incoming (non-finisher) hit: damage and posture. Default leaves both alone. The boss applies Astra x0.6 and back-hit posture here */
+	virtual void ModifyIncomingHit(const FNagaraHit& Hit, float& InOutDamageScale, float& InOutPostureScale) const {}
+
+	/** The one point every damage source passes (ApplyHP): the boss clamps the phase threshold and ignores damage while invulnerable here */
+	virtual float ModifyIncomingDamage(float Amount) { return Amount; }
+
+	/** Posture meter write access for subclasses (a stun adds posture; reset on a phase change) */
+	void SetPostureValue(float NewPosture) { Posture = FMath::Clamp(NewPosture, 0.f, MaxPosture); }
+
 private:
 
 	/** Replaces the template's attack-end handler so a stagger can hold the StateTree attack task */
 	void NagaraAttackMontageEnded(UAnimMontage* Montage, bool bInterrupted);
 
-	void StartTell(int32 AttackIndex);
 	void FireTelegraphedAttack(APawn* Target);
-	void CancelTellAndReleaseToken();
 
 	void Stagger(float Duration, bool bHeavy);
 	void LockAI();
 	void UnlockAI();
 	void EndGuard();
 	void PlayReact(UAnimSequenceBase* Anim);
-	void ApplyHP(float Amount);
 
 	float Poise = 30.f;
 	float Posture = 0.f;
@@ -366,7 +384,5 @@ private:
 	mutable TArray<FNagaraEnemyAttackSpec> LegacyAttacks;
 	double TellStartTime = 0.0;
 	double TellFireTime = 0.0;
-	bool bHoldingAttackToken = false;
-	int32 HeldTokenCost = 1;
 	float OrbitDir = 1.f;
 };

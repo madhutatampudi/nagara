@@ -187,6 +187,12 @@ struct FNagaraHit
 	UPROPERTY(BlueprintReadWrite, Category="Hit") bool bGuardBreak = false;
 	/** A finisher's killing blow on a target that was open to it: the target applies its own finisher damage */
 	UPROPERTY(BlueprintReadWrite, Category="Hit") bool bFinisher = false;
+		/** Delivered by an Astra (bosses scale Astra damage, boss doc section 4) */
+		UPROPERTY(BlueprintReadWrite, Category="Hit") bool bFromAstra = false;
+		/** A guard break that a perfect block still beats (boss A2 only; every other guard break stays unparryable) */
+		UPROPERTY(BlueprintReadWrite, Category="Hit") bool bPerfectBlockable = false;
+		/** Ignores block AND perfect block (boss grab); dodge i-frames still avoid it */
+		UPROPERTY(BlueprintReadWrite, Category="Hit") bool bUnblockable = false;
 	/** A short status the blow leaves on the target. None, Shaken (slower), Marked (+15% damage taken). */
 	UPROPERTY(BlueprintReadWrite, Category="Hit") uint8 AppliedStatus = 0;
 	UPROPERTY(BlueprintReadWrite, Category="Hit") float StatusSeconds = 0.f;
@@ -332,7 +338,7 @@ namespace NagaraCombat
 	 *  Resolves a hit. Order: dead > dodge i-frames > block (guard break beats any block, then perfect block, then normal block) > hit.
 	 *  Guard-break attacks cannot be parried: dodge them.
 	 */
-	inline FNagaraHitOutcome ResolveIncomingHit(const FNagaraDefenseState& Defender, float Damage, bool bGuardBreak, const FNagaraDefenseTuning& Tuning)
+	inline FNagaraHitOutcome ResolveIncomingHit(const FNagaraDefenseState& Defender, float Damage, bool bGuardBreak, const FNagaraDefenseTuning& Tuning, bool bUnblockable = false, bool bPerfectBlockable = false)
 	{
 		FNagaraHitOutcome Out;
 		if (Defender.bDead)
@@ -344,9 +350,9 @@ namespace NagaraCombat
 			Out.Result = ENagaraHitResult::Dodged;
 			return Out;
 		}
-		if (Defender.bBlocking && IsInsideBlockCone(Defender.FacingDot, Tuning))
+		if (!bUnblockable && Defender.bBlocking && IsInsideBlockCone(Defender.FacingDot, Tuning))
 		{
-			if (bGuardBreak)
+			if (bGuardBreak && !(bPerfectBlockable && Tuning.bPerfectBlockEnabled && Defender.BlockHeldTime <= Tuning.PerfectBlockWindow))
 			{
 				Out.Result = ENagaraHitResult::GuardBroken;
 				Out.Damage = Damage * Tuning.GuardBreakDamageMultiplier;
