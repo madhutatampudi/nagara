@@ -46,6 +46,8 @@ struct FNagaraWorldLook
 	float PlantDensity = 1.f;
 	/** Optional overrides of the biome's sky and fog (2026-11-30 light pass); a negative value keeps the biome's own */
 	float FogFalloff = -1.f;
+	/** cm; 900 = the old fixed start (lively look pass 2026-12-10) */
+	float FogStartDistance = 900.f;
 	float SkyBlue = -1.f;
 	float SkyHaze = -1.f;
 	float SunShafts = -1.f;

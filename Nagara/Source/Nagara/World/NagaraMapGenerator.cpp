@@ -3720,7 +3720,7 @@ void ANagaraMapGenerator::AddRubble(const FVector& P, FRandomStream& Rng, int32 
 			At.Z = GroundRestZ(At, Widest * Scale) - 6.f;
 		}
 		AddModelScaled(Mesh, At,
-			FRotator(Rng.FRandRange(-25.f, 25.f), Rng.FRandRange(0.f, 360.f), Rng.FRandRange(-25.f, 25.f)), Scale, false, 9000.f);
+			FRotator(Rng.FRandRange(-25.f, 25.f), Rng.FRandRange(0.f, 360.f), Rng.FRandRange(-25.f, 25.f)), Scale, false, 5500.f);   // lively look pass: rubble < 1 m hides at 55 m (small tier 45-60 m)
 	}
 }
 
@@ -3759,7 +3759,7 @@ void ANagaraMapGenerator::AddOutcrop(int32 Index, const FVector& P, FRandomStrea
 		const float Dist = Reach * Rng.FRandRange(0.9f, 1.4f);
 		const float Small = Rng.FRandRange(90.f, 190.f) * Size / FMath::Max(float(Mesh->GetBoundingBox().GetSize().GetMax()), 1.f);
 		AddModelScaled(Mesh, P + FVector(FMath::Cos(Angle) * Dist, FMath::Sin(Angle) * Dist, -14.f),
-			FRotator(Rng.FRandRange(-15.f, 15.f), Rng.FRandRange(0.f, 360.f), Rng.FRandRange(-15.f, 15.f)), Small);
+			FRotator(Rng.FRandRange(-15.f, 15.f), Rng.FRandRange(0.f, 360.f), Rng.FRandRange(-15.f, 15.f)), Small, true, 10000.f);   // medium tier (1-2 m rocks) 100 m; the main boulder, cliff walls, trees and buildings are landmarks and stay uncapped
 	}
 	AddRubble(P, Rng, 4, Reach * 1.9f);
 	for (int32 k = 0; k < 3; ++k)
@@ -3785,7 +3785,7 @@ void ANagaraMapGenerator::AddCairn(const FVector& P, FRandomStream& Rng)
 		const FVector Size = Mesh->GetBoundingBox().GetSize();
 		const float StoneWidth = FMath::Lerp(95.f, 30.f, float(k) / FMath::Max(Stones - 1, 1));
 		const float Scale = StoneWidth / FMath::Max(float(FMath::Max(Size.X, Size.Y)), 1.f);
-		AddModelScaled(Mesh, P + FVector(Rng.FRandRange(-6.f, 6.f), Rng.FRandRange(-6.f, 6.f), Z), FRotator(0.f, Rng.FRandRange(0.f, 360.f), 0.f), Scale, true, 9000.f);
+		AddModelScaled(Mesh, P + FVector(Rng.FRandRange(-6.f, 6.f), Rng.FRandRange(-6.f, 6.f), Z), FRotator(0.f, Rng.FRandRange(0.f, 360.f), 0.f), Scale, true, 5500.f);
 		Z += float(Size.Z) * Scale * 0.7f;
 	}
 	AddPlantCluster(P, Rng, 5, 90.f);
@@ -6072,7 +6072,7 @@ void ANagaraMapGenerator::ApplyAtmosphere(const FVector& At)
 	for (TActorIterator<AExponentialHeightFog> It(GetWorld()); It; ++It)
 	{
 		UExponentialHeightFogComponent* Fog = It->GetComponent();
-		Fog->SetStartDistance(900.f);
+		Fog->SetStartDistance(Mix(&FNagaraBiomeProfile::FogStartDistance));
 		Fog->SetVolumetricFog(true);
 		Fog->SetVolumetricFogExtinctionScale(Mix(&FNagaraBiomeProfile::VolumetricThickness));
 		Fog->SetVolumetricFogDistance(Mix(&FNagaraBiomeProfile::VolumetricDistance));

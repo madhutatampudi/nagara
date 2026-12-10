@@ -87,7 +87,7 @@ namespace
 		FNagaraWorldLook L = GLooks[0];
 		L.Mood = TEXT("clear golden valley");
 		L.FogColor = FLinearColor(0.15f, 0.23f, 0.31f);     // cool teal-grey distance (the references' mist); round 9b: brighter, so the warm sun x teal albedo no longer reads olive
-		L.FogDensity = 0.026f;                              // 2026-12-07 texture pass phase 3: a little more mist between trees and over the terraces
+		L.FogDensity = 0.040f;                              // 2026-12-07 texture pass phase 3: a little more mist between trees and over the terraces
 		// round 9 contrast pass (2026-12-07, owner: flat and grey-washed next to the references): a lower, warmer sun, less sky fill so
 		// shadows go dark, more AO and contact shadows, a steeper tone curve
 		L.SunColor = FLinearColor(1.00f, 0.76f, 0.46f);
@@ -102,6 +102,7 @@ namespace
 		L.FilmToe = 0.60f;
 		L.ShadowTint = FLinearColor(0.94f, 0.98f, 1.06f);   // cool shadows against the warm sun
 		L.FogFalloff = 0.36f;                               // the fog thins with height: it lies in the valley
+		L.FogStartDistance = 6500.f;                        // lively look pass 2026-12-10: clear near ground, the far ridges fade into the haze
 		L.SkyBlue = 0.9f;
 		L.SkyHaze = 1.0f;                                  // round 9: 1.5 left a beige wash through the gate
 		L.SunShafts = 1.6f;                                // round 9b: the warm sun scattered by teal fog went olive through the gate
@@ -163,6 +164,7 @@ FNagaraBiomeProfile NagaraWorlds::ApplyLook(const FNagaraBiomeProfile& Base, int
 	// optional sky and fog overrides; a negative value keeps the biome's own
 	auto Keep = [](float Look, float Own) { return Look >= 0.f ? Look : Own; };
 	P.FogFalloff = Keep(L.FogFalloff, P.FogFalloff);
+	P.FogStartDistance = L.FogStartDistance;
 	P.SkyBlue = Keep(L.SkyBlue, P.SkyBlue);
 	P.SkyHaze = Keep(L.SkyHaze, P.SkyHaze);
 	P.SunShafts = Keep(L.SunShafts, P.SunShafts);
