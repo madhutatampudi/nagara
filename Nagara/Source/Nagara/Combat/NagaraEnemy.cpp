@@ -153,6 +153,12 @@ float ANagaraEnemy::GetTellTime(int32 AttackIndex) const
 	return Specs.IsValidIndex(AttackIndex) ? Specs[AttackIndex].TellTime : NormalTellDuration;
 }
 
+void ANagaraEnemy::PlayScriptedSwing(bool bCharged)
+{
+	bIsAttacking = false;
+	if (bCharged) { DoAIChargedAttack(); } else { DoAIComboAttack(); }
+}
+
 float ANagaraEnemy::GetMontageSectionStartTime(const UAnimMontage* Montage, int32 SectionIndex)
 {
 	if (!Montage || !Montage->CompositeSections.IsValidIndex(SectionIndex))

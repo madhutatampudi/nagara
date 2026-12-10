@@ -285,6 +285,7 @@ void ANagaraCharacter::Tick(float DeltaSeconds)
 	static const bool bCmdGaitClip = FParse::Param(FCommandLine::Get(), TEXT("NagaraGaitClip"));
 	static const bool bCmdIdleClip = FParse::Param(FCommandLine::Get(), TEXT("NagaraIdleClip"));
 	static const bool bCmdCombatClip = FParse::Param(FCommandLine::Get(), TEXT("NagaraCombatClip"));
+	static const bool bCmdArmedClip = FParse::Param(FCommandLine::Get(), TEXT("NagaraArmedClip"));
 	static const bool bCmdCastClip = FParse::Param(FCommandLine::Get(), TEXT("NagaraCastClip"));
 	static const bool bCmdHeroDebug = FParse::Param(FCommandLine::Get(), TEXT("NagaraHeroDebug"));
 	static const bool bCmdHasCamParam = FCString::Strstr(FCommandLine::Get(), TEXT("-NagaraCam=")) != nullptr;
@@ -295,7 +296,7 @@ void ANagaraCharacter::Tick(float DeltaSeconds)
 	static const bool bCmdCombatCheck = FParse::Param(FCommandLine::Get(), TEXT("NagaraCombatCheck"));
 	static TWeakObjectPtr<UWorld> QuietedQAWorld;
 	if (!bCmdCombatCheck && QuietedQAWorld.Get() != GetWorld()
-		&& (bCmdHeroQA || bCmdIdleShot || bCmdIdleClip || bCmdSwordClip || bCmdGaitClip || bCmdCombatClip))
+		&& (bCmdHeroQA || bCmdIdleShot || bCmdIdleClip || bCmdSwordClip || bCmdGaitClip || bCmdCombatClip || bCmdArmedClip))
 	{
 		QuietedQAWorld = GetWorld();
 		for (TActorIterator<ANagaraEnemy> It(GetWorld()); It; ++It)
@@ -854,6 +855,62 @@ void ANagaraCharacter::Tick(float DeltaSeconds)
 			}
 			bWasDodging = bDodging;
 			if (CcT > 22.f) { FPlatformMisc::RequestExit(false, TEXT("NagaraCombatClip")); }
+		}
+	}
+
+	// armed raider clip (2026-12-10, launch with -NagaraArmedClip [-NagaraCam=q3|side] on Lvl_CombatArena): the nearest arena enemy stands
+	// 2.4 m in front of the hero and swings its combo three times, then its charged attack; a second one (a warden) stands to the side to show
+	// the larger blade. Both stay silenced (passive), only the scripted swings play.
+	{
+		static float ArT = 0.f;
+		static int32 ArStep = 0;
+		static TWeakObjectPtr<ANagaraEnemy> ArA, ArB;
+		if (bCmdArmedClip && GetMesh())
+		{
+			ArT += DeltaSeconds;
+			if (ArT > 0.5f && !ArA.IsValid())
+			{
+				TArray<ANagaraEnemy*> All;
+				for (TActorIterator<ANagaraEnemy> It(GetWorld()); It; ++It) { All.Add(*It); }
+				All.Sort([this](const ANagaraEnemy& L, const ANagaraEnemy& R) { return FVector::DistSquared(L.GetActorLocation(), GetActorLocation()) < FVector::DistSquared(R.GetActorLocation(), GetActorLocation()); });
+				if (All.Num() > 0) { ArA = All[0]; }
+				if (All.Num() > 1) { ArB = All[1]; All[1]->ApplyEliteTuning(); }
+			}
+			const FVector Fwd = GetActorForwardVector().GetSafeNormal2D();
+			if (ArA.IsValid())
+			{
+				ArA->SetActorLocationAndRotation(GetActorLocation() + Fwd * 240.f, FRotator(0.f, (-Fwd).Rotation().Yaw, 0.f), false, nullptr, ETeleportType::TeleportPhysics);
+			}
+			if (ArB.IsValid())
+			{
+				ArB->SetActorLocationAndRotation(GetActorLocation() + Fwd * 300.f + GetActorRightVector() * 260.f, FRotator(0.f, (-Fwd).Rotation().Yaw + 25.f, 0.f), false, nullptr, ETeleportType::TeleportPhysics);
+			}
+			// -NagaraBladeProbe: cycle candidate blade rotations (pitch,yaw,roll) on both enemies, 1.2 s each, before the swings
+			static const bool bProbe = FParse::Param(FCommandLine::Get(), TEXT("NagaraBladeProbe"));
+			if (bProbe && ArT < 11.f)
+			{
+				static const FRotator Cand[] = { FRotator(0,0,0), FRotator(0,180,0), FRotator(90,0,0), FRotator(-90,0,0), FRotator(0,0,90), FRotator(0,0,-90), FRotator(0,90,0), FRotator(0,-90,0) };
+				const int32 Ci = FMath::Clamp(int32(ArT / 1.3f), 0, 7);
+				if (ArA.IsValid() && ArA->GetWeaponMesh()) { ArA->GetWeaponMesh()->SetRelativeRotation(Cand[Ci]); }
+				if (ArB.IsValid() && ArB->GetWeaponMesh()) { ArB->GetWeaponMesh()->SetRelativeRotation(Cand[Ci]); }
+			}
+			static const float Cues[] = { 1.5f, 5.0f, 8.5f, 12.0f };   // combo, combo, combo, charged
+			if (!bProbe && ArStep < 4 && ArT >= Cues[ArStep] && ArA.IsValid())
+			{
+				const bool bCh = ArStep >= 3;
+				ArA->PlayScriptedSwing(bCh); if (ArB.IsValid()) { ArB->PlayScriptedSwing(bCh); }
+				UE_LOG(LogTemp, Display, TEXT("NAGARA_ARMED cue %d at %.2f: enemy %s montage %s"), ArStep, ArT, *ArA->GetName(),
+					ArA->GetMesh()->GetAnimInstance() && ArA->GetMesh()->GetAnimInstance()->GetCurrentActiveMontage() ? *ArA->GetMesh()->GetAnimInstance()->GetCurrentActiveMontage()->GetName() : TEXT("none"));
+				++ArStep;
+			}
+			if (ArA.IsValid() && ArStep > 0 && FMath::Fmod(ArT, 0.25f) < DeltaSeconds)
+			{
+				UAnimInstance* EAI = ArA->GetMesh()->GetAnimInstance();
+				const UAnimMontage* EM = EAI ? EAI->GetCurrentActiveMontage() : nullptr;
+				UE_LOG(LogTemp, Display, TEXT("NAGARA_ARMED t=%.2f montage %s section %s pos %.3f tickopt %d animinst %d"), ArT, EM ? *EM->GetName() : TEXT("none"),
+					EAI && EM ? *EAI->Montage_GetCurrentSection().ToString() : TEXT("-"), EAI && EM ? EAI->Montage_GetPosition(EM) : -1.f, int32(ArA->GetMesh()->VisibilityBasedAnimTickOption), EAI != nullptr);
+			}
+			if (ArT > (bProbe ? 11.f : 16.f)) { FPlatformMisc::RequestExit(false, TEXT("NagaraArmedClip")); }
 		}
 	}
 

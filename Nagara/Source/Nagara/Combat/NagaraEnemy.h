@@ -255,6 +255,11 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Nagara|Finisher", meta=(ClampMin=0, ClampMax=1))
 	float EliteFinisherHealthShare = 0.5f;
 
+	UStaticMeshComponent* GetWeaponMesh() const { return WeaponMesh; }
+
+	/** Clip/QA helper: plays the combo or charged attack even while the enemy is silenced (passive), which keeps bIsAttacking set */
+	void PlayScriptedSwing(bool bCharged);
+
 	/** Editor/audit helper (Python cannot read montage sections on UE 5.9): start time of section Index in a montage, -1 if none */
 	UFUNCTION(BlueprintCallable, Category="Nagara|Editor")
 	static float GetMontageSectionStartTime(const UAnimMontage* Montage, int32 SectionIndex);
@@ -297,7 +302,7 @@ protected:
 	FName WeaponSocket = TEXT("hand_r");
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Nagara|Weapon")
-	FTransform WeaponOffset = FTransform(FRotator(0.f, 0.f, 0.f), FVector(0.f, 0.f, 0.f), FVector(1.f));
+	FTransform WeaponOffset = FTransform(FRotator(0.f, 180.f, 0.f), FVector(0.f, 0.f, 0.f), FVector(1.f));
 
 	/** Wardens (ApplyEliteTuning) carry a larger blade */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Nagara|Weapon", meta=(ClampMin=0.5, ClampMax=3))
