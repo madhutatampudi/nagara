@@ -129,6 +129,10 @@ struct FNagaraHumanizeSettings
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Idle", meta=(Units="deg")) float IdleHipDrop = 1.5f;    // hip drops on the unweighted side
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Idle", meta=(Units="Hz")) float IdleShiftRate = 0.07f;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Idle") float HandOnSword = 0.8f;                        // left hand rests on the sword grip
+	/** ready guard at rest (2026-12-10): with the sword in hand and standing still, the blade is turned to this direction (forward, right, up
+	 *  of the body) so it points forward and down instead of straight out to the side at shoulder height; 0 = the clip's own pose. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Idle") float IdleBladeGuard = 1.f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Idle") FVector IdleBladeDir = FVector(0.55f, -0.15f, -0.8f);
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Idle", meta=(Units="s")) float HandOnSwordDelay = 1.2f; // standing time before it reaches
 	/** How far outside the torso clearance ellipse the resting left hand and its forearm are kept (cm). The hand-on-sword IK
 	 *  runs after the clearance guard, and its goal near the right hand sat 17.5 cm inside the second hero's hip (2026-12-01). */
@@ -212,7 +216,7 @@ struct FNagaraHeroAnimProxy : public FAnimInstanceProxy
 	// last applied values, for logging
 	float DebugSway = 0.f, DebugCounter = 0.f, DebugSpread = 0.f, DebugPhase = 0.f;
 	float DebugClothPush = 0.f;   // largest collision correction this frame (cm)
-	float IdleW = 0.f, IdleTime = 0.f, StillTime = 0.f, HandW = 0.f;
+	float IdleW = 0.f, IdleTime = 0.f, StillTime = 0.f, HandW = 0.f, IdleBladeW = 0.f;
 	float DebugBreath = 0.f, DebugShift = 0.f;
 	// melee / block state
 	float AttackW = 0.f, BlockW = 0.f;

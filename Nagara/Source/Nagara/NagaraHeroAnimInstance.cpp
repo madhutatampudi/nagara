@@ -464,6 +464,22 @@ void FNagaraHeroAnimProxy::ApplyHumanize(FPoseContext& Output)
 		}
 	}
 
+	// 4a2) ready guard at rest (2026-12-10): the clip idles with the blade held straight out to the side at shoulder height.
+	// Turn the sword hand (position kept near the hip) so the blade points forward and down; fades in with the idle weight.
+	IdleBladeW = Ease(IdleBladeW, (In.bSwordInHand && !In.bAttacking && !In.bBlocking && !In.bCasting) ? Settings.IdleBladeGuard * IdleW : 0.f, Dt, 3.f);
+	if (IdleBladeW > 0.001f && HandR.GetInt() != INDEX_NONE)
+	{
+		const FCompactPoseBoneIndex BladeBone = BoneCache.Weapon.GetInt() != INDEX_NONE ? BoneCache.Weapon : HandR;
+		const FVector BladeDir = (F * Settings.IdleBladeDir.X + R * Settings.IdleBladeDir.Y + U * Settings.IdleBladeDir.Z).GetSafeNormal();
+		const FVector CurBlade = CS.GetComponentSpaceTransform(BladeBone).GetRotation().RotateVector(In.BladeLocal).GetSafeNormal();
+		if (!CurBlade.IsNearlyZero())
+		{
+			FTransform HC = CS.GetComponentSpaceTransform(HandR);
+			HC.SetRotation(FQuat::Slerp(FQuat::Identity, FQuat::FindBetweenNormals(CurBlade, BladeDir), IdleBladeW) * HC.GetRotation());
+			SetCS(CS, { FBoneTransform(HandR, HC) });
+		}
+	}
+
 	// 4b) hand on sword: after standing a moment, the left hand comes to rest on the grip just below the sword hand
 	// only with the sword in the hand: at rest it hangs on the back, and the left hand reached across the body to an empty
 	// right hand (2026-11-30, through the second hero's tabard)
