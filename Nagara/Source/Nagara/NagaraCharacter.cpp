@@ -490,8 +490,8 @@ void ANagaraCharacter::Tick(float DeltaSeconds)
 		else if (GaitT >= 9.f && GaitT < 10.2f) { static FVector F0 = Fwd; AddMovementInput(FVector::CrossProduct(FVector::UpVector, F0), 1.f); }
 		else if (GaitT >= 10.2f && GaitT < 11.f) { static FVector F1 = Fwd; AddMovementInput(-FVector::CrossProduct(FVector::UpVector, F1) , 1.f); }
 		else if (GaitT >= 11.f && GaitT < 11.8f) { }
-		else if (GaitT >= 11.8f && GaitT < 12.f) { AddMovementInput(Fwd, 1.f); }
-		else if (GaitT >= 12.f && GaitT < 14.5f) { bSprintHeld = true; AddMovementInput(Fwd, 1.f); }
+		else if (GaitT >= 11.8f && GaitT < 12.4f) { AddMovementInput(Fwd, 1.f); }
+		else if (GaitT >= 12.4f && GaitT < 14.5f) { bSprintHeld = true; AddMovementInput(Fwd, 1.f); }
 		else if (GaitT >= 14.5f && bSprintHeld) { bSprintHeld = false; }
 		// running jump at sprint speed (landing compression from momentum)
 		static int32 RunJump = 0;
@@ -581,6 +581,7 @@ void ANagaraCharacter::Tick(float DeltaSeconds)
 				SlipMin[0] = SlipMin[1] = BIG_NUMBER;
 			}
 		}
+		if (GaitT > 11.7f && GaitT < 13.f) { UE_LOG(LogTemp, Display, TEXT("NAGARA_RAMP t=%.3f speed=%.0f"), GaitT, GetVelocity().Size2D()); }
 		// speed-change metric (2026-12-10): the largest per-frame acceleration seen in each second, cm/s^2
 		{
 			static float PrevSpeed = 0.f, MaxAcc = 0.f, AccWin = 0.f;
