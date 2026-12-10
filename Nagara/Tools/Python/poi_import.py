@@ -585,10 +585,10 @@ def shrine_materials(stone, moss, moss_tint):
              vectors={"GlowColor": (0.42, 0.9, 0.91)})
     # the shrine's stone: the temple's stone set (mossy_stone_wall, 2K) tinted slate, a little mossy at the foot only
     instance("MI_Shrine_Stone", stone, folder=f, textures=tx(ct["mossy_stone_wall"]),
-             scalars={"MaskGamma": 2.2, "TileSize": 380.0, "Desaturation": 0.85, "Brightness": 0.62, "PieceVar": 0.7, "MacroTint": 0.8, "MacroRough": 0.3,
-                      "CreviceDark": 0.9, "MossTop": 0.2, "MossJoint": 0.5, "MossTopPenalty": 0.2, "BaseDamp": 1.0, "DampDark": 0.45, "BaseMoss": 0.5,
+             scalars={"MaskGamma": 2.2, "TileSize": 380.0, "Desaturation": 1.0, "Brightness": 0.5, "PieceVar": 0.7, "MacroTint": 0.8, "MacroRough": 0.3,
+                      "CreviceDark": 0.9, "MossTop": 0.2, "MossJoint": 0.5, "MossTopPenalty": 0.2, "BaseDamp": 1.0, "DampDark": 0.45, "BaseMoss": 0.25,
                       "LichenAmount": 0.0, "MossThreshold": 0.5, "MossBrightness": 0.6},
-             vectors={"Tint": (0.52, 0.58, 0.68), **moss_tint})
+             vectors={"Tint": (0.40, 0.46, 0.56), "DirtTint": (0.45, 0.47, 0.50), **moss_tint})   # lively look 5b: slate, not brown
 
 
 def role_materials(city=False):
