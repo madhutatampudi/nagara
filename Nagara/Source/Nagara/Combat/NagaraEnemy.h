@@ -255,6 +255,10 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Nagara|Finisher", meta=(ClampMin=0, ClampMax=1))
 	float EliteFinisherHealthShare = 0.5f;
 
+	/** Editor/audit helper (Python cannot read montage sections on UE 5.9): start time of section Index in a montage, -1 if none */
+	UFUNCTION(BlueprintCallable, Category="Nagara|Editor")
+	static float GetMontageSectionStartTime(const UAnimMontage* Montage, int32 SectionIndex);
+
 	/** Makes this enemy a warden: finisher share, poise, guard. The one place every spawner calls (after ConfigureStats, before FinishSpawning) */
 	void ApplyEliteTuning();
 

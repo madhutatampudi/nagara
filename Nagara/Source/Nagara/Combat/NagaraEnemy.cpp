@@ -153,6 +153,15 @@ float ANagaraEnemy::GetTellTime(int32 AttackIndex) const
 	return Specs.IsValidIndex(AttackIndex) ? Specs[AttackIndex].TellTime : NormalTellDuration;
 }
 
+float ANagaraEnemy::GetMontageSectionStartTime(const UAnimMontage* Montage, int32 SectionIndex)
+{
+	if (!Montage || !Montage->CompositeSections.IsValidIndex(SectionIndex))
+	{
+		return -1.f;
+	}
+	return static_cast<float>(Montage->CompositeSections[SectionIndex].GetTime());
+}
+
 void ANagaraEnemy::ApplyEliteTuning()
 {
 	MaxPoise = 60.f;
