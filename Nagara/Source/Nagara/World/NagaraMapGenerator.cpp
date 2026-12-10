@@ -3643,9 +3643,9 @@ void ANagaraMapGenerator::AddPlantCluster(const FVector& P, FRandomStream& Rng, 
 	const bool bCarpetGrass = MeshName.Contains(TEXT("GrassClump")) || MeshName.Contains(TEXT("WildGrass")) || MeshName.Contains(TEXT("KikuyuGrass"));
 	const bool bFlower = MeshName.Contains(TEXT("Poppy")) || MeshName.Contains(TEXT("Lupin")) || MeshName.Contains(TEXT("YellowArchangel")) || MeshName.Contains(TEXT("RedLachenalia"));
 	const bool bFern = MeshName.Contains(TEXT("Fern"));
-	// world 1's ferns (texture pass phase 4) fade out by 32 m; other plants keep the old distances
-	const bool bCard = MeshName.StartsWith(TEXT("SM_Card_"));   // round 10: crossed cards fade out by 23 m (M_CardFoliage dither) and cull at 24 m
-	const float CullDist = bCard ? 2400.f : (CurrentWorld == 1 && (bFern || bCarpetGrass || bFlower)) ? FMath::Min(UndergrowthCullDistance, 3200.f)
+	// world 1's ferns (texture pass phase 4) fade out by 38 m (aligned with the cards, lively look pass); other plants keep the old distances
+	const bool bCard = MeshName.StartsWith(TEXT("SM_Card_"));   // round 10: crossed cards fade out 25-38 m (M_CardFoliage dither, lively look pass 2026-12-10) and cull at 38 m
+	const float CullDist = bCard ? 3800.f : (CurrentWorld == 1 && (bFern || bCarpetGrass || bFlower)) ? FMath::Min(UndergrowthCullDistance, 3800.f)
 		: (bCarpetGrass || bFlower) ? FMath::Max(UndergrowthCullDistance * 0.78f, 5200.f) : UndergrowthCullDistance;
 	const float Tall = float(Mesh->GetBoundingBox().GetSize().Z);
 	if (Tall > 110.f)
@@ -4720,7 +4720,7 @@ void ANagaraMapGenerator::ScatterForestV2()
 		const bool bFern = MeshName.Contains(TEXT("Fern"));
 		const float Tall = FMath::Max(float(Mesh->GetBoundingBox().GetSize().Z), 8.f);
 		const float ClampSmall = FMath::Clamp(SmallPlantScale, 0.85f, 1.15f);
-		const float CullDist = MeshName.StartsWith(TEXT("SM_Card_")) ? 2400.f : FMath::Max(UndergrowthCullDistance * 0.78f, 5200.f);
+		const float CullDist = MeshName.StartsWith(TEXT("SM_Card_")) ? 3800.f : FMath::Max(UndergrowthCullDistance * 0.78f, 5200.f);
 		const float Wide = float(FMath::Max(Mesh->GetBoundingBox().GetSize().X, Mesh->GetBoundingBox().GetSize().Y));
 		const bool bSnap = OnTerrainGround(Pos);
 		for (int32 i = 0; i < Count; ++i)

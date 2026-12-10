@@ -107,9 +107,9 @@ def build_master():
     # distance fade: dithered (TAA smooths it) between FadeStart and FadeStart + FadeLen
     pd = e(unreal.MaterialExpressionPixelDepth)
     sb = e(unreal.MaterialExpressionSubtract)
-    link(pd, "", sb, "A"); link(sca("FadeStart", 1800.0), "", sb, "B")
+    link(pd, "", sb, "A"); link(sca("FadeStart", 2500.0), "", sb, "B")
     dv = e(unreal.MaterialExpressionDivide)
-    link(sb, "", dv, "A"); link(sca("FadeLen", 500.0), "", dv, "B")
+    link(sb, "", dv, "A"); link(sca("FadeLen", 1300.0), "", dv, "B")
     sat = e(unreal.MaterialExpressionSaturate)
     link(dv, "", sat, "")
     one = e(unreal.MaterialExpressionOneMinus)
