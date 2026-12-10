@@ -1,5 +1,19 @@
 # NAGARA — Change Log
 
+## 2026-12-10 (Claude Code) - Design only: world 1 shrine story, humanized lore and barks, ambient life, land build plan
+
+- `Docs/Design/2026-12-08-design-round/15-world1-shrines-story-PROPOSED.md` (writer): three options for what the six shrines are; recommends A
+  (the valley's working buildings, "shrine" is the Salt Company's word); per shrine what the player notices, one lore entry, one hook idea.
+  Flags the shrine pack's imagery (skull newels + four-armed guardians + bells + a burning ground) as too close to real temple imagery:
+  guards written into the skeleton-shrine brief for the other five shrines.
+- `Docs/Design/2026-12-08-design-round/13b-lore-and-barks-humanized-PROPOSED.md` (writer): the 24 weakest world 1 lines with rewrites,
+  then the full world 1 set rewritten; L1-L4 restored to file 12's approved wording; quest 8 vs file 12 conflict (the mask names) noted.
+- `Docs/Design/2026-12-10-world1-ambient-life-design-PROPOSED.md`: butterflies, dragonflies, fireflies, falling leaves, bird flocks as
+  generator-placed instanced cards with material-driven motion; no deer or fox until the Meshy art. Awaits the owner.
+- `Docs/Plans/2026-12-10-world1-lively-land-plan.md`: eight tasks for the approved lively-land design (spines, peaks, sightline check,
+  trail berms, two wading lakes, two more waterfalls with mist, path framing, verification).
+- Verified: nothing to run (paper only). Every story line stays PROPOSED until the owner answers the questions at the end of files 15 and 13b.
+
 ## 2026-12-10 (Claude Code) - Combat feel pass: dodge, light combo, no punches, per-weight impact
 
 - Diagnosis (clips, `-NagaraCombatClip` + `NAGARA_DODGE` log): dodge travelled 308-337 cm in a one-frame jump from ~200 to 1100 cm/s, held flat, then dropped; the in-place clips lifted the feet only ~10 cm, so both feet skated on the ground at body speed; the non-block dodge always played the forward clip. Lights: tall wind-up and wide cut but planted feet, no step.
