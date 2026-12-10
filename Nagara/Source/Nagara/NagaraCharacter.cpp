@@ -894,8 +894,56 @@ void ANagaraCharacter::Tick(float DeltaSeconds)
 				if (ArA.IsValid() && ArA->GetWeaponMesh()) { ArA->GetWeaponMesh()->SetRelativeRotation(Cand[Ci]); }
 				if (ArB.IsValid() && ArB->GetWeaponMesh()) { ArB->GetWeaponMesh()->SetRelativeRotation(Cand[Ci]); }
 			}
+			// -NagaraBladeMeasure: hero plays Light1 while the raider plays its Melee01 (same retargeted clip). At clip times 0.15 and 0.267 each side logs
+			// its hand_r and (hero) blade-frame rotation in the actor's own frame, so the raider blade offset = inverse(raider hand) * hero blade can be
+			// computed offline (Tools/Python/blade_offset_from_log.py) and the two frames compared. Blade frame: X along the sword's long mesh axis
+			// toward the tip, Z the thinnest mesh axis, Y = Z x X.
+			static const bool bMeasure = FParse::Param(FCommandLine::Get(), TEXT("NagaraBladeMeasure"));
+			if (bMeasure && ArA.IsValid() && Combat && GetSword())
+			{
+				static float MeasT0 = -1.f;
+				static int32 HeroDone = 0, RaiderDone = 0;
+				if (MeasT0 < 0.f && ArT > 2.f) { MeasT0 = ArT; Combat->DebugStartStep(TEXT("Light1")); ArA->PlayScriptedSwing(false); }
+				const float Targets[2] = { 0.15f, 0.267f };
+				const float RaiderPos[2] = { 0.262f, 0.467f };
+				auto Local = [](const AActor* A, const FQuat& W) { return (A->GetActorQuat().Inverse() * W); };
+				auto LogQ = [](const TCHAR* Tag, int32 K, const FQuat& Q) { UE_LOG(LogTemp, Display, TEXT("NAGARA_MEASURE %s k=%d q=%.5f %.5f %.5f %.5f"), Tag, K, Q.X, Q.Y, Q.Z, Q.W); };
+				if (MeasT0 > 0.f)
+				{
+					UAnimInstance* HAI = GetMesh()->GetAnimInstance();
+					UAnimInstance* RAI = ArA->GetMesh()->GetAnimInstance();
+					const UAnimMontage* HM = HAI ? HAI->GetCurrentActiveMontage() : nullptr;
+					const UAnimMontage* RM = RAI ? RAI->GetCurrentActiveMontage() : nullptr;
+					if (HM && HeroDone < 2 && HAI->Montage_GetPosition(HM) >= Targets[HeroDone])
+					{
+						UStaticMeshComponent* Sw = GetSword();
+						const FBoxSphereBounds B = Sw->GetStaticMesh() ? Sw->GetStaticMesh()->GetBounds() : FBoxSphereBounds();
+						int32 Long = 0, Thin = 0;
+						const FVector E = B.BoxExtent;
+						for (int32 a = 1; a < 3; ++a) { if (E[a] > E[Long]) { Long = a; } if (E[a] < E[Thin]) { Thin = a; } }
+						const FQuat SQ = Sw->GetComponentQuat();
+						FVector Ax[3] = { SQ.GetAxisX(), SQ.GetAxisY(), SQ.GetAxisZ() };
+						FVector X = Ax[Long];
+						const FVector ToCentre = Sw->GetComponentTransform().TransformPosition(B.Origin) - GetMesh()->GetSocketLocation(TEXT("hand_r"));
+						if (FVector::DotProduct(X, ToCentre) < 0.f) { X = -X; }
+						const FVector Z = Ax[Thin];
+						const FVector Y = FVector::CrossProduct(Z, X).GetSafeNormal();
+						const FQuat Blade(FMatrix(X, Y, FVector::CrossProduct(X, Y), FVector::ZeroVector));
+						UE_LOG(LogTemp, Display, TEXT("NAGARA_MEASURE hero montage %s pos %.3f long axis %d thin axis %d"), *HM->GetName(), HAI->Montage_GetPosition(HM), Long, Thin);
+						LogQ(TEXT("heroHand"), HeroDone, Local(this, GetMesh()->GetSocketQuaternion(TEXT("hand_r"))));
+						LogQ(TEXT("heroBlade"), HeroDone, Local(this, Blade));
+						++HeroDone;
+					}
+					if (RM && RaiderDone < 2 && RAI->Montage_GetPosition(RM) >= RaiderPos[RaiderDone])
+					{
+						LogQ(TEXT("raiderHand"), RaiderDone, Local(ArA.Get(), ArA->GetMesh()->GetSocketQuaternion(TEXT("hand_r"))));
+						++RaiderDone;
+					}
+					if (HeroDone >= 2 && RaiderDone >= 2) { UE_LOG(LogTemp, Display, TEXT("NAGARA_MEASURE done")); FPlatformMisc::RequestExit(false, TEXT("NagaraBladeMeasure")); }
+				}
+			}
 			static const float Cues[] = { 1.5f, 5.0f, 8.5f, 12.0f };   // combo, combo, combo, charged
-			if (!bProbe && ArStep < 4 && ArT >= Cues[ArStep] && ArA.IsValid())
+			if (!bProbe && !bMeasure && ArStep < 4 && ArT >= Cues[ArStep] && ArA.IsValid())
 			{
 				const bool bCh = ArStep >= 3;
 				ArA->PlayScriptedSwing(bCh); if (ArB.IsValid()) { ArB->PlayScriptedSwing(bCh); }

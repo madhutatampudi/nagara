@@ -135,6 +135,12 @@ void UNagaraCombatComponent::BeginPlay()
 {
 	Super::BeginPlay();
 
+	// load the slash arc effects now: a synchronous load inside the swing window costs frames the blade sweep needs
+	for (const TSoftObjectPtr<UNiagaraSystem>& Arc : SwingArcSystems)
+	{
+		Arc.LoadSynchronous();
+	}
+
 	BaseMaxHP = MaxHP;
 	HP = MaxHP;
 	RespawnTransform = GetOwner()->GetActorTransform();

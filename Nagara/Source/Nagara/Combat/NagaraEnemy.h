@@ -302,7 +302,7 @@ protected:
 	FName WeaponSocket = TEXT("hand_r");
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Nagara|Weapon")
-	FTransform WeaponOffset = FTransform(FRotator(0.f, 180.f, 0.f), FVector(0.f, 0.f, 0.f), FVector(1.f));
+	FTransform WeaponOffset = FTransform(FRotator(58.4f, -85.6f, 13.9f), FVector(0.f, 0.f, 0.f), FVector(1.f));
 
 	/** Wardens (ApplyEliteTuning) carry a larger blade */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Nagara|Weapon", meta=(ClampMin=0.5, ClampMax=3))
