@@ -15,6 +15,8 @@
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/World.h"
+#include "Engine/StaticMesh.h"
+#include "UObject/ConstructorHelpers.h"
 #include "GameFramework/CharacterMovementComponent.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogNagaraEnemy, Log, All);
@@ -52,9 +54,23 @@ ANagaraEnemy::ANagaraEnemy()
 	GuardShield->SetHiddenInGame(true);
 	GuardShield->ComponentTags.Add(TEXT("NagaraGuard"));
 
+	WeaponMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("WeaponMesh"));
+	WeaponMesh->SetupAttachment(GetMesh(), WeaponSocket);
+	WeaponMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	WeaponMesh->SetGenerateOverlapEvents(false);
+	WeaponMesh->SetCastShadow(false);
+	WeaponMesh->SetRelativeTransform(WeaponOffset);
+	{
+		static ConstructorHelpers::FObjectFinder<UStaticMesh> BladeFinder(TEXT("/Game/Combat/Meshes/SM_RaiderBlade"));
+		if (BladeFinder.Succeeded())
+		{
+			WeaponMesh->SetStaticMesh(BladeFinder.Object);
+		}
+	}
+
 	TellLight = CreateDefaultSubobject<UPointLightComponent>(TEXT("TellLight"));
-	TellLight->SetupAttachment(RootComponent);
-	TellLight->SetRelativeLocation(FVector(45.f, 0.f, 70.f));
+	TellLight->SetupAttachment(WeaponMesh);
+	TellLight->SetRelativeLocation(FVector(50.f, 0.f, 0.f));
 	TellLight->SetAttenuationRadius(340.f);
 	TellLight->SetIntensity(0.f);
 	TellLight->SetCastShadows(false);
@@ -70,6 +86,11 @@ void ANagaraEnemy::BeginPlay()
 {
 	Super::BeginPlay();
 	MarkEnemyUnwalkable(GetCapsuleComponent(), GetMesh());
+	if (WeaponMesh)
+	{
+		// BP-tuned offset (scale is left alone: ApplyEliteTuning may have enlarged the blade)
+		WeaponMesh->SetRelativeLocationAndRotation(WeaponOffset.GetLocation(), WeaponOffset.GetRotation());
+	}
 	// the template sets CurrentHP in its constructor; per-instance MaxHP overrides (elite enemies) need it here
 	CurrentHP = MaxHP;
 	Poise = MaxPoise;
@@ -137,6 +158,10 @@ void ANagaraEnemy::ApplyEliteTuning()
 	MaxPoise = 60.f;
 	GuardChance = 0.4f;
 	FinisherHealthShare = EliteFinisherHealthShare;
+	if (WeaponMesh)
+	{
+		WeaponMesh->SetRelativeScale3D(WeaponOffset.GetScale3D() * EliteWeaponScale);
+	}
 }
 
 void ANagaraEnemy::StartTell(int32 AttackIndex)

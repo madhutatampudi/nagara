@@ -284,7 +284,22 @@ protected:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Components")
 	TObjectPtr<UStaticMeshComponent> GuardShield;
 
-	/** Pre-swing tell light (gold normal vs crimson guard-break; off when idle) */
+	/** PLACEHOLDER one-handed blade in the right hand (no collision: the attack trace stays code-driven). Wardens scale it by EliteWeaponScale */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Components")
+	TObjectPtr<UStaticMeshComponent> WeaponMesh;
+
+	/** Hand bone the blade attaches to, and its offset from that bone (tuned by eye) */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Nagara|Weapon")
+	FName WeaponSocket = TEXT("hand_r");
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Nagara|Weapon")
+	FTransform WeaponOffset = FTransform(FRotator(0.f, 0.f, 0.f), FVector(0.f, 0.f, 0.f), FVector(1.f));
+
+	/** Wardens (ApplyEliteTuning) carry a larger blade */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Nagara|Weapon", meta=(ClampMin=0.5, ClampMax=3))
+	float EliteWeaponScale = 1.3f;
+
+	/** Pre-swing tell light (gold normal vs crimson guard-break; off when idle). Sits on the blade when there is one */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Components")
 	TObjectPtr<UPointLightComponent> TellLight;
 
