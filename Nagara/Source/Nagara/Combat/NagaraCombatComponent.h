@@ -445,6 +445,20 @@ public:
 	UPROPERTY(EditAnywhere, Category="Combat|Blade Trail", meta=(ClampMin=0.05, Units="s"))
 	float SwingTrailLifetime[3] = { 0.16f, 0.22f, 0.3f };
 
+	/** Slash arc effect (Knife_light NE_attack*) on heavy and special blows only (never lights): index 0 heavy, 1 special. Off with nagara.SwingArcs 0 or Reduce Motion */
+	UPROPERTY(EditAnywhere, Category="Combat|Slash Arc")
+	TSoftObjectPtr<class UNiagaraSystem> SwingArcSystems[2];
+
+	/** Arc scale for heavy and special blows, how far in front of the hero it starts, and its height above the feet (cm) */
+	UPROPERTY(EditAnywhere, Category="Combat|Slash Arc")
+	float SwingArcScale[2] = { 0.9f, 1.25f };
+
+	UPROPERTY(EditAnywhere, Category="Combat|Slash Arc")
+	float SwingArcForward = 40.f;
+
+	UPROPERTY(EditAnywhere, Category="Combat|Slash Arc")
+	float SwingArcHeight = 95.f;
+
 	/** Share of the blade the trail covers, measured from the tip (1 = grip to tip) */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Combat|Blade Trail", meta=(ClampMin=0.1, ClampMax=1))
 	float SwingTrailWidth = 0.45f;

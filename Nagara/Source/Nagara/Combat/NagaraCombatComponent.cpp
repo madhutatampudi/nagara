@@ -58,6 +58,10 @@ static TAutoConsoleVariable<int32> CVarSwingTrail(
 	TEXT("nagara.SwingTrail"), 1,
 	TEXT("1 = sword swings draw a blade trail (the owner's Modular Weapon Trails Lite); 0 = no trail"));
 
+static TAutoConsoleVariable<int32> CVarSwingArcs(
+	TEXT("nagara.SwingArcs"), 1,
+	TEXT("1 = heavy, charged and special blows draw a slash arc (Knife_light); 0 = none. Reduce Motion also turns them off"));
+
 static TAutoConsoleVariable<int32> CVarBlood(
 	TEXT("nagara.Blood"), 1,
 	TEXT("1 = blows that land on an enemy draw blood (droplets and a splat); 0 = no blood"));
@@ -66,6 +70,8 @@ static const FName DefaultSlotName(TEXT("DefaultSlot"));
 
 UNagaraCombatComponent::UNagaraCombatComponent()
 {
+	SwingArcSystems[0] = TSoftObjectPtr<UNiagaraSystem>(FSoftObjectPath(TEXT("/Game/Knife_light/VFX/NE_attack03.NE_attack03")));
+	SwingArcSystems[1] = TSoftObjectPtr<UNiagaraSystem>(FSoftObjectPath(TEXT("/Game/Knife_light/VFX/NE_attack05.NE_attack05")));
 	// the owner's Fab effects on Astra casts (plan rows 5-9): casting circles and bursts from Free_Magic (tintable),
 	// the Storm's strike from Vefects (its own colour curve)
 	{
@@ -1351,6 +1357,20 @@ void UNagaraCombatComponent::TickSwingTrail()
 	S.Opacity = SwingTrailOpacity[Tier];
 	S.Lifetime = SwingTrailLifetime[Tier];
 	S.FadeDuration = SwingTrailLifetime[Tier] * 0.7f;
+	// slash arc: heavy / charged / special blows only, aligned to the hero's facing at the start of the swing window
+	if (Tier >= 1 && CVarSwingArcs.GetValueOnGameThread() != 0)
+	{
+		const UNagaraGameUserSettings* ArcSettings = UNagaraGameUserSettings::Get();
+		AActor* Owner = GetOwner();
+		UNiagaraSystem* Arc = SwingArcSystems[Tier - 1].LoadSynchronous();
+		if (Owner && Arc && !(ArcSettings && ArcSettings->bReduceMotion))
+		{
+			const FVector Fwd = Owner->GetActorForwardVector().GetSafeNormal2D();
+			const FVector Loc = Owner->GetActorLocation() + Fwd * SwingArcForward + FVector(0.f, 0.f, SwingArcHeight - 90.f);
+			UNiagaraFunctionLibrary::SpawnSystemAtLocation(GetWorld(), Arc, Loc, FRotator(0.f, Fwd.Rotation().Yaw, 0.f), FVector(SwingArcScale[Tier - 1]), true, true);
+			UE_LOG(LogTemp, Display, TEXT("NAGARA_ARC tier=%d at %s"), Tier, *Loc.ToString());
+		}
+	}
 	SwingTrail = UWeaponTrailLiteLibrary::StartWeaponTrail(Blade, S);
 	if (SwingTrail.IsSet())
 	{
