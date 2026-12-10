@@ -7,6 +7,10 @@
 - `NagaraHeroAnimInstance`: `IdleBladeGuard` / `IdleBladeDir` (Humanize, Idle): at rest with the sword in hand the blade turns forward-down instead of out to the side. Both bodies checked by eye (`Saved/Review/idle_before_*.png`, `idle_after_*.png`).
 - Verified: build ok; CombatCheck 49/49; clips `Saved/Review/video/walk_before_ets.mp4`, `walk_after_ets.mp4`, `walk_after_ew.mp4`. NOT verified: slope walk (no scripted slope), turn-spike numbers after RotationRate 440 (the 3664/2541 spikes listed were measured at 540), unit tests, Blueprint compile (no asset changed), EW before-clip, blend-space row speeds (unchanged), lean into turns, start/stop clips (none exist).
 
+- Lead follow-up: MaxAcceleration 1100 -> 1400 (1100 took 0.42 s to 90% of jog, floaty for a sword game). Measured in the gait clip
+  (`NAGARA_RAMP`, seed 1234, fixed 30 FPS): jog from rest 0 -> 405 cm/s in 0.29 s, jog -> sprint 450 -> 675 in 0.17 s; maxAcc 1400.
+  Build ok. Not re-run: CombatCheck (no combat code touched), clips.
+
 ## 2026-12-10 (Claude Code) - Design only: world 1 shrine story, humanized lore and barks, ambient life, land build plan
 
 - `Docs/Design/2026-12-08-design-round/15-world1-shrines-story-PROPOSED.md` (writer): three options for what the six shrines are; recommends A

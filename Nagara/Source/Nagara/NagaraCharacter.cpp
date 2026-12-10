@@ -61,7 +61,8 @@ ANagaraCharacter::ANagaraCharacter()
 	Move->RotationRate = FRotator(0.0f, 440.0f, 0.0f);  // 540 before the 2026-12-10 walk pass: a 90 deg turn took 0.17 s
 	// Hero walk pass (2026-12-10): 1800/1600 reached full speed in ~0.15 s and stopped as fast, which read as a snap. Softer
 	// numbers give a visible 0.3-0.4 s build-up and a short run-out; still well inside a combat game's responsiveness.
-	Move->MaxAcceleration = 1100.f;
+	// Lead review: 1100 measured 0.42 s to 90% of jog, floaty for a sword game; 1400 is about 0.33 s.
+	Move->MaxAcceleration = 1400.f;
 	Move->BrakingDecelerationWalking = 1100.f;
 	Move->GroundFriction = 8.f;
 	Move->BrakingFrictionFactor = 0.5f;
