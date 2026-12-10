@@ -58,9 +58,11 @@ ANagaraCharacter::ANagaraCharacter()
 	Move->bOrientRotationToMovement = true;
 	// Humanized momentum (2026-11-17): a body builds up speed over ~0.25 s and carries a little momentum into a stop,
 	// and turns in an arc instead of snapping round. Was: rotation 720, accel 2400, braking 2400 x friction factor 2.
-	Move->RotationRate = FRotator(0.0f, 540.0f, 0.0f);
-	Move->MaxAcceleration = 1800.f;
-	Move->BrakingDecelerationWalking = 1600.f;
+	Move->RotationRate = FRotator(0.0f, 440.0f, 0.0f);  // 540 before the 2026-12-10 walk pass: a 90 deg turn took 0.17 s
+	// Hero walk pass (2026-12-10): 1800/1600 reached full speed in ~0.15 s and stopped as fast, which read as a snap. Softer
+	// numbers give a visible 0.3-0.4 s build-up and a short run-out; still well inside a combat game's responsiveness.
+	Move->MaxAcceleration = 1100.f;
+	Move->BrakingDecelerationWalking = 1100.f;
 	Move->GroundFriction = 8.f;
 	Move->BrakingFrictionFactor = 0.5f;
 	// Gravity: 15% heavier, jump velocity raised so the apex stays ~127 cm (500^2/(2*980) = 536^2/(2*980*1.15)),
@@ -479,9 +481,16 @@ void ANagaraCharacter::Tick(float DeltaSeconds)
 	{
 		GaitT += DeltaSeconds;
 		GaitLog += DeltaSeconds;
+		if (FParse::Param(FCommandLine::Get(), TEXT("NagaraOldMove")))  // before-numbers: the pre-2026-12-10 accel/braking
+		{ GetCharacterMovement()->MaxAcceleration = 1800.f; GetCharacterMovement()->BrakingDecelerationWalking = 1600.f; }
 		const FVector Fwd = GetActorForwardVector();
 		if (GaitT > 2.f && GaitT < 7.f) { AddMovementInput(Fwd, 0.45f); }
-		else if (GaitT >= 7.f && GaitT < 12.f) { AddMovementInput((Fwd + GetActorRightVector() * 0.12f).GetSafeNormal(), 1.f); }
+		else if (GaitT >= 7.f && GaitT < 9.f) { AddMovementInput((Fwd + GetActorRightVector() * 0.12f).GetSafeNormal(), 1.f); }
+		// turns and a stop at jog speed (2026-12-10): 90 deg right, another 90 deg (180 from the start), stop, then on
+		else if (GaitT >= 9.f && GaitT < 10.2f) { static FVector F0 = Fwd; AddMovementInput(FVector::CrossProduct(FVector::UpVector, F0), 1.f); }
+		else if (GaitT >= 10.2f && GaitT < 11.f) { static FVector F1 = Fwd; AddMovementInput(-FVector::CrossProduct(FVector::UpVector, F1) , 1.f); }
+		else if (GaitT >= 11.f && GaitT < 11.8f) { }
+		else if (GaitT >= 11.8f && GaitT < 12.f) { AddMovementInput(Fwd, 1.f); }
 		else if (GaitT >= 12.f && GaitT < 14.5f) { bSprintHeld = true; AddMovementInput(Fwd, 1.f); }
 		else if (GaitT >= 14.5f && bSprintHeld) { bSprintHeld = false; }
 		// running jump at sprint speed (landing compression from momentum)
@@ -571,6 +580,19 @@ void ANagaraCharacter::Tick(float DeltaSeconds)
 				SlipWin = 0.f;
 				SlipMin[0] = SlipMin[1] = BIG_NUMBER;
 			}
+		}
+		// speed-change metric (2026-12-10): the largest per-frame acceleration seen in each second, cm/s^2
+		{
+			static float PrevSpeed = 0.f, MaxAcc = 0.f, AccWin = 0.f;
+			const float Sp = GetVelocity().Size2D();
+			if (DeltaSeconds > 0.f) { MaxAcc = FMath::Max(MaxAcc, FMath::Abs(Sp - PrevSpeed) / DeltaSeconds); }
+			PrevSpeed = Sp;
+			static float PrevYaw = 0.f, MaxYawRate = 0.f;
+			const float Yaw = GetActorRotation().Yaw;
+			if (DeltaSeconds > 0.f) { MaxYawRate = FMath::Max(MaxYawRate, FMath::Abs(FRotator::NormalizeAxis(Yaw - PrevYaw)) / DeltaSeconds); }
+			PrevYaw = Yaw;
+			AccWin += DeltaSeconds;
+			if (AccWin >= 1.f) { UE_LOG(LogTemp, Display, TEXT("NAGARA_ACC t=%.2f speed=%.0f maxAcc=%.0f maxYawRate=%.0f"), GaitT, Sp, MaxAcc, MaxYawRate); AccWin = 0.f; MaxAcc = 0.f; MaxYawRate = 0.f; }
 		}
 		// first-step trace (2026-11-30): every frame from 1.9 to 2.6 s, the left foot's lock against where the foot really is
 		if (GaitT > 1.9f && GaitT < 2.6f)
