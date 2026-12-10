@@ -1,5 +1,12 @@
 # NAGARA — Change Log
 
+## 2026-12-10 (Claude Code helper) - Hero walking smoother, idle ready guard
+
+- Diagnosis (gait clip, side cam, seed 1234): foot slide was already ~0-8 cm/s per plant (foot lock works, NAGARA_FOOT drift <= 0.22); the rough feel was the speed profile: acceleration 1800 / braking 1600 / turn rate 540 reached full speed in ~0.15 s, stopped as fast, and 90 deg turns took 0.17 s.
+- `NagaraCharacter.cpp`: MaxAcceleration 1800 -> 1100, BrakingDecelerationWalking 1600 -> 1100, RotationRate 540 -> 440. Gait clip gets turn (90, 180) and stop phases, `NAGARA_ACC` (max per-frame accel and yaw rate per second), `NAGARA_RAMP`, and `-NagaraOldMove` for before numbers. Per-frame max accel: walk start 810 -> 495, jog start 1786 -> 1088, sprint start 1800 -> 1100 cm/s^2. Time to 90% speed: jog from rest 0.24 -> 0.42 s, sprint from jog 0.14 -> 0.22 s (jog is over 0.35 s: MaxAcceleration ~1400 would give ~0.33 s; not changed, owner's call).
+- `NagaraHeroAnimInstance`: `IdleBladeGuard` / `IdleBladeDir` (Humanize, Idle): at rest with the sword in hand the blade turns forward-down instead of out to the side. Both bodies checked by eye (`Saved/Review/idle_before_*.png`, `idle_after_*.png`).
+- Verified: build ok; CombatCheck 49/49; clips `Saved/Review/video/walk_before_ets.mp4`, `walk_after_ets.mp4`, `walk_after_ew.mp4`. NOT verified: slope walk (no scripted slope), turn-spike numbers after RotationRate 440 (the 3664/2541 spikes listed were measured at 540), unit tests, Blueprint compile (no asset changed), EW before-clip, blend-space row speeds (unchanged), lean into turns, start/stop clips (none exist).
+
 ## 2026-12-10 (Claude Code) - Design only: world 1 shrine story, humanized lore and barks, ambient life, land build plan
 
 - `Docs/Design/2026-12-08-design-round/15-world1-shrines-story-PROPOSED.md` (writer): three options for what the six shrines are; recommends A
