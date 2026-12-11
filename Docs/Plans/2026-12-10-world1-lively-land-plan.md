@@ -14,7 +14,7 @@ pads -> `BuildScenicLandmarks` (planned waterfall: `BuildPlannedWaterfall`) -> `
 `FillTrapPockets` until none -> `ApplyCityTerraces` (last).
 
 ## Owner 2026-12-11 additions
-- Build order: task 3 (sightline check, baseline) -> task 1 -> gate A -> 2 -> 4 -> 5 -> 6 -> 7 -> 8.
+- Build order: task 3 (sightline check, baseline) -> task 1 -> gate A -> 4 (natural relief) -> 2 -> 5 -> 6 -> 7 -> 8.
 - Keep the grass/fern fade 25-38 m (no pop-in ring). Trees get a cull distance only where ridges now hide them (measure in task 8, no flat 60-90 m tree cull).
 - Fog start stays ~65 m (already in 70-90 m spirit). VideoMem stays under 3.6 GB (today ~2.3 GB peak).
 
@@ -32,11 +32,16 @@ pads -> `BuildScenicLandmarks` (planned waterfall: `BuildPlannedWaterfall`) -> `
    line above ground). Map-check stage `Sightlines`: 40 points along the trunk x 16 directions. **Owner 2026-12-11 (stricter): FAIL if more
    than 20% of ground rays run past 100 m, or any ray > 400 m**, except named vistas (city approach, waterfall view, city summit,
    start look-out). Report the share of rays > 100 m as the main number; record the before value first. Log the worst 5 rays with positions. Fix by adding knolls /
-   extending spines in the plan data (not by noise), re-run until PASS on seeds 1234/7/42.
-4. **Trail berms (sunken valleys).** After `PlanTrailNetwork`, before the last `FillTrapPockets`: using the distance to the
-   nearest trail centre-line, raise the land 8-40 m off the trail by 2-6 m (smooth profile peaking ~25 m out, noise-modulated,
-   0 at junctions/sites/pads/landmark footprints/water/city band). Treads are untouched. Test: tread heights equal before/after;
-   map check Paths + NavReach pass.
+   extending spines in the plan data and, from task 4, by the natural relief, re-run until PASS on seeds 1234/7/42.
+4. **Natural relief everywhere (owner 2026-12-11, REPLACES trail berms).** No raised walls along the trails: the player must be
+   free to leave the path and explore. Instead the whole outline gets real-world landforms at several scales: rolling hills
+   (5-25 m, 80-250 m across, domain-warped so they are not round blobs), knolls and saddles, drainage gullies and small dry
+   valleys that run downhill toward the rivers, side spurs off the spines, broken ground (1-3 m bumps) and the odd rock step.
+   Most ground stays walkable (< 35 deg) so every pocket can be reached; steep bits are local (gully banks, rock steps).
+   Trails follow the land (they bend round hills and drop through saddles) instead of the land being shaped around trails;
+   treads are still graded. Hills, not berms, block the views, so what is behind them can be culled / dropped to low mips.
+   Keep: sites, pads, landmark footprints, water, city band flat as today; FillTrapPockets after. Tests: slope histogram
+   (share > 35 deg small), Plan.Trails connectivity, NavReach, Sightlines share falls. Shots from on AND off the trail.
 5. **Lakes (2, shallow wading).** Replace the early return for planned worlds with `AddPlannedLakes`: plan hollows get `bLake`,
    radius 4000-7000 cm, a 10-15 m shelf at 25-35 cm water depth (wadeable), then a 2-3 m deep middle (blocked: > 40 cm). Water
    surface = rim spill height - 30 cm; fills `WaterSurface` like rivers so the water mesh, wet band and nav already work. World 1:
