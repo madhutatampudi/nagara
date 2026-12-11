@@ -14,3 +14,7 @@ Ideas the owner wants kept for later. Not scheduled; each needs the owner's go-a
 - **Rules:** run at dev time only, not in the shipped game. Clone only voices we have the rights to (e.g. the owner's own). Downloads need the owner's OK. Lines stay owner-approved; no AI-improvised dialogue.
 - **Not doing (decided 2026-12-07):** ACE runtime LLM NPCs and speech recognition. Reasons: no VRAM left on a 4 GB 3050 Ti, the plugins list UE 5.4-5.7 (we're on 5.8), no mobile support, and story control stays with the owner.
 - **Maybe later:** Audio2Face (audio to facial animation, baked) for cutscenes, if characters get facial blendshapes.
+
+## Endless mode (owner, 2026-12-12)
+
+Not designed yet. The open worlds are now one fixed map each (TrailSeed in NagaraWorlds.h). Endless mode keeps random maps and seed generation: the run-seed path (`NagaraMap::Generate`, `UNagaraRunSubsystem` seeds, `-NagaraSeed`) and the multi-seed trail tests stay in the code for it.

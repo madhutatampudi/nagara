@@ -459,10 +459,10 @@ void ANagaraMapGenerator::BeginPlay()
 			TerrainSeed = NagaraWorlds::Get(WorldIdx).TerrainSeed;
 			TerrainLevel = NagaraWorlds::Get(WorldIdx).TerrainLevel;
 		}
-		// the open worlds' trails come from the run's seed: the same land, new trails on each visit (owner, 2026-11-28)
-		// -NagaraNoTrails builds the open world without them (to measure what they cost)
+		// one fixed map per world (owner 2026-12-12): the trails come from the world's own TrailSeed, not the run's seed,
+		// so every visit is the same map; the run seed still drives loot. -NagaraNoTrails builds it without trails.
 		const bool bTrails = WorldIdx > 0 && !FParse::Param(FCommandLine::Get(), TEXT("NagaraNoTrails"));
-		BuildWorldV2(TerrainSeed, TerrainLevel, WorldIdx > 0, bTrails ? (Seed != 0 ? Seed : 1) : 0);
+		BuildWorldV2(TerrainSeed, TerrainLevel, WorldIdx > 0, bTrails ? NagaraWorlds::Get(WorldIdx).TrailSeed : 0);
 		Layout.Level = Level;
 	}
 	else

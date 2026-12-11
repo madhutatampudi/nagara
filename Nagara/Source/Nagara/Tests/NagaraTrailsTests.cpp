@@ -67,7 +67,7 @@ bool FNagaraTrailsDeterminismTest::RunTest(const FString& Parameters)
 	}
 	TestTrue(TEXT("the same trail seed gives the same trails, point for point"), bSame);
 	TestTrue(TEXT("the same trail seed gives the same graded heights"), A.Height == B.Height);
-	// owner's choice (2026-11-28): each visit to a world gets new trails on the same land
+	// the trail seed matters (a world now keeps one fixed trail seed, owner 2026-12-12; endless mode will vary it)
 	TestTrue(TEXT("another trail seed gives another trunk"), A.Trails.Num() > 0 && C.Trails.Num() > 0 && A.Trails[0].Points != C.Trails[0].Points);
 	bool bSameSites = Plain.Sites.Num() == A.Sites.Num() && A.Sites.Num() == C.Sites.Num();
 	for (int32 i = 0; bSameSites && i < A.Sites.Num(); ++i)
@@ -81,10 +81,11 @@ bool FNagaraTrailsDeterminismTest::RunTest(const FString& Parameters)
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FNagaraTrailsNetworkTest, "Nagara.World.Trails.Network", NagaraTrailsTestFlags)
 bool FNagaraTrailsNetworkTest::RunTest(const FString& Parameters)
 {
-	// every layout, several trail seeds (a new one each visit): the network is sound and the land still passes
+	// every layout with its own fixed trail seed (one map per world, owner 2026-12-12) plus other seeds (kept for the
+	// future endless mode): the network is sound and the land still passes
 	for (int32 World = 1; World <= NagaraWorlds::Count; ++World)
 	{
-		for (const int32 TrailSeed : { 11, 222, 3333, 40404 })
+		for (const int32 TrailSeed : { NagaraWorlds::Get(World).TrailSeed, 11, 222, 3333, 40404 })
 		{
 			const double Start = FPlatformTime::Seconds();
 			const FNagaraTerrain T = BuildWorld(World, TrailSeed);

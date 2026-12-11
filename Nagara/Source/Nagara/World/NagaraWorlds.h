@@ -22,6 +22,10 @@ struct FNagaraWorldLayout
 	/** Side missions stand at the trail ends (NagaraMissions) and rock clusters replace the trail lining. World 1 only
 	 *  for now (owner 2026-11-28); the other worlds get theirs with the story. */
 	bool bMissions = false;
+	/** Trail seed: ONE fixed map per world (owner 2026-12-12). The trails and side-mission sites no longer change per visit;
+	 *  runs still vary through loot and enemies. 1234 = the seed every check and review shot used. Random maps are kept
+	 *  for the future endless mode (NagaraMap::Generate + the run seed). */
+	int32 TrailSeed = 1234;
 };
 
 /** How one layout looks, on top of its biome (five world looks, owner 2026-11-28: "each map should look different").

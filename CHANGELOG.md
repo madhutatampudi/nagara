@@ -1,5 +1,12 @@
 # NAGARA — Change Log
 
+## 2026-12-12 (Claude Code) - One map per world (owner decision)
+
+- The open world no longer changes its trails and side-mission sites on each visit: `FNagaraWorldLayout::TrailSeed` (NagaraWorlds.h, 1234 for every world: the seed all checks and review shots used) replaces the run seed in `ANagaraMapGenerator` (~line 465). The terrain was already fixed per world. Loot drops still use the run seed. The random-seed path (`NagaraMap::Generate`, `-NagaraSeed`) stays for the future endless mode (Docs/Backlog.md).
+- Test: `Nagara.World.Trails.Network` now also builds each world with its own fixed trail seed.
+- Verified: build clean; `Nagara.World.Trails` + `Nagara.World.Layouts` 13/13 (world 1 trail seed 1234: 5030 m of trails, 8 sites, built in 2351 ms). Map check world 1 with run seeds 1234 and 42: **identical maps** (971135 instances, Paths 1516 m, Sightlines 52.6% in both; loop 2's world identical too, Paths 1972 m). Layout, Paths, NavReach 10/10, Perf 30/30/30, VideoMem 2345/2346 MB PASS. Sightlines FAIL (expected until task 4). CityFight FAILed once in run 1234 (closest approach 0.7 m, no hit: the known flake C106 item 6), passed in run 42.
+- Not verified: worlds 2-5 by map check or shots (only the unit test builds them at 1234).
+
 ## 2026-12-12 (Claude Code helper) - Lively land task 1: natural spines (commit 8e8df3f)
 
 - `PlanAddSpine` (NagaraTerrainHills.cpp), `bSpine` on `FNagaraPlannedLandform`: world 1 ridges 1, 2 and 4 are spines (heights 40/44/32 m, radius 65/75/55 m in plan data; ridge 3, the hill city's, unchanged). Uneven crest, side spurs, saddles where trails cross. No berms (owner 2026-12-11). Shot tool: `-NagaraShotAt=px,py,yaw` (plan fractions) teleports for the second `-NagaraShot` picture.
