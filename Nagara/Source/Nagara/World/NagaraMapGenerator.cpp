@@ -2446,6 +2446,18 @@ void ANagaraMapGenerator::TickCheck(float DeltaSeconds)
 			const TArray<FVector2D> Route = NagaraTerrain::FindWalkPath(TV, TV.Sites[TV.StartSite].Local, TV.Sites[TV.GoalSite].Local);
 			CheckRecord(TEXT("Paths"), Route.Num() > 0 && NagaraTerrain::CountSeparateRoutes(TV) >= 2,
 				FString::Printf(TEXT("start to goal on foot over the walking grid: %.0f m; separate routes %d"), Route.Num() * TV.Spec.WalkCell / 100.f, NagaraTerrain::CountSeparateRoutes(TV)));
+			// sightlines (lively-land plan task 3): 40 trunk points x 16 ground rays, terrain only; main number = share of rays past 100 m
+			if (TV.Spec.Plan.IsSet())
+			{
+				const NagaraTerrain::FNagaraSightlines Sight = NagaraTerrain::SurveySightlines(TV);
+				FString WorstText;
+				for (const NagaraTerrain::FNagaraSightRay& R : Sight.Worst)
+				{
+					WorstText += FString::Printf(TEXT("[%.0f m from (%.0f,%.0f) at %.0f deg] "), R.LengthCm / 100.f, R.From.X / 100.f, R.From.Y / 100.f, R.AngleDeg);
+				}
+				CheckRecord(TEXT("Sightlines"), Sight.Passes(), FString::Printf(TEXT("%.1f%% of %d rays run past 100 m (limit 20%%); longest %.0f m (limit 400 m); %d points skipped near named vistas. Worst 5: %s"),
+					Sight.ShareOver100m() * 100.f, Sight.Rays, Sight.LongestCm / 100.f, Sight.PointsSkipped, *WorstText));
+			}
 		}
 		else
 		{

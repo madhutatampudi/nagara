@@ -1,4 +1,10 @@
 # NAGARA — Change Log
+## 2026-12-11 (Claude Code helper) - Lively land task 3: sightline check
+
+- `NagaraTerrain::LongestOpenRay` (eye 170 cm, 200 cm steps, level line, terrain only) and `SurveySightlines` (40 trunk points x 16 rays; points within 120 m of the start, the city market/summit or the waterfall landmark are skipped as named vistas). Map-check stage `Sightlines` after `Paths` (planned worlds): FAIL if over 20% of rays pass 100 m or any ray passes 400 m; logs the worst 5 rays.
+- Verified: build clean; `Nagara.World.Terrain.Sightline` passes; map check world 1 seed 1234: **BEFORE 53.3% of 576 rays over 100 m, longest 600 m (the cap): Sightlines FAIL (expected)**; the other 28 rows pass (Layout 4093 ms, VideoMem 2558 MB peak, Perf 30/30/30).
+- Not verified: seeds 7 and 42 baseline; the other unit tests.
+
 
 ## 2026-12-10 (Claude Code helper) - Boss phase 1: Grave-Claw Scuttler (names PLACEHOLDER), front seal, boss bar
 

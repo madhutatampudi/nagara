@@ -852,3 +852,93 @@ float NagaraTerrain::Score(const FNagaraTerrain& T)
 	const float Open = Land > 0 ? float(Walk) / Land : 0.f;
 	return (Route + Variety + Spacing + Open) / 4.f;
 }
+
+float NagaraTerrain::LongestOpenRay(const FNagaraTerrain& T, const FVector2D& From, const FVector2D& Dir, float MaxCm, float EyeCm)
+{
+	constexpr float Step = 200.f;
+	const float EyeZ = SampleHeight(T, From) + EyeCm;
+	for (float D = Step; D <= MaxCm; D += Step)
+	{
+		const FVector2D P = From + Dir * D;
+		if (!OnMap(T, P) || SampleHeight(T, P) >= EyeZ)
+		{
+			return D - Step;
+		}
+	}
+	return MaxCm;
+}
+
+NagaraTerrain::FNagaraSightlines NagaraTerrain::SurveySightlines(const FNagaraTerrain& T, int32 Points, int32 Directions, float VistaReach)
+{
+	FNagaraSightlines Out;
+	if (T.Trails.Num() == 0 || T.Trails[0].Points.Num() < 2 || Points < 1 || Directions < 1)
+	{
+		return Out;
+	}
+	TArray<FVector2D> Vistas;
+	if (T.Sites.IsValidIndex(T.StartSite))
+	{
+		Vistas.Add(T.Sites[T.StartSite].Local);
+	}
+	if (T.Spec.Plan.City.bSet)
+	{
+		Vistas.Add(PlanToLocal(T, T.Spec.Plan.City.Market));
+		Vistas.Add(PlanToLocal(T, T.Spec.Plan.City.Summit));
+	}
+	for (const FNagaraPlannedLandmark& M : T.Spec.Plan.Landmarks)
+	{
+		if (M.Id == ENagaraLandmarkId::Waterfall)
+		{
+			Vistas.Add(PlanToLocal(T, M.Spot));
+		}
+	}
+	const TArray<FVector2D>& Trunk = T.Trails[0].Points;
+	TArray<float> Along;
+	float Length = 0.f;
+	Along.Add(0.f);
+	for (int32 i = 1; i < Trunk.Num(); ++i)
+	{
+		Length += float(FVector2D::Distance(Trunk[i - 1], Trunk[i]));
+		Along.Add(Length);
+	}
+	int32 Seg = 0;
+	for (int32 n = 0; n < Points; ++n)
+	{
+		const float At = Length * (n + 0.5f) / Points;
+		while (Seg + 2 < Trunk.Num() && Along[Seg + 1] < At)
+		{
+			++Seg;
+		}
+		const float Span = FMath::Max(Along[Seg + 1] - Along[Seg], 1.f);
+		const FVector2D P = FMath::Lerp(Trunk[Seg], Trunk[Seg + 1], FMath::Clamp((At - Along[Seg]) / Span, 0.f, 1.f));
+		bool bVista = false;
+		for (const FVector2D& V : Vistas)
+		{
+			bVista = bVista || FVector2D::Distance(P, V) < VistaReach;
+		}
+		if (bVista)
+		{
+			++Out.PointsSkipped;
+			continue;
+		}
+		for (int32 k = 0; k < Directions; ++k)
+		{
+			const float Angle = 360.f * k / Directions;
+			const FVector2D Dir(FMath::Cos(FMath::DegreesToRadians(Angle)), FMath::Sin(FMath::DegreesToRadians(Angle)));
+			FNagaraSightRay R;
+			R.From = P;
+			R.AngleDeg = Angle;
+			R.LengthCm = LongestOpenRay(T, P, Dir, 60000.f);
+			++Out.Rays;
+			Out.Over100m += R.LengthCm > 10000.f ? 1 : 0;
+			Out.LongestCm = FMath::Max(Out.LongestCm, R.LengthCm);
+			Out.Worst.Add(R);
+		}
+	}
+	Out.Worst.Sort([](const FNagaraSightRay& A, const FNagaraSightRay& B) { return A.LengthCm > B.LengthCm; });
+	if (Out.Worst.Num() > 5)
+	{
+		Out.Worst.SetNum(5);
+	}
+	return Out;
+}

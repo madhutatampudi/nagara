@@ -562,6 +562,33 @@ namespace NagaraTerrain
 	/** Places scenic waterfalls, cliff overlooks, mountain ridge viewpoints and walkable trails leading to them */
 	void BuildScenicLandmarks(FNagaraTerrain& T, FRandomStream& Rng);
 
+	/** How far the hero sees along level ground (cm): from the eye (EyeCm above the ground at From) the straight level line
+	 *  along Dir (unit, local) is followed in 200 cm steps until the ground rises to it, the map ends, or MaxCm.
+	 *  Terrain only: trees and rocks are not counted. Task 3 of Docs/Plans/2026-12-10-world1-lively-land-plan.md. */
+	NAGARA_API float LongestOpenRay(const FNagaraTerrain& T, const FVector2D& From, const FVector2D& Dir, float MaxCm, float EyeCm = 170.f);
+
+	struct FNagaraSightRay
+	{
+		FVector2D From = FVector2D::ZeroVector;
+		float AngleDeg = 0.f;
+		float LengthCm = 0.f;
+	};
+	struct FNagaraSightlines
+	{
+		int32 Rays = 0;
+		int32 Over100m = 0;
+		int32 PointsSkipped = 0;
+		float LongestCm = 0.f;
+		/** The 5 longest rays, longest first */
+		TArray<FNagaraSightRay> Worst;
+		float ShareOver100m() const { return Rays > 0 ? float(Over100m) / Rays : 0.f; }
+		/** Owner 2026-12-11: at most 20% of rays past 100 m and none past 400 m */
+		bool Passes() const { return Rays > 0 && ShareOver100m() <= 0.20f && LongestCm <= 40000.f; }
+	};
+	/** Sightline survey: Points trunk points (evenly by length along Trails[0]) x Directions rays, eye 170 cm. Points within
+	 *  VistaReach of a named vista (the start look-out, the city's market and summit, the waterfall landmark) are skipped. */
+	NAGARA_API FNagaraSightlines SurveySightlines(const FNagaraTerrain& T, int32 Points = 40, int32 Directions = 16, float VistaReach = 12000.f);
+
 	/** Plans, grades and maps the branching trail network of T.Spec.Trails (nothing when its Seed is 0). Generate calls it. */
 	NAGARA_API void PlanTrailNetwork(FNagaraTerrain& T);
 	/** Distance from the nearest trail's edge (negative on the trail); BIG_NUMBER when there are no trails */

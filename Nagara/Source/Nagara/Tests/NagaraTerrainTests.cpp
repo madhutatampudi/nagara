@@ -508,4 +508,50 @@ bool FNagaraTerrainValidatorTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FNagaraTerrainSightlineTest, "Nagara.World.Terrain.Sightline", NagaraTerrainTestFlags)
+bool FNagaraTerrainSightlineTest::RunTest(const FString& Parameters)
+{
+	// a flat 1 km x 1 km land, 200 cm samples, with a wall across X at 100 m
+	FNagaraTerrain T;
+	T.Spec.CellSize = 200.f;
+	T.SizeX = 100000.f;
+	T.SizeY = 100000.f;
+	T.NumX = 501;
+	T.NumY = 501;
+	T.Height.Init(0.f, T.NumX * T.NumY);
+	// wall from x = 20000 cm (sample 100) on
+	for (int32 Y = 0; Y < T.NumY; ++Y)
+	{
+		for (int32 X = 100; X < T.NumX; ++X)
+		{
+			T.Height[T.Index(X, Y)] = 1000.f;
+		}
+	}
+	const FVector2D From(5000.f, 0.f);
+	const float Blocked = NagaraTerrain::LongestOpenRay(T, From, FVector2D(1.f, 0.f), 60000.f);
+	TestTrue(FString::Printf(TEXT("a 10 m wall 150 m ahead stops the ray there (%.0f cm)"), Blocked), FMath::Abs(Blocked - 15000.f) <= 400.f);
+	const float Back = NagaraTerrain::LongestOpenRay(T, From, FVector2D(-1.f, 0.f), 60000.f);
+	TestTrue(FString::Printf(TEXT("the ray stops at the map's end behind (%.0f cm)"), Back), Back <= 5000.f && Back >= 4400.f);
+	const float Side = NagaraTerrain::LongestOpenRay(T, From, FVector2D(0.f, 1.f), 30000.f);
+	TestEqual(TEXT("open ground to the cap gives the cap"), Side, 30000.f);
+	// a bump lower than the eye (170 cm) does not block; one above it does
+	for (int32 Y = 0; Y < T.NumY; ++Y)
+	{
+		for (int32 X = 100; X < T.NumX; ++X)
+		{
+			T.Height[T.Index(X, Y)] = 100.f;
+		}
+	}
+	TestEqual(TEXT("a 1 m rise is below the eye line"), NagaraTerrain::LongestOpenRay(T, From, FVector2D(1.f, 0.f), 30000.f), 30000.f);
+	for (int32 Y = 0; Y < T.NumY; ++Y)
+	{
+		for (int32 X = 100; X < T.NumX; ++X)
+		{
+			T.Height[T.Index(X, Y)] = 300.f;
+		}
+	}
+	TestTrue(TEXT("a 3 m rise blocks"), NagaraTerrain::LongestOpenRay(T, From, FVector2D(1.f, 0.f), 30000.f) < 15500.f);
+	return true;
+}
+
 #endif
