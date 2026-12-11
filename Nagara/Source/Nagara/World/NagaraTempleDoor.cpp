@@ -36,12 +36,20 @@ void ANagaraTempleDoor::Open()
 	Slab->SetVisibility(false);
 }
 
+void ANagaraTempleDoor::Close()
+{
+	bOpen = false;
+	Slab->SetMobility(EComponentMobility::Movable);
+	Slab->SetCollisionProfileName(TEXT("BlockAll"));
+	Slab->SetVisibility(true);
+}
+
 // PLACEHOLDER (2026-12-08): the boss design will call Open() when the boss falls; until then this console command does it for tests.
 static FAutoConsoleCommandWithWorldAndArgs GNagaraOpenBackDoorCmd(
 	TEXT("nagara.OpenBackDoor"), TEXT("PLACEHOLDER: open the temple's back door (the boss design wires the real trigger)."),
 	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>&, UWorld* World)
 	{
 		int32 Opened = 0;
-		for (TActorIterator<ANagaraTempleDoor> It(World); It; ++It) { It->Open(); ++Opened; }
+		for (TActorIterator<ANagaraTempleDoor> It(World); It; ++It) { if (!It->IsFrontSeal()) { It->Open(); ++Opened; } }
 		UE_LOG(LogTemp, Display, TEXT("NAGARA_CITY nagara.OpenBackDoor opened %d door(s)"), Opened);
 	}));

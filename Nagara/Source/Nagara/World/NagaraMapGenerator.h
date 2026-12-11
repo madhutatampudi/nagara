@@ -57,6 +57,9 @@ public:
 
 	virtual void Tick(float DeltaSeconds) override;
 
+	/** nagara.GoBoss: puts the hero just outside the boss hall's front entrance (world 1's hill city) */
+	void GoToBossHall();
+
 	// ---------------- level shape ----------------
 
 	/** Chunks from start to goal */
@@ -584,6 +587,25 @@ private:
 	TArray<FVector> CityEntries;
 	bool bCityEnemiesSpawned = false;
 	UPROPERTY() TObjectPtr<class ANagaraTempleDoor> TempleDoor;
+
+	// ---- boss fight (M2 step 2): the front seal, the boss on the Owing Seat, the trigger plane. PLACEHOLDER names.
+	void BuildBossFight();
+	/** Measures the hall's front wall and doorway and builds the sealing door (a few seconds after the city is built: its collision must be registered) */
+	void BuildFrontSeal();
+	double BossMeasureAt = 0.0;
+	bool bBossSealBuilt = false;
+	void TickBossHall();
+	UFUNCTION() void OnHallBossDefeated();
+	UPROPERTY() TObjectPtr<class ANagaraTempleDoor> FrontSeal;
+	UPROPERTY() TObjectPtr<class ANagaraBoss> HallBoss;
+	/** Hall-local cm of the front doorway (wall middle x, doorway middle y) */
+	float BossDoorLocalX = 900.f;
+	float BossDoorLocalY = 0.f;
+	bool bBossFightStarted = false;
+	/** Map check: the trigger is blocked until the BossFight stage arms it (the other city stages walk through the hall) */
+	bool bBossFightArmed = false;
+	double BossFightWokeAt = 0.0;
+	bool bBossCheckOutsideOk = false;
 
 	/** Camp check: walk far away so the camp unloads (the Remember stage) */
 	void CheckCampGoFar(float FeetUp);

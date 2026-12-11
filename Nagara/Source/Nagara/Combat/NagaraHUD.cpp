@@ -5,6 +5,7 @@
 #include "NagaraCharacter.h"
 #include "NagaraCombatComponent.h"
 #include "NagaraEnemy.h"
+#include "NagaraBoss.h"
 #include "NagaraEnemyCoordinatorSubsystem.h"
 #include "NagaraEnemyRules.h"
 #include "NagaraGameUserSettings.h"
@@ -221,6 +222,7 @@ void ANagaraHUD::DrawHUD()
 
 	DrawWarnings(Combat, Dt, EdgeScale);
 	DrawEnemyTellsAndPosture();
+	DrawBossBar();
 	if (Route)
 	{
 		DrawBanner(Route);
@@ -1162,6 +1164,39 @@ void ANagaraHUD::DrawWhisper(const UNagaraRouteSubsystem* Route, bool bSpeakerNa
 }
 
 // DrawCompass: NagaraHUDArt.cpp
+
+void ANagaraHUD::DrawBossBar()
+{
+	UNagaraEnemyCoordinatorSubsystem* Coord = GetWorld() ? GetWorld()->GetSubsystem<UNagaraEnemyCoordinatorSubsystem>() : nullptr;
+	if (!Coord)
+	{
+		return;
+	}
+	const ANagaraBoss* Boss = nullptr;
+	for (const TWeakObjectPtr<ANagaraEnemy>& WeakEnemy : Coord->GetRegisteredEnemies())
+	{
+		const ANagaraBoss* B = Cast<ANagaraBoss>(WeakEnemy.Get());
+		if (B && B->IsCombatAlive() && B->IsAwake())
+		{
+			Boss = B;
+			break;
+		}
+	}
+	if (!Boss)
+	{
+		return;
+	}
+	const float BarW = 760.f, X = (W - BarW) * 0.5f, Y = 62.f;
+	Label(Boss->GetBossName().ToString(), W * 0.5f, Y - 34.f, Font(20.f, true), Gold, EAlign::Center);
+	// health: dark well, gold fill, a tick where phase 2 starts
+	Box(X - 3.f, Y - 3.f, BarW + 6.f, 20.f, A(Obsidian, 0.78f));
+	Box(X, Y, BarW * Boss->GetHPFill(), 14.f, Gold);
+	Box(X + BarW * 0.55f - 1.f, Y - 3.f, 2.f, 20.f, A(Parchment, 0.8f));
+	Frame(X - 3.f, Y - 3.f, BarW + 6.f, 20.f, GoldDim, 1.f);
+	// posture under it: thinner, parchment; full = broken open
+	Box(X, Y + 20.f, BarW, 7.f, A(Obsidian, 0.7f));
+	Box(X, Y + 20.f, BarW * Boss->GetPostureFill(), 7.f, Parchment);
+}
 
 void ANagaraHUD::DrawEnemyTellsAndPosture()
 {

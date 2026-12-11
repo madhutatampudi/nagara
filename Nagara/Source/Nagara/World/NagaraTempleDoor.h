@@ -25,8 +25,14 @@ public:
 
 	UFUNCTION(BlueprintCallable, Category="Temple") void Open();
 	UFUNCTION(BlueprintCallable, Category="Temple") bool IsOpen() const { return bOpen; }
+	/** Shuts the doorway again: collision back on, visible (the boss hall's front seal closes when the fight starts; the back door re-closes for checks) */
+	UFUNCTION(BlueprintCallable, Category="Temple") void Close();
+	/** A front seal is opened by the boss fight, never by nagara.OpenBackDoor */
+	void SetFrontSeal(bool bSeal) { bFrontSeal = bSeal; }
+	bool IsFrontSeal() const { return bFrontSeal; }
 
 private:
 	UPROPERTY() TObjectPtr<UStaticMeshComponent> Slab;
 	bool bOpen = false;
+	bool bFrontSeal = false;
 };

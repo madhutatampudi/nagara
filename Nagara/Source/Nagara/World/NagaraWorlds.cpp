@@ -87,7 +87,7 @@ namespace
 		FNagaraWorldLook L = GLooks[0];
 		L.Mood = TEXT("clear golden valley");
 		L.FogColor = FLinearColor(0.15f, 0.23f, 0.31f);     // cool teal-grey distance (the references' mist); round 9b: brighter, so the warm sun x teal albedo no longer reads olive
-		L.FogDensity = 0.032f;                              // 2026-12-07 texture pass phase 3: a little more mist between trees and over the terraces
+		L.FogDensity = 0.0299f;                             // lead 2026-12-10: 0.032 -> just under 0.03 (World1ClearLight wants < 0.03 strictly; the mist is the second layer below)
 		// round 9 contrast pass (2026-12-07, owner: flat and grey-washed next to the references): a lower, warmer sun, less sky fill so
 		// shadows go dark, more AO and contact shadows, a steeper tone curve
 		L.SunColor = FLinearColor(1.00f, 0.76f, 0.46f);

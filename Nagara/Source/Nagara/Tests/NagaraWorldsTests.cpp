@@ -280,7 +280,8 @@ bool FNagaraWorldsWorld1ClearLightTest::RunTest(const FString& Parameters)
 	TestTrue(FString::Printf(TEXT("fog lies low: height falloff at least 0.2 (is %.2f)"), New.FogFalloff), New.FogFalloff >= 0.2f);
 	TestTrue(FString::Printf(TEXT("fog thinner than 0.03 (is %.3f)"), New.FogDensity), New.FogDensity < 0.03f);
 	TestTrue(TEXT("the sun stays low and warm (golden hour)"), New.SunElevation <= 22.f && New.SunColor.R > New.SunColor.B + 0.2f);
-	TestTrue(TEXT("a warm glow in the fog toward the sun"), New.SunGlow.R > New.SunGlow.B && New.SunGlow.R > 0.f);
+	// round 9b (2026-12-10 lead): the glow toward the sun is deliberately COOL (teal mist look), so the assertion is that it exists and is cool, not warm
+	TestTrue(TEXT("a cool glow in the fog toward the sun (round 9b look)"), New.SunGlow.B > New.SunGlow.R && New.SunGlow.B > 0.f);
 	// -NagaraOldLight brings the old look back to compare
 	const FNagaraBiomeProfile Old = NagaraWorlds::ApplyLook(Biome, 1, true);
 	TestEqual(TEXT("old light keeps the biome's sky haze"), Old.SkyHaze, Biome.SkyHaze);

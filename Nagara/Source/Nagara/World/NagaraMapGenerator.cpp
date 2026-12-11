@@ -28,6 +28,8 @@
 #include "NagaraTerrainActor.h"
 #include "NagaraCityLayout.h"
 #include "NagaraTempleDoor.h"
+#include "NagaraBoss.h"
+#include "HAL/IConsoleManager.h"
 #include "ContentStreaming.h"
 #include "DynamicRHI.h"
 #include "RHIStats.h"
@@ -599,6 +601,8 @@ void ANagaraMapGenerator::Tick(float DeltaSeconds)
 		NextStreamTime = Now + 0.25;
 		UpdateStreaming();
 	}
+
+	TickBossHall();
 
 	ANagaraCharacter* P = Player.Get();
 	if (P && P->GetCombat() && IsWorldV2())
@@ -3522,6 +3526,123 @@ void ANagaraMapGenerator::TickCheck(float DeltaSeconds)
 			CheckRecord(TEXT("CityBackDoor"), bClosedAtStart && bClosedBlocked && TempleDoor->IsOpen() && !bOpenBlocked,
 				FString::Printf(TEXT("closed at start %s, doorway sweep %s when closed (want blocked) and %s after nagara.OpenBackDoor (want clear), door open %s"),
 					bClosedAtStart ? TEXT("yes") : TEXT("NO"), bClosedBlocked ? TEXT("blocked") : TEXT("CLEAR"), bOpenBlocked ? TEXT("BLOCKED") : TEXT("clear"), TempleDoor->IsOpen() ? TEXT("yes") : TEXT("NO")));
+			CheckStep = 60; CheckStageTime = Now;
+			return;
+		}
+		// 2026-12-10 BossFight (M2 step 2, last in world 1): walk into the hall -> the front seal closes (real sweep), the boss wakes and lands
+		// a hit within 20 s; then the boss dies (past its 55% clamp) -> both doors open (real sweeps). The back door is shut again first
+		// (CityBackDoor opened it), and the trigger stays blocked until this stage arms it.
+		if (CheckStep == 60)
+		{
+			if (!HallBoss || !FrontSeal || !TempleDoor || CityStreet.Num() == 0)
+			{
+				CheckRecord(TEXT("BossFight"), false, TEXT("no boss or front seal (RaiderClass unset, or built with -NagaraNoBossHall / -NagaraNoBoss)"));
+				Next(7);
+				return;
+			}
+			TempleDoor->Close();
+			// the street end is 3.7 m below the hall floor and the climb into the hall is not walked here (OpenChecks): start on the hall floor just
+			// short of the trigger plane (the plane is only 0.9 m past the wall slab, so 'outside' is the slab's inner face) and walk across it
+			CheckTeleport(CityHallFrame.TransformPosition(FVector(BossDoorLocalX + 130.f, BossDoorLocalY, 0.f)) + FVector(0.f, 0.f, FeetUp));
+			Combat->SetHealth(Combat->GetMaxHP());
+			bBossFightArmed = true;
+			CheckValue = 0.f; CheckClock = 0.0;   // CheckValue: health the hero lost to the boss, CheckClock: when the first of it was lost
+			CheckStep = 61; CheckStageTime = Now;
+			return;
+		}
+		if (CheckStep == 61) // outside the plane for a moment: nothing may start
+		{
+			if (T < 1.5) { return; }
+			bBossCheckOutsideOk = !bBossFightStarted && HallBoss->GetBossState() == ENagaraBossState::Asleep && FrontSeal->IsOpen();
+			CheckStep = 62; CheckStageTime = Now;
+			return;
+		}
+		if (CheckStep == 62) // walk in until the seal closes
+		{
+			if (bBossFightStarted || T > 30.0)
+			{
+				FCollisionQueryParams Q(SCENE_QUERY_STAT(BossSeal), false, P);
+				const FVector A = CityHallFrame.TransformPosition(FVector(BossDoorLocalX + 260.f, BossDoorLocalY, 130.f));
+				const FVector B = CityHallFrame.TransformPosition(FVector(BossDoorLocalX - 260.f, BossDoorLocalY, 130.f));
+				const bool bBlocked = World->SweepTestByChannel(A, B, FQuat::Identity, ECC_WorldStatic, FCollisionShape::MakeSphere(35.f), Q);
+				CheckRecord(TEXT("BossSeal"), bBossCheckOutsideOk && bBossFightStarted && bBlocked && !FrontSeal->IsOpen(),
+					FString::Printf(TEXT("quiet outside the plane %s; walked in: seal %s after %.1f s, boss %s, a hero-wide sweep through the doorway is %s (want blocked)"),
+						bBossCheckOutsideOk ? TEXT("yes") : TEXT("NO"), bBossFightStarted ? TEXT("closed") : TEXT("did NOT close"), T,
+						HallBoss->IsAwake() ? TEXT("awake") : TEXT("ASLEEP"), bBlocked ? TEXT("blocked") : TEXT("CLEAR")));
+				Shot(TEXT("BossFight_Sealed"));
+				CheckStep = 63; CheckStageTime = Now;
+				return;
+			}
+			const FVector Inside = CityHallFrame.TransformPosition(FVector(BossDoorLocalX + 450.f, BossDoorLocalY, 0.f));
+			const FVector Aim = Inside;
+			const FVector To = (Aim - P->GetActorLocation()).GetSafeNormal2D();
+			if (int32(T) % 5 == 0 && int32(T * 10.0) % 10 == 0)
+			{
+				const FVector HL = CityHallFrame.InverseTransformPosition(P->GetActorLocation());
+				UE_LOG(LogNagaraMap, Display, TEXT("NAGARA_BOSS walk-in: t %.1f s hero hall-local (%.0f, %.0f, %.0f), door at (%.0f, %.0f), trigger x %.0f"), T, HL.X, HL.Y, HL.Z, BossDoorLocalX, BossDoorLocalY, BossDoorLocalX + 200.f);
+			}
+			P->AddMovementInput(To, 1.f);
+			P->SetActorRotation(FRotator(0.f, To.Rotation().Yaw, 0.f));
+			return;
+		}
+		if (CheckStep == 63 || CheckStep == 65) // the hero may not die: top the health up and count what was lost
+		{
+			const float Lost = Combat->GetMaxHP() - Combat->GetHP();
+			if (Lost > 0.5f)
+			{
+				if (CheckValue <= 0.f) { CheckClock = Now; }
+				CheckValue += Lost;
+				Combat->SetHealth(Combat->GetMaxHP());
+			}
+		}
+		if (CheckStep == 63) // the hero walks at the boss until it hits him
+		{
+			const FVector B = HallBoss->GetActorLocation();
+			const FVector To = (B - P->GetActorLocation()).GetSafeNormal2D();
+			if (FVector::Dist2D(B, P->GetActorLocation()) > 380.f) { P->AddMovementInput(To, 1.f); }
+			P->SetActorRotation(FRotator(0.f, To.Rotation().Yaw, 0.f));
+			if (CheckValue > 0.f || T > 25.0)
+			{
+				const double Took = CheckClock - BossFightWokeAt;
+				CheckRecord(TEXT("BossFightHit"), CheckValue > 0.f && Took <= 20.0,
+					FString::Printf(TEXT("the boss landed a hit on the hero %.1f s after it woke (limit 20), %.0f damage"), CheckValue > 0.f ? Took : -1.0, CheckValue));
+				CheckStep = 64; CheckStageTime = Now;
+			}
+			return;
+		}
+		if (CheckStep == 64) // the 55% clamp first (a 5000 hit stops at 55% and starts the transition), then a kill in phase 2
+		{
+			FNagaraHit Big;
+			Big.Damage = 5000.f; Big.Instigator = P; Big.Origin = P->GetActorLocation(); Big.ImpactPoint = HallBoss->GetActorLocation();
+			HallBoss->ReceiveCombatHit(Big);
+			CheckStep = 65; CheckStageTime = Now;
+			return;
+		}
+		if (CheckStep == 65 && T > 5.0)
+		{
+			HallBoss->DebugSetHPShare(0.02f);
+			FNagaraHit Kill;
+			Kill.Damage = 9999.f; Kill.Instigator = P; Kill.Origin = P->GetActorLocation(); Kill.ImpactPoint = HallBoss->GetActorLocation();
+			HallBoss->ReceiveCombatHit(Kill);
+			CheckStep = 66; CheckStageTime = Now;
+			return;
+		}
+		if (CheckStep == 66 && T > 1.0)
+		{
+			FCollisionQueryParams Q(SCENE_QUERY_STAT(BossOpen), false, P);
+			const FCollisionShape Hero = FCollisionShape::MakeSphere(35.f);
+			const FVector FA = CityHallFrame.TransformPosition(FVector(BossDoorLocalX + 260.f, BossDoorLocalY, 130.f));
+			const FVector FB = CityHallFrame.TransformPosition(FVector(BossDoorLocalX - 260.f, BossDoorLocalY, 130.f));
+			const bool bFrontBlocked = World->SweepTestByChannel(FA, FB, FQuat::Identity, ECC_WorldStatic, Hero, Q);
+			const FVector DoorAt = TempleDoor->GetActorLocation();
+			const FVector Into = (CityHallCentre - DoorAt).GetSafeNormal2D();
+			const FVector BA = FVector(DoorAt.X, DoorAt.Y, DoorAt.Z + 130.f) + Into * 350.f, BB = FVector(DoorAt.X, DoorAt.Y, DoorAt.Z + 130.f) - Into * 150.f;
+			const bool bBackBlocked = World->SweepTestByChannel(BA, BB, FQuat::Identity, ECC_WorldStatic, Hero, Q);
+			CheckRecord(TEXT("BossFightOpen"), !HallBoss->IsCombatAlive() && FrontSeal->IsOpen() && TempleDoor->IsOpen() && !bFrontBlocked && !bBackBlocked,
+				FString::Printf(TEXT("boss %s; front doorway sweep %s, back doorway sweep %s (want both clear), front open %s, back open %s"),
+					HallBoss->IsCombatAlive() ? TEXT("ALIVE") : TEXT("dead"), bFrontBlocked ? TEXT("BLOCKED") : TEXT("clear"), bBackBlocked ? TEXT("BLOCKED") : TEXT("clear"),
+					FrontSeal->IsOpen() ? TEXT("yes") : TEXT("NO"), TempleDoor->IsOpen() ? TEXT("yes") : TEXT("NO")));
+			bBossFightArmed = false;
 			Next(7);
 			return;
 		}
@@ -6556,6 +6677,7 @@ void ANagaraMapGenerator::BuildHillCity()
 		}
 	}
 	BuildBossHall(CityHallFrame);
+	BuildBossFight();
 	UE_LOG(LogNagaraMap, Display, TEXT("NAGARA_CITY built: %d pieces, %d street points, %d climb spawn candidates, %d forest instances cleared, door %s"),
 		Placed, CityStreet.Num(), CityClimbSpawns.Num(), Cleared, TempleDoor ? TEXT("yes") : TEXT("NO"));
 }
@@ -6665,6 +6787,163 @@ void ANagaraMapGenerator::BuildBossHall(const FTransform& HallW)
 	Lamp(FVector(3560.f, 1420.f, 70.f), 500.f, Cold, 280.f);
 	UE_LOG(LogNagaraMap, Display, TEXT("NAGARA_CITY bosshall: %d pieces, %d torches, %d lights; hall frame %s"), Pieces, Torches, Lights, *HallW.GetLocation().ToCompactString());
 }
+
+// ------------------------------------------------------------------ boss fight (M2 step 2; PLACEHOLDER names)
+
+void ANagaraMapGenerator::BuildBossFight()
+{
+	if (!RaiderClass || !TempleDoor || !CubeMesh || FParse::Param(FCommandLine::Get(), TEXT("NagaraNoBoss")) || FParse::Param(FCommandLine::Get(), TEXT("NagaraNoBossHall")))
+	{
+		return;
+	}
+	UWorld* World = GetWorld();
+	const FTransform& HW = CityHallFrame;
+	// 3. the boss on the Owing Seat's foot, asleep. Tether centre = the seat (dais + throne at hall-local x 3655); radius 1000 keeps its front edge at x 2655,
+	//    so the entrance half of the hall (x < 2400) is safe
+	const FVector SeatLocal(3655.f, 0.f, 0.f), StartLocal(3250.f, 0.f, 0.f);
+	const FVector Up(0.f, 0.f, 95.f);   // the elite capsule's centre above the floor
+	const FRotator Face(0.f, HW.Rotator().Yaw + 180.f, 0.f);
+	if (ANagaraBoss* B = World->SpawnActorDeferred<ANagaraBoss>(ANagaraBoss::StaticClass(), FTransform(Face, HW.TransformPosition(StartLocal) + Up), nullptr, nullptr, ESpawnActorCollisionHandlingMethod::AlwaysSpawn))
+	{
+		B->SetBodyFrom(GetDefault<ANagaraEnemy>(RaiderClass));
+		B->SetTetherCentre(HW.TransformPosition(SeatLocal) + Up);
+		B->OnBossDefeated.AddDynamic(this, &ANagaraMapGenerator::OnHallBossDefeated);
+		B->FinishSpawning(FTransform(Face, B->AdjustedForBody(HW.TransformPosition(StartLocal) + Up)));
+		HallBoss = B;
+		BossMeasureAt = World->GetTimeSeconds() + 3.0;   // the front seal is measured once the city's collision has registered
+		const float Radius = B->GetTetherRadius();
+		UE_LOG(LogNagaraMap, Display, TEXT("NAGARA_BOSS built: seat at hall-local x %.0f, boss start x %.0f, tether radius %.0f cm, front seal measured in 3 s"), SeatLocal.X, StartLocal.X, Radius);
+	}
+}
+
+
+void ANagaraMapGenerator::BuildFrontSeal()
+{
+	bBossSealBuilt = true;
+	ANagaraBoss* Boss = HallBoss.Get();
+	UWorld* World = GetWorld();
+	const FTransform& HW = CityHallFrame;
+	// 1. measure the hall's front wall and its doorway (hall-local cm): the wall is the x where most of the width is blocked at chest height;
+	//    the doorway is the free stretch of y around where the street ends
+	FCollisionQueryParams Q(SCENE_QUERY_STAT(BossHallMeasure), false);
+	const FCollisionShape Probe = FCollisionShape::MakeSphere(18.f);
+	auto Blocked = [&](float X, float Y) { return World->OverlapBlockingTestByChannel(HW.TransformPosition(FVector(X, Y, 130.f)), FQuat::Identity, ECC_WorldStatic, Probe, Q); };
+	float WallX0 = 1.0e9f, WallX1 = -1.0e9f;
+	for (float X = 300.f; X <= 1300.f; X += 20.f)
+	{
+		int32 Hit = 0, N = 0;
+		for (float Y = -1500.f; Y <= 1500.f; Y += 25.f) { ++N; Hit += Blocked(X, Y) ? 1 : 0; }
+		if (Hit * 2 > N) { WallX0 = FMath::Min(WallX0, X); WallX1 = FMath::Max(WallX1, X); }
+	}
+	const bool bFound = WallX1 >= WallX0;
+	float GapY0 = -300.f, GapY1 = 300.f, Depth = 200.f;
+	BossDoorLocalX = 900.f;
+	if (bFound)
+	{
+		BossDoorLocalX = (WallX0 + WallX1) * 0.5f;
+		Depth = FMath::Clamp(WallX1 - WallX0 + 40.f, 120.f, 360.f);
+		const float StreetY = CityStreet.Num() > 0 ? float(HW.InverseTransformPosition(CityStreet.Last()).Y) : 0.f;
+		float Start = FMath::Clamp(StreetY, -1450.f, 1450.f);
+		for (float D = 0.f; D <= 1500.f && Blocked(BossDoorLocalX, Start); D += 25.f) { Start = FMath::Clamp(StreetY + ((int32(D / 25.f) & 1) ? -D : D), -1450.f, 1450.f); }
+		GapY0 = GapY1 = Start;
+		while (GapY0 > -1500.f && !Blocked(BossDoorLocalX, GapY0 - 25.f)) { GapY0 -= 25.f; }
+		while (GapY1 < 1500.f && !Blocked(BossDoorLocalX, GapY1 + 25.f)) { GapY1 += 25.f; }
+	}
+	BossDoorLocalY = (GapY0 + GapY1) * 0.5f;
+	const float GapWidth = GapY1 - GapY0 + 50.f;
+	// 2. the front seal: spawned OPEN (no collision, invisible, nothing for the navmesh); Close() shuts it
+	FrontSeal = World->SpawnActor<ANagaraTempleDoor>(ANagaraTempleDoor::StaticClass(), HW.TransformPosition(FVector(BossDoorLocalX, BossDoorLocalY, 0.f)), HW.Rotator());
+	if (FrontSeal)
+	{
+		FrontSeal->Setup(CubeMesh, RuinMat, FVector(Depth, GapWidth + 40.f, 600.f));
+		FrontSeal->SetFrontSeal(true);
+		FrontSeal->Open();
+	}
+	if (Boss)
+	{
+		const FVector SeatLocal(3655.f, 0.f, 0.f);
+		const float Radius = Boss->GetTetherRadius();
+		UE_LOG(LogNagaraMap, Display, TEXT("NAGARA_BOSS hall: front wall x %.0f..%.0f (%s), doorway y %.0f..%.0f (centre %.0f, width %.0f), seal slab %.0f deep; seat x %.0f is %.1f m from the doorway; hall x 900..3900 y +-1500 (half-size %.1f m x %.1f m); tether radius %.0f cm reaches x %.0f at its nearest (entrance half x < 2400 safe: %s); street end at hall-local (%.0f, %.0f)"),
+			bFound ? WallX0 : 900.f, bFound ? WallX1 : 900.f, bFound ? TEXT("measured") : TEXT("FALLBACK, nothing found"), GapY0, GapY1, BossDoorLocalY, GapY1 - GapY0, Depth,
+			SeatLocal.X, (SeatLocal.X - BossDoorLocalX) / 100.f, 1500.f / 100.f, 3000.f / 100.f / 2.f, Radius, SeatLocal.X - Radius, (SeatLocal.X - Radius) >= 2400.f ? TEXT("yes") : TEXT("NO"),
+			CityStreet.Num() > 0 ? HW.InverseTransformPosition(CityStreet.Last()).X : 0.0, CityStreet.Num() > 0 ? HW.InverseTransformPosition(CityStreet.Last()).Y : 0.0);
+	}
+}
+
+void ANagaraMapGenerator::TickBossHall()
+{
+	ANagaraBoss* B = HallBoss.Get();
+	if (B && !bBossSealBuilt && GetWorld()->GetTimeSeconds() >= BossMeasureAt && BossMeasureAt > 0.0)
+	{
+		BuildFrontSeal();
+	}
+	if (!B || !FrontSeal)
+	{
+		return;
+	}
+	const APawn* Hero = UGameplayStatics::GetPlayerPawn(this, 0);
+	const INagaraCombatTarget* HeroCT = Cast<INagaraCombatTarget>(Hero);
+	if (!Hero || !HeroCT || !B->IsCombatAlive())
+	{
+		return;
+	}
+	const bool bHeroDead = !HeroCT->IsCombatAlive();
+	if (bBossFightStarted)
+	{
+		if (bHeroDead)
+		{
+			FrontSeal->Open();   // the hero's death reopens the front doors
+			bBossFightStarted = false;
+			UE_LOG(LogNagaraMap, Display, TEXT("NAGARA_BOSS the hero died: the front seal reopens"));
+		}
+		return;
+	}
+	if (bHeroDead || (bCheck && !bBossFightArmed) || B->GetBossState() != ENagaraBossState::Asleep)
+	{
+		return;
+	}
+	// the trigger plane: the hero is past the doorway by the slab's depth (so the closing slab never lands on him), inside the hall
+	const FVector L = CityHallFrame.InverseTransformPosition(Hero->GetActorLocation());
+	if (L.X >= BossDoorLocalX + 200.f && L.X <= 3900.f && FMath::Abs(L.Y) <= 1500.f && FMath::Abs(L.Z) < 400.f)
+	{
+		FrontSeal->Close();
+		B->Wake();
+		bBossFightStarted = true;
+		BossFightWokeAt = GetWorld()->GetTimeSeconds();
+		UE_LOG(LogNagaraMap, Display, TEXT("NAGARA_BOSS the hero crossed the trigger plane at hall-local (%.0f, %.0f): front seal closed, the boss wakes"), L.X, L.Y);
+	}
+}
+
+void ANagaraMapGenerator::OnHallBossDefeated()
+{
+	if (FrontSeal) { FrontSeal->Open(); }
+	if (TempleDoor) { TempleDoor->Open(); }
+	bBossFightStarted = false;
+	UE_LOG(LogNagaraMap, Display, TEXT("NAGARA_BOSS defeated: front seal and back door open"));
+}
+
+void ANagaraMapGenerator::GoToBossHall()
+{
+	ANagaraCharacter* P = Player.Get();
+	if (!P || CityStreet.Num() == 0)
+	{
+		UE_LOG(LogNagaraMap, Display, TEXT("NAGARA_BOSS nagara.GoBoss: no hill city in this level"));
+		return;
+	}
+	P->SetActorLocation(CityStreet.Last() + FVector(0.f, 0.f, P->GetSimpleCollisionHalfHeight() + 10.f), false, nullptr, ETeleportType::TeleportPhysics);
+	if (APlayerController* PC = Cast<APlayerController>(P->GetController()))
+	{
+		PC->SetControlRotation(FRotator(-5.f, CityHallFrame.GetUnitAxis(EAxis::X).Rotation().Yaw, 0.f));
+	}
+	UE_LOG(LogNagaraMap, Display, TEXT("NAGARA_BOSS nagara.GoBoss: hero at the hall entrance"));
+}
+
+static FAutoConsoleCommandWithWorld GNagaraGoBossCmd(
+	TEXT("nagara.GoBoss"), TEXT("Teleports the hero just outside the boss hall's front entrance (world 1's hill city)."),
+	FConsoleCommandWithWorldDelegate::CreateLambda([](UWorld* World)
+	{
+		for (TActorIterator<ANagaraMapGenerator> It(World); It; ++It) { It->GoToBossHall(); }
+	}));
 
 void ANagaraMapGenerator::UpdateCityEnemies(const FVector& PlayerLocation, bool bForce)
 {

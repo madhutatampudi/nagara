@@ -59,6 +59,8 @@ private:
 	void DrawWhisper(const UNagaraRouteSubsystem* Route, bool bSpeakerNames);
 	void DrawCompass(const UNagaraRouteSubsystem* Route);
 	void DrawEnemyTellsAndPosture();
+	/** Top-of-screen boss bar (name, health, posture) while a boss is awake; reads the boss's getters */
+	void DrawBossBar();
 	void DrawInteractPrompt();
 	/** Developer live location pin + surface/texture look-trace panel under top-right minimap ([F8] toggle, [F9] bookmark) */
 	void DrawDevInspectPanel();
