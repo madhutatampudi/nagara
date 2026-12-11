@@ -13,6 +13,11 @@ regions + 4-octave Perlin hills -> outline -> `ApplyHighland` (ridged walls 60-1
 pads -> `BuildScenicLandmarks` (planned waterfall: `BuildPlannedWaterfall`) -> `PlanTrailNetwork` (routes + grades treads) ->
 `FillTrapPockets` until none -> `ApplyCityTerraces` (last).
 
+## Owner 2026-12-11 additions
+- Build order: task 3 (sightline check, baseline) -> task 1 -> gate A -> 2 -> 4 -> 5 -> 6 -> 7 -> 8.
+- Keep the grass/fern fade 25-38 m (no pop-in ring). Trees get a cull distance only where ridges now hide them (measure in task 8, no flat 60-90 m tree cull).
+- Fog start stays ~65 m (already in 70-90 m spirit). VideoMem stays under 3.6 GB (today ~2.3 GB peak).
+
 ## Tasks
 1. **Spines (data + rule).** New landform kind `Spine` (or a `bSpine` flag on Ridge) in `NagaraLandPlan.h`; rule in
    `NagaraTerrainHills.cpp`: along the crest polyline, a cross profile (smooth base, 40-70 m half-width) times a sharpened
@@ -24,8 +29,9 @@ pads -> `BuildScenicLandmarks` (planned waterfall: `BuildPlannedWaterfall`) -> `
 2. **Skyline peaks (data).** `TArray<FNagaraPlannedPeak>` (fractions, height, radius) outside the outline; 2-3 peaks to ~150 m
    added on top of ApplyHighland's walls (north-east behind the city, south-west, far east). No effect inside the outline.
 3. **Sightlines check.** Pure function `NagaraTerrain::LongestOpenRay(T, FromLocal, Dir, MaxCm)` (eye 170 cm, step 200 cm, open =
-   line above ground). Map-check stage `Sightlines`: 40 points along the trunk x 16 directions; FAIL if any ray > 400 m except named
-   vistas (city approach, waterfall view, city summit, start look-out). Log the worst 5 rays with positions. Fix by adding knolls /
+   line above ground). Map-check stage `Sightlines`: 40 points along the trunk x 16 directions. **Owner 2026-12-11 (stricter): FAIL if more
+   than 20% of ground rays run past 100 m, or any ray > 400 m**, except named vistas (city approach, waterfall view, city summit,
+   start look-out). Report the share of rays > 100 m as the main number; record the before value first. Log the worst 5 rays with positions. Fix by adding knolls /
    extending spines in the plan data (not by noise), re-run until PASS on seeds 1234/7/42.
 4. **Trail berms (sunken valleys).** After `PlanTrailNetwork`, before the last `FillTrapPockets`: using the distance to the
    nearest trail centre-line, raise the land 8-40 m off the trail by 2-6 m (smooth profile peaking ~25 m out, noise-modulated,
