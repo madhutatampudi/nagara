@@ -24,6 +24,9 @@ struct FNagaraPlannedLandform
 	float FlatTopRadius = 0.f;
 	/** Unit direction the rock face looks (Knoll); zero = no face */
 	FVector2D SteepSide = FVector2D::ZeroVector;
+	/** Ridge only: a natural rocky spine instead of a chain of round hills. Height = crest height (cm), Radius = half-width
+	 *  of the base (cm). The crest wanders, rises and dips (saddles <= 25 deg) and throws side spurs. */
+	bool bSpine = false;
 };
 
 /** cm beyond a landmark's FootprintRadius that sites, region seeds and other trail ends keep from its Spot */

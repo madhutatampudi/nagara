@@ -667,6 +667,51 @@ bool FNagaraPlanLandformsTest::RunTest(const FString& Parameters)
 		else if (L.Kind == ENagaraLandformKind::Ridge)
 		{
 			++Ridges;
+			if (L.bSpine)
+			{
+				// a natural spine (task 1 of the lively-land plan): no round hills; the crest stands well over the land
+				// either side, its crest dips at least once to a saddle (a crossing), and nothing on it is steeper than 50 degrees
+				float Dist = 0.f;
+				TArray<float> Top; // highest ground within 0.4 of the half-width of the line, each 200 cm along it
+				TArray<float> Foot; // mean ground 1.5 half-widths either side
+				float Steepest = 0.f;
+				FVector2D SaddleP(0.f, 0.f), SaddleSide(0.f, 1.f);
+				float SaddleTop = BIG_NUMBER;
+				for (int32 i = 0; i + 1 < L.Line.Num(); ++i)
+				{
+					const FVector2D A = NagaraTerrain::PlanToLocal(T, L.Line[i]), B = NagaraTerrain::PlanToLocal(T, L.Line[i + 1]);
+					const FVector2D Dir = (B - A).GetSafeNormal(), Side(-Dir.Y, Dir.X);
+					for (float D = 0.f; D < FVector2D::Distance(A, B); D += 200.f)
+					{
+						const FVector2D P = A + Dir * D;
+						float Best = -BIG_NUMBER;
+						for (float V = -0.4f * L.Radius; V <= 0.4f * L.Radius; V += 200.f)
+						{
+							Best = FMath::Max(Best, NagaraTerrain::SampleHeight(T, P + Side * V));
+						}
+						Top.Add(Best);
+						if (Best < SaddleTop) { SaddleTop = Best; SaddleP = P; SaddleSide = Side; }
+						Foot.Add(0.5f * (NagaraTerrain::SampleHeight(T, P + Side * 1.5f * L.Radius) + NagaraTerrain::SampleHeight(T, P - Side * 1.5f * L.Radius)));
+						Steepest = FMath::Max(Steepest, NagaraTerrain::SlopeDegAt(T, P));
+					}
+					Dist += float(FVector2D::Distance(A, B));
+				}
+				float TopMax = -BIG_NUMBER, TopMin = BIG_NUMBER, FootMean = 0.f;
+				for (int32 i = 0; i < Top.Num(); ++i) { TopMax = FMath::Max(TopMax, Top[i]); TopMin = FMath::Min(TopMin, Top[i]); FootMean += Foot[i] / Top.Num(); }
+				// the slope a trail meets going over the lowest saddle: steepest 200 cm step on the cross profile
+				float SaddleSlope = 0.f;
+				for (float V = -1.5f * L.Radius; V < 1.5f * L.Radius; V += 200.f)
+				{
+					const float Rise = NagaraTerrain::SampleHeight(T, SaddleP + SaddleSide * (V + 200.f)) - NagaraTerrain::SampleHeight(T, SaddleP + SaddleSide * V);
+					SaddleSlope = FMath::Max(SaddleSlope, FMath::RadiansToDegrees(FMath::Atan(FMath::Abs(Rise) / 200.f)));
+				}
+				Report(FString::Printf(TEXT("PlanLandforms spine %d: %.0f m long, crest %.1f m over its foot, lowest saddle %.1f m, steepest on the line %.1f deg, slope across the lowest saddle %.1f deg"), Ridges, Dist / 100.f, (TopMax - FootMean) / 100.f, (TopMin - FootMean) / 100.f, Steepest, SaddleSlope));
+				TestTrue(FString::Printf(TEXT("spine %d: slope across its lowest saddle is at most 25 degrees (%.1f)"), Ridges, SaddleSlope), SaddleSlope <= 25.f);
+				TestTrue(FString::Printf(TEXT("spine %d: the crest stands at least 15 m over the land either side (%.1f m)"), Ridges, (TopMax - FootMean) / 100.f), TopMax - FootMean >= 1500.f);
+				TestTrue(FString::Printf(TEXT("spine %d: it dips to a saddle at most 70%% of the crest height (%.1f of %.1f m)"), Ridges, (TopMin - FootMean) / 100.f, (TopMax - FootMean) / 100.f), TopMin - FootMean <= 0.7f * (TopMax - FootMean));
+				TestTrue(FString::Printf(TEXT("spine %d: no ground steeper than 50 degrees on its line (%.1f)"), Ridges, Steepest), Steepest <= 50.f);
+				continue;
+			}
 			TArray<FVector2D> Line;
 			TArray<float> Cum;
 			float Length = 0.f;

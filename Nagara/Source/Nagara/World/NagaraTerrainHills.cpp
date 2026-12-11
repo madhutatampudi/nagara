@@ -456,6 +456,151 @@ namespace
 			}
 		}
 	}
+	/** A natural rocky spine (Docs/Plans/2026-12-10-world1-lively-land-plan.md, task 1). The crest follows the plan's line but
+	 *  wanders sideways, its height rises and dips (the dips are saddles, at most about 25 degrees to cross), its width varies,
+	 *  and a ridged-noise crest makes it jagged (about 25% of the height near the top). Side spurs leave the crest at 55-75
+	 *  degrees, lower and narrower, and die out downhill. Everything is added to the land as the highest of its strips. */
+	struct FSpineStrip
+	{
+		TArray<FVector2D> Pts;   // dense, every SpineStep cm
+		float Width = 0.f;
+		float Height = 0.f;
+		bool bSpur = false;
+		TArray<float> Mult;      // 0..1 along the strip, per point
+		TArray<float> WidthMul;  // per point
+	};
+	constexpr float SpineStep = 400.f;
+
+	void PlanAddSpine(FNagaraTerrain& T, FRandomStream& Rng, const TArray<FVector2D>& Line, const FNagaraPlannedLandform& L, TArray<TPair<FVector2D, float>>& Discs)
+	{
+		const float W = L.Radius;
+		const FVector2D NoiseAt(Rng.FRandRange(-100.f, 100.f), Rng.FRandRange(-100.f, 100.f));
+		auto Noise = [&NoiseAt](float A, float B) { return FMath::PerlinNoise2D(FVector2D(A, B) + NoiseAt); };
+
+		// dense polyline of the plan's line
+		TArray<FVector2D> Base;
+		TArray<FVector2D> Tan;
+		float Length = 0.f;
+		for (int32 i = 0; i + 1 < Line.Num(); ++i)
+		{
+			const float Seg = float(FVector2D::Distance(Line[i], Line[i + 1]));
+			const FVector2D Dir = (Line[i + 1] - Line[i]).GetSafeNormal();
+			for (float D = 0.f; D < Seg; D += SpineStep)
+			{
+				Base.Add(Line[i] + Dir * D);
+				Tan.Add(Dir);
+			}
+			Length += Seg;
+		}
+		Base.Add(Line.Last());
+		Tan.Add(FVector2D(Tan.Last()));
+		const int32 N = Base.Num();
+
+		FSpineStrip Main;
+		Main.Width = W;
+		Main.Height = L.Height;
+		const int32 Saddles = FMath::Max(1, FMath::RoundToInt(Length / 9000.f));
+		TArray<float> SaddleAt;
+		for (int32 k = 0; k < Saddles; ++k)
+		{
+			SaddleAt.Add(Length * (k + 0.5f + Rng.FRandRange(-0.25f, 0.25f)) / Saddles);
+		}
+		for (int32 i = 0; i < N; ++i)
+		{
+			const float S = i * SpineStep;
+			const FVector2D Side(-Tan[i].Y, Tan[i].X);
+			Main.Pts.Add(Base[i] + Side * (0.45f * W * Noise(S / 7000.f, 3.1f)));
+			float M = 0.78f + 0.3f * Noise(S / 4500.f, 7.7f);
+			for (const float Sa : SaddleAt)
+			{
+				M *= 1.f - 0.62f * (1.f - PlanSmooth(FMath::Abs(S - Sa) / 1700.f));
+			}
+			const float EndFade = 0.25f + 0.75f * PlanSmooth(FMath::Min(S, Length - S) / (0.15f * Length));
+			Main.Mult.Add(FMath::Clamp(M, 0.f, 1.f) * EndFade);
+			Main.WidthMul.Add(0.8f + 0.4f * (0.5f + 0.5f * Noise(S / 5200.f, 11.3f)));
+		}
+		TArray<FSpineStrip> Strips;
+		Strips.Add(Main);
+
+		// side spurs, alternating sides, one about every 70 m of crest
+		const int32 Spurs = FMath::Max(1, FMath::RoundToInt(Length / 7000.f));
+		for (int32 k = 0; k < Spurs; ++k)
+		{
+			const float S = Length * (k + 0.5f + Rng.FRandRange(-0.3f, 0.3f)) / Spurs;
+			const int32 I = FMath::Clamp(FMath::RoundToInt(S / SpineStep), 1, N - 2);
+			const float Sign = (k % 2 == 0) ? 1.f : -1.f;
+			const float Turn = FMath::DegreesToRadians(Sign * Rng.FRandRange(55.f, 75.f));
+			FVector2D Dir = Tan[I].GetRotated(FMath::RadiansToDegrees(Turn));
+			const float SpurLen = Rng.FRandRange(3000.f, 6500.f);
+			FSpineStrip Spur;
+			Spur.bSpur = true;
+			Spur.Width = W * Rng.FRandRange(0.45f, 0.6f);
+			Spur.Height = L.Height * Rng.FRandRange(0.55f, 0.75f) * (0.5f + 0.5f * Main.Mult[I]);
+			FVector2D P = Main.Pts[I];
+			const int32 Steps = FMath::Max(2, FMath::RoundToInt(SpurLen / SpineStep));
+			for (int32 n = 0; n <= Steps; ++n)
+			{
+				const float U = float(n) / Steps;
+				Spur.Pts.Add(P);
+				Spur.Mult.Add(1.f - PlanSmooth(U));
+				Spur.WidthMul.Add(1.f - 0.35f * U);
+				// the spur curls a little as it runs out
+				Dir = Dir.GetRotated(Sign * 2.f * Noise(P.X / 3000.f, P.Y / 3000.f));
+				P += Dir * SpineStep;
+			}
+			Strips.Add(Spur);
+		}
+
+		// per cell: the highest strip's rise, then added once
+		TArray<float> Add;
+		Add.Init(0.f, T.NumX * T.NumY);
+		for (const FSpineStrip& St : Strips)
+		{
+			float MinX = BIG_NUMBER, MaxX = -BIG_NUMBER, MinY = BIG_NUMBER, MaxY = -BIG_NUMBER;
+			for (const FVector2D& P : St.Pts)
+			{
+				MinX = FMath::Min(MinX, P.X); MaxX = FMath::Max(MaxX, P.X);
+				MinY = FMath::Min(MinY, P.Y); MaxY = FMath::Max(MaxY, P.Y);
+			}
+			const float Reach = St.Width * 1.3f;
+			FIntPoint Lo, Hi;
+			HillBox(T, FVector2D((MinX + MaxX) * 0.5f, (MinY + MaxY) * 0.5f), 0.5f * FMath::Max(MaxX - MinX, MaxY - MinY) * 1.5f + Reach, Lo, Hi);
+			for (int32 Y = Lo.Y; Y <= Hi.Y; ++Y)
+			{
+				for (int32 X = Lo.X; X <= Hi.X; ++X)
+				{
+					const FVector2D C = T.SampleLocal(X, Y);
+					float Best = BIG_NUMBER;
+					int32 BestI = 0;
+					for (int32 i = 0; i + 1 < St.Pts.Num(); ++i)
+					{
+						const FVector2D Q = FMath::ClosestPointOnSegment2D(C, St.Pts[i], St.Pts[i + 1]);
+						const float D = float(FVector2D::Distance(C, Q));
+						if (D < Best) { Best = D; BestI = i; }
+					}
+					const float Width = St.Width * St.WidthMul[BestI];
+					if (Best >= Width) { continue; }
+					const float Prof = 1.f - PlanSmooth(Best / Width);
+					// jagged crest: two octaves of ridged noise, strongest near the top
+					const float R1 = 1.f - FMath::Abs(Noise(C.X / 2200.f, C.Y / 2200.f));
+					const float R2 = 1.f - FMath::Abs(Noise(C.X / 900.f + 40.f, C.Y / 900.f + 40.f));
+					const float Ridged = FMath::Clamp(((0.65f * R1 + 0.35f * R2) - 0.4f) / 0.6f, 0.f, 1.f);
+					const float Jag = 1.f - 0.25f * (1.f - Ridged) * Prof;
+					const float V = St.Height * St.Mult[BestI] * Prof * Jag;
+					float& A = Add[T.Index(X, Y)];
+					A = FMath::Max(A, V);
+				}
+			}
+			for (int32 i = 0; i < St.Pts.Num(); i += 3)
+			{
+				Discs.Add(TPair<FVector2D, float>(St.Pts[i], 0.4f * St.Width));
+			}
+		}
+		for (int32 I = 0; I < Add.Num(); ++I)
+		{
+			T.Height[I] += Add[I];
+		}
+	}
 }
 
 void NagaraTerrain::PlacePlannedLandforms(FNagaraTerrain& T, FRandomStream& Rng)
@@ -484,6 +629,11 @@ void NagaraTerrain::PlacePlannedLandforms(FNagaraTerrain& T, FRandomStream& Rng)
 		{
 			if (Line.Num() < 2)
 			{
+				continue;
+			}
+			if (L.bSpine)
+			{
+				PlanAddSpine(T, Rng, Line, L, Discs);
 				continue;
 			}
 			float Length = 0.f;

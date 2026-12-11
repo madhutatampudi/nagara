@@ -10,7 +10,7 @@ namespace
 	constexpr double PlanSizeY = 120000.0;
 
 	FNagaraPlannedLandform Landform(ENagaraLandformKind Kind, TArray<FVector2D> Line, float Height, float Radius,
-		float FlatTop = 0.f, FVector2D Steep = FVector2D::ZeroVector)
+		float FlatTop = 0.f, FVector2D Steep = FVector2D::ZeroVector, bool bSpine = false)
 	{
 		FNagaraPlannedLandform L;
 		L.Kind = Kind;
@@ -19,6 +19,7 @@ namespace
 		L.Radius = Radius;
 		L.FlatTopRadius = FlatTop;
 		L.SteepSide = Steep;
+		L.bSpine = bSpine;
 		return L;
 	}
 
@@ -50,10 +51,10 @@ namespace
 
 		using K = ENagaraLandformKind;
 		P.Landforms = {
-			Landform(K::Ridge, { { 0.12, -0.20 }, { 0.20, -0.22 }, { 0.28, -0.19 } }, 1400.f, 3500.f),
-			Landform(K::Ridge, { { 0.47, 0.22 }, { 0.52, 0.12 }, { 0.58, 0.10 } }, 2200.f, 4500.f),
+			Landform(K::Ridge, { { 0.12, -0.20 }, { 0.20, -0.22 }, { 0.28, -0.19 } }, 4000.f, 6500.f, 0.f, FVector2D::ZeroVector, true),
+			Landform(K::Ridge, { { 0.47, 0.22 }, { 0.52, 0.12 }, { 0.58, 0.10 } }, 4400.f, 7500.f, 0.f, FVector2D::ZeroVector, true),
 			Landform(K::Ridge, { { 0.62, -0.20 }, { 0.70, -0.14 }, { 0.80, -0.12 } }, 1800.f, 4000.f),
-			Landform(K::Ridge, { { 0.82, 0.16 }, { 0.86, 0.10 } }, 1000.f, 3000.f),
+			Landform(K::Ridge, { { 0.82, 0.16 }, { 0.86, 0.10 } }, 3200.f, 5500.f, 0.f, FVector2D::ZeroVector, true),
 			Landform(K::Knoll, { { 0.44, -0.20 } }, 3000.f, 7000.f, 900.f, FVector2D(0.0, 1.0)),          // tower
 			Landform(K::Knoll, { { 0.715, 0.165 } }, 1200.f, 6000.f, 3500.f, FVector2D(-0.89, -0.46)),    // waterfall step
 			Landform(K::Hilltop, { { 0.27, 0.20 } }, 1800.f, 9000.f, 2000.f),                              // circle
