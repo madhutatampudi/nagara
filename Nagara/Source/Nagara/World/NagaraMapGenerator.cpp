@@ -770,6 +770,22 @@ void ANagaraMapGenerator::Tick(float DeltaSeconds)
 		if (CheckStage == 0 && T > 6.0) { Look(-4.f, float(P->GetActorRotation().Yaw)); Shot(TEXT("NagaraWorld_Start.png")); CheckStage = 1; }
 		if (CheckStage == 1 && T > 7.0)
 		{
+			if (FString At; FParse::Value(FCommandLine::Get(), TEXT("NagaraShotAt="), At, false))
+			{
+				// -NagaraShotAt=px,py,yaw: the second shot (NagaraWorld_Highland.png) from this plan-space spot (fractions of the plan) looking along yaw degrees
+				TArray<FString> Parts;
+				At.ParseIntoArray(Parts, TEXT(","));
+				if (Parts.Num() == 3 && Terrain)
+				{
+					const FVector2D Pt = NagaraTerrain::PlanToLocal(Terrain->GetTerrain(), FVector2D(FCString::Atof(*Parts[0]), FCString::Atof(*Parts[1])));
+					const float Yaw = FCString::Atof(*Parts[2]);
+					CheckTeleport(Terrain->ToWorld(Pt, NagaraTerrain::SampleHeight(Terrain->GetTerrain(), Pt) + 110.f));
+					P->SetActorRotation(FRotator(0.f, Yaw, 0.f));
+					Look(2.f, Yaw);
+					CheckStage = 2;
+					return;
+				}
+			}
 			if (bStoryMode && StoryRouteLocal.Num() >= 6)
 			{
 				StoryView(4, 480.f, -2.f, -120.f);

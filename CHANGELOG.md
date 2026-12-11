@@ -1,4 +1,13 @@
 # NAGARA — Change Log
+
+## 2026-12-12 (Claude Code helper) - Lively land task 1: natural spines (commit 8e8df3f)
+
+- `PlanAddSpine` (NagaraTerrainHills.cpp), `bSpine` on `FNagaraPlannedLandform`: world 1 ridges 1, 2 and 4 are spines (heights 40/44/32 m, radius 65/75/55 m in plan data; ridge 3, the hill city's, unchanged). Uneven crest, side spurs, saddles where trails cross. No berms (owner 2026-12-11). Shot tool: `-NagaraShotAt=px,py,yaw` (plan fractions) teleports for the second `-NagaraShot` picture.
+- Test: `Nagara.World.Plan.Landforms` extended (crest over foot, saddle dip, steepest on line, slope across the lowest saddle). World1Data (no two landforms alike) caught spines 1 and 2 too alike: spine 2 radius 65 -> 75 m.
+- Verified: build clean; `Nagara.World.Plan/Terrain/Hills/Trails/Shape` 41/41; saddle slopes across the lowest saddle 15.9 / 16.8 / 19.8 deg (limit 25). Map check world 1 (`-NagaraWorld=1`): run A 27/29 (Layout 5369 ms = the known first-build flake; **Sightlines FAIL 52.6%, before 53.3%**, longest 600 m); run B 28/29 (Sightlines 49.8%). Paths 1516 m, NavReach 10/10, City*, CityFight (0.7 m), Boss* all PASS, VideoMem 2350/2131 MB, Perf 30/30/30. The share barely moves: three spines are not enough on their own; the rays that stay open are in the open east and north-east (worst rays near x 1575-1622 m, in front of the city).
+- Shots: `Nagara/Saved/Review/lively_land/{before,after}_{A,B,C}.png` (1024 px). A = plan 0.52,-0.05 looking +90 (stands in a river), B = 0.24,-0.12 looking 270, C = 0.84,-0.03 looking 90 (city side). The spines read only as soft rises on the skyline; no view shows a clear crest wall.
+- Not verified: full `Nagara.World` filter (72 tests, about an hour: only the first 13 were run, all passed; Plan/Terrain/Hills/Trails/Shape were run in full), `-NagaraSeed` has no visible effect in world 1 (the log says seed 1 for both 1234 and 42), by-eye walk of a trail over a saddle, other seeds.
+
 ## 2026-12-11 (Claude Code helper) - Lively land task 3: sightline check
 
 - `NagaraTerrain::LongestOpenRay` (eye 170 cm, 200 cm steps, level line, terrain only) and `SurveySightlines` (40 trunk points x 16 rays; points within 120 m of the start, the city market/summit or the waterfall landmark are skipped as named vistas). Map-check stage `Sightlines` after `Paths` (planned worlds): FAIL if over 20% of rays pass 100 m or any ray passes 400 m; logs the worst 5 rays.
