@@ -103,6 +103,8 @@ struct FNagaraLandPlan
 	float BumpNoiseScale = 25000.f;
 	/** Bumps only where the noise (-1..1) is above this */
 	float BumpNoiseCut = 0.15f;
+	/** Natural relief over the whole land (rolling hills, gullies, rock steps, broken ground): 1 = as designed, 0 = none */
+	float ReliefScale = 1.f;
 
 	bool IsSet() const { return Outline.Num() >= 3; }
 };

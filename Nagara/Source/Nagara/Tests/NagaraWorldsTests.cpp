@@ -169,6 +169,8 @@ bool FNagaraWorldsClosedTest::RunTest(const FString& Parameters)
 			TestEqual(FString::Printf(TEXT("layout %d (%s) has no spur mask"), i, W.Name), Closed.SpurMask.Num(), 0);
 			FNagaraTerrainSpec BareSpec = ClosedSpec;
 			BareSpec.Plan.Landforms.RemoveAll([](const FNagaraPlannedLandform& L) { return L.Kind == ENagaraLandformKind::Ridge; });
+			// the bare plan has no natural relief either (task 4 of the lively-land plan): relief closes the land too, so the ridges alone no longer tell
+			BareSpec.Plan.ReliefScale = 0.f;
 			const FNagaraTerrain Bare = NagaraTerrain::Generate(W.TerrainSeed, W.TerrainLevel, BareSpec);
 			const float HiddenWith = LayoutHiddenShare(Closed);
 			const float HiddenBare = LayoutHiddenShare(Bare);
@@ -176,7 +178,7 @@ bool FNagaraWorldsClosedTest::RunTest(const FString& Parameters)
 			const float HiddenOldSpurs = LayoutHiddenShare(NagaraTerrain::Generate(W.TerrainSeed, W.TerrainLevel, NagaraWorlds::TerrainSpec()));
 			AddInfo(FString::Printf(TEXT("layout %d (%s): hidden from its sites on average %.0f%% default spec, %.0f%% planned without ridges, %.0f%% planned, %.0f%% old spur land (information only)"),
 				i, W.Name, LayoutHiddenShare(Open) * 100.f, HiddenBare * 100.f, HiddenWith * 100.f, HiddenOldSpurs * 100.f));
-			TestTrue(FString::Printf(TEXT("layout %d (%s): the plan's ridges hide more of the far land from its sites (%.3f without, %.3f with)"), i, W.Name, HiddenBare, HiddenWith),
+			TestTrue(FString::Printf(TEXT("layout %d (%s): the plan's ridges and relief hide more of the far land from its sites (%.3f without, %.3f with)"), i, W.Name, HiddenBare, HiddenWith),
 				HiddenWith > HiddenBare);
 			continue;
 		}

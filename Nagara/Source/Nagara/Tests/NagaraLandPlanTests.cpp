@@ -432,6 +432,8 @@ bool FNagaraPlanLandformsTest::RunTest(const FString& Parameters)
 {
 	FNagaraTerrainSpec Spec = NagaraWorlds::WorldSpec(1);
 	Spec.Trails.Seed = 7;
+	// the landforms are measured as designed: the natural relief (task 4) is added on top and has its own test (Plan.Relief)
+	Spec.Plan.ReliefScale = 0.f;
 	const FNagaraWorldLayout& W = NagaraWorlds::Get(1);
 	const FNagaraTerrain T = NagaraTerrain::Generate(W.TerrainSeed, W.TerrainLevel, Spec);
 	const FNagaraLandPlan& Plan = NagaraWorlds::LandPlan(1);
@@ -769,7 +771,7 @@ bool FNagaraPlanLandformsTest::RunTest(const FString& Parameters)
 		}
 	}
 	TestEqual(TEXT("the plan has two knolls"), Knolls, 2);
-	TestEqual(TEXT("the plan has four ridges"), Ridges, 4);
+	TestEqual(TEXT("the plan has five ridges"), Ridges, 5);
 
 	// bumps keep clear of every planned hill, hollow, landmark, the start and the goal (6000 = the hills' end clearance)
 	{
@@ -815,6 +817,113 @@ bool FNagaraPlanLandformsTest::RunTest(const FString& Parameters)
 }
 
 // ---- Task 4: the planned river, its gorge and end pool, and the waterfall step
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FNagaraPlanReliefTest, "Nagara.World.Plan.Relief", NagaraLandPlanTestFlags)
+bool FNagaraPlanReliefTest::RunTest(const FString& Parameters)
+{
+	// task 4 of the lively-land plan: natural relief over the whole outline. Measured on the dry playable land, every 400 cm.
+	struct FStats { float Steep35 = 0.f; float MeanRelief = 0.f; int32 Cells = 0; };
+	const auto Measure = [](float ReliefScale)
+	{
+		FNagaraTerrainSpec Spec = NagaraWorlds::WorldSpec(1);
+		Spec.Trails.Seed = 7;
+		Spec.Plan.ReliefScale = ReliefScale;
+		const FNagaraWorldLayout& W = NagaraWorlds::Get(1);
+		const FNagaraTerrain T = NagaraTerrain::Generate(W.TerrainSeed, W.TerrainLevel, Spec);
+		FStats S;
+		int32 Steep = 0, Blocks = 0;
+		double Relief = 0.0;
+		// local relief: highest minus lowest ground in each 100 m block
+		for (float BY = -T.SizeY * 0.5f; BY + 10000.f < T.SizeY * 0.5f; BY += 10000.f)
+		{
+			for (float BX = 0.f; BX + 10000.f < T.SizeX; BX += 10000.f)
+			{
+				float Lo = BIG_NUMBER, Hi = -BIG_NUMBER;
+				bool bAll = true;
+				for (float DY = 0.f; DY <= 10000.f; DY += 400.f)
+				{
+					for (float DX = 0.f; DX <= 10000.f; DX += 400.f)
+					{
+						const FVector2D P(BX + DX, BY + DY);
+						bAll = bAll && NagaraTerrain::SampleEdgeDistance(T, P) > 2000.f && NagaraTerrain::SampleWaterDepth(T, P) <= 0.f;
+						Lo = FMath::Min(Lo, NagaraTerrain::SampleHeight(T, P));
+						Hi = FMath::Max(Hi, NagaraTerrain::SampleHeight(T, P));
+					}
+				}
+				if (bAll)
+				{
+					Relief += Hi - Lo;
+					++Blocks;
+				}
+			}
+		}
+		for (float Y = -T.SizeY * 0.5f; Y < T.SizeY * 0.5f; Y += 400.f)
+		{
+			for (float X = 0.f; X < T.SizeX; X += 400.f)
+			{
+				const FVector2D P(X, Y);
+				if (NagaraTerrain::SampleEdgeDistance(T, P) > 2000.f && NagaraTerrain::SampleWaterDepth(T, P) <= 0.f)
+				{
+					++S.Cells;
+					Steep += NagaraTerrain::SlopeDegAt(T, P) > 35.f ? 1 : 0;
+				}
+			}
+		}
+		S.Steep35 = S.Cells > 0 ? float(Steep) / S.Cells : 0.f;
+		S.MeanRelief = Blocks > 0 ? float(Relief / Blocks) : 0.f;
+		return S;
+	};
+	const FStats Flat = Measure(0.f);
+	const FStats Rel = Measure(1.f);
+	const FString Line = FString::Printf(TEXT("PlanRelief: share of dry land over 35 deg %.1f%% (without relief %.1f%%); mean relief per 100 m block %.1f m (without %.1f m); %d cells"), Rel.Steep35 * 100.f, Flat.Steep35 * 100.f, Rel.MeanRelief / 100.f, Flat.MeanRelief / 100.f, Rel.Cells);
+	AddInfo(Line);
+	UE_LOG(LogTemp, Display, TEXT("%s"), *Line);
+	TestTrue(FString::Printf(TEXT("under 8%% of the dry land is steeper than 35 degrees (%.1f%%)"), Rel.Steep35 * 100.f), Rel.Steep35 < 0.08f);
+	TestTrue(FString::Printf(TEXT("relief per 100 m block is at least 1.3x the land without it (%.1f vs %.1f m)"), Rel.MeanRelief / 100.f, Flat.MeanRelief / 100.f), Rel.MeanRelief >= 1.3f * Flat.MeanRelief);
+	TestTrue(FString::Printf(TEXT("the mean 100 m block has at least 15 m of relief (%.1f m)"), Rel.MeanRelief / 100.f), Rel.MeanRelief >= 1500.f);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FNagaraPlanReliefSightTest, "Nagara.World.Plan.ReliefSight", NagaraLandPlanTestFlags)
+bool FNagaraPlanReliefSightTest::RunTest(const FString& Parameters)
+{
+	// the map check's sightline survey on world 1's own map (trail seed 1234); lists the trunk points with 5 or more open rays (a diagnostic, no assertion: the map check owns the limit)
+	FNagaraTerrainSpec Spec = NagaraWorlds::WorldSpec(1);
+	Spec.Trails.Seed = 1234;
+	const FNagaraWorldLayout& W = NagaraWorlds::Get(1);
+	const FNagaraTerrain T = NagaraTerrain::Generate(W.TerrainSeed, W.TerrainLevel, Spec);
+	const NagaraTerrain::FNagaraSightlines S = NagaraTerrain::SurveySightlines(T);
+	const auto Report = [this](const FString& Line)
+	{
+		AddInfo(Line);
+		UE_LOG(LogTemp, Display, TEXT("%s"), *Line);
+	};
+	Report(FString::Printf(TEXT("PlanReliefSight: %.1f%% of %d rays past 100 m, longest %.0f m"), S.ShareOver100m() * 100.f, S.Rays, S.LongestCm / 100.f));
+	const TArray<FVector2D>& Trunk = T.Trails[0].Points;
+	float Length = 0.f;
+	for (int32 i = 1; i < Trunk.Num(); ++i) { Length += float(FVector2D::Distance(Trunk[i - 1], Trunk[i])); }
+	for (int32 n = 0; n < 40; ++n)
+	{
+		float At = Length * (n + 0.5f) / 40.f, Acc = 0.f;
+		FVector2D P = Trunk[0];
+		for (int32 i = 1; i < Trunk.Num(); ++i)
+		{
+			const float Seg = float(FVector2D::Distance(Trunk[i - 1], Trunk[i]));
+			if (Acc + Seg >= At) { P = FMath::Lerp(Trunk[i - 1], Trunk[i], (At - Acc) / FMath::Max(Seg, 1.f)); break; }
+			Acc += Seg;
+		}
+		FString Open;
+		int32 Count = 0;
+		for (int32 k = 0; k < 16; ++k)
+		{
+			const float A = 360.f * k / 16;
+			const float L = NagaraTerrain::LongestOpenRay(T, P, FVector2D(FMath::Cos(FMath::DegreesToRadians(A)), FMath::Sin(FMath::DegreesToRadians(A))), 60000.f);
+			if (L > 10000.f) { ++Count; Open += FString::Printf(TEXT(" %.0f:%.0f"), A, L / 100.f); }
+		}
+		if (Count >= 5) 		Report(FString::Printf(TEXT("PlanReliefSight point %d at (%.0f, %.0f) m ground %.1f m: %d open:%s"), n, P.X / 100.f, P.Y / 100.f, NagaraTerrain::SampleHeight(T, P) / 100.f, Count, *Open));
+	}
+	return true;
+}
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FNagaraPlanWaterTest, "Nagara.World.Plan.Water", NagaraLandPlanTestFlags)
 bool FNagaraPlanWaterTest::RunTest(const FString& Parameters)

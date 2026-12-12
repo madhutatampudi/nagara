@@ -585,7 +585,7 @@ namespace
 					const float R1 = 1.f - FMath::Abs(Noise(C.X / 2200.f, C.Y / 2200.f));
 					const float R2 = 1.f - FMath::Abs(Noise(C.X / 900.f + 40.f, C.Y / 900.f + 40.f));
 					const float Ridged = FMath::Clamp(((0.65f * R1 + 0.35f * R2) - 0.4f) / 0.6f, 0.f, 1.f);
-					const float Jag = 1.f - 0.25f * (1.f - Ridged) * Prof;
+					const float Jag = 1.f - 0.35f * (1.f - Ridged) * Prof;
 					const float V = St.Height * St.Mult[BestI] * Prof * Jag;
 					float& A = Add[T.Index(X, Y)];
 					A = FMath::Max(A, V);
@@ -599,6 +599,147 @@ namespace
 		for (int32 I = 0; I < Add.Num(); ++I)
 		{
 			T.Height[I] += Add[I];
+		}
+	}
+
+	/** Natural relief over the whole playable land (Docs/Plans/2026-12-10-world1-lively-land-plan.md, task 4). Rolling hills (domain
+	 *  warped, 7-22 m high, 80-250 m across), knolls, dry gullies that run across the slope toward the river, rock steps and
+	 *  broken ground (1-2 m). Added to the land before erosion and the water, and kept off the ground that must stay as designed:
+	 *  the start and the goal, every disc (hollows, landmarks), the river's banks, the city band and the outline's edge. No berms
+	 *  along trails: the trails are graded into this land afterwards. Plan.ReliefScale 0 turns it off. */
+	void PlanAddRelief(FNagaraTerrain& T, FRandomStream& Rng, const TArray<TPair<FVector2D, float>>& Discs, const FVector2D& StartAt, const FVector2D& GoalAt)
+	{
+		const FNagaraLandPlan& Plan = T.Spec.Plan;
+		const float K = Plan.ReliefScale;
+		FVector2D O[13];
+		for (FVector2D& V : O)
+		{
+			V = FVector2D(Rng.FRandRange(-100.f, 100.f), Rng.FRandRange(-100.f, 100.f));
+		}
+		if (K <= 0.f)
+		{
+			return;
+		}
+		TArray<FVector2D> River;
+		TArray<float> RiverAt; // cm along the river at each point
+		float RiverLen = 0.f;
+		for (const FVector2D& F : Plan.River)
+		{
+			if (River.Num() > 0)
+			{
+				RiverLen += float(FVector2D::Distance(River.Last(), NagaraTerrain::PlanToLocal(T, F)));
+			}
+			River.Add(NagaraTerrain::PlanToLocal(T, F));
+			RiverAt.Add(RiverLen);
+		}
+		// the city's own ground: its footprint from 90 m before the market to the back gate, Width across plus its blend band
+		const bool bCity = Plan.City.bSet;
+		FVector2D CityFrom = FVector2D::ZeroVector, CityDir = FVector2D(1.f, 0.f);
+		float CityLen = 0.f;
+		if (bCity)
+		{
+			const FVector2D S = NagaraTerrain::PlanToLocal(T, Plan.City.Summit), M = NagaraTerrain::PlanToLocal(T, Plan.City.Market);
+			CityFrom = M;
+			CityDir = (S - M).GetSafeNormal();
+			CityLen = float(FVector2D::Distance(S, M)) + CityBehindSummit;
+		}
+		TArray<float> Delta;
+		Delta.Init(0.f, T.NumX * T.NumY);
+		for (int32 Y = 0; Y < T.NumY; ++Y)
+		{
+			for (int32 X = 0; X < T.NumX; ++X)
+			{
+				const int32 I = T.Index(X, Y);
+				if (T.EdgeDistance[I] <= 0.f)
+				{
+					continue;
+				}
+				const FVector2D P = T.SampleLocal(X, Y);
+				float Keep = PlanSmooth(T.EdgeDistance[I] / 6000.f);
+				Keep = FMath::Min(Keep, PlanSmooth((float(FVector2D::Distance(P, StartAt)) - HillEndClear) / 6000.f));
+				Keep = FMath::Min(Keep, PlanSmooth((float(FVector2D::Distance(P, GoalAt)) - HillEndClear) / 6000.f));
+				for (const TPair<FVector2D, float>& D : Discs)
+				{
+					Keep = FMath::Min(Keep, PlanSmooth((float(FVector2D::Distance(P, D.Key)) - D.Value) / 6000.f));
+				}
+				if (bCity)
+				{
+					const FVector2D Rel = P - CityFrom;
+					const float Along = FVector2D::DotProduct(Rel, CityDir);
+					const float Across = FMath::Abs(Rel.X * CityDir.Y - Rel.Y * CityDir.X);
+					const float Out = FMath::Max(FMath::Max(-9000.f - Along, Along - CityLen), Across - (0.5f * Plan.City.Width + Plan.City.BlendBand));
+					Keep = FMath::Min(Keep, PlanSmooth(Out / 6000.f));
+				}
+				// the river: the nearest point, the distance, and the way along it
+				float RiverD = BIG_NUMBER, RiverS = 0.f;
+				for (int32 i = 0; i + 1 < River.Num(); ++i)
+				{
+					const FVector2D Q = FMath::ClosestPointOnSegment2D(P, River[i], River[i + 1]);
+					const float D = float(FVector2D::Distance(P, Q));
+					if (D < RiverD)
+					{
+						RiverD = D;
+						RiverS = RiverAt[i] + float(FVector2D::Distance(River[i], Q));
+					}
+				}
+				if (River.Num() > 1)
+				{
+					Keep = FMath::Min(Keep, PlanSmooth((RiverD - 1500.f) / 6500.f));
+				}
+				if (Keep <= 0.f)
+				{
+					continue;
+				}
+				const FVector2D Wp = P + 6000.f * FVector2D(FMath::PerlinNoise2D(P / 25000.f + O[0]), FMath::PerlinNoise2D(P / 25000.f + O[1]));
+				const float Amp = 1300.f + 2200.f * (0.5f + 0.5f * FMath::PerlinNoise2D(P / 60000.f + O[2]));
+				const float Roll = Amp * (0.65f * FMath::PerlinNoise2D(Wp / 14000.f + O[3]) + 0.35f * FMath::PerlinNoise2D(Wp / 6500.f + O[4]));
+				const float Knoll = 900.f * FMath::Pow(FMath::Max(0.f, FMath::PerlinNoise2D(Wp / 9000.f + O[5]) - 0.25f) / 0.75f, 1.2f);
+				const float Step = 200.f * PlanSmooth((FMath::PerlinNoise2D(Wp / 11000.f + O[8]) - 0.30f) / 0.08f);
+				const float Mound = 1300.f * FMath::PerlinNoise2D(Wp / 4800.f + O[11]) + 500.f * FMath::PerlinNoise2D(Wp / 2800.f + O[12]);
+				const float Broken = 140.f * FMath::PerlinNoise2D(P / 2000.f + O[9]) + 60.f * FMath::PerlinNoise2D(P / 800.f + O[10]);
+				// gullies: valley lines of a noise stretched along the way to the river (its coordinates are the distance from the
+				// river, long, and the way along it, short), so they run across the slope toward the river
+				float Gully = 0.f;
+				if (River.Num() > 1)
+				{
+					const float N = FMath::PerlinNoise2D(FVector2D(RiverD / 20000.f, RiverS / 3200.f) + O[6]);
+					const float Valley = 1.f - PlanSmooth((FMath::Abs(N) - 0.05f) / 0.4f);
+					Gully = 260.f * Valley * (0.6f + 0.4f * FMath::PerlinNoise2D(FVector2D(RiverD / 15000.f, RiverS / 9000.f) + O[7]));
+				}
+				Delta[I] = K * Keep * (1.3f * Roll + Mound + Knoll + Step + Broken - Gully);
+			}
+		}
+		// the relief alone may not be steeper than 26 degrees between neighbours (a few relaxation passes), so that on land that
+		// was walkable it stays walkable
+		const float Lim = FMath::Tan(FMath::DegreesToRadians(26.f)) * T.Spec.CellSize;
+		for (int32 Pass = 0; Pass < 4; ++Pass)
+		{
+			for (int32 Y = 0; Y < T.NumY; ++Y)
+			{
+				for (int32 X = 0; X < T.NumX; ++X)
+				{
+					for (const FIntPoint& D : { FIntPoint(1, 0), FIntPoint(0, 1) })
+					{
+						if (X + D.X >= T.NumX || Y + D.Y >= T.NumY)
+						{
+							continue;
+						}
+						float& A = Delta[T.Index(X, Y)];
+						float& B = Delta[T.Index(X + D.X, Y + D.Y)];
+						const float Over = FMath::Abs(A - B) - Lim;
+						if (Over > 0.f)
+						{
+							const float Move = 0.5f * Over * FMath::Sign(B - A);
+							A += Move;
+							B -= Move;
+						}
+					}
+				}
+			}
+		}
+		for (int32 I = 0; I < Delta.Num(); ++I)
+		{
+			T.Height[I] += Delta[I];
 		}
 	}
 }
@@ -745,6 +886,8 @@ void NagaraTerrain::PlacePlannedLandforms(FNagaraTerrain& T, FRandomStream& Rng)
 	{
 		Discs.Add(TPair<FVector2D, float>(PlanToLocal(T, M.Spot), M.FootprintRadius));
 	}
+
+	PlanAddRelief(T, Rng, Discs, StartAt, GoalAt);
 
 	// small bumps: where the noise allows, at the plan's rate over the whole playable land
 	int32 Inside = 0;

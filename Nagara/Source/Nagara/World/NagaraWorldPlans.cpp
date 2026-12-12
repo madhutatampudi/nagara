@@ -52,9 +52,10 @@ namespace
 		using K = ENagaraLandformKind;
 		P.Landforms = {
 			Landform(K::Ridge, { { 0.12, -0.20 }, { 0.20, -0.22 }, { 0.28, -0.19 } }, 4000.f, 6500.f, 0.f, FVector2D::ZeroVector, true),
-			Landform(K::Ridge, { { 0.47, 0.22 }, { 0.52, 0.12 }, { 0.58, 0.10 } }, 4400.f, 7500.f, 0.f, FVector2D::ZeroVector, true),
+			Landform(K::Ridge, { { 0.47, 0.22 }, { 0.52, 0.12 }, { 0.58, 0.10 } }, 5600.f, 7500.f, 0.f, FVector2D::ZeroVector, true),
 			Landform(K::Ridge, { { 0.62, -0.20 }, { 0.70, -0.14 }, { 0.80, -0.12 } }, 1800.f, 4000.f),
-			Landform(K::Ridge, { { 0.82, 0.16 }, { 0.86, 0.10 } }, 3200.f, 5500.f, 0.f, FVector2D::ZeroVector, true),
+			Landform(K::Ridge, { { 0.82, 0.16 }, { 0.86, 0.10 } }, 3700.f, 5500.f, 0.f, FVector2D::ZeroVector, true),
+			Landform(K::Ridge, { { 0.855, -0.115 }, { 0.865, -0.04 }, { 0.845, 0.045 } }, 3500.f, 6500.f, 0.f, FVector2D::ZeroVector, true),   // across the long east view
 			Landform(K::Knoll, { { 0.44, -0.20 } }, 3000.f, 7000.f, 900.f, FVector2D(0.0, 1.0)),          // tower
 			Landform(K::Knoll, { { 0.715, 0.165 } }, 1200.f, 6000.f, 3500.f, FVector2D(-0.89, -0.46)),    // waterfall step
 			Landform(K::Hilltop, { { 0.27, 0.20 } }, 1800.f, 9000.f, 2000.f),                              // circle
