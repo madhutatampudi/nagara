@@ -1,5 +1,11 @@
 # NAGARA — Change Log
 
+## 2026-12-14 (Claude Code and Codex) - Claude Duet review snapshot and local playtest logging
+
+- Added the World 1 review snapshot, screenshot tour, and local playtest summary. The logger records game events only and the human summary excludes scripted check runs.
+- The saved build verification passed three stuck-rule tests. The latest World 1 MapCheck passed 28/29 with Sightlines still failing. The adjacent run also missed the Layout time budget. Captured menu, HUD, map, gear and boss-check screenshots.
+- The human playtest summary has no sessions. The manual title-to-boss run and new packaged validation remain open. [Duet review guide](snapshot/REVIEW.md)
+
 ## 2026-12-12 (Claude Code helper) - Lively land task 4: natural relief over the whole land
 
 - `PlanAddRelief` (NagaraTerrainHills.cpp, called from `PlacePlannedLandforms` before the bumps, so before erosion, water and trails) and `FNagaraLandPlan::ReliefScale` (1 = on, 0 = off; the tests use 0 where they measure the landforms as designed). Layers: domain-warped rolling hills (13-35 m amplitude noise, 65-140 m features), 5-10 m mounds, knolls, dry gullies (noise stretched along the way to the river, so they run across the slope toward it), rock steps (about 2 m), broken ground (1-2 m). No berms along trails. Kept as designed: start and goal (60 m + 60 m fade), every hollow and landmark disc (60 m fade), the river banks (15 m + 65 m fade), the city's own footprint (oriented rectangle from 90 m before the market to the back gate plus its blend band, NOT the lead's broad x > 0.66 band: that band blocked the whole east side) and the outline edge (60 m fade). The relief layer alone is slope-limited to 26 deg between neighbours (4 relaxation passes) so walkable land stays walkable.

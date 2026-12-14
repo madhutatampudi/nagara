@@ -4,6 +4,7 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/PlayerController.h"
+#include "NagaraPlaytestLog.h"
 #include "NagaraPlayerController.generated.h"
 
 class UInputMappingContext;
@@ -47,6 +48,14 @@ protected:
 	/** Most upward look, degrees (positive = camera low, looking up) */
 	UPROPERTY(EditAnywhere, Category="Camera", meta=(ClampMin=0, ClampMax=89))
 	float CameraPitchMax = 35.f;
+
+	/** Playtest log: seconds of held move input without leaving one spot before the hero counts as stuck */
+	UPROPERTY(EditAnywhere, Category="Playtest", meta=(ClampMin=5))
+	float StuckWindowSeconds = 45.f;
+
+	/** Playtest log: centimetres the hero must move from the spot to not count as stuck (and to re-arm) */
+	UPROPERTY(EditAnywhere, Category="Playtest", meta=(ClampMin=50))
+	float StuckMinMoveCm = 300.f;
 
 	/** Gameplay initialization */
 	virtual void BeginPlay() override;
@@ -94,5 +103,10 @@ private:
 
 	FDelegateHandle AppDeactivateHandle;
 	FTimerHandle DeathScreenTimer;
+
+	/** Playtest log: samples the hero once a second for the stuck rule */
+	void SampleStuck();
+	FNagaraStuckRule StuckRule;
+	FTimerHandle StuckTimer;
 	TWeakObjectPtr<class UNagaraCombatComponent> BoundCombat;
 };

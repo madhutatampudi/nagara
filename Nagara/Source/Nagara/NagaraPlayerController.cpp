@@ -21,6 +21,7 @@
 #include "EngineUtils.h"
 #include "NagaraUIManager.h"
 #include "TimerManager.h"
+#include "GameFramework/CharacterMovementComponent.h"
 #include "Widgets/Input/SVirtualJoystick.h"
 #include "Camera/PlayerCameraManager.h"
 
@@ -37,6 +38,14 @@ void ANagaraPlayerController::BeginPlay()
 
 	if (IsLocalPlayerController())
 	{
+		if (UNagaraPlaytestLog* Log = UNagaraPlaytestLog::Get(this))
+		{
+			const TOptional<FVector> Pos = GetPawn() ? TOptional<FVector>(GetPawn()->GetActorLocation()) : TOptional<FVector>();
+			Log->Log(this, TEXT("level_start"), Pos);
+		}
+		StuckRule.WindowSeconds = StuckWindowSeconds;
+		StuckRule.MinMoveCm = StuckMinMoveCm;
+		GetWorldTimerManager().SetTimer(StuckTimer, this, &ANagaraPlayerController::SampleStuck, 1.f, true);
 		AppDeactivateHandle = FCoreDelegates::ApplicationWillDeactivateDelegate.AddUObject(this, &ANagaraPlayerController::HandleAppWillDeactivate);
 	}
 
@@ -62,6 +71,15 @@ void ANagaraPlayerController::BeginPlay()
 
 void ANagaraPlayerController::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
+	if (IsLocalPlayerController())
+	{
+		if (UNagaraPlaytestLog* Log = UNagaraPlaytestLog::Get(this))
+		{
+			// Quit = the game closes (menu quit, window close); anything else is a level change or reload
+			const TOptional<FVector> Pos = GetPawn() ? TOptional<FVector>(GetPawn()->GetActorLocation()) : TOptional<FVector>();
+			Log->Log(this, EndPlayReason == EEndPlayReason::Quit ? TEXT("quit") : TEXT("level_end"), Pos);
+		}
+	}
 	if (AppDeactivateHandle.IsValid())
 	{
 		FCoreDelegates::ApplicationWillDeactivateDelegate.Remove(AppDeactivateHandle);
@@ -69,6 +87,7 @@ void ANagaraPlayerController::EndPlay(const EEndPlayReason::Type EndPlayReason)
 	}
 	if (UWorld* World = GetWorld())
 	{
+		World->GetTimerManager().ClearTimer(StuckTimer);
 		World->GetTimerManager().ClearTimer(DeathScreenTimer);
 	}
 	Super::EndPlay(EndPlayReason);
@@ -270,11 +289,34 @@ void ANagaraPlayerController::MapZoomOut()
 
 void ANagaraPlayerController::HandlePlayerDied()
 {
+	if (UNagaraPlaytestLog* Log = UNagaraPlaytestLog::Get(this))
+	{
+		const TOptional<FVector> Pos = GetPawn() ? TOptional<FVector>(GetPawn()->GetActorLocation()) : TOptional<FVector>();
+		Log->Log(this, TEXT("death"), Pos);
+	}
 	if (NagaraCLI::IsAutomatedCheck() || !GetWorld())
 	{
 		return;
 	}
 	GetWorld()->GetTimerManager().SetTimer(DeathScreenTimer, this, &ANagaraPlayerController::OpenDeathScreenAfterDelay, 1.5f, false);
+}
+
+void ANagaraPlayerController::SampleStuck()
+{
+	const ANagaraCharacter* Hero = Cast<ANagaraCharacter>(GetPawn());
+	if (!Hero || !Hero->GetCharacterMovement() || IsPaused() || (Hero->GetCombat() && !Hero->GetCombat()->IsAlive()))
+	{
+		return;
+	}
+	const bool bInputHeld = Hero->GetCharacterMovement()->GetLastInputVector().SizeSquared() > 0.01f;
+	const FVector Pos = Hero->GetActorLocation();
+	if (StuckRule.Update(1.f, Pos, bInputHeld))
+	{
+		if (UNagaraPlaytestLog* Log = UNagaraPlaytestLog::Get(this))
+		{
+			Log->Log(this, TEXT("stuck"), Pos, FString::Printf(TEXT("held %.0fs within %.0fcm"), StuckRule.HeldSeconds, StuckRule.MinMoveCm));
+		}
+	}
 }
 
 void ANagaraPlayerController::OpenDeathScreenAfterDelay()
