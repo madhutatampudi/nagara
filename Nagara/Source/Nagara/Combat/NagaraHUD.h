@@ -56,6 +56,8 @@ private:
 	void DrawCombatText(const UNagaraCombatComponent* Combat, bool bShowCombatText, bool bShowMoveNames);
 	void DrawMoves(const UNagaraCombatComponent* Combat, float Dt, int32 HintMode);
 	void DrawWarnings(const UNagaraCombatComponent* Combat, float Dt, float EdgeScale);
+	/** The Breath bar (dodge and sprint): bottom centre, faded out while full, labelled when out so colour is never the only cue */
+	void DrawBreath(const UNagaraCombatComponent* Combat, float Dt);
 	void DrawWhisper(const UNagaraRouteSubsystem* Route, bool bSpeakerNames);
 	void DrawCompass(const UNagaraRouteSubsystem* Route);
 	void DrawEnemyTellsAndPosture();
@@ -131,6 +133,9 @@ private:
 	float LastHP = -1.f;
 	float HurtFlash = 0.f;
 	float HealFlash = 0.f;
+
+	// Breath bar
+	float BreathAlpha = 0.f;
 
 	// move list
 	float MovesAlpha = 0.f;

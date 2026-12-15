@@ -353,6 +353,8 @@ void UNagaraCombatComponent::ResetCombat()
 	EndAstraHitStop();
 	bAstraImpactPending = false;
 	AstraEnergy = FMath::Min(StartAstraEnergy, MaxAstraEnergy);
+	BreathState = FNagaraBreathState();
+	BreathState.Value = BreathTuning.Max;
 	AstraSlotReadyTime.Init(0.0, int32(ENagaraAstraType::Count));
 	if (ANagaraAstraEffect* Barrier = ActiveBarrier.Get())
 	{
@@ -585,6 +587,7 @@ void UNagaraCombatComponent::TickComponent(float DeltaTime, ELevelTick TickType,
 	TickAstraHitStop();
 	if (State != ENagaraCombatState::Dead)
 	{
+		NagaraBreath::Tick(BreathState, BreathTuning, DeltaTime);
 		AstraEnergy = NagaraAstra::AddEnergy(AstraEnergy, AstraEnergyRegen * DeltaTime, MaxAstraEnergy);
 		// a Ration heals slowly while the hero has not been hit for a few seconds
 		if (RationEndTime > T && HP < MaxHP)
@@ -1866,11 +1869,34 @@ void UNagaraCombatComponent::EnterBlock()
 	}
 }
 
+float UNagaraCombatComponent::GetSecondsSinceBreathRefusal() const
+{
+	return float(Now() - LastBreathRefusalTime);
+}
+
+void UNagaraCombatComponent::DrainSprintBreath(float Dt)
+{
+	NagaraBreath::DrainSprint(BreathState, BreathTuning, Dt);
+}
+
+void UNagaraCombatComponent::SetBreathForTest(float Value)
+{
+	BreathState = FNagaraBreathState();
+	BreathState.Value = FMath::Clamp(Value, 0.f, BreathTuning.Max);
+}
+
 void UNagaraCombatComponent::Dodge()
 {
 	const bool bCanDodge = State == ENagaraCombatState::Idle || State == ENagaraCombatState::Attacking || State == ENagaraCombatState::Blocking;
 	if (!bCanDodge || Now() < LastDodgeEndTime + DodgeCooldown)
 	{
+		return;
+	}
+	if (!NagaraBreath::CanDodge(BreathState, BreathTuning))
+	{
+		// out of Breath: no dodge; the HUD flashes its bar on this
+		++BreathRefusals;
+		LastBreathRefusalTime = Now();
 		return;
 	}
 	const bool bFromBlock = (State == ENagaraCombatState::Blocking) || bBlockHeld;
@@ -1880,6 +1906,7 @@ void UNagaraCombatComponent::Dodge()
 	{
 		return;
 	}
+	NagaraBreath::TrySpendDodge(BreathState, BreathTuning);
 
 	const FVector Accel = Char->GetCharacterMovement()->GetCurrentAcceleration();
 	const bool bHasInput = Accel.SizeSquared2D() > 1.f;

@@ -648,6 +648,108 @@ void ANagaraCombatCheck::Tick(float DeltaSeconds)
 			Record(TEXT("Dodge"), Hit.bPass && Moved > 120.f,
 				FString::Printf(TEXT("%s during i-frames, damage %.0f, moved %.0f cm"), *Hit.Detail, PlayerHPBefore - C->GetHP(), Moved));
 			Mark = FVector::ZeroVector;
+			EnterStage(EStage::Breath);
+		}
+		break;
+
+	case EStage::Breath:
+		// Breath (dodge and sprint only): four dodges back to back, then refused; the refill; attacks still work at zero
+		if (Step == 0 && T > 0.3)
+		{
+			E->ResetForTest(); E->CurrentHP = 1000.f;
+			PlaceEnemyInFront(E, 160.f);
+			FacePlayerToward(E->GetActorLocation());
+			C->ResetCombat();
+			Record(TEXT("BreathFull"), C->GetBreath() >= C->GetMaxBreath() - 0.01f && !C->IsBreathEmpty(),
+				FString::Printf(TEXT("%.0f of %.0f after a reset"), C->GetBreath(), C->GetMaxBreath()));
+			BreathDodgeCount = 0;
+			bBreathWasDodging = false;
+			Step = 1;
+			StageStart = GetWorld()->GetTimeSeconds();
+		}
+		else if (Step == 1)
+		{
+			// press dodge every frame; the cooldown and the Breath decide which presses count (one dodge = one entry into Dodging)
+			const bool bDodging = C->GetState() == ENagaraCombatState::Dodging;
+			if (bDodging && !bBreathWasDodging) { ++BreathDodgeCount; }
+			bBreathWasDodging = bDodging;
+			if (BreathDodgeCount >= 4 && !bDodging)
+			{
+				Record(TEXT("BreathDodges"), BreathDodgeCount == 4 && !C->HasBreathForDodge(),
+					FString::Printf(TEXT("%d dodges in a row, %.0f Breath left (a dodge costs %.0f)"), BreathDodgeCount, C->GetBreath(), C->GetBreathDodgeCost()));
+				BreathRefusalsBefore = C->GetBreathRefusals();
+				Step = 2;
+				StageStart = GetWorld()->GetTimeSeconds();
+			}
+			else if (T > 6.0)
+			{
+				Record(TEXT("BreathDodges"), false, FString::Printf(TEXT("only %d dodges in 6 s"), BreathDodgeCount));
+				EnterStage(EStage::PlainHit);
+			}
+			else if (!bDodging && BreathDodgeCount < 4)
+			{
+				P->DoDodge();
+			}
+		}
+		else if (Step == 2)
+		{
+			// the fifth press (once the dodge cooldown is over) must be refused for lack of Breath
+			P->DoDodge();
+			if (C->GetBreathRefusals() > BreathRefusalsBefore)
+			{
+				Record(TEXT("BreathRefused"), C->GetState() != ENagaraCombatState::Dodging,
+					FString::Printf(TEXT("fifth dodge refused with %.0f Breath"), C->GetBreath()));
+				Step = 3;
+				StageStart = GetWorld()->GetTimeSeconds();
+			}
+			else if (T > 2.0)
+			{
+				Record(TEXT("BreathRefused"), false, FString::Printf(TEXT("no refusal in 2 s (state %s, Breath %.0f)"),
+					*UEnum::GetValueAsString(C->GetState()), C->GetBreath()));
+				EnterStage(EStage::PlainHit);
+			}
+		}
+		else if (Step == 3)
+		{
+			if (C->GetBreath() >= C->GetMaxBreath() - 0.01f)
+			{
+				Record(TEXT("BreathRegen"), T < 4.0, FString::Printf(TEXT("refilled in %.1f s (35 per second after 0.6 s)"), T));
+				Step = 4;
+				StageStart = GetWorld()->GetTimeSeconds();
+			}
+			else if (T > 5.0)
+			{
+				Record(TEXT("BreathRegen"), false, FString::Printf(TEXT("only %.0f of %.0f after 5 s"), C->GetBreath(), C->GetMaxBreath()));
+				EnterStage(EStage::PlainHit);
+			}
+		}
+		else if (Step == 4 && PlayerIdle())
+		{
+			// out of Breath (as a sprint running dry would leave it): no dodge, but the sword still swings
+			C->DrainSprintBreath(1000.f);
+			BreathRefusalsBefore = C->GetBreathRefusals();
+			P->DoDodge();
+			Record(TEXT("BreathEmpty"), C->IsBreathEmpty() && C->GetState() != ENagaraCombatState::Dodging && C->GetBreathRefusals() == BreathRefusalsBefore + 1,
+				FString::Printf(TEXT("Breath %.0f, empty %s, state %s"), C->GetBreath(), C->IsBreathEmpty() ? TEXT("yes") : TEXT("no"), *UEnum::GetValueAsString(C->GetState())));
+			PlaceEnemyInFront(E, 160.f);
+			FacePlayerToward(E->GetActorLocation());
+			EnemyHPBefore = E->CurrentHP;
+			HistoryBefore = C->GetStepHistory().Num();
+			BreathAtSwing = C->GetBreath();
+			P->DoLightAttack();
+			Step = 5;
+			StageStart = GetWorld()->GetTimeSeconds();
+		}
+		else if (Step == 5 && ((T > 0.6 && PlayerIdle()) || T > 3.0))
+		{
+			const float Dmg = EnemyHPBefore - E->CurrentHP;
+			Record(TEXT("BreathAttackAtZero"), BreathAtSwing < 1.f && C->GetStepHistory().Num() > HistoryBefore && Dmg > 0.f,
+				FString::Printf(TEXT("swung at %.0f Breath, %d new step(s), enemy damage %.0f"), BreathAtSwing, C->GetStepHistory().Num() - HistoryBefore, Dmg));
+			EnterStage(EStage::PlainHit);
+		}
+		else if (Step == 4 && T > 4.0)
+		{
+			Record(TEXT("BreathEmpty"), false, TEXT("hero never went idle"));
 			EnterStage(EStage::PlainHit);
 		}
 		break;
