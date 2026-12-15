@@ -2,6 +2,7 @@
 
 #include "NagaraMapGenerator.h"
 #include "NagaraWorlds.h"
+#include "NagaraWindSubsystem.h"
 #include "NagaraBreakableActor.h"
 #include "NagaraCharacter.h"
 #include "NagaraCheckpoint.h"
@@ -39,12 +40,14 @@
 #include "Components/BoxComponent.h"
 #include "Components/ExponentialHeightFogComponent.h"
 #include "Components/LightComponent.h"
+#include "Components/LocalFogVolumeComponent.h"
 #include "Engine/DirectionalLight.h"
 #include "Engine/ExponentialHeightFog.h"
 #include "Components/SkyAtmosphereComponent.h"
 #include "Components/SkyLightComponent.h"
 #include "Engine/PostProcessVolume.h"
 #include "Engine/SkyLight.h"
+#include "Engine/Texture.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Components/HierarchicalInstancedStaticMeshComponent.h"
 #include "Components/PointLightComponent.h"
@@ -199,9 +202,17 @@ void ANagaraMapGenerator::AddModelByHeight(UStaticMesh* Mesh, const FVector& Bas
 	const float Scale = Height / FMath::Max(float(Box.GetSize().Z), 1.f);
 	const FVector Scale3(Scale * WidthScale, Scale * WidthScale, Scale);
 	const FQuat Rot = FRotator(0.f, YawDeg, 0.f).Quaternion();
-	// stand the model's lowest point on the ground, centred on Base
-	const FVector Pivot(Box.GetCenter().X, Box.GetCenter().Y, Box.Min.Z);
-	AddShape(Mesh, nullptr, FTransform(Rot, Base - Rot.RotateVector(Pivot * Scale3), Scale3), false, true, bShadow, CullDistance);
+	FVector Pivot(Box.GetCenter().X, Box.GetCenter().Y, Box.Min.Z);
+	FVector Foot = Base;
+	if (CurrentWorld == 1 && TreeMeshes.Contains(Mesh) && OnTerrainGround(Base))
+	{
+		// Imported hornbeams have a trunk origin. The canopy bounds can be several metres off that axis.
+		Pivot.X = 0.0;
+		Pivot.Y = 0.0;
+		const float RootWidth = FMath::Clamp(Height * 0.10f, 70.f, 230.f);
+		Foot.Z = FMath::Min(Foot.Z, GroundRestZ(Base, RootWidth) - 35.f);
+	}
+	AddShape(Mesh, nullptr, FTransform(Rot, Foot - Rot.RotateVector(Pivot * Scale3), Scale3), false, true, bShadow, CullDistance);
 }
 
 void ANagaraMapGenerator::AddModelInBox(UStaticMesh* Mesh, const FVector& Min, const FVector& Max, float YawDeg)
@@ -339,14 +350,42 @@ void ANagaraMapGenerator::AddLight(const FVector& Location, float Intensity, con
 
 void ANagaraMapGenerator::FlushBatches()
 {
+	TMap<UMaterialInterface*, UMaterialInterface*> WindMaterials;
 	for (const FBatch& B : Batches)
 	{
+		if (B.Instances.IsEmpty())
+		{
+			continue;
+		}
 		UHierarchicalInstancedStaticMeshComponent* Comp = NewObject<UHierarchicalInstancedStaticMeshComponent>(this);
 		Comp->SetMobility(EComponentMobility::Static);
 		Comp->SetStaticMesh(B.Mesh);
 		if (B.Material)
 		{
 			Comp->SetMaterial(0, B.Material);
+		}
+		if (CurrentWorld == 1 && TreeMeshes.Contains(B.Mesh))
+		{
+			Comp->SetWorldPositionOffsetDisableDistance(5200);
+			Comp->ShadowCacheInvalidationBehavior = EShadowCacheInvalidationBehavior::Rigid;
+			for (int32 Slot = 0; Slot < Comp->GetNumMaterials(); ++Slot)
+			{
+				UMaterialInterface* Original = Comp->GetMaterial(Slot);
+				if (!Original)
+				{
+					continue;
+				}
+				if (!WindMaterials.Contains(Original))
+				{
+					const FString Name = TEXT("MI_World1Wind_") + Original->GetName();
+					WindMaterials.Add(Original, LoadObject<UMaterialInterface>(nullptr,
+						*FString::Printf(TEXT("/Game/World/Materials/%s.%s"), *Name, *Name), nullptr, LOAD_NoWarn));
+				}
+				if (UMaterialInterface* Wind = WindMaterials.FindRef(Original))
+				{
+					Comp->SetMaterial(Slot, Wind);
+				}
+			}
 		}
 		Comp->SetCollisionProfileName(B.bCollide ? TEXT("BlockAll") : TEXT("NoCollision"));
 		Comp->SetCanEverAffectNavigation(B.bCollide);
@@ -359,7 +398,32 @@ void ANagaraMapGenerator::FlushBatches()
 		}
 		if (B.CullDistance > 0.f)
 		{
-			Comp->SetCullDistances(int32(B.CullDistance * 0.85f), int32(B.CullDistance));
+			if (CurrentWorld == 1 && B.Mesh->GetName().StartsWith(TEXT("SM_Card_")))
+			{
+				Comp->SetCullDistances(2200, 3600);
+				Comp->SetWorldPositionOffsetDisableDistance(2900);
+				UMaterialInterface* BaseMaterial = Comp->GetMaterial(0);
+				const TCHAR* VariantPath = B.Mesh->GetName().Contains(TEXT("LadyFern"))
+					? TEXT("/Game/World/Materials/MI_AAA_Card_Fern.MI_AAA_Card_Fern")
+					: TEXT("/Game/World/Materials/MI_AAA_Card_Grass.MI_AAA_Card_Grass");
+				if (UMaterialInterface* Variant = LoadObject<UMaterialInterface>(nullptr, VariantPath, nullptr, LOAD_NoWarn))
+				{
+					BaseMaterial = Variant;
+				}
+				if (BaseMaterial)
+				{
+					UMaterialInstanceDynamic* Card = Comp->CreateDynamicMaterialInstance(0, BaseMaterial);
+					if (Card)
+					{
+						Card->SetScalarParameterValue(TEXT("FadeStart"), 2200.f);
+						Card->SetScalarParameterValue(TEXT("FadeLen"), 1400.f);
+					}
+				}
+			}
+			else
+			{
+				Comp->SetCullDistances(int32(B.CullDistance * 0.85f), int32(B.CullDistance));
+			}
 		}
 		if (!B.bVisible)
 		{
@@ -370,7 +434,7 @@ void ANagaraMapGenerator::FlushBatches()
 		}
 		Comp->SetupAttachment(RootComponent);
 		Comp->RegisterComponent();
-		Comp->AddInstances(B.Instances, false, true);
+		Comp->AddInstances(B.Instances, false, true, B.bCollide);
 		BatchComponents.Add(Comp);
 	}
 	Batches.Reset();
@@ -572,6 +636,20 @@ void ANagaraMapGenerator::SetUpPlayer()
 			Route->SetObjective(NSLOCTEXT("Nagara", "MapObjective", "Cross the forest to the flame on the high ground"));
 		}
 	}
+	if (!TrailBridgeStart.IsNearlyZero() && (FParse::Param(FCommandLine::Get(), TEXT("NagaraPreviewBridge"))
+		|| FParse::Param(FCommandLine::Get(), TEXT("NagaraBridgeCheck"))))
+	{
+		const FVector Forward = (TrailBridgeEnd - TrailBridgeStart).GetSafeNormal2D();
+		const FVector Approach = TrailBridgeStart - Forward * 180.f;
+		const float SpawnZ = Terrain->GroundZAt(Approach) + P->GetSimpleCollisionHalfHeight() + 15.f;
+		const FRotator Look(-8.f, Forward.Rotation().Yaw, 0.f);
+		P->SetActorLocationAndRotation(FVector(Approach.X, Approach.Y, SpawnZ),
+			FRotator(0.f, Look.Yaw, 0.f), false, nullptr, ETeleportType::TeleportPhysics);
+		if (APlayerController* PC = Cast<APlayerController>(P->GetController()))
+		{
+			PC->SetControlRotation(Look);
+		}
+	}
 	UpdateStreaming();
 }
 
@@ -607,8 +685,46 @@ void ANagaraMapGenerator::Tick(float DeltaSeconds)
 	ANagaraCharacter* P = Player.Get();
 	if (P && P->GetCombat() && IsWorldV2())
 	{
-		// wading through any water is slow
-		P->GetCombat()->EnvironmentSpeedScale = Terrain->WaterDepthAt(P->GetActorLocation()) > 10.f ? WadeSpeedScale : 1.f;
+		const FVector At = P->GetActorLocation();
+		static const bool bTraceFrames = FParse::Param(FCommandLine::Get(), TEXT("NagaraTraceFrames"));
+		if (bTraceFrames && CurrentWorld == 1)
+		{
+			const double FrameTime = FPlatformTime::Seconds();
+			const double FrameMs = (FrameTime - LastProfileFrameTime) * 1000.0;
+			if (LastProfileFrameTime > 0.0 && FrameMs >= 50.0)
+			{
+				UE_LOG(LogNagaraMap, Display,
+					TEXT("NAGARA_FRAME %llu %.2f ms (%.1f fps) at %.1f s, map stage %d, world XY=(%.1f, %.1f) m"),
+					static_cast<unsigned long long>(GFrameCounter), FrameMs, 1000.0 / FrameMs, Now,
+					bCheck ? CheckStage : -1, At.X / 100.0, At.Y / 100.0);
+			}
+			LastProfileFrameTime = FrameTime;
+		}
+		const float Depth = Terrain->WaterDepthAt(At);
+		const float Feet = At.Z - P->GetSimpleCollisionHalfHeight();
+		const bool bOverBridge = !TrailBridgeStart.IsNearlyZero() && Feet >= TrailBridgeDeckZ - 18.f
+			&& FVector::DistSquared2D(At, FMath::ClosestPointOnSegment(At, TrailBridgeStart, TrailBridgeEnd)) <= FMath::Square(220.f);
+		P->GetCombat()->EnvironmentSpeedScale = Depth > 10.f && !bOverBridge ? WadeSpeedScale : 1.f;
+
+		static const bool bBridgeCheck = FParse::Param(FCommandLine::Get(), TEXT("NagaraBridgeCheck"));
+		if (bBridgeCheck && Now - CheckStageTime > 4.0)
+		{
+			bBridgeCheckSawDeck |= bOverBridge && Depth > 10.f && P->GetCharacterMovement()->IsMovingOnGround()
+				&& P->GetCombat()->EnvironmentSpeedScale == 1.f;
+			const FVector Forward = (TrailBridgeEnd - TrailBridgeStart).GetSafeNormal2D();
+			const bool bCrossed = !TrailBridgeStart.IsNearlyZero()
+				&& FVector::DotProduct(At - TrailBridgeEnd, Forward) > 90.f && Depth <= 10.f;
+			if (TrailBridgeStart.IsNearlyZero() || bCrossed || Now - CheckStageTime > 30.0)
+			{
+				UE_LOG(LogNagaraMap, Display, TEXT("NAGARA_BRIDGE_CHECK %s crossed=%d dry_deck=%d"),
+					bCrossed && bBridgeCheckSawDeck ? TEXT("PASS") : TEXT("FAIL"), bCrossed, bBridgeCheckSawDeck);
+				FPlatformMisc::RequestExit(false, TEXT("NagaraBridgeCheck"));
+			}
+			else
+			{
+				P->AddMovementInput(Forward, 1.f);
+			}
+		}
 	}
 	else if (P && P->GetCombat() && Layout.IsInside(PlayerCell))
 	{
@@ -1059,6 +1175,14 @@ void ANagaraMapGenerator::BuildLevel()
 		ScatterForestV2();
 		BuildBorderV2();
 		BuildScenicLandmarksV2();
+		if (CurrentWorld == 1)
+		{
+			BuildWorld1TrailBridge();
+			if (UNagaraWindSubsystem* Wind = GetWorld()->GetSubsystem<UNagaraWindSubsystem>())
+			{
+				Wind->ConfigureWorldOne();
+			}
+		}
 		if (bClosedWorld)
 		{
 			BuildRimFormationsV2();
@@ -1066,6 +1190,29 @@ void ANagaraMapGenerator::BuildLevel()
 		BuildHillCity();
 		if (CurrentWorld == 1)
 		{
+			// Keep the dense trail edges. The forest interior uses wider, broken patches of cards.
+			const FNagaraTerrain& Land = Terrain->GetTerrain();
+			int32 Trimmed = 0;
+			for (FBatch& Batch : Batches)
+			{
+				if (Batch.bCollide || Batch.bShadow || !UndergrowthMeshes.Contains(Batch.Mesh))
+				{
+					continue;
+				}
+				Trimmed += Batch.Instances.RemoveAll([&](const FTransform& Instance)
+				{
+					const FVector2D Point = Terrain->ToLocal(Instance.GetLocation());
+					const float TrailDistance = NagaraTerrain::SampleTrailEdgeDistance(Land, Point);
+					const float NearTrail = 1.f - FMath::Clamp((TrailDistance - 350.f) / 1300.f, 0.f, 1.f);
+					const float Patch = FMath::Clamp(0.5f + FMath::PerlinNoise2D(Point / 560.f), 0.f, 1.f);
+					const float Density = FMath::Lerp(0.35f + 0.28f * Patch, 0.94f, NearTrail);
+					const uint32 Roll = HashCombineFast(GetTypeHash(FMath::RoundToInt(Point.X)), GetTypeHash(FMath::RoundToInt(Point.Y)));
+					return float(Roll & 0xFFFF) / 65535.f > Density;
+				});
+			}
+			NumInstances -= Trimmed;
+			UE_LOG(LogNagaraMap, Display, TEXT("NAGARA_GRASS World 1 trimmed %d background plants"), Trimmed);
+			ScatterWorld1TrailGrass();
 			// the ground under the trees becomes forest floor (texture pass phase 5): canopy density from the trees that stayed
 			TArray<FVector> TreeSpots;
 			for (const FBatch& B : Batches)
@@ -1084,9 +1231,7 @@ void ANagaraMapGenerator::BuildLevel()
 		BuildUndergrowth();
 		BuildBorder();
 	}
-	// round 10b: weeds in the stair (Screenshot_1.png): tufts 45-85 cm tall along the last 8 street segments, either side of the centre line.
-	// The stair body stands about 0.9 m above the height field (hero feet 3432 cm vs ground 3330 at street point 19; a trace after the flush found nothing and a
-	// second flush crashed the GPU), so they sit at ground + 90 cm
+	// Root the tufts in the soil beside the stairs. The temple mesh already carries ivy on its stonework.
 	if (CurrentWorld == 1 && IsWorldV2() && CityStreet.Num() >= 12)
 	{
 		TArray<UStaticMesh*> Tufts;
@@ -1097,14 +1242,14 @@ void ANagaraMapGenerator::BuildLevel()
 		{
 			const FVector Dir = (CityStreet[i + 1] - CityStreet[i]).GetSafeNormal2D();
 			const FVector Across(-Dir.Y, Dir.X, 0.f);
-			for (int32 n = 0; n < 10; ++n)
+			for (int32 n = 0; n < 5; ++n)
 			{
-				const float Off = (WeedRng.FRand() < 0.5f ? -1.f : 1.f) * WeedRng.FRandRange(40.f, 520.f);
+				const float Off = (WeedRng.FRand() < 0.5f ? -1.f : 1.f) * WeedRng.FRandRange(490.f, 780.f);
 				FVector At = FMath::Lerp(CityStreet[i], CityStreet[i + 1], WeedRng.FRand()) + Across * Off;
-				At.Z = Terrain->GroundZAt(At) + 90.f;
+				At.Z = GroundRestZ(At, 45.f) - 4.f;
 				UStaticMesh* Tuft = Tufts[WeedRng.RandRange(0, Tufts.Num() - 1)];
 				const float Tall = FMath::Max(float(Tuft->GetBoundingBox().GetSize().Z), 8.f);
-				AddModelScaled(Tuft, At, FRotator(0.f, WeedRng.FRandRange(0.f, 360.f), 0.f), WeedRng.FRandRange(32.f, 58.f) / Tall, false, 2400.f);
+				AddModelScaled(Tuft, At, FRotator(0.f, WeedRng.FRandRange(0.f, 360.f), 0.f), WeedRng.FRandRange(18.f, 34.f) / Tall, false, 2400.f);
 				++StairWeeds;
 			}
 		}
@@ -4510,6 +4655,86 @@ void ANagaraMapGenerator::BuildWorldV2(int32 Seed, int32 Level, bool bClosedLayo
 	// the branching trail network: open worlds only (story mode and raw-seed checks pass 0)
 	Spec.Trails.Seed = bClosedLayout ? TrailSeed : 0;
 	FNagaraTerrain T = NagaraTerrain::Generate(Seed, Level, Spec);
+	if (CurrentWorld == 1 && !T.Trails.IsEmpty() && !Spec.Plan.OffTrailRelief.IsEmpty())
+	{
+		// Sculpt between the routed corridors so the authored paths and water crossings keep their grades.
+		TArray<float> OriginalHeight = T.Height;
+		int32 ChangedSamples = 0;
+		for (const FNagaraPlannedLandform& Form : Spec.Plan.OffTrailRelief)
+		{
+			TArray<FVector2D> Points;
+			FBox2D Bounds(ForceInit);
+			for (const FVector2D& Point : Form.Line)
+			{
+				Points.Add(NagaraTerrain::PlanToLocal(T, Point));
+				Bounds += Points.Last();
+			}
+			if (Points.IsEmpty())
+			{
+				continue;
+			}
+			Bounds = Bounds.ExpandBy(Form.Radius);
+			const float CellSize = T.Spec.CellSize;
+			const int32 MinX = FMath::Clamp(FMath::FloorToInt(Bounds.Min.X / CellSize), 0, T.NumX - 1);
+			const int32 MaxX = FMath::Clamp(FMath::CeilToInt(Bounds.Max.X / CellSize), 0, T.NumX - 1);
+			const int32 MinY = FMath::Clamp(FMath::FloorToInt((Bounds.Min.Y + T.SizeY * 0.5f) / CellSize), 0, T.NumY - 1);
+			const int32 MaxY = FMath::Clamp(FMath::CeilToInt((Bounds.Max.Y + T.SizeY * 0.5f) / CellSize), 0, T.NumY - 1);
+			const float SignedHeight = Form.Kind == ENagaraLandformKind::Hollow ? -Form.Height : Form.Height;
+			for (int32 Y = MinY; Y <= MaxY; ++Y)
+			{
+				for (int32 X = MinX; X <= MaxX; ++X)
+				{
+					const int32 Index = T.Index(X, Y);
+					const FVector2D Point = T.SampleLocal(X, Y);
+					if (T.EdgeDistance[Index] < 1800.f || T.WaterSurface[Index] > -BIG_NUMBER * 0.5f ||
+						NagaraTerrain::IsInsideCity(T, Point, 2600.f))
+					{
+						continue;
+					}
+					double Distance = FVector2D::Distance(Point, Points[0]);
+					for (int32 I = 1; I < Points.Num(); ++I)
+					{
+						Distance = FMath::Min(Distance, FVector2D::Distance(Point, FMath::ClosestPointOnSegment2D(Point, Points[I - 1], Points[I])));
+					}
+					const float ProfileWeight = 1.f - FMath::SmoothStep(0.f, Form.Radius, float(Distance));
+					if (ProfileWeight <= 0.f)
+					{
+						continue;
+					}
+					float Clear = FMath::SmoothStep(1800.f, 3700.f, NagaraTerrain::SampleTrailEdgeDistance(T, Point));
+					for (const FNagaraSite& Site : T.Sites)
+					{
+						const float PadDistance = float(FVector2D::Distance(Point, Site.Local)) - T.Spec.PadRadius;
+						Clear = FMath::Min(Clear, FMath::SmoothStep(1200.f, 3200.f, PadDistance));
+					}
+					if (Clear <= 0.f)
+					{
+						continue;
+					}
+					for (const FVector2D& Offset : { FVector2D(600.f, 0.f), FVector2D(-600.f, 0.f), FVector2D(0.f, 600.f), FVector2D(0.f, -600.f) })
+					{
+						Clear *= NagaraTerrain::SampleWaterDepth(T, Point + Offset) <= 0.f ? 1.f : 0.f;
+					}
+					if (Clear > 0.f)
+					{
+						T.Height[Index] += SignedHeight * ProfileWeight * Clear;
+						++ChangedSamples;
+					}
+				}
+			}
+		}
+		const FString GeometryProblem = NagaraTerrain::Validate(T);
+		const FString TrailProblem = NagaraTerrain::ValidateTrails(T);
+		if (!GeometryProblem.IsEmpty() || !TrailProblem.IsEmpty())
+		{
+			T.Height = MoveTemp(OriginalHeight);
+			UE_LOG(LogNagaraMap, Warning, TEXT("NAGARA_RELIEF skipped: %s %s"), *GeometryProblem, *TrailProblem);
+		}
+		else
+		{
+			UE_LOG(LogNagaraMap, Display, TEXT("NAGARA_RELIEF sculpted %d off-trail samples"), ChangedSamples);
+		}
+	}
 	if (T.Trails.Num() > 0 || Spec.Trails.Seed != 0)
 	{
 		const FString TrailProblem = NagaraTerrain::ValidateTrails(T);
@@ -4558,7 +4783,46 @@ void ANagaraMapGenerator::BuildWorldV2(int32 Seed, int32 Level, bool bClosedLayo
 			Terrain->GroundMat = WorldGround;
 		}
 	}
+	if (CurrentWorld == 1 && !bOldGround && GetNameSafe(Terrain->GroundMat) == TEXT("MI_Ground_World1"))
+	{
+		auto* ForestFloor = UMaterialInstanceDynamic::Create(Terrain->GroundMat, this, TEXT("World1_MossAndPackedEarth"));
+		const auto UseSurface = [&](const TCHAR* Surface, FName ColourHeight, FName NormalRoughnessAO)
+		{
+			const FString Base = FString::Printf(TEXT("/Game/World/Fab/Textures/Ground/%s/T_%s"), Surface, Surface);
+			UTexture* Colour = LoadObject<UTexture>(nullptr, *(Base + TEXT("_DH")));
+			UTexture* Detail = LoadObject<UTexture>(nullptr, *(Base + TEXT("_NRA")));
+			if (Colour && Detail)
+			{
+				ForestFloor->SetTextureParameterValue(ColourHeight, Colour);
+				ForestFloor->SetTextureParameterValue(NormalRoughnessAO, Detail);
+			}
+		};
+		UseSurface(TEXT("ac_moss"), TEXT("A_DH"), TEXT("A_NRA"));
+		UseSurface(TEXT("ac_packed_earth"), TEXT("E_DH"), TEXT("E_NRA"));
+		ForestFloor->SetScalarParameterValue(TEXT("A_Tile"), 210.f);
+		ForestFloor->SetScalarParameterValue(TEXT("E_Tile"), 245.f);
+		ForestFloor->SetScalarParameterValue(TEXT("MacroTile1"), 1350.f);
+		ForestFloor->SetScalarParameterValue(TEXT("MacroTile2"), 4800.f);
+		ForestFloor->SetScalarParameterValue(TEXT("DetailCull"), 8000.f);
+		ForestFloor->SetScalarParameterValue(TEXT("B_Threshold"), 0.46f);
+		ForestFloor->SetScalarParameterValue(TEXT("B_Softness"), 0.15f);
+		ForestFloor->SetScalarParameterValue(TEXT("CanopyStrength"), 0.62f);
+		ForestFloor->SetScalarParameterValue(TEXT("FarTintAmount"), 0.84f);
+		ForestFloor->SetScalarParameterValue(TEXT("FarTintStart"), 2200.f);
+		ForestFloor->SetScalarParameterValue(TEXT("FarTintEnd"), 3600.f);
+		ForestFloor->SetVectorParameterValue(TEXT("A_Tint"), FLinearColor(0.75f, 0.91f, 0.73f));
+		ForestFloor->SetVectorParameterValue(TEXT("B_Tint"), FLinearColor(1.02f, 0.86f, 0.71f));
+		ForestFloor->SetVectorParameterValue(TEXT("E_Tint"), FLinearColor(0.64f, 0.57f, 0.49f));
+		ForestFloor->SetVectorParameterValue(TEXT("FarTintColour"), FLinearColor(0.055f, 0.080f, 0.034f));
+		ForestFloor->SetVectorParameterValue(TEXT("MacroTintLow"), FLinearColor(0.55f, 0.64f, 0.48f));
+		ForestFloor->SetVectorParameterValue(TEXT("MacroTintHigh"), FLinearColor(1.04f, 1.02f, 0.86f));
+		Terrain->GroundMat = ForestFloor;
+	}
 	UE_LOG(LogNagaraMap, Display, TEXT("NAGARA_RUN v2 ground material: %s"), *GetNameSafe(Terrain->GroundMat));
+	if (CurrentWorld == 1)
+	{
+		Terrain->HighDetailRadius = 15500.f;
+	}
 	Terrain->WaterMat = PickBiomeMaterial(BiomeWaterMats, BiomeIndex, WaterMat.Get());
 	Terrain->Build(T);
 	UE_LOG(LogNagaraMap, Display, TEXT("NAGARA_RUN v2 level %d is %s (PLACEHOLDER name)%s%s"), Level, Profile.Name,
@@ -5285,6 +5549,7 @@ void ANagaraMapGenerator::AddWaterfallFeature(const FVector& LipWorld, const FVe
 	const float OutYaw = FRotator(FVector(Dir.X, Dir.Y, 0.f).Rotation()).Yaw;
 	const FVector Side(-Dir.Y, Dir.X, 0.f);
 	const FVector Fwd(Dir.X, Dir.Y, 0.f);
+	const bool bTallCascade = DropHeight > 1500.f && Terrain && Terrain->GetTerrain().Spec.Plan.IsSet();
 
 	// 1. Sculpt tiered stratified mossy cliff shelves & solid boulders framing the cascade gorge
 	if (StratifiedCliffMeshes.Num() > 0)
@@ -5309,13 +5574,13 @@ void ANagaraMapGenerator::AddWaterfallFeature(const FVector& LipWorld, const FVe
 			const FVector Size = Box.GetSize();
 			const float TSpan = (float(r) - 2.f) / 2.f; // -1..+1 across fall width + flanks
 			const float NeedH = DropHeight + (FMath::Abs(TSpan) < 0.6f ? 420.f : 280.f);
-			const float NeedW = FallWidth * 1.10f;
+			const float NeedW = FallWidth * (bTallCascade ? 0.70f : 1.10f);
 			const FVector MassifScale(
 				FMath::Clamp(NeedW / FMath::Max(float(Size.X), 100.f), 1.4f, 8.5f),
 				FMath::Clamp(NeedW / FMath::Max(float(Size.Y), 100.f), 1.4f, 8.5f),
 				FMath::Clamp(NeedH / FMath::Max(float(Size.Z), 100.f), 1.6f, 9.5f));
 			const FVector MassifPos = FVector(LipWorld.X, LipWorld.Y, PoolWorld.Z - 220.f)
-				- Fwd * Rng.FRandRange(140.f, 300.f) + Side * (TSpan * HalfWall);
+				- Fwd * (Rng.FRandRange(140.f, 300.f) + (bTallCascade ? 240.f : 0.f)) + Side * (TSpan * HalfWall);
 			AddShape(Massif, nullptr, FTransform(FRotator(0.f, OutYaw + Rng.FRandRange(-28.f, 28.f), 0.f).Quaternion(), MassifPos, MassifScale), true, true, true);
 		}
 		// Overhanging rocky crest stone + side wing cliffs so waterfall edges never show open sky behind water sheet
@@ -5349,12 +5614,23 @@ void ANagaraMapGenerator::AddWaterfallFeature(const FVector& LipWorld, const FVe
 		// Chute mesh overhang flows along local +Y; rotating by (OutYaw - 90) aims local +Y along FlowDir
 		const FRotator ChuteRot(0.f, OutYaw - 90.f, 0.f);
 		const float PlungeRun = FMath::Max(FVector2D::Distance(FVector2D(LipWorld.X, LipWorld.Y), FVector2D(PoolWorld.X, PoolWorld.Y)), 360.f);
-		const FVector ChuteScale(FallWidth / 100.f, FMath::Clamp(PlungeRun / 45.f, 3.8f, 12.f), (DropHeight + 65.f) / 100.f);
-		AddShape(WaterfallChuteMesh, nullptr, FTransform(ChuteRot.Quaternion(), ChuteBase + Fwd * 20.f, ChuteScale), false, true, false, 32000.f);
+		const float WaterOffset = bTallCascade ? 300.f : 20.f;
+		// The mesh's bottom is 45 cm forward of its top. Size the tall chute from the shelf to the plunge pool.
+		const float ChuteRun = bTallCascade ? (PlungeRun - WaterOffset) / 45.f : PlungeRun / 45.f;
+		const FVector ChuteScale(FallWidth / 100.f, FMath::Clamp(ChuteRun, 3.8f, bTallCascade ? 30.f : 12.f),
+			(DropHeight + 65.f) / 100.f);
+		UMaterialInstanceDynamic* CascadeMaterial = nullptr;
+		if (bTallCascade && WaterfallChuteMesh->GetMaterial(0))
+		{
+			CascadeMaterial = UMaterialInstanceDynamic::Create(WaterfallChuteMesh->GetMaterial(0), this);
+			CascadeMaterial->SetVectorParameterValue(TEXT("WaterColor"), FLinearColor(0.03f, 0.15f, 0.19f));
+			CascadeMaterial->SetVectorParameterValue(TEXT("FoamColor"), FLinearColor(0.36f, 0.53f, 0.57f));
+		}
+		AddShape(WaterfallChuteMesh, CascadeMaterial, FTransform(ChuteRot.Quaternion(), ChuteBase + Fwd * WaterOffset, ChuteScale), false, true, false, bTallCascade ? 46000.f : 32000.f);
 		if (DropHeight >= 550.f)
 		{
 			const FVector TwinScale(ChuteScale.X * 0.42f, ChuteScale.Y * 0.92f, ChuteScale.Z * 0.92f);
-			AddShape(WaterfallChuteMesh, nullptr, FTransform(ChuteRot.Quaternion(), ChuteBase + Fwd * 10.f + Side * (FallWidth * 0.60f), TwinScale), false, true, false, 28000.f);
+			AddShape(WaterfallChuteMesh, CascadeMaterial, FTransform(ChuteRot.Quaternion(), ChuteBase + Fwd * (WaterOffset - 10.f) + Side * (FallWidth * 0.60f), TwinScale), false, true, false, bTallCascade ? 42000.f : 28000.f);
 		}
 	}
 	else if (WaterMat)
@@ -5373,6 +5649,17 @@ void ANagaraMapGenerator::AddWaterfallFeature(const FVector& LipWorld, const FVe
 		AddShape(WaterfallFoamMesh, nullptr, FTransform(FRotator(0.f, OutYaw + 115.f, 0.f).Quaternion(), PlungeAt + Fwd * 180.f + FVector(0.f, 0.f, -1.5f), FVector(RingRad * 1.38f, RingRad * 1.38f, 1.f)), false, true, false, 24000.f);
 	}
 	AddLight(PlungeAt + Fwd * 160.f + FVector(0.f, 0.f, 180.f), 1100.f, FLinearColor(0.58f, 0.90f, 1.0f), 1300.f);
+	if (bTallCascade)
+	{
+		ULocalFogVolumeComponent* Spray = NewObject<ULocalFogVolumeComponent>(this);
+		Spray->SetupAttachment(RootComponent);
+		Spray->RadialFogExtinction = 0.60f;
+		Spray->HeightFogExtinction = 0.12f;
+		Spray->FogAlbedo = FLinearColor(0.68f, 0.82f, 0.86f);
+		Spray->SetWorldLocation(PlungeAt - Fwd * 220.f + FVector(0.f, 0.f, 150.f));
+		Spray->SetWorldScale3D(FVector(1.65f));
+		Spray->RegisterComponent();
+	}
 
 	// 5. Lush riverbank ferns, tall grass & blue lupin framing the plunge shore
 	if (UndergrowthMeshes.Num() > 0)
@@ -5682,7 +5969,8 @@ void ANagaraMapGenerator::ScatterSlopeCliffsAndBoulders(const FNagaraTerrain& T,
 		return true;
 	};
 
-	const int32 WantSlopeCliffs = FMath::Clamp(FMath::RoundToInt(Hectares * 1.4f), 42, 110);
+	// World 1's authored valley gets more exposed shelves. The same clearance check keeps rock meshes off the trails.
+	const int32 WantSlopeCliffs = FMath::Clamp(FMath::RoundToInt(Hectares * 1.4f), 42, T.Spec.Plan.IsSet() ? 138 : 110);
 	int32 PlacedCliffs = 0;
 	for (int32 Try = 0; Try < WantSlopeCliffs * 9 && PlacedCliffs < WantSlopeCliffs && CliffSrc.Num() > 0; ++Try)
 	{
@@ -5768,6 +6056,294 @@ void ANagaraMapGenerator::ScatterSlopeCliffsAndBoulders(const FNagaraTerrain& T,
 			}
 		}
 	}
+}
+
+void ANagaraMapGenerator::BuildWorld1TrailBridge()
+{
+	const FNagaraTerrain& T = Terrain->GetTerrain();
+	// The owner's photographed aim point was 34.4 m from pin V2:471,-34,8 at yaw 291.
+	const FVector Pin(47110.f, -3370.f, 770.f);
+	const FVector Aim = Pin + FRotator(0.f, 291.f, 0.f).Vector() * 3440.f;
+	const FVector2D Target = Terrain->ToLocal(Aim);
+	FVector2D BankA = FVector2D::ZeroVector, BankB = FVector2D::ZeroVector;
+	double BestDistanceSq = FMath::Square(6500.0);
+	bool bFound = false;
+
+	for (const FNagaraTrail& Trail : T.Trails)
+	{
+		TOptional<FVector2D> LastDry;
+		bool bWasWet = false;
+		for (int32 Segment = 1; Segment < Trail.Points.Num(); ++Segment)
+		{
+			const FVector2D A = Trail.Points[Segment - 1], B = Trail.Points[Segment];
+			const int32 Samples = FMath::Max(1, FMath::CeilToInt(FVector2D::Distance(A, B) / 60.0));
+			for (int32 Index = Segment == 1 ? 0 : 1; Index <= Samples; ++Index)
+			{
+				const FVector2D Point = FMath::Lerp(A, B, double(Index) / Samples);
+				if (NagaraTerrain::SampleWaterDepth(T, Point) > 10.f)
+				{
+					bWasWet = true;
+					continue;
+				}
+				if (bWasWet && LastDry.IsSet())
+				{
+					const FVector2D& Entry = LastDry.GetValue();
+					const double Span = FVector2D::Distance(Entry, Point);
+					const double DistanceSq = FVector2D::DistSquared((Entry + Point) * 0.5, Target);
+					if (Span >= 220.0 && Span <= 3500.0 && DistanceSq < BestDistanceSq)
+					{
+						BestDistanceSq = DistanceSq;
+						BankA = Entry;
+						BankB = Point;
+						bFound = true;
+					}
+				}
+				bWasWet = false;
+				LastDry = Point;
+			}
+		}
+	}
+	if (!bFound)
+	{
+		// Here the trail stops on the bank. Survey the water in front of it and favour a dry landing close to the trail.
+		BestDistanceSq = BIG_NUMBER;
+		for (int32 Y = -4000; Y <= 4000; Y += 250)
+		{
+			for (int32 X = -4000; X <= 4000; X += 250)
+			{
+				const FVector2D Wet = Target + FVector2D(X, Y);
+				if (NagaraTerrain::SampleWaterDepth(T, Wet) <= 15.f)
+				{
+					continue;
+				}
+				for (const float Turn : { -65.f, -40.f, -20.f, 0.f, 20.f, 40.f, 65.f })
+				{
+					const float Yaw = FMath::DegreesToRadians(291.f + Turn);
+					const FVector2D Direction(FMath::Cos(Yaw), FMath::Sin(Yaw));
+					float Near = 0.f, Far = 0.f;
+					while (Near < 2600.f && NagaraTerrain::SampleWaterDepth(T, Wet - Direction * Near) > 10.f) { Near += 75.f; }
+					while (Far < 2600.f && NagaraTerrain::SampleWaterDepth(T, Wet + Direction * Far) > 10.f) { Far += 75.f; }
+					const float Span = Near + Far;
+					if (Near >= 2600.f || Far >= 2600.f || Span < 220.f || Span > 4300.f)
+					{
+						continue;
+					}
+					const FVector2D Entry = Wet - Direction * Near, Exit = Wet + Direction * Far;
+					const double FromTrail = NagaraTerrain::SampleTrailEdgeDistance(T, Entry);
+					const double DistanceSq = FVector2D::DistSquared((Entry + Exit) * 0.5, Target)
+						+ FMath::Square(FromTrail) + 0.25 * FMath::Square(double(Span));
+					if (DistanceSq < BestDistanceSq
+						&& NagaraTerrain::SampleEdgeDistance(T, Entry) > 0.f && NagaraTerrain::SampleEdgeDistance(T, Exit) > 0.f)
+					{
+						BestDistanceSq = DistanceSq;
+						BankA = Entry;
+						BankB = Exit;
+						bFound = true;
+					}
+				}
+			}
+		}
+		if (!bFound)
+		{
+			UE_LOG(LogNagaraMap, Warning, TEXT("NAGARA_BRIDGE no banks found near World 1 pin %s"), *Target.ToString());
+			return;
+		}
+	}
+
+	if (FVector2D::DistSquared(BankB, Terrain->ToLocal(Pin)) < FVector2D::DistSquared(BankA, Terrain->ToLocal(Pin)))
+	{
+		Swap(BankA, BankB);
+	}
+	const FVector2D Cross = (BankB - BankA).GetSafeNormal();
+	BankA -= Cross * 95.f;
+	BankB += Cross * 95.f;
+	const FVector2D Side(-Cross.Y, Cross.X);
+	const float BridgeLength = FVector2D::Distance(BankA, BankB);
+	constexpr float DeckWidth = 340.f;
+	float DeckHeight = -BIG_NUMBER;
+	float MaxDepth = 0.f;
+	float SurfaceHeight = -BIG_NUMBER;
+	const int32 DeckSamples = FMath::CeilToInt(BridgeLength / 75.f);
+	for (int32 I = 0; I <= DeckSamples; ++I)
+	{
+		const FVector2D Line = FMath::Lerp(BankA, BankB, float(I) / DeckSamples);
+		for (const float Offset : { -DeckWidth * 0.5f, 0.f, DeckWidth * 0.5f })
+		{
+			const FVector2D Point = Line + Side * Offset;
+			const float Ground = NagaraTerrain::SampleHeight(T, Point);
+			const float Depth = NagaraTerrain::SampleWaterDepth(T, Point);
+			DeckHeight = FMath::Max(DeckHeight, Ground + 15.f);
+			MaxDepth = FMath::Max(MaxDepth, Depth);
+			if (Depth > 10.f)
+			{
+				SurfaceHeight = FMath::Max(SurfaceHeight, Ground + Depth);
+			}
+		}
+	}
+	// Deep water has a blocker 4 m above the surface. A raised span clears its top if the ford has deeper edges.
+	DeckHeight = FMath::Max(DeckHeight, SurfaceHeight + (MaxDepth > T.Spec.WadeDepth ? 430.f : 50.f));
+	const FVector TopA = Terrain->ToWorld(BankA, DeckHeight);
+	const FVector TopB = Terrain->ToWorld(BankB, DeckHeight);
+	TrailBridgeDeckZ = TopA.Z;
+	const FVector Forward(Cross.X, Cross.Y, 0.f);
+	const FVector Lateral(Side.X, Side.Y, 0.f);
+	UMaterialInterface* Timber = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/World/City/Materials/MI_City_Wood.MI_City_Wood"));
+	if (!Timber)
+	{
+		Timber = BarkMat;
+	}
+	auto Beam = [&](const FVector& A, const FVector& B, float Width, float Height, UMaterialInterface* Mat, bool bCollide, bool bVisible)
+	{
+		const FQuat Rotation = FRotationMatrix::MakeFromXZ(B - A, FVector::UpVector).ToQuat();
+		AddShape(CubeMesh, Mat, FTransform(Rotation, (A + B) * 0.5,
+			FVector(FVector::Distance(A, B) / 100.f, Width / 100.f, Height / 100.f)), bCollide, bVisible, bVisible);
+	};
+	Beam(TopA - FVector(0, 0, 10), TopB - FVector(0, 0, 10), DeckWidth, 20.f, nullptr, true, false);
+	const int32 Planks = FMath::CeilToInt(BridgeLength / 80.f);
+	const float Pitch = BridgeLength / Planks;
+	for (int32 I = 0; I < Planks; ++I)
+	{
+		const FVector At = TopA + Forward * ((I + 0.5f) * Pitch) - FVector(0, 0, 10);
+		Beam(At - Forward * (Pitch * 0.5f - 1.f), At + Forward * (Pitch * 0.5f - 1.f), DeckWidth, 20.f, Timber, false, true);
+	}
+	const int32 Bays = FMath::Max(2, FMath::CeilToInt(BridgeLength / 300.f));
+	for (const float RailSide : { -1.f, 1.f })
+	{
+		const FVector Offset = Lateral * (RailSide * (DeckWidth * 0.5f - 12.f));
+		for (int32 I = 0; I <= Bays; ++I)
+		{
+			const FVector Cap = FMath::Lerp(TopA, TopB, float(I) / Bays) + Offset;
+			const FVector Foot(Cap.X, Cap.Y, Terrain->GroundZAt(Cap) - 12.f);
+			AddBox(Foot - FVector(13, 13, 0), Cap + FVector(13, 13, 110), Timber, false);
+		}
+		Beam(TopA + Offset + FVector(0, 0, 100), TopB + Offset + FVector(0, 0, 100), 18.f, 18.f, Timber, false, true);
+		Beam(TopA + Offset + FVector(0, 0, 52), TopB + Offset + FVector(0, 0, 52), 11.f, 14.f, Timber, false, true);
+		Beam(TopA + Offset + FVector(0, 0, 60), TopB + Offset + FVector(0, 0, 60), 20.f, 120.f, nullptr, true, false);
+	}
+	auto Ramp = [&](const FVector& Edge, const FVector& Out)
+	{
+		const float RampLength = MaxDepth > T.Spec.WadeDepth ? 1450.f : 360.f;
+		FVector Base = Edge + Out * RampLength;
+		Base.Z = Terrain->GroundZAt(Base) + 2.f;
+		const FVector Normal = FRotationMatrix::MakeFromXZ(Edge - Base, FVector::UpVector).GetUnitAxis(EAxis::Z);
+		Beam(Base - Normal * 10.f, Edge - Normal * 10.f, DeckWidth, 20.f, Timber, true, true);
+		return Base;
+	};
+	TrailBridgeStart = Ramp(TopA, -Forward);
+	TrailBridgeEnd = Ramp(TopB, Forward);
+	UE_LOG(LogNagaraMap, Display, TEXT("NAGARA_BRIDGE built at %s across %.1f m, max water %.0f cm; banks %s and %s"),
+		*((TopA + TopB) * 0.5).ToCompactString(), BridgeLength / 100.f, MaxDepth, *TrailBridgeStart.ToCompactString(), *TrailBridgeEnd.ToCompactString());
+}
+
+void ANagaraMapGenerator::ScatterWorld1TrailGrass()
+{
+	TArray<UStaticMesh*> GrassCards;
+	for (UStaticMesh* Mesh : UndergrowthMeshes)
+	{
+		if (Mesh && Mesh->GetName().StartsWith(TEXT("SM_Card_WildGrass")))
+		{
+			GrassCards.AddUnique(Mesh);
+		}
+	}
+	if (GrassCards.IsEmpty())
+	{
+		UE_LOG(LogNagaraMap, Warning, TEXT("NAGARA_GRASS World 1 trail pass has no grass cards"));
+		return;
+	}
+
+	const FNagaraTerrain& T = Terrain->GetTerrain();
+	FRandomStream GrassRng(HashCombineFast(GetTypeHash(T.Seed), GetTypeHash(T.Level)));
+	const bool bHasBridge = !TrailBridgeStart.IsNearlyZero();
+	const FVector2D BridgeStart = Terrain->ToLocal(TrailBridgeStart);
+	const FVector2D BridgeEnd = Terrain->ToLocal(TrailBridgeEnd);
+	constexpr int32 MaxCards = 16000;
+	TSet<FIntPoint> Occupied;
+	int32 Cards = 0;
+	auto PlaceGrass = [&](const FVector2D& P, float Height)
+	{
+		if (Cards >= MaxCards || NagaraTerrain::SampleEdgeDistance(T, P) < 100.f
+			|| NagaraTerrain::SampleTrailEdgeDistance(T, P) < 40.f
+			|| NagaraTerrain::SampleWaterDepth(T, P) > 0.f || NagaraTerrain::SlopeDegAt(T, P) > 38.f)
+		{
+			return;
+		}
+		if (bHasBridge && FVector2D::DistSquared(P, FMath::ClosestPointOnSegment2D(P, BridgeStart, BridgeEnd)) < FMath::Square(325.f))
+		{
+			return;
+		}
+		const FIntPoint Cell(FMath::FloorToInt(P.X / 62.f), FMath::FloorToInt(P.Y / 62.f));
+		if (Occupied.Contains(Cell))
+		{
+			return;
+		}
+		FVector At = Terrain->ToWorld(P, NagaraTerrain::SampleHeight(T, P));
+		for (int32 Index = 1; Index < CityStreet.Num(); ++Index)
+		{
+			if (FVector::DistSquared2D(At, FMath::ClosestPointOnSegment(At, CityStreet[Index - 1], CityStreet[Index])) < FMath::Square(360.f))
+			{
+				return;
+			}
+		}
+		UStaticMesh* Mesh = GrassCards[GrassRng.RandRange(0, GrassCards.Num() - 1)];
+		const FVector Size = Mesh->GetBoundingBox().GetSize();
+		const float Scale = Height / FMath::Max(float(Size.Z), 8.f);
+		At.Z = GroundRestZ(At, FMath::Max(Size.X, Size.Y) * Scale) - 2.f;
+		AddModelScaled(Mesh, At, FRotator(0.f, GrassRng.FRandRange(0.f, 360.f), 0.f), Scale, false, 3600.f);
+		Occupied.Add(Cell);
+		++Cards;
+	};
+
+	// Keep the walking line clear and bring overlapping turf and tufts up to both bridge approaches.
+	if (bHasBridge)
+	{
+		const FVector2D Along = (BridgeEnd - BridgeStart).GetSafeNormal();
+		const FVector2D Across(-Along.Y, Along.X);
+		for (const float Bank : { -1.f, 1.f })
+		{
+			const FVector2D End = Bank < 0.f ? BridgeStart : BridgeEnd;
+			for (int32 X = -4; X <= 19; ++X)
+			{
+				for (int32 Y = -14; Y <= 14; ++Y)
+				{
+					if (FMath::Abs(Y) < 5)
+					{
+						continue;
+					}
+					const FVector2D P = End + Along * (Bank * (X * 76.f + GrassRng.FRandRange(-25.f, 25.f)))
+						+ Across * (Y * 72.f + GrassRng.FRandRange(-25.f, 25.f));
+					PlaceGrass(P, Y % 3 == 0 ? GrassRng.FRandRange(30.f, 52.f) : GrassRng.FRandRange(14.f, 29.f));
+				}
+			}
+		}
+	}
+	const int32 BridgeCards = Cards;
+
+	for (const FNagaraTrail& Trail : T.Trails)
+	{
+		for (int32 Index = 1; Index < Trail.Points.Num() && Cards < MaxCards; ++Index)
+		{
+			const FVector2D Segment = Trail.Points[Index] - Trail.Points[Index - 1];
+			const double SegmentLength = Segment.Size();
+			if (SegmentLength < 1.0)
+			{
+				continue;
+			}
+			const FVector2D Along = Segment / SegmentLength;
+			const FVector2D Across(-Along.Y, Along.X);
+			for (double AlongDistance = GrassRng.FRandRange(0.f, 265.f); AlongDistance < SegmentLength && Cards < MaxCards; AlongDistance += 265.0)
+			{
+				const FVector2D Centre = Trail.Points[Index - 1] + Along * AlongDistance;
+				const float EdgeDistance = NagaraTerrain::SampleTrailEdgeDistance(T, Centre);
+				for (const float Side : { -1.f, 1.f })
+				{
+					const FVector2D Shoulder = Centre + Across * (Side * (FMath::Max(0.f, -EdgeDistance) + GrassRng.FRandRange(140.f, 520.f)));
+					PlaceGrass(Shoulder, GrassRng.FRandRange(28.f, 49.f));
+					PlaceGrass(Shoulder + Along * 78.f, GrassRng.FRandRange(13.f, 27.f));
+				}
+			}
+		}
+	}
+	UE_LOG(LogNagaraMap, Display, TEXT("NAGARA_GRASS World 1 added %d turf and tuft cards (%d bridge approaches)"), Cards, BridgeCards);
 }
 
 void ANagaraMapGenerator::BuildScenicLandmarksV2()
@@ -6202,7 +6778,12 @@ void ANagaraMapGenerator::ApplyAtmosphere(const FVector& At)
 	{
 		// height fog thins with height above its actor: keep it at the ground under the hero, so low mist lies on the
 		// land wherever it rises or falls (a fixed actor height left the fog under the generated ground)
-		It->SetActorLocation(FVector(At.X, At.Y, Terrain->GroundZAt(At) - 100.f));
+		const float Height = Terrain->GroundZAt(At) - 100.f;
+		const FVector FogLocation = It->GetActorLocation();
+		if (CurrentWorld != 1 || FMath::Abs(FogLocation.Z - Height) > 18.f)
+		{
+			It->SetActorLocation(FVector(FogLocation.X, FogLocation.Y, Height));
+		}
 		UExponentialHeightFogComponent* Fog = It->GetComponent();
 		Fog->SetFogDensity(FMath::Lerp(Here.FogDensity, Other.FogDensity, A));
 		Fog->SetFogHeightFalloff(FMath::Lerp(Here.FogFalloff, Other.FogFalloff, A));
@@ -6232,7 +6813,7 @@ void ANagaraMapGenerator::ApplyAtmosphere(const FVector& At)
 		Fog->SetStartDistance(Mix(&FNagaraBiomeProfile::FogStartDistance));
 		Fog->SetVolumetricFog(true);
 		Fog->SetVolumetricFogExtinctionScale(Mix(&FNagaraBiomeProfile::VolumetricThickness));
-		Fog->SetVolumetricFogDistance(Mix(&FNagaraBiomeProfile::VolumetricDistance));
+		Fog->SetVolumetricFogDistance(Mix(&FNagaraBiomeProfile::VolumetricDistance) * (CurrentWorld == 1 ? 0.75f : 1.f));
 		// Warm sunlit misty valley scattering (Electric Dreams env atmospheric depth)
 		const FLinearColor Hue = MixColor(&FNagaraBiomeProfile::FogColor);
 		const float Peak = FMath::Max3(Hue.R, Hue.G, Hue.B);
@@ -6504,7 +7085,8 @@ void ANagaraMapGenerator::BuildHillCity()
 			if (!Mesh) { continue; }
 			const FString Name = Mesh->GetName();
 			const bool bWall = Name.StartsWith(TEXT("SM_City_Wall_")) || Name.StartsWith(TEXT("SM_City_Gate_")) || Name.StartsWith(TEXT("SM_City_TerraceWall_"));
-			const bool bBuilt = Name.StartsWith(TEXT("SM_City_House_")) || Name.StartsWith(TEXT("SM_City_Shrine_")) || Name.StartsWith(TEXT("SM_City_Niche_")) || Name.StartsWith(TEXT("SM_POI_GrandTemple"));
+			const bool bTemple = Name.StartsWith(TEXT("SM_POI_GrandTemple"));
+			const bool bBuilt = Name.StartsWith(TEXT("SM_City_House_")) || Name.StartsWith(TEXT("SM_City_Shrine_")) || Name.StartsWith(TEXT("SM_City_Niche_")) || bTemple;
 			if (!bWall && !bBuilt) { continue; }
 			const FBox Box = Mesh->GetBoundingBox();
 			const FVector Size = Box.GetSize();
@@ -6543,7 +7125,7 @@ void ANagaraMapGenerator::BuildHillCity()
 						AddModelScaled(PickMesh(RootMeshes, Rng), Ground - FVector(0.f, 0.f, 15.f), FRotator(0.f, Rng.FRandRange(0.f, 360.f), 0.f), Rng.FRandRange(1.2f, 2.0f), true, 5500.f);
 						++Roots;
 					}
-					else if (Roll < 0.90f && bLongSide && Size.Z > 300.f && HangingVineMeshes.Num() > 0)
+					else if (Roll < 0.90f && !bTemple && bLongSide && Size.Z > 300.f && HangingVineMeshes.Num() > 0)
 					{
 						// a vine curtain on the wall face: top-pivoted mesh hung from near the wall top, scaled to the wall height
 						UStaticMesh* Vine = PickMesh(HangingVineMeshes, Rng);
@@ -6752,7 +7334,7 @@ void ANagaraMapGenerator::BuildBossHall(const FTransform& HallW)
 		const FRotator R(0.f, S.Yaw, 0.f);
 		const FVector Mount(S.X, S.Y, TorchZ);
 		Put(Torch, Mount, S.Yaw);
-		Put(Flame, Mount + R.RotateVector(FVector(-46.6f, 0.f, 60.7f)), S.Yaw, 1.f, false, false);
+		Put(Flame, Mount + R.RotateVector(FVector(-46.6f, 0.f, 56.f)), S.Yaw, 0.8f, false, false);
 		TPair<FVector, int32>& G = GroupLight.FindOrAdd(S.Group);
 		G.Key += Mount + R.RotateVector(FVector(-58.1f, 0.f, 78.8f));
 		++G.Value;
@@ -6809,7 +7391,7 @@ void ANagaraMapGenerator::BuildBossHall(const FTransform& HallW)
 	UStaticMesh* FungusA = Load(TEXT("Fungus_A"));
 	UStaticMesh* FungusB = Load(TEXT("Fungus_B"));
 	Put(FungusA, FVector(1130.f, 1420.f, 0.f), 0.f);
-	Put(Load(TEXT("Fungus_C")), FVector(1130.f, -1420.f, 0.f), 40.f);
+	Put(Load(TEXT("Fungus_C")), FVector(1130.f, -1420.f, 0.f), 40.f, 0.7f);
 	Put(FungusB, FVector(3560.f, 1420.f, 0.f), 0.f);
 	Put(FungusA, FVector(3560.f, -1420.f, 0.f), 90.f);
 	Lamp(FVector(3560.f, 1420.f, 70.f), 500.f, Cold, 280.f);

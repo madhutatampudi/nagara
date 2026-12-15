@@ -66,8 +66,32 @@ namespace
 		}
 	}
 
-	/** cm; width of a planned waterfall's fall */
-	constexpr float PlannedFallWidth = 800.f;
+	/** Ground the tall waterfall's lip in a short rocky shelf upstream of the pool. Keep the walkable bank downstream. */
+	void RaiseWaterfallHeadwall(FNagaraTerrain& T, const FNagaraScenicLandmark& Lm)
+	{
+		constexpr float Reach = 3300.f;
+		const float Cell = T.Spec.CellSize;
+		const FIntPoint Center(FMath::RoundToInt(Lm.CliffTop.X / Cell),
+			FMath::RoundToInt((Lm.CliffTop.Y + T.SizeY * 0.5f) / Cell));
+		const int32 Cells = FMath::CeilToInt(Reach / Cell);
+		const FVector2D Side(-Lm.FlowDir.Y, Lm.FlowDir.X);
+		const float LipHeight = Lm.PoolSurface + Lm.DropHeight;
+		for (int32 Y = FMath::Max(1, Center.Y - Cells); Y <= FMath::Min(T.NumY - 2, Center.Y + Cells); ++Y)
+		{
+			for (int32 X = FMath::Max(1, Center.X - Cells); X <= FMath::Min(T.NumX - 2, Center.X + Cells); ++X)
+			{
+				const int32 Index = T.Index(X, Y);
+				const FVector2D Offset = T.SampleLocal(X, Y) - Lm.CliffTop;
+				const float Along = FVector2D::DotProduct(Offset, Lm.FlowDir);
+				const float Across = FVector2D::DotProduct(Offset, Side);
+				const float Face = 1.f - LandSmooth01((Along - 210.f) / 360.f);
+				const float Shoulder = 1.f - LandSmooth01((FMath::Abs(Across) - Lm.Width * 0.6f) / 1150.f);
+				const float Back = LandSmooth01((Along + 3000.f) / 2200.f);
+				const float Blend = Face * Shoulder * Back;
+				T.Height[Index] = FMath::Lerp(T.Height[Index], FMath::Max(T.Height[Index], LipHeight), Blend);
+			}
+		}
+	}
 
 	/** The plan's waterfall: the one landmark of a planned world. Its pool takes the level of the river's head, so the water
 	 *  runs on from it; the trail to it comes later (Trail stays empty). */
@@ -80,7 +104,7 @@ namespace
 		Lm.CliffTop = NagaraTerrain::PlanToLocal(T, Plan.Lip);
 		Lm.FlowDir = (Lm.Point - Lm.CliffTop).GetSafeNormal();
 		Lm.DropHeight = Plan.Drop;
-		Lm.Width = PlannedFallWidth;
+		Lm.Width = Plan.Width;
 		Lm.PoolRadius = Plan.PoolRadius;
 		Lm.PoolSurface = NagaraTerrain::SampleHeight(T, Lm.Point) - 14.f;
 		for (const FNagaraWaterBody& B : T.Water)
@@ -90,6 +114,10 @@ namespace
 				Lm.PoolSurface = B.Surface[0];
 				break;
 			}
+		}
+		if (Lm.DropHeight > 1500.f)
+		{
+			RaiseWaterfallHeadwall(T, Lm);
 		}
 		CarveWaterfall(T, Lm, Rng.FRandRange(0.f, 2.f * PI));
 		T.ScenicLandmarks.Add(MoveTemp(Lm));

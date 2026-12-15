@@ -1,5 +1,8 @@
 // NAGARA - procedural humanize layer for the hero (see header).
 #include "NagaraHeroAnimInstance.h"
+#include "Animation/AnimMontage.h"
+#include "Engine/GameInstance.h"
+#include "Engine/World.h"
 #include "GameFramework/Character.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Components/SkeletalMeshComponent.h"
@@ -7,9 +10,11 @@
 #include "TwoBoneIK.h"
 #include "NagaraCharacter.h"
 #include "NagaraCombatComponent.h"
+#include "NagaraComboData.h"
 #include "Components/StaticMeshComponent.h"
 #include "NagaraCastPose.h"
 #include "NagaraReachMatch.h"
+#include "NagaraRunSubsystem.h"
 
 FVector4 UNagaraHeroAnimInstance::GetHumanizeDebug()
 {
@@ -112,6 +117,7 @@ void UNagaraHeroAnimInstance::NativeUpdateAnimation(float DeltaSeconds)
 	I.bBlocking = false;
 	I.bDodging = false;
 	I.bCasting = false;
+	I.AttackPosePhase = -1.f;
 	if (const ANagaraCharacter* Hero = Cast<ANagaraCharacter>(Char))
 	{
 		if (const UNagaraCombatComponent* Combat = Hero->GetCombat())
@@ -139,6 +145,34 @@ void UNagaraHeroAnimInstance::NativeUpdateAnimation(float DeltaSeconds)
 				AttackClock = 0.f;
 			}
 			LastStepName = Step;
+			static const FName ForestWorld(TEXT("Lvl_ForestWorldV2"));
+			if (const UWorld* World = Hero->GetWorld(); World && World->GetFName() == ForestWorld)
+			{
+				const UGameInstance* Game = World->GetGameInstance();
+				const UNagaraRunSubsystem* Run = Game ? Game->GetSubsystem<UNagaraRunSubsystem>() : nullptr;
+				if (Run && Run->GetWorldIndex() == 1)
+				{
+					I.AttackPosePhase = I.bAttacking ? -1.f : 1.f;
+					if (I.bAttacking)
+					{
+						if (const FAnimMontageInstance* Playing = GetActiveMontageInstance(); Playing && Playing->Montage)
+						{
+							const float Position = Playing->GetPosition();
+							const int32 Section = Playing->Montage->GetSectionIndexFromPosition(Position);
+							const UNagaraComboData* Combo = Combat->ComboData;
+							const bool bChargeLoop = Section != INDEX_NONE && Combo && Playing->Montage == Combo->ChargeMontage
+								&& Playing->Montage->GetSectionName(Section) == Combo->ChargeLoopSection;
+							// A held charge loops a short section. Keep the steady pose until the release section.
+							if (Section != INDEX_NONE && !bChargeLoop)
+							{
+								float Begin = 0.f, End = 0.f;
+								Playing->Montage->GetSectionStartAndEndTime(Section, Begin, End);
+								I.AttackPosePhase = FMath::Clamp((Position - Begin) / FMath::Max(End - Begin, 0.001f), 0.f, 1.f);
+							}
+						}
+					}
+				}
+			}
 		}
 		I.bSwordInHand = Hero->IsSwordInHand();
 		if (const UStaticMeshComponent* Sw = Hero->GetSword())
@@ -620,9 +654,19 @@ void FNagaraHeroAnimProxy::ApplyMeleeAndGuard(FCSPose<FCompactPose>& CS, const F
 	DebugFollow = Follow;
 
 	const float T = In.AttackTime;
-	const float Anticip = (T < Settings.AnticipationTime) ? FMath::Sin(PI * T / FMath::Max(Settings.AnticipationTime, 0.01f)) : 0.f;
-	const float Drive = FMath::SmoothStep(Settings.AnticipationTime * 0.6f, Settings.AnticipationTime + 0.15f, T);
-	const float Sink = Settings.AttackSink * VarDepth * FMath::SmoothStep(0.f, 0.12f, T) * AttackW;
+	float Anticip = (T < Settings.AnticipationTime) ? FMath::Sin(PI * T / FMath::Max(Settings.AnticipationTime, 0.01f)) : 0.f;
+	float Drive = FMath::SmoothStep(Settings.AnticipationTime * 0.6f, Settings.AnticipationTime + 0.15f, T);
+	float Load = FMath::SmoothStep(0.f, 0.12f, T);
+	if (const float Phase = In.AttackPosePhase; Phase >= 0.f)
+	{
+		// Key the weight shift over each section so a fast light and longer heavy both settle before the next swing.
+		const float Recover = 1.f - FMath::SmoothStep(0.60f, 0.96f, Phase);
+		Anticip = 1.25f * FMath::SmoothStep(0.f, 0.14f, Phase)
+			* (1.f - FMath::SmoothStep(0.14f, 0.34f, Phase));
+		Drive = 1.30f * FMath::SmoothStep(0.20f, 0.47f, Phase) * Recover;
+		Load = FMath::SmoothStep(0.f, 0.20f, Phase) * Recover;
+	}
+	const float Sink = Settings.AttackSink * VarDepth * Load * AttackW;
 	DebugSink = Sink;
 	if (AttackW > 0.001f)
 	{

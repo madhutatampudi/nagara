@@ -451,6 +451,7 @@ private:
 	bool OnTerrainGround(const FVector& P) const;
 	/** World height a small model of Footprint cm across rests at, at P's spot on the height field (needs Terrain) */
 	float GroundRestZ(const FVector& P, float Footprint) const;
+	double LastProfileFrameTime = 0.0;
 	void AddRubble(const FVector& P, FRandomStream& Rng, int32 Count, float Radius);
 	void AddOutcrop(int32 Index, const FVector& P, FRandomStream& Rng, float Size);
 	void AddCairn(const FVector& P, FRandomStream& Rng);
@@ -511,6 +512,12 @@ private:
 	const FNagaraWorldAssets* CurrentWorldAssets() const;
 	void BuildStoryAct1Route();
 	void ScatterForestV2();
+	void BuildWorld1TrailBridge();
+	void ScatterWorld1TrailGrass();
+	FVector TrailBridgeStart = FVector::ZeroVector;
+	FVector TrailBridgeEnd = FVector::ZeroVector;
+	float TrailBridgeDeckZ = 0.f;
+	bool bBridgeCheckSawDeck = false;
 	void BuildScenicLandmarksV2();
 	void BuildBorderV2();
 	void AddWaterfallFeature(const FVector& LipWorld, const FVector& PoolWorld, const FVector2D& FlowDir2D, float FallWidth, float DropHeight, FRandomStream& Rng);

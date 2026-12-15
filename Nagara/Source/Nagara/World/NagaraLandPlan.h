@@ -48,8 +48,9 @@ struct FNagaraPlannedWaterfall
 	/** Fractions */
 	FVector2D Lip = FVector2D::ZeroVector;
 	FVector2D Pool = FVector2D::ZeroVector;
-	/** cm, 800..1500 */
+	/** cm from the plunge pool's surface to the lip */
 	float Drop = 1200.f;
+	float Width = 800.f;
 	/** cm */
 	float PoolRadius = 900.f;
 };
@@ -94,6 +95,7 @@ struct FNagaraLandPlan
 	float GorgeWallHeight = 900.f;
 	FNagaraPlannedWaterfall Waterfall;
 	TArray<FNagaraPlannedLandform> Landforms;
+	TArray<FNagaraPlannedLandform> OffTrailRelief;
 	TArray<FNagaraPlannedLandmark> Landmarks;
 	/** The hill city (world 1 only); its ground is shaped last, after erosion and the trails */
 	FNagaraPlannedCity City;

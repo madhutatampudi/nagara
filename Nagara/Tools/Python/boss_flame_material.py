@@ -26,6 +26,7 @@ path = f"{DEST}/{NAME}"
 if assets.does_asset_exist(path):
     assets.delete_asset(path)
 mat = tools.create_asset(NAME, DEST, unreal.Material, unreal.MaterialFactoryNew())
+mat.set_editor_property("used_with_instanced_static_meshes", True)
 tex = assets.load_asset(TEX)
 if tex is None:
     raise RuntimeError("flame sheet missing: " + TEX)

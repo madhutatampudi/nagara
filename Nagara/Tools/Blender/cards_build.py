@@ -8,6 +8,7 @@ import sys
 import bpy
 
 OUT = sys.argv[sys.argv.index("--") + 1] if "--" in sys.argv else "."
+GRASS_ONLY = "--grass-only" in sys.argv
 T = 1024.0
 
 # frond / panel rects in the atlas, pixels (x, y, w, h), y down. Found by connected-component boxes of the alpha channel.
@@ -16,9 +17,11 @@ FERN = {
     "F6": (831, 378, 181, 382), "F7": (337, 294, 175, 372), "F8": (145, 396, 200, 386), "F9": (273, 610, 191, 406), "F10": (455, 493, 173, 408),
 }
 GRASS = {"P1": (784, 205, 126, 406), "P2": (906, 492, 104, 296), "P3": (784, 623, 133, 383), "P4": (905, 35, 105, 299)}
+ROOT_ON_RIGHT = {"P2", "P3"}
 
 
-def card(bm_verts, bm_faces, uvs, rect, length, width, yaw_deg, tilt_deg, bend_deg, segs=3, lift=0.0):
+def card(bm_verts, bm_faces, uvs, rect, length, width, yaw_deg, tilt_deg, bend_deg,
+         segs=3, lift=0.0, sideways_grass=None):
     x, y, w, h = rect
     u0, u1 = x / T, (x + w) / T
     vb, vt = 1.0 - (y + h) / T, 1.0 - y / T
@@ -35,8 +38,14 @@ def card(bm_verts, bm_faces, uvs, rect, length, width, yaw_deg, tilt_deg, bend_d
         for s in (-0.5, 0.5):
             # radial direction (cy, sy), tangent (-sy, cy)
             bm_verts.append((r * cy - s * width * sy, r * sy + s * width * cy, z))
-        v = vb + (vt - vb) * (j / segs)
-        uvs.extend([(u0, v), (u1, v)])
+        if sideways_grass is not None:
+            # The atlas packs these tufts sideways. Map each root edge to the bottom of the mesh.
+            root, tip = (u1, u0) if sideways_grass else (u0, u1)
+            u = root + (tip - root) * (j / segs)
+            uvs.extend([(u, vt), (u, vb)] if sideways_grass else [(u, vb), (u, vt)])
+        else:
+            v = vb + (vt - vb) * (j / segs)
+            uvs.extend([(u0, v), (u1, v)])
     for j in range(segs):
         a = base + j * 2
         bm_faces.append((a, a + 1, a + 3, a + 2))
@@ -86,18 +95,21 @@ def grass(name, keys, seed):
     import random
     rng = random.Random(seed)
     cards = []
-    n = 6
+    n = 4
     for i in range(n):
-        rect = GRASS[keys[i % len(keys)]]
+        key = keys[i % len(keys)]
+        rect = GRASS[key]
         h = 0.40 * rng.uniform(0.8, 1.15)
-        cards.append(dict(rect=rect, length=h, width=0.24 * rng.uniform(0.9, 1.2), yaw_deg=i * 30.0 + rng.uniform(-8, 8) + (180 if i % 2 else 0),
-                          tilt_deg=rng.uniform(4, 16), bend_deg=rng.uniform(10, 26), segs=3))
+        cards.append(dict(rect=rect, length=h, width=h * rng.uniform(1.0, 1.2),
+                          yaw_deg=i * 90.0 + rng.uniform(-14, 14), tilt_deg=rng.uniform(9, 24),
+                          bend_deg=rng.uniform(16, 32), segs=3, sideways_grass=key in ROOT_ON_RIGHT))
     build(name, cards)
 
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
-fern("SM_Card_LadyFern_A", ["F1", "F5", "F9", "F8"], 1)
-fern("SM_Card_LadyFern_B", ["F2", "F6", "F10", "F7"], 2)
-fern("SM_Card_LadyFern_C", ["F3", "F4", "F9", "F6"], 3)
+if not GRASS_ONLY:
+    fern("SM_Card_LadyFern_A", ["F1", "F5", "F9", "F8"], 1)
+    fern("SM_Card_LadyFern_B", ["F2", "F6", "F10", "F7"], 2)
+    fern("SM_Card_LadyFern_C", ["F3", "F4", "F9", "F6"], 3)
 grass("SM_Card_WildGrass_A", ["P1", "P3", "P2"], 4)
 grass("SM_Card_WildGrass_B", ["P3", "P4", "P1"], 5)

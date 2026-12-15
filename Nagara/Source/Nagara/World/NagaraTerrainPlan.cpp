@@ -120,9 +120,13 @@ FString NagaraTerrain::ValidatePlan(const FNagaraLandPlan& Plan, const FNagaraTe
 	{
 		return FString::Printf(TEXT("river starts %.0f cm from the pool, wanted within %.0f"), PoolGap, Plan.Waterfall.PoolRadius);
 	}
-	if (Plan.Waterfall.Drop < 800.f || Plan.Waterfall.Drop > 1500.f)
+	if (Plan.Waterfall.Drop < 800.f || Plan.Waterfall.Drop > 3000.f)
 	{
-		return FString::Printf(TEXT("waterfall drop %.0f cm, wanted 800-1500"), Plan.Waterfall.Drop);
+		return FString::Printf(TEXT("waterfall drop %.0f cm, wanted 800-3000"), Plan.Waterfall.Drop);
+	}
+	if (Plan.Waterfall.Width < 400.f || Plan.Waterfall.Width > 2.f * Plan.Waterfall.PoolRadius)
+	{
+		return FString::Printf(TEXT("waterfall width %.0f cm does not fit the plunge pool"), Plan.Waterfall.Width);
 	}
 	return FString();
 }

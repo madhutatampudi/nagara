@@ -43,6 +43,7 @@ struct FNagaraHumanizeInputs
 	bool bSwordInHand = false;
 	int32 AttackIndex = 0;      // increments on every new swing (combo step or fresh attack)
 	float AttackTime = 0.f;     // seconds since the current swing started
+	float AttackPosePhase = -1.f; // section progress in World 1, -1 for the legacy swing overlay
 	FVector BladeLocal = FVector(0, -1, 0);  // blade direction in weapon_r space (from the Sword component's relative rotation)
 };
 

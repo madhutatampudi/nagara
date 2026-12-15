@@ -1,10 +1,59 @@
 # NAGARA — Change Log
 
+## 2026-12-15 (Codex) - World 1 traversal and rendering pass
+
+- Rooted hornbeam placements at their trunk axis and added separate leaf and bark materials using the shared directional wind collection. Rooted exterior temple tufts in the soil, removed loose procedural vine curtains from the temple perimeter and corrected the usage flags on the temple flame and fungus materials.
+- Reduced background ground cover and far terrain detail while retaining dense grass along the trails. Retuned the moss, leaf litter and trail material and kept the added hills and hollows outside the validated walking corridors.
+- Added per-frame logging for World 1 spikes of 50 ms or longer. The 1080p-output old-build baseline used 67% internal resolution and averaged 24/27/27 FPS at start/middle/goal. The temple approach recorded a 177.5 ms worst gameplay frame after excluding screenshot and teleport frames.
+
+- Verified the UE 5.9 build, temple material compilation, the dry bridge crossing and 10/10 navigation targets. World 1 MapCheck remained 26/29 while start/middle/goal improved from 24/27/27 to 28/29/30 FPS (rounded, 1080p output, 67% internal). The temple walk worst gameplay frame fell from 177.5 to 123.5 ms. Sampled peak GPU memory fell from 2518 to 2474 MB. Background cover reduction brought the build from 971,470 to about 517,000 instances. The two grass meshes were then reimported with corrected atlas orientation and 24 triangles each.
+
+- The final grass reimport passed the bridge crossing again. In the uncapped bridge CSV at 67% internal resolution, 145 post-startup frames averaged 28.29 ms (35.4 FPS), with 35.77 ms p95. GPU time averaged 26.44 ms and render-thread time averaged 26.38 ms. The largest sampled gameplay frame was 63.72 ms. The playable preview used about 2.98 GB of tracked RHI resources at startup.
+
+## 2026-12-15 (Codex) - World 1 forest floor and trail grass
+
+- Changed World 1's live ground layers to patchy moss, damp leaf litter and packed-earth trail tread using the existing height-aware terrain shader. Added finer macro breakup and aligned the distant grass tint with the 22–36 m grass fade.
+- Added deterministic low turf and taller grass tufts along trail shoulders and both timber bridge approaches. The added cards reuse the existing foliage HISM batches and leave the trail tread, bridge deck and wet ground open.
+
+## 2026-12-15 (Codex) - World 1 grass shading and wind foundation
+
+- Added and saved `MPC_GlobalWind` and `UNagaraWindSubsystem`. World 1 sets the prevailing direction, strength, gust frequency and gust strength once per loaded world. Materials use shader time to advance the gust field.
+- Authored `M_Master_Foliage_AAA` plus separate grass and fern instances. The master keeps the existing foliage atlas, masked Two Sided Foliage and dither graph, and adds world-space macro color variation, 0.45–0.85 roughness and instance-rooted gust WPO. World 1 card batches use the new instances and a 22–36 m fade.
+- UE 5.9 editor build and D3D12 material authoring commandlet passed. The architecture and 1080p profiling checklist are in [World 1 foliage, ground, wind and lighting](Nagara/Docs/World1-Foliage-Ground-Wind.md).
+- Owed: three-tier density and normal tuning, terrain HeightLerp/RVT authoring, hierarchical tree shader and weights, Niagara debris, lighting retune and a measured 60 FPS under 3.8 GB.
+
+## 2026-12-15 - Responsive Snapshot Overview Page (`snapshot/index.html`)
+
+- Added a responsive web overview page ([index.html](snapshot/index.html), [styles.css](snapshot/styles.css), [app.js](snapshot/app.js)) covering all 9 `snapshot/screenshots/` captures, the `world1-gameplay.mp4` clip, current UE 5.9 system state, controls/performance/OpenChecks tables, M0–M5 future roadmap & deferred cuts, and owner decisions with clear status badges.
+- Verified: `node --check` on `snapshot/app.js`, asset presence for all 9 screenshots and video, and browser QA across `1280×800` desktop and `375×812` mobile viewports (zero console errors, zero horizontal overflow, working filters, tabs, modal screen inspector, accordion expand/collapse, and theme switcher).
+
+## 2026-12-14 (Codex) - Walkable timber bridge at the World 1 river path
+
+- Placed a 4.9 m timber span over the water in front of owner pin `V2:471,-34,8`, with railings, supports, and ramps fitted to the generated banks. The bridge center is around (473.4 m, -58.3 m) in the game world. The deck provides solid footing without the wading slowdown.
+- Verified the UE 5.9 editor build and an automated player walk across the bridge from the near bank to dry ground on the far bank. The check also confirmed grounded movement at full speed over the water. See `Nagara/Saved/Logs/World1BridgeCheck.log`.
+- `-NagaraPreviewBridge` opens a playable World 1 preview facing the bridge from the near bank.
+
+## 2026-12-14 (Codex) - World 1 waterfall, ground, cliffs and melee presentation
+
+- Highland Valley's existing waterfall now drops 26 m (previously 12 m), with a 12.5 m main water sheet, a shaped rocky lip tied to the existing river and pool, repositioned cliff backing, stronger foam color and localized spray. The plan raises the terrain relief multiplier to 1.12 and raises the cap on slope-cliff dressing from 110 to 138, using the existing trail and site clearance checks.
+- The hero's World 1 melee overlay uses montage-section progress for anticipation, forward drive and settling. The held charge keeps a steady preparation pose through the repeating section. A scripted light and charged-heavy capture verified the pose behavior in game lighting. Manual attack timing and hit feel remain owed.
+- Verified: UE 5.9 editor build. Plan tests 4/4 (Relief, ReliefSight diagnostic, ValidateRules, Water). Measured 26.0 m from lip to pool surface. The relief test measured 2.6% of dry land over 35 degrees and 19.6 m mean relief per 100 m block. Captured the original and refined falls from the same viewpoint.
+- MapCheck 28/29 on World 1. Layout 4,448 ms, Paths pass, NavReach 10/10, CityFight and all boss stages pass, FPS 30/30/30, VRAM 2,378 / 2,127 MB with zero over budget. Sightlines failed at 29.0% beyond 100 m across 576 rays, versus 27.5% across 592 rays in the earlier check. The longest ray was 600 m in both. The map check ran on the final terrain build before the small held-charge animation correction.
+- Review media: `Nagara/Saved/Review/world1_visual_pass`. The working branch is `codex/world1-visual-combat-pass`.
+
 ## 2026-12-14 (Claude Code and Codex) - Claude Duet review snapshot and local playtest logging
 
 - Added the World 1 review snapshot, screenshot tour, and local playtest summary. The logger records game events only and the human summary excludes scripted check runs.
 - The saved build verification passed three stuck-rule tests. The latest World 1 MapCheck passed 28/29 with Sightlines still failing. The adjacent run also missed the Layout time budget. Captured menu, HUD, map, gear and boss-check screenshots.
 - The human playtest summary has no sessions. The manual title-to-boss run and new packaged validation remain open. [Duet review guide](snapshot/REVIEW.md)
+
+## 2026-12-14 (Codex) - Graphify state review, editor MCP connections and skill import
+
+- Reviewed the December 8 Graphify export with the CLI and cross-checked the graph against the story bible, working tree and December 13 run artifacts. The latest World 1 MapCheck was 28/29. Sightlines failed at 27.5% beyond 100 m and a 600 m longest ray. The previous run was 27/29 and also failed Layout. The newer local playtest logger has three passing saved stuck-rule tests and working-tree changes at inspection.
+- Verified two local MCP connections. Epic Unreal MCP on port 8000 returned the four tool discovery and dispatch entries. MCP for Blender 2.2.6 on port 9877 returned nine tools and the Blender 5.2.3 startup scene. Added both to Codex with the Blender client's telemetry disabled.
+- Imported and verified 118 skill bundles into the project and retained both existing Codex project bundles. Checked 238 historical Claude records and recorded Claude-only integrations and unavailable sources.
+- [State and MCP setup](Nagara/Docs/NagaraState-2026-12-14.md) · [Skill inventory](Nagara/Docs/NagaraSkillInventory-2026-12-14.md)
+- This session verified editor connectivity directly and reviewed saved gameplay test results. The manual World 1 playthrough and latest package remain owed.
 
 ## 2026-12-12 (Claude Code helper) - Lively land task 4: natural relief over the whole land
 

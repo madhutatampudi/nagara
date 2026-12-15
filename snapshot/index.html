@@ -1,0 +1,1088 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="light dark">
+  <script>
+    try {
+      const saved = localStorage.getItem("nagara-color-scheme");
+      if (saved === "light" || saved === "dark") {
+        document.querySelector('meta[name="color-scheme"]').content = saved;
+      }
+    } catch {}
+  </script>
+  <title>NAGARA: The Forgotten Yuga — Current State &amp; Future Roadmap</title>
+  <link rel="stylesheet" href="styles.css">
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <div class="scroll-progress" aria-hidden="true"></div>
+  <a href="#main-heading" class="skip-link visually-hidden">Skip to main content</a>
+
+  <div class="sticky-header-wrap">
+    <header class="site-header" id="site-header">
+      <div class="header-inner">
+        <a class="brand-lockup" href="#top">
+          <svg class="brand-crest" aria-hidden="true" viewBox="0 0 32 32" fill="none">
+            <path d="M16 2L28 16L16 30L4 16L16 2Z" stroke="currentColor" stroke-width="2"/>
+            <path d="M16 7L23 16L16 25L9 16L16 7Z" fill="currentColor" fill-opacity="0.22" stroke="currentColor" stroke-width="1.4"/>
+            <circle cx="16" cy="16" r="2.6" fill="currentColor"/>
+          </svg>
+          <span>NAGARA</span>
+          <span class="brand-sub">UE 5.9 · World 1 Slice</span>
+        </a>
+
+        <nav class="site-nav" aria-label="Primary">
+          <button
+            class="menu-button"
+            type="button"
+            popovertarget="site-menu"
+            popovertargetaction="toggle"
+            aria-controls="site-menu"
+          >
+            <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M4 7h16M4 12h16M4 17h16"/>
+            </svg>
+            <span>Menu</span>
+          </button>
+
+          <ul id="site-menu" class="site-menu" popover="auto">
+            <li><a href="#overview" aria-current="location">Overview</a></li>
+            <li><a href="#screens">Screens &amp; Video</a></li>
+            <li><a href="#current-state">Current State</a></li>
+            <li><a href="#evidence">Controls &amp; Metrics</a></li>
+            <li><a href="#roadmap">Future Roadmap</a></li>
+            <li><a href="#decisions">Decisions</a></li>
+          </ul>
+        </nav>
+
+        <div class="header-controls">
+          <button
+            class="theme-trigger"
+            type="button"
+            popovertarget="theme-popover"
+            popovertargetaction="toggle"
+            aria-controls="theme-popover"
+            aria-label="Theme display settings"
+          >
+            <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2">
+              <circle cx="12" cy="12" r="4"/>
+              <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/>
+            </svg>
+            <span>Theme</span>
+          </button>
+
+          <div id="theme-popover" class="theme-popover" popover="auto">
+            <h2>Display Color Scheme</h2>
+            <div class="theme-options" role="radiogroup" aria-label="Choose color scheme">
+              <label class="theme-option">
+                <input type="radio" name="theme-mode" value="system" checked>
+                <span id="system-theme-label">System default</span>
+              </label>
+              <label class="theme-option">
+                <input type="radio" name="theme-mode" value="dark">
+                <span>Dark (Obsidian &amp; Gold)</span>
+              </label>
+              <label class="theme-option">
+                <input type="radio" name="theme-mode" value="light">
+                <span>Light (Parchment)</span>
+              </label>
+            </div>
+          </div>
+        </div>
+      </div>
+    </header>
+  </div>
+
+  <main class="page-shell" id="top">
+    <!-- Hero Overview -->
+    <section class="hero" id="overview" aria-labelledby="main-heading">
+      <div class="hero-grid">
+        <div class="hero-copy">
+          <p class="eyebrow">
+            <span class="badge badge-built">✓ UE 5.9 Active Build</span>
+            <span>Snapshot: Dec 14, 2026 · Branch <code>ue59</code></span>
+          </p>
+          <h1 id="main-heading" tabindex="-1">NAGARA: The Forgotten Yuga — Project State &amp; Future Improvements</h1>
+          <p class="hero-lead">
+            A single-player, offline third-person action roguelite inspired by Indian mythology (original universe, PC first; Android and iOS later).
+            This page organizes every built screen, combat and world system, measured check, and planned milestone so it is clear what works today and what comes next.
+          </p>
+          <div class="hero-actions">
+            <a class="btn-primary" href="#screens">Inspect All 9 Screenshots</a>
+            <a class="btn-secondary" href="#roadmap">View Future Roadmap (M0–M5)</a>
+            <a class="btn-secondary" href="#decisions">Review Open Decisions</a>
+          </div>
+        </div>
+
+        <figure class="hero-media">
+          <img
+            src="screenshots/world-start.png"
+            alt="NAGARA World 1 start in Highland Valley showing the Emerald Thorn Sovereign placeholder hero, HUD compass, objective, Astra diamonds, and controls overlay"
+            width="1920"
+            height="1080"
+            fetchpriority="high"
+          >
+          <figcaption>
+            <strong>World 1 Start (Highland Valley)</strong> — Current in-game HUD, controls panel, and natural relief terrain on <code>Lvl_ForestWorldV2</code>.
+          </figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <!-- Status Badge Legend -->
+    <section class="legend-bar" aria-label="Status badge key">
+      <span class="legend-title">Label Key</span>
+      <div class="legend-items">
+        <span class="badge badge-built">✓ Built &amp; Checked</span>
+        <span class="badge badge-issue">▲ Current Issue / Check Owed</span>
+        <span class="badge badge-planned">✦ Future Improvement</span>
+        <span class="badge badge-decision">◆ Needs Owner Decision</span>
+        <span class="badge badge-placeholder">◌ Placeholder Name / Art</span>
+        <span class="badge badge-canon">❖ Approved Canon</span>
+        <span class="badge badge-cut">✕ Deferred / Cut for Release</span>
+      </div>
+    </section>
+
+    <!-- Key Snapshot Metrics -->
+    <section aria-labelledby="metrics-heading" class="section-block">
+      <div class="section-head">
+        <div>
+          <h2 id="metrics-heading">Current Snapshot Scoreboard (Dec 13–14, 2026)</h2>
+          <p class="section-desc">Measured numbers from Unreal Engine 5.9 editor checks, the Dec 9 packaged build, and local playtest logs.</p>
+        </div>
+      </div>
+
+      <div class="metrics-grid">
+        <article class="metric-card">
+          <div class="metric-label">
+            <span>World 1 MapCheck</span>
+            <span class="badge badge-issue">▲ 28 / 29</span>
+          </div>
+          <p class="metric-value">28 / 29 Pass</p>
+          <p class="metric-note">NavReach 10/10, CityFight &amp; Boss checks pass. Only Sightlines fails (Dec 13 &amp; Dec 14).</p>
+        </article>
+
+        <article class="metric-card">
+          <div class="metric-label">
+            <span>Frame Rate (1080p)</span>
+            <span class="badge badge-built">✓ Held</span>
+          </div>
+          <p class="metric-value">30 / 30 / 30 FPS</p>
+          <p class="metric-note">Meets owner's 30 FPS cap (28+ pass). Uncapped target (60 FPS) needs decision.</p>
+        </article>
+
+        <article class="metric-card">
+          <div class="metric-label">
+            <span>Video Memory Peak</span>
+            <span class="badge badge-built">✓ 0 Over</span>
+          </div>
+          <p class="metric-value">2,378 MB</p>
+          <p class="metric-note">Loop 1: 2,378 MB; Loop 2: 2,127 MB (Dec 14). Budget ceiling: 3,368 MB on 4 GB RTX 3050 Ti.</p>
+        </article>
+
+        <article class="metric-card">
+          <div class="metric-label">
+            <span>Sightlines Check</span>
+            <span class="badge badge-issue">▲ Open Fail</span>
+          </div>
+          <p class="metric-value">29.0% &gt; 100 m</p>
+          <p class="metric-note">Limit is 20% (576 rays Dec 14; 27.5% on Dec 13). Longest open ray: 600 m vs 400 m limit.</p>
+        </article>
+
+        <article class="metric-card">
+          <div class="metric-label">
+            <span>World 1 Build Time</span>
+            <span class="badge badge-issue">▲ Near Limit</span>
+          </div>
+          <p class="metric-value">4,448–5,462 ms</p>
+          <p class="metric-note">5,000 ms budget. Passed at 4,448 ms (Dec 14) &amp; 4,829 ms (Dec 13), flaked at 5,462 ms.</p>
+        </article>
+
+        <article class="metric-card">
+          <div class="metric-label">
+            <span>Human Playtesting</span>
+            <span class="badge badge-planned">✦ Owed C100</span>
+          </div>
+          <p class="metric-value">0.0 min</p>
+          <p class="metric-note">Playtest logger built (3/3 tests pass), but 20-min manual cold playthrough is still owed.</p>
+        </article>
+      </div>
+    </section>
+
+    <!-- Interactive Filter Bar -->
+    <section class="filter-bar" aria-label="Filter screens, systems, and roadmap cards">
+      <div class="filter-pills" role="group" aria-label="Filter items by status">
+        <button type="button" class="filter-pill" data-filter="all" aria-pressed="true">Show Everything</button>
+        <button type="button" class="filter-pill" data-filter="built" aria-pressed="false">✓ Current State (Built)</button>
+        <button type="button" class="filter-pill" data-filter="issue" aria-pressed="false">▲ Known Issues / Owed</button>
+        <button type="button" class="filter-pill" data-filter="planned" aria-pressed="false">✦ Future Improvements</button>
+      </div>
+
+      <search class="search-box">
+        <label class="visually-hidden" for="card-search">Search screens, systems, or milestones</label>
+        <input
+          id="card-search"
+          type="search"
+          placeholder="Filter by keyword (e.g. boss, map, settings, stamina)..."
+          autocomplete="off"
+        >
+      </search>
+    </section>
+
+    <!-- Section 1: Screens & Video Tour -->
+    <section id="screens" class="section-block" aria-labelledby="screens-heading">
+      <div class="section-head">
+        <div>
+          <h2 id="screens-heading">1. Game Screens &amp; Captures (Current State vs. Planned Fixes)</h2>
+          <p class="section-desc">
+            All 9 captures from <code>snapshot/screenshots/</code> and the World 1 traversal video, named by screen with what currently works and what still needs fixing or polish. Select any screen to inspect it at full size.
+          </p>
+        </div>
+      </div>
+
+      <!-- Gameplay Video Feature -->
+      <article class="video-panel" data-category="built issue">
+        <div class="video-grid">
+          <video
+            controls
+            preload="metadata"
+            width="1280"
+            height="720"
+            poster="screenshots/world-start.png"
+          >
+            <source src="world1-gameplay.mp4" type="video/mp4">
+            <p>Your browser cannot play inline MP4 video. Open <code>world1-gameplay.mp4</code> directly.</p>
+          </video>
+          <div class="video-notes">
+            <div class="card-badges">
+              <span class="badge badge-built">✓ Scripted Traversal Capture</span>
+              <span class="badge badge-issue">▲ Manual Play Clip Owed</span>
+            </div>
+            <h3>World 1 Gameplay Clip (<code>world1-gameplay.mp4</code>)</h3>
+            <ul class="plain-list">
+              <li><strong>Current State:</strong> Scripted movement &amp; traversal capture from the UE 5.9 editor-development build.</li>
+              <li><strong>Future Improvement (<code>REVIEW.md</code>):</strong> Record a 45–60 s hands-on walkthrough (Title → Open World → World 1 → Movement → Full Map → Combat &amp; Gear) on a freshly cooked package.</li>
+            </ul>
+          </div>
+        </div>
+      </article>
+
+      <!-- 9 Screenshot Cards -->
+      <div class="screens-grid" id="screens-grid">
+        <article class="card" data-category="built planned" data-screen-id="title">
+          <img src="screenshots/title.png" alt="NAGARA title screen with ornate gold frame and Start Game, Settings, and Quit buttons" width="1920" height="1080" loading="lazy" decoding="async">
+          <header>
+            <div class="card-badges">
+              <span class="badge badge-built">✓ Built</span>
+              <span class="badge badge-planned">✦ Package Refresh</span>
+            </div>
+            <h3>1. Title Screen</h3>
+          </header>
+          <div class="card-body">
+            <div class="state-pair">
+              <div class="state-row">
+                <strong>Current State</strong>
+                Ornate black, gold &amp; emerald CommonUI menu with <em>Start Game</em>, <em>Settings</em>, <em>Quit</em> and keyboard/gamepad hints (<code>Lvl_Title</code>).
+              </div>
+              <div class="state-row is-future">
+                <strong>Future Improvement</strong>
+                Re-package into <code>Nagara.exe</code> (current Dec 9 exe is older), test cold boot on gamepad, and finalize title serif font &amp; ambient art.
+              </div>
+            </div>
+          </div>
+          <footer>
+            <span class="card-meta">screenshots/title.png · 1920×1080</span>
+            <button type="button" class="inspect-btn" data-inspect="title">Inspect Screen</button>
+          </footer>
+        </article>
+
+        <article class="card" data-category="built planned" data-screen-id="mode-selection">
+          <img src="screenshots/mode-selection.png" alt="Mode selection menu offering Story Mode Chapter I The Ruins, Open World, and Back" width="1920" height="1080" loading="lazy" decoding="async">
+          <header>
+            <div class="card-badges">
+              <span class="badge badge-built">✓ Built</span>
+              <span class="badge badge-planned">✦ M1 Shell</span>
+            </div>
+            <h3>2. Mode Selection Screen</h3>
+          </header>
+          <div class="card-body">
+            <div class="state-pair">
+              <div class="state-row">
+                <strong>Current State</strong>
+                Offers <em>Story Mode (Chapter I · The Ruins)</em>, <em>Open World</em>, and <em>Back</em> inside the CommonUI stack.
+              </div>
+              <div class="state-row is-future">
+                <strong>Future Improvement</strong>
+                Verify Open World world-selector sub-screen, loading screen transition, and full gamepad tour (C49, C70, M1).
+              </div>
+            </div>
+          </div>
+          <footer>
+            <span class="card-meta">screenshots/mode-selection.png · 1920×1080</span>
+            <button type="button" class="inspect-btn" data-inspect="mode-selection">Inspect Screen</button>
+          </footer>
+        </article>
+
+        <article class="card" data-category="built planned" data-screen-id="settings">
+          <img src="screenshots/settings.png" alt="Settings screen showing Graphics tab with Quality preset, Display mode, Frame rate limit 30, and description panel" width="1920" height="1080" loading="lazy" decoding="async">
+          <header>
+            <div class="card-badges">
+              <span class="badge badge-built">✓ Built</span>
+              <span class="badge badge-planned">✦ M1 Audit</span>
+            </div>
+            <h3>3. Settings Menu (5 Tabs)</h3>
+          </header>
+          <div class="card-body">
+            <div class="state-pair">
+              <div class="state-row">
+                <strong>Current State</strong>
+                Working Graphics, Audio, Controls, Gameplay, and Accessibility tabs with live frame-rate impact notes, Apply, Back, and Reset Tab.
+              </div>
+              <div class="state-row is-future">
+                <strong>Future Improvement</strong>
+                Visually inspect Audio/Controls/Gameplay/Accessibility tabs (C85), add key-rebind view &amp; Reduced Motion check, and add CC-BY credits screen (M1).
+              </div>
+            </div>
+          </div>
+          <footer>
+            <span class="card-meta">screenshots/settings.png · 1920×1080</span>
+            <button type="button" class="inspect-btn" data-inspect="settings">Inspect Screen</button>
+          </footer>
+        </article>
+
+        <article class="card" data-category="built issue" data-screen-id="world-start">
+          <img src="screenshots/world-start.png" alt="World 1 start view showing hero, compass, objective banner, quick slots, Astra diamonds, and controls panel" width="1920" height="1080" loading="lazy" decoding="async">
+          <header>
+            <div class="card-badges">
+              <span class="badge badge-built">✓ Built</span>
+              <span class="badge badge-issue">▲ Label Mismatch</span>
+              <span class="badge badge-placeholder">◌ Hero Mesh</span>
+            </div>
+            <h3>4. World 1 Start &amp; In-Game HUD</h3>
+          </header>
+          <div class="card-body">
+            <div class="state-pair">
+              <div class="state-row">
+                <strong>Current State</strong>
+                Full HUD (objective, compass, minimap, quick-items, vitals, 4 Astra diamonds), controls/combos panel, and Highland Valley terrain.
+              </div>
+              <div class="state-row is-issue">
+                <strong>Known Issue &amp; Next Fix</strong>
+                Overlay says <code>Ctrl = Dodge</code> / <code>Space = Jump</code> while Moves screen says <code>Space = Dodge</code> &amp; <code>Q = Block</code> (code uses <code>Q</code> for quick-item cycle). Also 4 Astra diamonds vs 3 in art ref (C72).
+              </div>
+            </div>
+          </div>
+          <footer>
+            <span class="card-meta">screenshots/world-start.png · 1920×1080</span>
+            <button type="button" class="inspect-btn" data-inspect="world-start">Inspect Screen</button>
+          </footer>
+        </article>
+
+        <article class="card" data-category="built planned" data-screen-id="full-map">
+          <img src="screenshots/full-map.png" alt="Highland Valley full Tab map showing west and east lobes, river, trails, camps, start, goal, and placeholder legend icons" width="1920" height="1080" loading="lazy" decoding="async">
+          <header>
+            <div class="card-badges">
+              <span class="badge badge-built">✓ Built</span>
+              <span class="badge badge-planned">✦ Side Quests &amp; Loops</span>
+            </div>
+            <h3>5. Highland Valley Full Map (Tab)</h3>
+          </header>
+          <div class="card-body">
+            <div class="state-pair">
+              <div class="state-row">
+                <strong>Current State</strong>
+                Zoom/pan map with fixed World 1 layout (1800×1200 m), river, branching trails, camps, Start, and Goal markers.
+              </div>
+              <div class="state-row is-future">
+                <strong>Future Improvement</strong>
+                Turn placeholder markers (<em>Side quest</em>, <em>Dungeon</em>, <em>Landmark</em>) into playable M2 sites, add viewpoint 300 m reveals, trail cross-links, and cluster grid-like hills.
+              </div>
+            </div>
+          </div>
+          <footer>
+            <span class="card-meta">screenshots/full-map.png · 1920×1080</span>
+            <button type="button" class="inspect-btn" data-inspect="full-map">Inspect Screen</button>
+          </footer>
+        </article>
+
+        <article class="card" data-category="built issue" data-screen-id="city-hall">
+          <img src="screenshots/city-hall.png" alt="Interior of the Hill City Grand Temple boss hall showing stone floor circle, torches, barred side gate, and hero" width="1280" height="720" loading="lazy" decoding="async">
+          <header>
+            <div class="card-badges">
+              <span class="badge badge-built">✓ Built</span>
+              <span class="badge badge-issue">▲ Climb Unverified</span>
+            </div>
+            <h3>6. Hill City Temple Hall</h3>
+          </header>
+          <div class="card-body">
+            <div class="state-pair">
+              <div class="state-row">
+                <strong>Current State</strong>
+                Grand Temple interior with custom stone/moss materials (<code>MI_Temple_Stone</code>), torches, boss seal trigger, and back door actor (<code>ANagaraTempleDoor</code>).
+              </div>
+              <div class="state-row is-issue">
+                <strong>Known Issue &amp; Next Fix</strong>
+                Automated check teleports onto hall floor (street ends 3.7 m below floor); manual walk from street into hall, back-hall lighting, and grate collision need verification (C102, C106).
+              </div>
+            </div>
+          </div>
+          <footer>
+            <span class="card-meta">screenshots/city-hall.png · 1280×720</span>
+            <button type="button" class="inspect-btn" data-inspect="city-hall">Inspect Screen</button>
+          </footer>
+        </article>
+
+        <article class="card" data-category="built issue planned" data-screen-id="boss-seal">
+          <img src="screenshots/boss-seal.png" alt="Boss seal check showing Grave-Claw Scuttler boss bar at top while hero model fills foreground" width="1280" height="720" loading="lazy" decoding="async">
+          <header>
+            <div class="card-badges">
+              <span class="badge badge-built">✓ Phase 1</span>
+              <span class="badge badge-issue">▲ Close Camera</span>
+              <span class="badge badge-placeholder">◌ Scuttler</span>
+            </div>
+            <h3>7. Boss Seal &amp; Boss Bar Check</h3>
+          </header>
+          <div class="card-body">
+            <div class="state-pair">
+              <div class="state-row">
+                <strong>Current State</strong>
+                Entering closes front seal, wakes <em>Grave-Claw Scuttler</em> (Phase 1 tethered, A1–A4 tells), and shows top boss HP/posture bar.
+              </div>
+              <div class="state-row is-future">
+                <strong>Future Improvement</strong>
+                Verify in-hall camera &amp; hard-lock framing on foot (hero fills frame here); build Phase 2 (55% rope snap, scuttle charges, pillar stuns, adds, desperation) + final boss art (M2/M5).
+              </div>
+            </div>
+          </div>
+          <footer>
+            <span class="card-meta">screenshots/boss-seal.png · 1280×720</span>
+            <button type="button" class="inspect-btn" data-inspect="boss-seal">Inspect Screen</button>
+          </footer>
+        </article>
+
+        <article class="card" data-category="built issue" data-screen-id="gear">
+          <img src="screenshots/gear.png" alt="Gear screen showing Worn slots, Bag 6 of 20 items across tiers, and Common Helm comparison stats" width="1280" height="720" loading="lazy" decoding="async">
+          <header>
+            <div class="card-badges">
+              <span class="badge badge-built">✓ Built</span>
+              <span class="badge badge-issue">▲ Fight Hookup Owed</span>
+            </div>
+            <h3>8. Gear &amp; Bag Screen (Key I)</h3>
+          </header>
+          <div class="card-body">
+            <div class="state-pair">
+              <div class="state-row">
+                <strong>Current State</strong>
+                5 slots (Weapon, Armour, Helm, Amulet, Ring), 5 rarity tiers, 13 affixes, 3 legendaries, 2 sets, stash chest, and stat delta preview.
+              </div>
+              <div class="state-row is-issue">
+                <strong>Known Issue &amp; Next Fix</strong>
+                Banner still reads <em>"Worn gear does not change combat yet (next loot step)"</em> — unit rules exist, live combat stat &amp; legendary effect playtest is owed (C86, C94) + item bases/art (M3).
+              </div>
+            </div>
+          </div>
+          <footer>
+            <span class="card-meta">screenshots/gear.png · 1280×720</span>
+            <button type="button" class="inspect-btn" data-inspect="gear">Inspect Screen</button>
+          </footer>
+        </article>
+
+        <article class="card" data-category="built issue decision" data-screen-id="death-pick">
+          <img src="screenshots/death-pick.png" alt="Keep One Piece death screen letting the player pick one item out of five to save in the stash" width="1280" height="720" loading="lazy" decoding="async">
+          <header>
+            <div class="card-badges">
+              <span class="badge badge-built">✓ Built</span>
+              <span class="badge badge-issue">▲ Manual Flow Owed</span>
+              <span class="badge badge-decision">◆ Death Rule</span>
+            </div>
+            <h3>9. Keep One Piece (Death Pick)</h3>
+          </header>
+          <div class="card-body">
+            <div class="state-pair">
+              <div class="state-row">
+                <strong>Current State</strong>
+                On open-world death, player picks 1 worn/carried piece to persist in stash while temporary run rewards reset.
+              </div>
+              <div class="state-row is-future">
+                <strong>Future Improvement</strong>
+                Hand-test full death → pick → next-loop transition &amp; 0.45 s mash-lock (C86); decide whether to add <em>Second Wind</em> boss respawn + fixed 1 → 2 world progression.
+              </div>
+            </div>
+          </div>
+          <footer>
+            <span class="card-meta">screenshots/death-pick.png · 1280×720</span>
+            <button type="button" class="inspect-btn" data-inspect="death-pick">Inspect Screen</button>
+          </footer>
+        </article>
+      </div>
+      <p id="screens-empty" class="empty-state" hidden>No screenshots match the current filter.</p>
+    </section>
+
+    <!-- Section 2: Current State Breakdown -->
+    <section id="current-state" class="section-block section-deferred" aria-labelledby="state-heading">
+      <div class="section-head">
+        <div>
+          <h2 id="state-heading">2. Current Game State by System (Built Today)</h2>
+          <p class="section-desc">
+            What is implemented and running in UE 5.9 (<code>Nagara/Source/Nagara/</code>), paired with exact gaps and placeholder designations.
+          </p>
+        </div>
+      </div>
+
+      <div class="card-grid" id="systems-grid">
+        <article class="card" data-category="built issue">
+          <header>
+            <div class="card-badges">
+              <span class="badge badge-built">✓ Combat Core</span>
+              <span class="badge badge-issue">▲ Feel &amp; Arcs Owed</span>
+            </div>
+            <h3>Hero &amp; Melee Combat</h3>
+          </header>
+          <div class="card-body">
+            <p><strong>Built:</strong> 4-hit light string, heavy string, charged heavy, rising finisher, block &amp; perfect block (<code>0.22 s</code> window, <code>1.5 s</code> stagger), dodge (i-frames <code>0.02–0.35 s</code>), posture break &amp; executions, 4 Astras (<code>Vajra Breaker</code>, <code>Serpent's Reach</code>, <code>Divine Bastion</code>, <code>Vajra Storm</code> <span class="badge badge-placeholder">◌ Placeholder</span>), blade trails, foot lock, cast poses, and hard target lock (Dec 9).</p>
+            <p><strong>Current Gaps:</strong> Owner eyeball review of sword-swing animations, grip alignment, blade edge side, and hit-stop clips owed (C103, C104). No Breath stamina limit yet.</p>
+          </div>
+          <footer><span class="card-meta">Source: Nagara/Combat/ (41 files)</span></footer>
+        </article>
+
+        <article class="card" data-category="built issue">
+          <header>
+            <div class="card-badges">
+              <span class="badge badge-built">✓ Raiders + Boss P1</span>
+              <span class="badge badge-issue">▲ Swing Miss Flake</span>
+            </div>
+            <h3>Enemies &amp; Boss AI</h3>
+          </header>
+          <div class="card-body">
+            <p><strong>Built:</strong> Armed raiders &amp; elites with attack-token coordinator (<code>UNagaraEnemyCoordinatorSubsystem</code>), gold parryable &amp; crimson unblockable tells, Shaken/Marked statuses, and Boss Phase 1 (<code>Grave-Claw Scuttler</code> <span class="badge badge-placeholder">◌ Placeholder</span>) with sealing front door and boss bar.</p>
+            <p><strong>Current Gaps:</strong> Intermittent <code>CityFight</code> miss where raider swings report 0 hits at 0.7 m (C106). Only 1 enemy archetype + boss P1 exist today; Boss P2 &amp; Shield/Archer/Flanker enemies are future work.</p>
+          </div>
+          <footer><span class="card-meta">NagaraEnemy · NagaraBoss</span></footer>
+        </article>
+
+        <article class="card" data-category="built issue">
+          <header>
+            <div class="card-badges">
+              <span class="badge badge-built">✓ World 1 Slice</span>
+              <span class="badge badge-issue">▲ Sightlines Fail</span>
+            </div>
+            <h3>Open World &amp; Landmarks</h3>
+          </header>
+          <div class="card-body">
+            <p><strong>Built:</strong> Procedural <code>Lvl_ForestWorldV2</code> (1800×1200 m), 5 fixed world layouts (<code>TrailSeed 1234</code>), natural relief &amp; spines, river, 26 m waterfall + 4.9 m walkable timber bridge (Dec 14), branching trails, Hill City (200×110 m, 600 m wall, Grand Temple), Skeleton Shrine (<code>SM_POI_SkeletonShrine</code>), fog/mist, and 4 GB VRAM streaming/culling.</p>
+            <p><strong>Current Gaps:</strong> Sightlines check fails at 29.0% &gt; 100 m (limit 20%; max 600 m). Worlds 2–5 are terrain-only; side-quest markers are placeholders.</p>
+          </div>
+          <footer><span class="card-meta">Source: Nagara/World/ (71 files)</span></footer>
+        </article>
+
+        <article class="card" data-category="built issue">
+          <header>
+            <div class="card-badges">
+              <span class="badge badge-built">✓ Core Loop &amp; Loot</span>
+              <span class="badge badge-issue">▲ Live Stat Check Owed</span>
+            </div>
+            <h3>Run Loop, Loot &amp; Story Act I</h3>
+          </header>
+          <div class="card-body">
+            <p><strong>Built:</strong> <code>UNagaraRunSubsystem</code> level/death loop, 5-slot / 5-tier loot, 13 affixes, 3 legendaries, 2 sets, stash chest, Keep-One death pick, Echo of the Fallen, Story Act I route on <code>Lvl_Mission1</code> (<code>UNagaraStorySubsystem</code>, Torvan &amp; Maren traits <span class="badge badge-placeholder">◌ Placeholder</span>).</p>
+            <p><strong>Current Gaps:</strong> Gold has no shop/shrine sink yet; Relics use boons as stand-ins; camp survivor services &amp; persistent Sanctuary base are planned (M3).</p>
+          </div>
+          <footer><span class="card-meta">NagaraRunSubsystem · NagaraLoot</span></footer>
+        </article>
+
+        <article class="card" data-category="built planned">
+          <header>
+            <div class="card-badges">
+              <span class="badge badge-built">✓ Logger Active</span>
+              <span class="badge badge-planned">✦ Minimal Audio</span>
+            </div>
+            <h3>UI, Audio &amp; Playtest QA</h3>
+          </header>
+          <div class="card-body">
+            <p><strong>Built:</strong> CommonUI stack (Title, Mode, Pause, Gear, Moves, Settings, Death, Boon, Loading), custom HUD + grid minimap + Tab map, and local JSONL playtest telemetry (<code>UNagaraPlaytestLog</code> + <code>Tools/playtest_summary.py</code>, 3/3 stuck tests pass).</p>
+            <p><strong>Current Gaps:</strong> Audio is minimal/synthesized placeholders; <code>PILLARS.md</code> is still placeholder; no human playtest session logged yet (C100).</p>
+          </div>
+          <footer><span class="card-meta">Nagara/UI/ (42 files) · PlaytestLog</span></footer>
+        </article>
+
+        <article class="card" data-category="built">
+          <header>
+            <div class="card-badges">
+              <span class="badge badge-canon">❖ 21 Locked Decisions</span>
+              <span class="badge badge-placeholder">◌ Prototype Names</span>
+            </div>
+            <h3>Narrative Canon (Locked vs. Placeholder)</h3>
+          </header>
+          <div class="card-body">
+            <p><strong>Approved Canon:</strong> Original forest civilization ("Nagara" = The Great City) built around the Tree of Life, governed by a generational covenant every ~25 years (no royal bloodline or throne), extended-family courtyards, Sanskrit-root invented names, zero real deities, goal = reunite scattered survivors.</p>
+            <p><strong>Placeholder Note:</strong> Current shrine, warden, relic, and boss names (e.g., <em>Grave-Claw Scuttler</em>, <em>Torvan</em>, <em>Maren</em>) are temporary until owner story approval.</p>
+          </div>
+          <footer><span class="card-meta">PHASE_A_KINGDOM_DECISIONS.md</span></footer>
+        </article>
+      </div>
+      <p id="systems-empty" class="empty-state" hidden>No system cards match the current filter.</p>
+    </section>
+
+    <!-- Section 3: Technical Evidence Tabs (Controls, Metrics, OpenChecks) -->
+    <section id="evidence" class="section-block section-deferred" aria-labelledby="evidence-heading">
+      <div class="section-head">
+        <div>
+          <h2 id="evidence-heading">3. Controls, Measured Budgets &amp; Open Checks</h2>
+          <p class="section-desc">Detailed reference tables for input bindings, performance measurements, and active items in <code>Docs/OpenChecks.md</code>.</p>
+        </div>
+      </div>
+
+      <div class="tabs">
+        <div class="tablist" focusgroup="tablist nomemory" aria-label="Technical evidence sections">
+          <button type="button" role="tab" id="tab-controls" aria-selected="true" focusgroupstart>Controls &amp; Binding Audit</button>
+          <button type="button" role="tab" id="tab-perf" aria-selected="false">Performance &amp; Budgets</button>
+          <button type="button" role="tab" id="tab-checks" aria-selected="false">Open Checks (C72–C109)</button>
+        </div>
+
+        <div class="tab-panels">
+          <div role="tabpanel" id="panel-controls" aria-labelledby="tab-controls" tabindex="0">
+            <div class="tab-panel-inner">
+              <p class="section-desc">
+                <span class="badge badge-issue">▲ Binding Audit Needed</span>
+                <code>snapshot/REVIEW.md</code> &amp; <code>OVERVIEW.md</code> flag two conflicts to verify in live play: <strong>Q</strong> is listed as Block on Moves Screen but cycles quick items in controller code; the start HUD overlay shows <strong>Ctrl = Dodge / Space = Jump</strong> while Moves Screen lists <strong>Space = Dodge</strong>.
+              </p>
+              <div tabindex="0" role="region" aria-labelledby="controls-caption" class="table-wrapper">
+                <table class="data-table">
+                  <caption id="controls-caption">Current Keyboard/Mouse vs. Gamepad Controls</caption>
+                  <thead>
+                    <tr>
+                      <th scope="col">Action</th>
+                      <th scope="col">Keyboard &amp; Mouse</th>
+                      <th scope="col">Gamepad</th>
+                      <th scope="col">Status / Note</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <th scope="row">Move / Camera</th>
+                      <td data-label="Keyboard &amp; Mouse"><kbd>WASD</kbd> / Mouse</td>
+                      <td data-label="Gamepad">Left Stick / Right Stick</td>
+                      <td data-label="Status / Note"><span class="badge badge-built">✓ Verified</span></td>
+                    </tr>
+                    <tr>
+                      <th scope="row">Sprint</th>
+                      <td data-label="Keyboard &amp; Mouse"><kbd>Left Shift</kbd></td>
+                      <td data-label="Gamepad">Click Left Stick (L3)</td>
+                      <td data-label="Status / Note"><span class="badge badge-built">✓ Verified</span> Breath stamina cost planned (M2)</td>
+                    </tr>
+                    <tr>
+                      <th scope="row">Light Attack / Execution</th>
+                      <td data-label="Keyboard &amp; Mouse"><kbd>LMB</kbd> (Left Click)</td>
+                      <td data-label="Gamepad"><kbd>X</kbd></td>
+                      <td data-label="Status / Note"><span class="badge badge-built">✓ Verified</span> Executes crimson-marked foes</td>
+                    </tr>
+                    <tr>
+                      <th scope="row">Heavy / Charged Break</th>
+                      <td data-label="Keyboard &amp; Mouse"><kbd>RMB</kbd> or <kbd>F</kbd> (hold)</td>
+                      <td data-label="Gamepad"><kbd>Y</kbd> (hold)</td>
+                      <td data-label="Status / Note"><span class="badge badge-built">✓ Verified</span> Breaks guard on charge</td>
+                    </tr>
+                    <tr>
+                      <th scope="row">Block / Perfect Block</th>
+                      <td data-label="Keyboard &amp; Mouse"><kbd>Q</kbd> or <kbd>MMB</kbd> (Overlay: <kbd>RMB</kbd>)</td>
+                      <td data-label="Gamepad"><kbd>LB</kbd></td>
+                      <td data-label="Status / Note"><span class="badge badge-issue">▲ Conflict</span> Moves screen vs HUD overlay vs controller</td>
+                    </tr>
+                    <tr>
+                      <th scope="row">Dodge (i-frames)</th>
+                      <td data-label="Keyboard &amp; Mouse"><kbd>Space</kbd> (Overlay: <kbd>Ctrl</kbd>)</td>
+                      <td data-label="Gamepad"><kbd>B</kbd></td>
+                      <td data-label="Status / Note"><span class="badge badge-issue">▲ Conflict</span> HUD overlay shows Ctrl=Dodge, Space=Jump</td>
+                    </tr>
+                    <tr>
+                      <th scope="row">Hard Target Lock</th>
+                      <td data-label="Keyboard &amp; Mouse"><kbd>MMB</kbd> (<code>IA_LockOn</code>)</td>
+                      <td data-label="Gamepad">Right Stick Click (R3)</td>
+                      <td data-label="Status / Note"><span class="badge badge-issue">▲ Owed C101</span> Hand-play &amp; lock bracket visual needed</td>
+                    </tr>
+                    <tr>
+                      <th scope="row">Cast / Switch Astra</th>
+                      <td data-label="Keyboard &amp; Mouse"><kbd>E</kbd> / <kbd>1</kbd>–<kbd>4</kbd></td>
+                      <td data-label="Gamepad"><kbd>RB</kbd> / D-Pad</td>
+                      <td data-label="Status / Note"><span class="badge badge-built">✓ Verified</span> 4 Astras with blade trails</td>
+                    </tr>
+                    <tr>
+                      <th scope="row">Interact / Talk</th>
+                      <td data-label="Keyboard &amp; Mouse"><kbd>R</kbd></td>
+                      <td data-label="Gamepad"><kbd>Y</kbd> near prompt</td>
+                      <td data-label="Status / Note"><span class="badge badge-built">✓ Verified</span> Opens stash &amp; story triggers</td>
+                    </tr>
+                    <tr>
+                      <th scope="row">Quick Item: Next / Use</th>
+                      <td data-label="Keyboard &amp; Mouse"><kbd>Q</kbd> / <kbd>G</kbd></td>
+                      <td data-label="Gamepad">D-Pad Right / Up (or LB/RT)</td>
+                      <td data-label="Status / Note"><span class="badge badge-issue">▲ Conflict</span> Verify Q binding vs Block (C72)</td>
+                    </tr>
+                    <tr>
+                      <th scope="row">Full Map / Gear / Moves / Pause</th>
+                      <td data-label="Keyboard &amp; Mouse"><kbd>Tab</kbd> / <kbd>I</kbd> / <kbd>H</kbd> / <kbd>Esc</kbd></td>
+                      <td data-label="Gamepad">Pause Menu / Menu</td>
+                      <td data-label="Status / Note"><span class="badge badge-planned">✦ M1</span> Full gamepad navigation tour owed</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+
+          <div role="tabpanel" id="panel-perf" aria-labelledby="tab-perf" hidden="until-found">
+            <div class="tab-panel-inner">
+              <p class="section-desc">Target hardware: Laptop with Ryzen 7 6800H, RTX 3050 Ti (4 GB VRAM), 16 GB RAM, 1080p windowed.</p>
+              <div tabindex="0" role="region" aria-labelledby="perf-caption" class="table-wrapper">
+                <table class="data-table">
+                  <caption id="perf-caption">Performance Budget vs. Latest Measured Runs</caption>
+                  <thead>
+                    <tr>
+                      <th scope="col">Metric</th>
+                      <th scope="col">Target / Budget</th>
+                      <th scope="col">Dec 13–14 Editor (<code>-game</code>)</th>
+                      <th scope="col">Dec 9 Package (<code>Nagara.exe</code>)</th>
+                      <th scope="col">Status</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <th scope="row">Frame Rate</th>
+                      <td data-label="Target / Budget">30 FPS held (28+ pass)</td>
+                      <td data-label="Dec 13–14 Editor">30 / 30 / 30 FPS</td>
+                      <td data-label="Dec 9 Package">30 / 30 / 30 FPS (City 29 avg)</td>
+                      <td data-label="Status"><span class="badge badge-built">✓ Pass</span> <span class="badge badge-decision">◆ Retire 60 FPS?</span></td>
+                    </tr>
+                    <tr>
+                      <th scope="row">Video Memory (VRAM)</th>
+                      <td data-label="Target / Budget">&lt; 3,368 MB engine budget; 0 over</td>
+                      <td data-label="Dec 13–14 Editor">2,378 / 2,127 MB (Dec 14)</td>
+                      <td data-label="Dec 9 Package">2,672 MB peak (0 over)</td>
+                      <td data-label="Status"><span class="badge badge-built">✓ Pass</span> (down from +500 MB Nov)</td>
+                    </tr>
+                    <tr>
+                      <th scope="row">World 1 Build Time</th>
+                      <td data-label="Target / Budget">&lt; 5,000 ms (<code>Layout</code>)</td>
+                      <td data-label="Dec 13–14 Editor">4,448 ms (Dec 14) · 4,829 / 5,462 ms (Dec 13)</td>
+                      <td data-label="Dec 9 Package">5,822 ms (FAIL)</td>
+                      <td data-label="Status"><span class="badge badge-issue">▲ Flakes at Limit</span></td>
+                    </tr>
+                    <tr>
+                      <th scope="row">LoadMap (Incl. Gen)</th>
+                      <td data-label="Target / Budget">No budget set yet</td>
+                      <td data-label="Dec 13–14 Editor">8.4–12.7 s (L1), 4.7–9.1 s (L2)</td>
+                      <td data-label="Dec 9 Package">Not recorded</td>
+                      <td data-label="Status"><span class="badge badge-decision">◆ Set Budget</span></td>
+                    </tr>
+                    <tr>
+                      <th scope="row">Sightlines (Open Rays)</th>
+                      <td data-label="Target / Budget">≤ 20% over 100 m; max ≤ 400 m</td>
+                      <td data-label="Dec 13–14 Editor">29.0% (Dec 14) · 27.5% (Dec 13); max 600 m</td>
+                      <td data-label="Dec 9 Package">Pre-lively-land check</td>
+                      <td data-label="Status"><span class="badge badge-issue">▲ Open Fail</span></td>
+                    </tr>
+                    <tr>
+                      <th scope="row">System RAM</th>
+                      <td data-label="Target / Budget">No budget set / unmeasured</td>
+                      <td data-label="Dec 13–14 Editor">Not measured</td>
+                      <td data-label="Dec 9 Package">Not measured</td>
+                      <td data-label="Status"><span class="badge badge-decision">◆ Set &amp; Measure</span></td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+
+          <div role="tabpanel" id="panel-checks" aria-labelledby="tab-checks" hidden="until-found">
+            <div class="tab-panel-inner">
+              <p class="section-desc">Summary of the active owed checks in <code>Docs/OpenChecks.md</code> (newest first).</p>
+              <div tabindex="0" role="region" aria-labelledby="checks-caption" class="table-wrapper">
+                <table class="data-table">
+                  <caption id="checks-caption">Key Owed Verification Items</caption>
+                  <thead>
+                    <tr>
+                      <th scope="col">ID</th>
+                      <th scope="col">Feature / Area</th>
+                      <th scope="col">What Passed</th>
+                      <th scope="col">What Is Owed Next</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <th scope="row">C109</th>
+                      <td data-label="Feature / Area">Waterfall, Terrain &amp; Melee (Dec 14)</td>
+                      <td data-label="What Passed">MapCheck 28/29, Plan 4/4, 26 m waterfall, 4.9 m bridge walk</td>
+                      <td data-label="What Is Owed Next">Walk up to falls off-trail; live light &amp; charged contact test; fix Sightlines (29.0%)</td>
+                    </tr>
+                    <tr>
+                      <th scope="row">C106</th>
+                      <td data-label="Feature / Area">Boss Phase 1 &amp; CityFight (Dec 10)</td>
+                      <td data-label="What Passed">BossSeal, BossFightHit, BossFightOpen 3/3</td>
+                      <td data-label="What Is Owed Next">Walk street → temple hall on foot (3.7 m climb); fix close-range 0-hit raider swing flake</td>
+                    </tr>
+                    <tr>
+                      <th scope="row">C104 / C103</th>
+                      <td data-label="Feature / Area">Armed Raiders, Arcs &amp; Combat Feel</td>
+                      <td data-label="What Passed">CombatCheck 49/49 x3, blade arcs &amp; dodges</td>
+                      <td data-label="What Is Owed Next">Owner review of recorded clips, blade edge orientation, hand grip, hit-stop on live enemy</td>
+                    </tr>
+                    <tr>
+                      <th scope="row">C102</th>
+                      <td data-label="Feature / Area">Boss Hall Placement (Dec 10)</td>
+                      <td data-label="What Passed">5.9 boss hall kit placed in temple</td>
+                      <td data-label="What Is Owed Next">Light tuning (back hall dark), dais encroachment check, grate collision wiring</td>
+                    </tr>
+                    <tr>
+                      <th scope="row">C101</th>
+                      <td data-label="Feature / Area">Hard Lock &amp; Elite Share (Dec 9)</td>
+                      <td data-label="What Passed"><code>Nagara.Combat</code> 17/17, CombatCheck 49/49</td>
+                      <td data-label="What Is Owed Next">Hand-feel test (MMB / R3), inspect gold lock bracket, re-package into exe</td>
+                    </tr>
+                    <tr>
+                      <th scope="row">C100</th>
+                      <td data-label="Feature / Area">M0 Packaged 5.9 Build (Dec 9)</td>
+                      <td data-label="What Passed">24/25 packaged MapCheck, 30 FPS, 0 VRAM over</td>
+                      <td data-label="What Is Owed Next">Fresh re-package with Dec 10–14 work; 20-min manual playthrough; cook blade trail preset</td>
+                    </tr>
+                    <tr>
+                      <th scope="row">C98</th>
+                      <td data-label="Feature / Area">UE 5.9 Port &amp; Plugins (Dec 8)</td>
+                      <td data-label="What Passed">Clean build, MapChecks &amp; CombatChecks pass</td>
+                      <td data-label="What Is Owed Next">Update <code>World1ClearLight</code> test expectation; decide on parked NVIDIA DLSS for 5.9</td>
+                    </tr>
+                    <tr>
+                      <th scope="row">C72 / C86</th>
+                      <td data-label="Feature / Area">HUD &amp; Loot Play Flow</td>
+                      <td data-label="What Passed">Minimap optimization (0.5 ms), Loot tests 11/11</td>
+                      <td data-label="What Is Owed Next">Verify Q/G &amp; Space/Ctrl labels; play full death → keep-one → save/load → worn stats loop</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Section 4: Future Improvements Roadmap -->
+    <section id="roadmap" class="section-block section-deferred" aria-labelledby="roadmap-heading">
+      <div class="section-head">
+        <div>
+          <h2 id="roadmap-heading">4. Future Improvements Roadmap (Easy-to-Read Plan)</h2>
+          <p class="section-desc">
+            Every upcoming improvement organized from immediate bug fixes through Milestones <code>M0–M5</code> and explicit release cuts (<code>02-next-plan.md</code>, <code>OpenChecks.md</code>, <code>Backlog.md</code>).
+          </p>
+        </div>
+      </div>
+
+      <div class="roadmap-grid" id="roadmap-grid">
+        <article class="milestone-card is-now" data-category="issue planned">
+          <div class="milestone-header">
+            <span class="milestone-tag">IMMEDIATE · BUGS &amp; CHECKS</span>
+            <span class="badge badge-issue">▲ Priority Now</span>
+          </div>
+          <h3>Fix Failing Checks &amp; Input Clashes</h3>
+          <ul class="milestone-list">
+            <li><strong>Sightlines (29.0% → ≤ 20%):</strong> Add screening hills/bends on east &amp; NE downhill slopes so longest open ray drops under 400 m (C108, C109).</li>
+            <li><strong>Level 1 Build Time (&lt; 5,000 ms):</strong> Profile <code>Generate</code> pit-filling/terrain stages to stop 5.4 s intermittent flakes.</li>
+            <li><strong>Close-Range Raider Swing Miss:</strong> Fix 0-hit trace at 0.7 m in <code>CityFight</code> (C106).</li>
+            <li><strong>Sync HUD &amp; Moves Labels:</strong> Align <code>Q</code> (Block vs Quick Item) and <code>Space</code>/<code>Ctrl</code> (Dodge vs Jump) across overlay, Moves screen, and controller.</li>
+            <li><strong>On-Foot Temple Climb &amp; Camera:</strong> Walk street → temple hall (3.7 m rise) and fix close foreground framing in <code>boss-seal.png</code>.</li>
+          </ul>
+        </article>
+
+        <article class="milestone-card" data-category="planned">
+          <div class="milestone-header">
+            <span class="milestone-tag">MILESTONE M0 · PACKAGING</span>
+            <span class="badge badge-planned">✦ Next Up</span>
+          </div>
+          <h3>Fresh 5.9 Package &amp; First Human Play</h3>
+          <ul class="milestone-list">
+            <li><strong>Re-package <code>Nagara.exe</code>:</strong> Compile with <code>-DisableAdaptiveUnity</code> so Dec 9–14 hard lock, Boss Phase 1, waterfall/bridge, and playtest logger ship outside the editor.</li>
+            <li><strong>Fix Blade Trail Cooking:</strong> Ensure <code>DA_WeaponTrail_SteelMotion</code> cooks into the packaged build (C100).</li>
+            <li><strong>20-Minute Human Playtest:</strong> Play Title → World 1 → Fight → Death → Title to record the first real <code>playtest_summary.py</code> session.</li>
+          </ul>
+        </article>
+
+        <article class="milestone-card" data-category="planned">
+          <div class="milestone-header">
+            <span class="milestone-tag">MILESTONE M1 · GAME SHELL</span>
+            <span class="badge badge-planned">✦ Polish</span>
+          </div>
+          <h3>Complete Menus, Gamepad &amp; Credits</h3>
+          <ul class="milestone-list">
+            <li><strong>Full Gamepad UI Tour:</strong> Verify controller navigation through Title, Mode Select, World Select, Pause, Gear, Moves, and Death screens.</li>
+            <li><strong>Settings Tabs &amp; Rebinds:</strong> Inspect Audio, Controls, Gameplay (Blood toggle), and Accessibility (Reduced Motion) tabs; add key-rebind view.</li>
+            <li><strong>Loading Screen &amp; Credits:</strong> Verify loading tips screen in packaged game; add required CC-BY credit for <em>Forest ground rock group</em> (Treehouseassets).</li>
+          </ul>
+        </article>
+
+        <article class="milestone-card" data-category="planned">
+          <div class="milestone-header">
+            <span class="milestone-tag">MILESTONE M2 · WORLD 1 SLICE</span>
+            <span class="badge badge-planned">✦ Core Loop</span>
+          </div>
+          <h3>Complete Boss, Breath &amp; Side Quests</h3>
+          <ul class="milestone-list">
+            <li><strong>Boss Phase 2 (<code>Grave-Claw Scuttler</code>):</strong> Rope snap at 55% HP, all-fours scuttle charges, pillar stuns knocking wall torches, adds (2 raiders + 1 elite), desperation &lt; 25%, kneel finisher, unbarred back door, &amp; Second Wind checkpoint.</li>
+            <li><strong>Breath Stamina &amp; Balancing:</strong> Add Breath meter (100 max, dodge 25, sprint 12/s; attacks stay free), per-class Finisher damage (100% / 50% / 15% boss), and 60% Astra boss HP cap.</li>
+            <li><strong>5 Side-Quest Kinds in World 1:</strong> Keep Bounty (portcullis arena), Shrinking-Ring Shrine Trial, Stealth Camp Rescue, Sight-Line Cache Hunt, Sealed Root-Curtain Alcoves (Vajra Breaker key), plus 300 m Viewpoints.</li>
+            <li><strong>Map Flow Fixes:</strong> Add trail cross-links (reduce backtracking), SE/NW landmarks, hill clustering check, and move Goal right outside the city back gate.</li>
+          </ul>
+        </article>
+
+        <article class="milestone-card" data-category="planned">
+          <div class="milestone-header">
+            <span class="milestone-tag">MILESTONE M3 · PROGRESSION</span>
+            <span class="badge badge-planned">✦ Meta Loop</span>
+          </div>
+          <h3>Trimmed Phase 6 Progression &amp; Camp</h3>
+          <ul class="milestone-list">
+            <li><strong>SaveGame Expansion:</strong> Persist story checkpoints, reunited survivors, unlocked worlds, and milestone-lit <em>Temple Lamps</em>.</li>
+            <li><strong>4 Playable Relics:</strong> Ship Survey Cord, Call-Reed, Root Lever, and Record Stylus (carry up to 2; refill at shrines).</li>
+            <li><strong>Gold Shrine Sink &amp; Live Gear Stats:</strong> Spend run gold on relic charges, potions, boon rerolls, stash sends, and Torvan re-tempering; verify worn gear stats in live combat (C94).</li>
+            <li><strong>4 Camp Survivors:</strong> Reunite Torvan, Maren, Ysa, and Haddu (<span class="badge badge-placeholder">◌ Placeholder</span>), each granting one persistent camp service.</li>
+          </ul>
+        </article>
+
+        <article class="milestone-card" data-category="planned">
+          <div class="milestone-header">
+            <span class="milestone-tag">MILESTONES M4 &amp; M5 · EXPANSION</span>
+            <span class="badge badge-planned">✦ Story &amp; Art</span>
+          </div>
+          <h3>Story Chapter 1, World 2, Art &amp; Mobile</h3>
+          <ul class="milestone-list">
+            <li><strong>Story Chapter 1 &amp; World 2:</strong> Build 6 approved Story missions + Forest Guardian boss (reusing Scuttler framework) and dress World 2 places/trails.</li>
+            <li><strong>Meshy Final Art (180-Row Bible):</strong> Replace placeholder Eternal Warrior, Scuttler boss, and top visible props; add Shield Raider, Undead Archer, and Flanker enemies.</li>
+            <li><strong>Audio, TTS Scratch VO &amp; Mobile Prep:</strong> Full combat SFX/music pass, optional local TTS scratch lines (Chatterbox / Qwen 3 TTS) for timing, 2nd-PC test, and 30–50k mobile LOD profiling.</li>
+          </ul>
+        </article>
+
+        <article class="milestone-card is-deferred" data-category="planned">
+          <div class="milestone-header">
+            <span class="milestone-tag">DEFERRED / BACKLOG</span>
+            <span class="badge badge-cut">✕ Cut from V1</span>
+          </div>
+          <h3>Explicitly Deferred Beyond First Release</h3>
+          <ul class="milestone-list">
+            <li><strong>Worlds 3–5 Content:</strong> Keep terrain layouts in code, defer full dressing &amp; missions until after Worlds 1–2 ship (saves ~30+ sessions).</li>
+            <li><strong>Cave Dungeon Level:</strong> Cut shuffled-room <code>Lvl_Cave_Highland</code> &amp; Cave Warden boss; Waterfall Cave becomes a Sealed Place alcove.</li>
+            <li><strong>Extra Breadth:</strong> Defer 9 extra abilities, 5 of 8 story legendaries, 4 crafting currencies, and general status system beyond Shaken/Marked.</li>
+            <li><strong>Post-Launch Backlog:</strong> Random-seed <em>Endless Mode</em> (<code>-NagaraSeed</code>), NVIDIA DLSS 5.9 return, and Forma hard-edge modeling trials.</li>
+          </ul>
+        </article>
+      </div>
+      <p id="roadmap-empty" class="empty-state" hidden>No roadmap milestones match the current filter.</p>
+    </section>
+
+    <!-- Section 5: Owner Decisions Required -->
+    <section id="decisions" class="section-block section-deferred" aria-labelledby="decisions-heading">
+      <div class="section-head">
+        <div>
+          <h2 id="decisions-heading">5. Open Decisions Awaiting Owner Sign-Off</h2>
+          <p class="section-desc">Key open items from <code>06-owner-decisions.md</code>, <code>PERFORMANCE.md</code>, and <code>PILLARS.md</code> that block the next milestones.</p>
+        </div>
+      </div>
+
+      <section class="accordion" id="decisions-accordion" aria-label="Owner decisions list">
+        <div class="accordion-toolbar">
+          <button
+            type="button"
+            class="btn-secondary"
+            commandfor="decisions-accordion"
+            command="--toggle-all"
+            aria-expanded="false"
+          >
+            <span class="expand">Expand all decisions</span>
+            <span class="collapse">Collapse all decisions</span>
+          </button>
+        </div>
+
+        <details open>
+          <summary><span class="badge badge-decision">◆ Decision 1</span> Build Order: Pull World 1 Vertical Slice (M2) Ahead of Phase 6?</summary>
+          <div class="decision-body">
+            <p><strong>Options:</strong> (A) Agreed order: Shell → all of Phase 6 → Boss &amp; Story. (B, Recommended) <em>Slice-first</em>: Packaged build → Shell gaps → Complete World 1 loop with Boss &amp; Breath → Trimmed Phase 6 → Story.</p>
+            <p><strong>Why it matters:</strong> Loot odds, gear caps, and death penalties cannot be balanced without a finished boss fight at the end of a visit.</p>
+          </div>
+        </details>
+
+        <details>
+          <summary><span class="badge badge-decision">◆ Decision 2</span> Boss Death Rule &amp; Fixed World Order (1 → 2)</summary>
+          <div class="decision-body">
+            <p><strong>Current Rule:</strong> Dying sends you to a different random world (makes learning a boss difficult).</p>
+            <p><strong>Recommended:</strong> Allow one <em>Second Wind</em> respawn at the temple forecourt lamp per visit, and lock world progression in order (1 → 2) unlocked by beating each boss.</p>
+          </div>
+        </details>
+
+        <details>
+          <summary><span class="badge badge-decision">◆ Decision 3</span> Confirm Release Cut List (Worlds 3–5 &amp; Cave Dungeon Deferred)</summary>
+          <div class="decision-body">
+            <p><strong>Recommended Cuts:</strong> Ship Worlds 1–2 first (deferring Worlds 3–5, the Cave Dungeon level, 9 extra abilities, 5 story legendaries, and crafting currencies until post-release).</p>
+          </div>
+        </details>
+
+        <details>
+          <summary><span class="badge badge-decision">◆ Decision 4</span> Retire 60 FPS Target &amp; Set Load Time / RAM Budgets</summary>
+          <div class="decision-body">
+            <p><strong>Needs Decision (<code>PERFORMANCE.md</code>):</strong> Formally retire the older 60 FPS target in favor of the active 30 FPS cap, and choose explicit numeric budgets for Level Load Time (currently 8.4–12.7 s) and System RAM.</p>
+          </div>
+        </details>
+
+        <details>
+          <summary><span class="badge badge-decision">◆ Decision 5</span> Boss Origin ("The Owing One") &amp; Design Pillars Approval</summary>
+          <div class="decision-body">
+            <p><strong>Story &amp; Identity:</strong> Approve the Grave-Claw Scuttler's origin (self-bound debtor at the Owing Seat, respecting Phase A canon's "no royal throne"), back-door bar-lift exit, and review drafted Design Pillars in <code>snapshot/PILLARS.md</code>.</p>
+          </div>
+        </details>
+      </section>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <p><strong>NAGARA: The Forgotten Yuga</strong> — Snapshot overview built from <code>snapshot/</code>, <code>CHANGELOG.md</code>, <code>Docs/OpenChecks.md</code>, and <code>Docs/Design/</code> (Dec 14, 2026).</p>
+    <p>Built responsively using <strong>Modern Web Guidance</strong> patterns (native <code>&lt;dialog&gt;</code>, container queries, subgrid, scroll-driven progress, and adaptive light/dark color tokens).</p>
+  </footer>
+
+  <!-- Full-Resolution Screenshot Inspector Modal -->
+  <dialog id="screen-dialog" class="screen-dialog" closedby="any" aria-labelledby="dialog-title">
+    <div class="dialog-shell">
+      <div class="dialog-header">
+        <div>
+          <div class="card-badges" id="dialog-badges"></div>
+          <h1 id="dialog-title">Screen Inspector</h1>
+        </div>
+        <button type="button" class="btn-secondary" id="dialog-close-top" autofocus>Close</button>
+      </div>
+
+      <div class="dialog-body">
+        <img id="dialog-img" src="" alt="" width="1920" height="1080">
+        <div class="dialog-details">
+          <div class="state-row">
+            <strong>Current State</strong>
+            <p id="dialog-current"></p>
+          </div>
+          <div class="state-row is-future" id="dialog-future-box">
+            <strong>Future Improvement / Open Check</strong>
+            <p id="dialog-future"></p>
+          </div>
+          <p class="card-meta" id="dialog-file"></p>
+        </div>
+      </div>
+
+      <div class="dialog-footer">
+        <div class="dialog-nav">
+          <button type="button" class="btn-secondary" id="dialog-prev">← Previous Screen</button>
+          <button type="button" class="btn-secondary" id="dialog-next">Next Screen →</button>
+        </div>
+        <form method="dialog">
+          <button type="submit" class="btn-primary" value="close">Done</button>
+        </form>
+      </div>
+    </div>
+  </dialog>
+</body>
+</html>

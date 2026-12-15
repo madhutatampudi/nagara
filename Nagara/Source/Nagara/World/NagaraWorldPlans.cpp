@@ -45,8 +45,10 @@ namespace
 		// the pool is 15.5 m from the lip, as the existing waterfall carving expects
 		P.Waterfall.Lip = FVector2D(0.695, 0.155);
 		P.Waterfall.Pool = FVector2D(0.687, 0.149);
-		P.Waterfall.Drop = 1200.f;
+		P.Waterfall.Drop = 2600.f;
+		P.Waterfall.Width = 1250.f;
 		P.Waterfall.PoolRadius = 900.f;
+		P.ReliefScale = 1.12f;
 		P.River = { { 0.687, 0.149 }, { 0.60, 0.06 }, { 0.52, -0.04 }, { 0.45, -0.09 }, { 0.36, -0.06 }, { 0.28, -0.12 } };
 
 		using K = ENagaraLandformKind;
@@ -61,6 +63,11 @@ namespace
 			Landform(K::Hilltop, { { 0.27, 0.20 } }, 1800.f, 9000.f, 2000.f),                              // circle
 			Landform(K::Hollow, { { 0.33, 0.02 } }, 300.f, 5000.f),
 			Landform(K::Hollow, { { 0.58, -0.12 } }, 250.f, 4000.f) };
+		P.OffTrailRelief = {
+			Landform(K::Ridge, { { 0.405, -0.16 }, { 0.435, -0.12 }, { 0.468, -0.105 } }, 1150.f, 4550.f),
+			Landform(K::Ridge, { { 0.492, -0.205 }, { 0.515, -0.16 }, { 0.548, -0.145 } }, 1300.f, 5200.f),
+			Landform(K::Knoll, { { 0.913, -0.045 } }, 950.f, 5500.f),
+			Landform(K::Hollow, { { 0.535, -0.197 } }, 300.f, 4600.f) };
 
 		// The waterfall Spot and Approach lie on open ground downstream (south) of the pool, beside the gorge's head, where the walk
 		// grid can enter; the trail reaches them from the gorge mouth. The gorge's own south ledge is not used (moved in Task 5 from

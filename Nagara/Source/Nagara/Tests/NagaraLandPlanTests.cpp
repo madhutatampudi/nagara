@@ -261,8 +261,11 @@ bool FNagaraPlanValidateRulesTest::RunTest(const FString& Parameters)
 		FNagaraLandPlan P = Good;
 		P.Waterfall.Drop = 700.f;
 		TestNotEqual(TEXT("a 700 cm drop is refused"), NagaraTerrain::ValidatePlan(P, Spec), FString());
-		P.Waterfall.Drop = 1600.f;
-		TestNotEqual(TEXT("a 1600 cm drop is refused"), NagaraTerrain::ValidatePlan(P, Spec), FString());
+		P.Waterfall.Drop = 3100.f;
+		TestNotEqual(TEXT("a 3100 cm drop is refused"), NagaraTerrain::ValidatePlan(P, Spec), FString());
+		P.Waterfall.Drop = Good.Waterfall.Drop;
+		P.Waterfall.Width = 2.f * P.Waterfall.PoolRadius + 1.f;
+		TestNotEqual(TEXT("a waterfall wider than its plunge pool is refused"), NagaraTerrain::ValidatePlan(P, Spec), FString());
 	}
 	return true;
 }
@@ -989,19 +992,20 @@ bool FNagaraPlanWaterTest::RunTest(const FString& Parameters)
 		TestTrue(FString::Printf(TEXT("the end pool holds water at its centre (%.0f cm)"), Depth), Depth > 100.f);
 	}
 
-	// the waterfall: the only landmark, its fall 800-1500 cm both as set and as the ground stands
+	// The whole tall cascade is backed by terrain, with water at the base and a dry approach.
 	if (!TestEqual(TEXT("one scenic landmark"), T.ScenicLandmarks.Num(), 1))
 	{
 		return false;
 	}
 	const FNagaraScenicLandmark& Lm = T.ScenicLandmarks[0];
 	TestTrue(TEXT("it is a waterfall"), Lm.Kind == ENagaraLandmarkKind::Waterfall);
-	TestTrue(FString::Printf(TEXT("the waterfall's drop is 800-1500 cm (%.0f)"), Lm.DropHeight), Lm.DropHeight >= 800.f && Lm.DropHeight <= 1500.f);
+	TestEqual(TEXT("the waterfall uses the plan's drop"), Lm.DropHeight, Plan.Waterfall.Drop);
+	TestEqual(TEXT("the waterfall uses the plan's width"), Lm.Width, Plan.Waterfall.Width);
 	const FVector2D Lip = NagaraTerrain::PlanToLocal(T, Plan.Waterfall.Lip);
 	const FVector2D PoolAt = NagaraTerrain::PlanToLocal(T, Plan.Waterfall.Pool);
-	const float Fall = NagaraTerrain::SampleHeight(T, Lip) - NagaraTerrain::SampleHeight(T, PoolAt);
-	Report(FString::Printf(TEXT("PlanWater ground at the lip minus ground at the pool: %.0f cm; landmark drop %.0f cm, pool radius %.0f cm, surface %.0f"), Fall, Lm.DropHeight, Lm.PoolRadius, Lm.PoolSurface));
-	TestTrue(FString::Printf(TEXT("the ground at the lip stands 800-1500 cm above the pool's (%.0f)"), Fall), Fall >= 800.f && Fall <= 1500.f);
+	const float Fall = NagaraTerrain::SampleHeight(T, Lip) - Lm.PoolSurface;
+	Report(FString::Printf(TEXT("PlanWater ground at the lip minus pool surface: %.0f cm; landmark drop %.0f cm, pool radius %.0f cm, surface %.0f"), Fall, Lm.DropHeight, Lm.PoolRadius, Lm.PoolSurface));
+	TestTrue(FString::Printf(TEXT("the shaped lip matches the tall fall to within 1 m (%.0f cm)"), Fall), FMath::Abs(Fall - Lm.DropHeight) <= 100.f);
 	TestTrue(FString::Printf(TEXT("the pool holds water (depth %.0f cm)"), NagaraTerrain::SampleWaterDepth(T, PoolAt)), NagaraTerrain::SampleWaterDepth(T, PoolAt) > 0.f);
 	TestTrue(TEXT("the river starts at the pool's own level"), FMath::Abs(River->Surface[0] - Lm.PoolSurface) <= 40.f);
 

@@ -24,6 +24,8 @@ def fresh(name, cls, factory):
 
 
 mat = fresh("M_BossFungusGlow", unreal.Material, unreal.MaterialFactoryNew())
+mat.set_editor_property("used_with_instanced_static_meshes", True)
+mat.set_editor_property("used_with_nanite", True)
 mel.delete_all_material_expressions(mat)
 
 

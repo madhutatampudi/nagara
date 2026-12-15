@@ -150,6 +150,7 @@ UDynamicMeshComponent* ANagaraTerrain::MakeComponent(const FString& Name, UMater
 	Comp->SetMobility(EComponentMobility::Movable);
 	Comp->SetupAttachment(RootComponent);
 	Comp->bEnableRaytracing = false;
+	Comp->bUseAsOccluder = bVisible && Name.StartsWith(TEXT("Ground_"));
 	Comp->SetCollisionProfileName(UCollisionProfile::BlockAll_ProfileName);
 	Comp->CollisionType = ECollisionTraceFlag::CTF_UseComplexAsSimple;
 	Comp->bEnableComplexCollision = true;
