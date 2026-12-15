@@ -55,3 +55,15 @@ Read this first after a usage-limit stop. Newest log line is at the bottom. Upda
 - Map build time may exceed 5 s: load fully up front so play does not drop frames.
 - GridShare: stop the rental whenever no task needs it; start it only for a task.
 - Still unanswered: what happens after finishing world 1 (camp or world 2).
+
+### Round 2 (helpers, all branched from claude/swarm-integration = lead branch + Breath + missions + boss; NOT compiled together yet)
+| Part | Folder / branch |
+|---|---|
+| Integration (lead builds and tests this next) | D:/AI/Game_wt/missions, claude/swarm-integration 4d77079 |
+| Opening boon | D:/AI/Game_wt/breath, claude/swarm-boon |
+| Combat sound + music code (sound files come from Fab, lead fetches) | D:/AI/Game_wt/boss, claude/swarm-sound |
+| Leftovers: shrine ring, captive, map icons, mission sites, boss kneel, potion refill, hood + sack models | D:/AI/Game_wt/models, claude/swarm-polish |
+| 60 FPS + full loading | lead, after integration is tested |
+
+- Swing fix build OK, Nagara.Combat tests 19/19; MapCheck seeds 7 and 42 running.
+- No combat or music packs exist on this PC. Only useful local audio: 3 loops in Content/SpatialAudioToolsSplinesandMetasoundBlenders/MetaSounds/DemoWaves.
