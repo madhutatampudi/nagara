@@ -14,7 +14,7 @@ Read this first after a usage-limit stop. Newest log line is at the bottom. Upda
 | Lead: raider swing fix, death fix, merge, checks | D:/AI/Game_claude, claude/enemy-swing-reach | in progress |
 | Breath (dodge + sprint stamina) | D:/AI/Game_wt/breath, claude/swarm-breath | code done 4711f97, reviewed; NOT compiled. Check `Nagara.Combat.Breath` tests, CombatCheck Breath* rows, HUD look |
 | Boss phase 2 + looter adds | D:/AI/Game_wt/boss, claude/swarm-boss | helper running. Spec: design-round file 05 + Decisions.md 2026-12-09 |
-| Side missions (bounty, trial, rescue, cache hunt) | D:/AI/Game_wt/missions, claude/swarm-missions | helper running. Spec: design-round files 04, 11, 20 |
+| Side missions (bounty, trial, rescue, cache hunt) | D:/AI/Game_wt/missions, claude/swarm-missions | code written, NOT compiled or run. Lead: add `NagaraMissionCheck` to CheckSwitches in Combat/NagaraCLI.h; tests `Nagara.SideMission`; run Lvl_ForestWorldV2 with -NagaraWorld=1 -NagaraMissionCheck. Gaps: shrine ring is a debug circle (missing in Shipping), captive is a cylinder, sites not matched to the Keep or Stone Circle, no map icons |
 | Boss body, raider shield, looter pack models | D:/AI/Game_wt/models, claude/swarm-models b0b9b16; FBX + previews in its Downloads/Blender/Swarm (git-ignored) | made in Blender; NOT imported or seen in Unreal. Import with Nagara/Tools/Python/swarm_import.py (never run) |
 | UniRig on rented GPU | instance a1bec6bf, /workspace/UniRig; results D:/AI/Blender/Meshy/UniRig_test | helper running |
 | Feature ideas | Docs/Design/2026-12-15-feature-brainstorm-PROPOSED.md | done; OWNER PICKS before anything is built |
@@ -38,3 +38,4 @@ Read this first after a usage-limit stop. Newest log line is at the bottom. Upda
 - Helper left stray previews in C:/Downloads/Blender/Swarm; its delete was blocked, so the owner decides.
 - Second build + CombatCheck with swing logging started; log copies to the job tmp folder, otherwise %TEMP%/nagara_check.log.
 - Lead looked at the model previews. Boss body REJECTED for the game: mannequin-like tubes, upright not hunched, visible gaps at the hips, jagged mask; far from the owner's picture. Do not import it as the boss look; keep the script only as a size/rig stand-in. Shield and hook blade are good enough to try in the game; hood and sack need rework. Real boss look = Meshy asset bible file 03 (paid, owner's decision).
+- Side missions helper finished; lead review next.
