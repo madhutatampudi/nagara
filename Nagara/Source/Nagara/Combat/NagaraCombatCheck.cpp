@@ -7,11 +7,15 @@
 #include "NagaraAstraTypes.h"
 #include "NagaraEnemy.h"
 #include "NagaraBoss.h"
+#include "NagaraBossRules.h"
 #include "NagaraHitSparks.h"
 #include "NagaraBloodBurst.h"
 #include "NagaraGameUserSettings.h"
 #include "NagaraPhysicsSubsystem.h"
 #include "Engine/World.h"
+#include "Engine/StaticMesh.h"
+#include "Engine/StaticMeshActor.h"
+#include "Components/StaticMeshComponent.h"
 #include "EngineUtils.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/PlayerController.h"
@@ -1435,8 +1439,8 @@ ANagaraBoss* ANagaraCombatCheck::SpawnBoss(const FVector& Ground, const FVector&
 
 namespace
 {
-	enum class EBossAct : uint8 { None, Hold, PerfectA1, PerfectA2, DodgeA2, DodgeA4 };
-	struct FBossRowSpec { const TCHAR* Name; int32 Attack; float Dist; EBossAct Act; float Eval; };
+	enum class EBossAct : uint8 { None, Hold, PerfectA1, PerfectA2, DodgeA2, DodgeA4, SideA5 };
+	struct FBossRowSpec { const TCHAR* Name; int32 Attack; float Dist; EBossAct Act; float Eval; int32 Phase = 1; };
 	const FBossRowSpec GBossRows[] =
 	{
 		{ TEXT("BossA1Idle"),         0, 150.f, EBossAct::None,      1.6f },
@@ -1448,6 +1452,12 @@ namespace
 		{ TEXT("BossA3Inner"),        2, 150.f, EBossAct::None,      1.4f },
 		{ TEXT("BossA4Grab"),         3, 350.f, EBossAct::Hold,      3.3f },
 		{ TEXT("BossA4Dodge"),        3, 350.f, EBossAct::DodgeA4,   2.3f },
+		// phase 2 (step 3): the boss is forced into phase 2 without the transition
+		{ TEXT("BossA5Idle"),         4, 900.f, EBossAct::None,      2.2f, 2 },
+		{ TEXT("BossA5Sidestep"),     4, 900.f, EBossAct::SideA5,    3.4f, 2 },
+		{ TEXT("BossA6Inside"),       5, 300.f, EBossAct::None,      1.3f, 2 },
+		{ TEXT("BossA6Outside"),      5, 700.f, EBossAct::None,      1.3f, 2 },
+		{ TEXT("BossA6Blocked"),      5, 300.f, EBossAct::Hold,      1.3f, 2 },
 	};
 	constexpr int32 NumBossRows = UE_ARRAY_COUNT(GBossRows);
 }
@@ -1517,6 +1527,7 @@ void ANagaraCombatCheck::TickBossStage(double T)
 				NextRow();
 				return;
 			}
+			if (R.Phase >= 2) { B->DebugEnterPhase2(); }
 			HeroAt(BossCentre + BossDir * R.Dist);
 			BossStaggersBefore = B->GetStaggerCount();
 			PlayerHPBefore = C->GetHP();
@@ -1552,6 +1563,9 @@ void ANagaraCombatCheck::TickBossStage(double T)
 		case EBossAct::DodgeA4:
 			if (Rel >= 0.56 && !bBossActed) { bBossActed = true; P->DoDodge(); }
 			break;
+		case EBossAct::SideA5: // the charge line was fixed at the start of the tell: step out of it just before the charge
+			if (Rel >= 0.9 && !bBossActed) { bBossActed = true; HeroAt(BossCentre + BossDir * 900.f + Right * 450.f); }
+			break;
 		default:
 			break;
 		}
@@ -1559,7 +1573,7 @@ void ANagaraCombatCheck::TickBossStage(double T)
 
 		const float Dmg = PlayerHPBefore - C->GetHP();
 		const float TellSeen = float(B->GetLastFirstHitTime() - B->GetLastTellStartTime());
-		if (R.Attack >= 0 && R.Attack < 4 && TellSeen > 0.f) { BossTell[R.Attack] = TellSeen; }
+		if (R.Attack >= 0 && R.Attack < 6 && TellSeen > 0.f) { BossTell[R.Attack] = TellSeen; }
 		const bool bBossStaggered = B->GetStaggerCount() > BossStaggersBefore;
 		const float Moved = FVector::Dist2D(B->GetActorLocation(), BossCentre);
 		bool bPass = false;
@@ -1578,6 +1592,15 @@ void ANagaraCombatCheck::TickBossStage(double T)
 			Detail = FString::Printf(TEXT("grab with the block held: %.1f damage (want 35), hero held %.1f s (want >= 1.2)"), Dmg, BossStaggerSecs); break;
 		case 8: bPass = Dmg == 0.f && Moved > 250.f && BossStaggerSecs < 0.3f;
 			Detail = FString::Printf(TEXT("grab dodged: %.1f damage (want 0), the boss really lunged %.0f cm, hero held %.1f s"), Dmg, Moved, BossStaggerSecs); break;
+		case 9: bPass = FMath::Abs(Dmg - 20.f) < 0.5f && Moved > 400.f;
+			Detail = FString::Printf(TEXT("scuttle charge at an idle hero 9 m away: %.1f damage (want 20), the boss ran %.0f cm"), Dmg, Moved); break;
+		case 10: bPass = Dmg == 0.f && Moved > 600.f;
+			Detail = FString::Printf(TEXT("scuttle charge, hero stepped 4.5 m out of the line: %.1f damage (want 0), the boss ran %.0f cm (want > 600)"), Dmg, Moved); break;
+		case 11: bPass = FMath::Abs(Dmg - 18.f) < 0.5f; Detail = FString::Printf(TEXT("spore burst with the hero at 3 m (inside the 5 m ring): %.1f damage (want 18)"), Dmg); break;
+		case 12: bPass = Dmg == 0.f && B->GetSporePatchCount() == 3;
+			Detail = FString::Printf(TEXT("spore burst with the hero at 7 m: %.1f damage (want 0), %d fungus patches (want 3)"), Dmg, B->GetSporePatchCount()); break;
+		case 13: { const float Want = 18.f * C->Defense.BlockDamageMultiplier; bPass = FMath::Abs(Dmg - Want) < 0.6f;
+			Detail = FString::Printf(TEXT("spore burst into a held block: %.1f damage (want %.1f = 18 x block share)"), Dmg, Want); break; }
 		}
 		Record(R.Name, bPass, FString::Printf(TEXT("%s; tell to first damage test %.2f s"), *Detail, TellSeen));
 		if (BossRow == 7 || BossRow == 4) { Screenshot(FString::Printf(TEXT("Boss%d"), BossRow)); }
@@ -1593,7 +1616,7 @@ void ANagaraCombatCheck::TickBossStage(double T)
 		float Min = 1.0e9f;
 		FString D;
 		bool bAll = true;
-		for (int32 i = 0; i < 4; ++i)
+		for (int32 i = 0; i < 6; ++i)
 		{
 			bAll &= BossTell[i] > 0.f;
 			Min = FMath::Min(Min, BossTell[i] > 0.f ? BossTell[i] : -1.f);
@@ -1729,13 +1752,200 @@ void ANagaraCombatCheck::TickBossStage(double T)
 		}
 		break;
 	}
+	case 4: // the transition: rope gone, untethered, two looters held then joining, the clamp gone
+	{
+		if (Step == 0)
+		{
+			if (T < 0.5) { break; }
+			C->ResetCombat();
+			ANagaraBoss* B = SpawnBoss(BossCentre, BossDir, 0.1f);
+			if (!B) { Record(TEXT("BossTransition"), false, TEXT("could not spawn the boss")); NextRow(); break; }
+			HeroAt(BossCentre + BossDir * 1300.f);
+			B->Wake();
+			Step = 1;
+			StageStart = Now;
+			break;
+		}
+		ANagaraBoss* B = BossActor.Get();
+		if (!B) { Record(TEXT("BossTransition"), false, TEXT("the boss disappeared")); NextRow(); break; }
+		if (Step == 1 && T > 0.5)
+		{
+			B->DebugSetHPShare(0.60f);
+			FNagaraHit Big;
+			Big.Damage = 2000.f; Big.Instigator = P; Big.Origin = P->GetActorLocation(); Big.ImpactPoint = B->GetActorLocation();
+			B->ReceiveCombatHit(Big);
+			Step = 2;
+			StageStart = Now;
+		}
+		else if (Step == 2 && T > 0.3)
+		{
+			const TArray<ANagaraEnemy*> Adds = B->GetLiveAdds();
+			bool bAllHeld = Adds.Num() > 0;
+			for (const ANagaraEnemy* E : Adds) { bAllHeld &= E->bPassive; }
+			Record(TEXT("BossTransitionAdds"), Adds.Num() == 2 && bAllHeld && B->GetBossState() == ENagaraBossState::Transition,
+				FString::Printf(TEXT("during the transition: %d looters in (want 2), held passive %s, boss state transition %s"),
+					Adds.Num(), bAllHeld ? TEXT("yes") : TEXT("NO"), B->GetBossState() == ENagaraBossState::Transition ? TEXT("yes") : TEXT("NO")));
+			Step = 3;
+			StageStart = Now;
+		}
+		else if (Step == 3 && T > B->Tuning.TransitionTime + 0.3)
+		{
+			const TArray<ANagaraEnemy*> Adds = B->GetLiveAdds();
+			bool bAnyActive = false;
+			for (const ANagaraEnemy* E : Adds) { bAnyActive |= !E->bPassive; }
+			const float HPNow = B->CurrentHP;
+			FNagaraHit Poke; // below 55% the clamp is gone: this lands in full
+			Poke.Damage = 50.f; Poke.Instigator = P; Poke.Origin = P->GetActorLocation(); Poke.ImpactPoint = B->GetActorLocation();
+			B->ReceiveCombatHit(Poke);
+			const float Lost = HPNow - B->CurrentHP;
+			Record(TEXT("BossTransition"), !B->IsTethered() && bAnyActive && Lost > 25.f && B->GetBossState() != ENagaraBossState::Transition,
+				FString::Printf(TEXT("after the transition: untethered %s, looters fighting %s, a 50 poke below 55%% took %.0f (want > 25: no clamp), state %d"),
+					B->IsTethered() ? TEXT("NO") : TEXT("yes"), bAnyActive ? TEXT("yes") : TEXT("NO"), Lost, int32(B->GetBossState())));
+			NextRow();
+		}
+		break;
+	}
+	case 5: // add waves (2 then 1, cap 3) and the boss's sweep hitting a looter
+	{
+		if (Step == 0)
+		{
+			if (T < 0.5) { break; }
+			C->ResetCombat();
+			ANagaraBoss* B = SpawnBoss(BossCentre, BossDir, 0.1f);
+			if (!B) { Record(TEXT("BossAdds"), false, TEXT("could not spawn the boss")); NextRow(); break; }
+			B->DebugEnterPhase2();
+			HeroAt(BossCentre + BossDir * 1400.f);
+			B->DebugSetHPShare(0.54f);
+			Step = 1;
+			StageStart = Now;
+			break;
+		}
+		ANagaraBoss* B = BossActor.Get();
+		if (!B) { Record(TEXT("BossAdds"), false, TEXT("the boss disappeared")); NextRow(); break; }
+		if (Step == 1 && T > 0.4)
+		{
+			const int32 AfterFirst = B->GetLiveAddCount();
+			for (ANagaraEnemy* E : B->GetLiveAdds()) { E->SetPassive(true); } // stand still: they are targets now
+			B->DebugSetHPShare(0.28f);
+			BossMaxDist = float(AfterFirst);
+			Step = 2;
+			StageStart = Now;
+		}
+		else if (Step == 2 && T > 0.4)
+		{
+			TArray<ANagaraEnemy*> Adds = B->GetLiveAdds();
+			Record(TEXT("BossAddWaves"), int32(BossMaxDist) == 2 && Adds.Num() == 3 && B->GetAddWavesSpawned() == 2,
+				FString::Printf(TEXT("HP 54%% -> %d looters (want 2); HP 28%% -> %d alive (want 3, cap 3), waves %d (want 2)"), int32(BossMaxDist), Adds.Num(), B->GetAddWavesSpawned()));
+			for (ANagaraEnemy* E : Adds) { E->SetPassive(true); }
+			if (Adds.Num() > 0)
+			{
+				Adds[0]->SetActorLocation(B->GetActorLocation() + B->GetActorForwardVector() * 200.f, false, nullptr, ETeleportType::TeleportPhysics);
+				BossAddHPBefore = Adds[0]->CurrentHP;
+			}
+			for (int32 i = 1; i < Adds.Num(); ++i)
+			{
+				Adds[i]->SetActorLocation(B->GetActorLocation() - B->GetActorForwardVector() * 1200.f, false, nullptr, ETeleportType::TeleportPhysics);
+			}
+			B->ForceAttack(NagaraBossRules::A1);
+			Step = 3;
+			StageStart = Now;
+		}
+		else if (Step == 3 && T > 1.6)
+		{
+			TArray<ANagaraEnemy*> Adds = B->GetLiveAdds();
+			const float Now0 = Adds.Num() > 0 ? Adds[0]->CurrentHP : 0.f;
+			Record(TEXT("BossSweepHitsAdds"), Adds.Num() == 0 || Now0 < BossAddHPBefore - 9.f,
+				FString::Printf(TEXT("a looter 2 m in front during the claw rake: health %.0f -> %.0f (want a drop of 12 per rake)"), BossAddHPBefore, Now0));
+			NextRow();
+		}
+		break;
+	}
+	case 6: // a charge into a pillar: stun, posture
+	{
+		if (Step == 0)
+		{
+			if (T < 0.5) { break; }
+			C->ResetCombat();
+			ANagaraBoss* B = SpawnBoss(BossCentre, BossDir, 0.1f);
+			if (!B) { Record(TEXT("BossScuttlePillar"), false, TEXT("could not spawn the boss")); NextRow(); break; }
+			B->DebugEnterPhase2();
+			if (AStaticMeshActor* Wall = GetWorld()->SpawnActor<AStaticMeshActor>(BossCentre + BossDir * 700.f + FVector(0.f, 0.f, 105.f), FRotator::ZeroRotator))
+			{
+				Wall->GetStaticMeshComponent()->SetMobility(EComponentMobility::Movable);
+				Wall->GetStaticMeshComponent()->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube")));
+				Wall->SetActorScale3D(FVector(2.f, 4.f, 4.f));
+				BossProp = Wall;
+			}
+			HeroAt(BossCentre + BossDir * 1300.f); // behind the pillar
+			B->ForceAttack(NagaraBossRules::A5);
+			Step = 1;
+			StageStart = Now;
+			break;
+		}
+		ANagaraBoss* B = BossActor.Get();
+		if (!B) { Record(TEXT("BossScuttlePillar"), false, TEXT("the boss disappeared")); NextRow(); break; }
+		if (T > 2.0)
+		{
+			Record(TEXT("BossScuttlePillar"), B->LastChargeStunned() && B->GetBossState() == ENagaraBossState::Stunned && B->GetPosture() >= 70.f,
+				FString::Printf(TEXT("charge at the hero behind a 2 m pillar: ran %.0f cm, stunned %s, state stunned %s, posture %.0f (want >= 70)"),
+					B->GetLastChargeTravelled(), B->LastChargeStunned() ? TEXT("yes") : TEXT("NO"), B->GetBossState() == ENagaraBossState::Stunned ? TEXT("yes") : TEXT("NO"), B->GetPosture()));
+			Screenshot(TEXT("BossPillar"));
+			if (AActor* Wall = BossProp.Get()) { Wall->Destroy(); }
+			C->ResetCombat();
+			NextRow();
+		}
+		break;
+	}
+	case 7: // desperation: the string rake, rake, mace drop; tells never under 0.42 s
+	{
+		if (Step == 0)
+		{
+			if (T < 0.5) { break; }
+			C->ResetCombat();
+			ANagaraBoss* B = SpawnBoss(BossCentre, BossDir, 0.1f);
+			if (!B) { Record(TEXT("BossDesperation"), false, TEXT("could not spawn the boss")); NextRow(); break; }
+			B->DebugEnterPhase2();
+			B->DebugSetHPShare(0.20f);
+			HeroAt(BossCentre + BossDir * 200.f);
+			BossSeq.Reset();
+			BossSeqLastTell = -100.0;
+			B->SetAutoAttack(true);
+			Step = 1;
+			StageStart = Now;
+			break;
+		}
+		ANagaraBoss* B = BossActor.Get();
+		if (!B) { Record(TEXT("BossDesperation"), false, TEXT("the boss disappeared")); NextRow(); break; }
+		C->ResetCombat(); // the hero is only a target here: keep him alive and close
+		if (B->GetLastTellStartTime() != BossSeqLastTell)
+		{
+			BossSeqLastTell = B->GetLastTellStartTime();
+			BossSeq.Add(B->GetLastAttackIndex());
+		}
+		bool bString = false;
+		for (int32 i = 0; i + 2 < BossSeq.Num(); ++i)
+		{
+			bString |= BossSeq[i] == NagaraBossRules::A1 && BossSeq[i + 1] == NagaraBossRules::A1 && BossSeq[i + 2] == NagaraBossRules::A2;
+		}
+		const bool bTells = B->GetTellTime(NagaraBossRules::A1) >= 0.42f && B->GetTellTime(NagaraBossRules::A2) >= 0.42f && B->GetTellTime(NagaraBossRules::A2) < 0.70f;
+		if ((bString && Step == 1) || T > 40.0)
+		{
+			FString Seq;
+			for (int32 A : BossSeq) { Seq += FString::Printf(TEXT("A%d "), A + 1); }
+			Record(TEXT("BossDesperation"), B->IsDesperate() && bString && bTells,
+				FString::Printf(TEXT("HP 20%%: desperate %s, attacks seen: %s(want A1 A1 A2 in a row), A1 tell %.2f s (want >= 0.42), A2 tell %.2f s (want 0.42 to under 0.70)"),
+					B->IsDesperate() ? TEXT("yes") : TEXT("NO"), *Seq, B->GetTellTime(NagaraBossRules::A1), B->GetTellTime(NagaraBossRules::A2)));
+			NextRow();
+		}
+		break;
+	}
 	default:
 		if (ANagaraBoss* B = BossActor.Get()) { B->Destroy(); }
 		EnterStage(EStage::Done);
 		break;
 	}
 
-	if (T > 60.0 && Stage == EStage::Boss && BossRow < NumBossRows + 4 && Step != 0)
+	if (T > 60.0 && Stage == EStage::Boss && BossRow < NumBossRows + 8 && Step != 0)
 	{
 		Record(TEXT("BossStage"), false, FString::Printf(TEXT("row %d stuck at step %d"), BossRow, Step));
 		NextRow();

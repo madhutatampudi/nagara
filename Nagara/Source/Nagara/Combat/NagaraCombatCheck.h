@@ -151,7 +151,12 @@ private:
 	double BossT0 = 0.0;
 	FVector BossCentre = FVector::ZeroVector;
 	FVector BossDir = FVector::ForwardVector;
-	float BossTell[4] = { -1.f, -1.f, -1.f, -1.f };
+	float BossTell[6] = { -1.f, -1.f, -1.f, -1.f, -1.f, -1.f };
+	/** Phase 2 rows: a wall for the charge, the attack order seen, a looter's health before a sweep */
+	TWeakObjectPtr<AActor> BossProp;
+	TArray<int32> BossSeq;
+	double BossSeqLastTell = -100.0;
+	float BossAddHPBefore = 0.f;
 	float BossStaggerSecs = 0.f;
 	float BossMaxDist = 0.f;
 	float BossMinDist = 1.0e9f;
