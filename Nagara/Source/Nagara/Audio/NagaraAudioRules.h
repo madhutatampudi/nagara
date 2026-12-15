@@ -111,7 +111,7 @@ struct FNagaraMusicTuning
 {
 	/** Combat lingers this long after the last enemy falls or loses the hero */
 	float CombatHold = 5.f;
-	/** A state is never left sooner than this unless it is Death, Victory or Menu (kills flicker from one lone engage) */
+	/** A state is not left for a calmer one sooner than this (death and victory stingers finish; no flicker) */
 	float MinDwell = 2.f;
 };
 
@@ -124,6 +124,20 @@ struct FNagaraMusicState
 
 	void Reset() { *this = FNagaraMusicState(); }
 
+	static int32 Rank(ENagaraMusicState S)
+	{
+		switch (S)
+		{
+		case ENagaraMusicState::Menu: return 6;
+		case ENagaraMusicState::Death: return 5;
+		case ENagaraMusicState::Victory: return 4;
+		case ENagaraMusicState::Boss: return 3;
+		case ENagaraMusicState::Combat: return 2;
+		case ENagaraMusicState::Explore: return 1;
+		default: return 0;
+		}
+	}
+
 	/** Advances by DeltaSeconds and returns the (possibly new) state */
 	ENagaraMusicState Update(float DeltaSeconds, const FNagaraMusicInput& In, const FNagaraMusicTuning& T = FNagaraMusicTuning())
 	{
@@ -132,23 +146,18 @@ struct FNagaraMusicState
 		TimeSinceThreat = bThreat ? 0.f : TimeSinceThreat + DeltaSeconds;
 
 		ENagaraMusicState Want;
-		bool bHard = true; // may leave the current state at once
 		if (In.bMenu) { Want = ENagaraMusicState::Menu; }
 		else if (In.bHeroDead) { Want = ENagaraMusicState::Death; }
 		else if (In.bVictory) { Want = ENagaraMusicState::Victory; }
 		else if (In.bBossFight) { Want = ENagaraMusicState::Boss; }
-		else if (bThreat || (Current == ENagaraMusicState::Combat && TimeSinceThreat < T.CombatHold)) { Want = ENagaraMusicState::Combat; bHard = false; }
-		else { Want = ENagaraMusicState::Explore; bHard = false; }
+		else if (bThreat || (Current == ENagaraMusicState::Combat && TimeSinceThreat < T.CombatHold)) { Want = ENagaraMusicState::Combat; }
+		else { Want = ENagaraMusicState::Explore; }
 
-		if (Want != Current)
+		// a more urgent state starts at once; a calmer one waits out the minimum time, so stingers finish and nothing flickers
+		if (Want != Current && (Current == ENagaraMusicState::None || Rank(Want) > Rank(Current) || TimeInState >= T.MinDwell))
 		{
-			const bool bCanLeave = Current == ENagaraMusicState::None || bHard || Want == ENagaraMusicState::Combat
-				|| Current == ENagaraMusicState::Boss || TimeInState >= T.MinDwell;
-			if (bCanLeave)
-			{
-				Current = Want;
-				TimeInState = 0.f;
-			}
+			Current = Want;
+			TimeInState = 0.f;
 		}
 		return Current;
 	}

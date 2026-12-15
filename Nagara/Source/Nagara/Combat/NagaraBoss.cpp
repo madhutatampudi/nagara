@@ -2,6 +2,7 @@
 
 #include "NagaraBoss.h"
 #include "NagaraBossRules.h"
+#include "NagaraAudioSubsystem.h"
 #include "NagaraEnemyCoordinatorSubsystem.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/PointLightComponent.h"
@@ -589,6 +590,7 @@ void ANagaraBoss::StartCharge()
 	bChargeHitHero = false;
 	bLastChargeStunned = false;
 	ChargeHitAdds.Reset();
+	NagaraAudio::Play(this, ENagaraSound::BossCharge, GetActorLocation());
 	UE_LOG(LogNagaraBoss, Log, TEXT("NAGARA_BOSS scuttle charge starts toward (%.2f, %.2f)"), ChargeDir.X, ChargeDir.Y);
 }
 
@@ -600,6 +602,7 @@ void ANagaraBoss::EndCharge(bool bStun)
 	if (bStun)
 	{
 		State = ENagaraBossState::Stunned;
+		NagaraAudio::Play(this, ENagaraSound::BossStun, GetActorLocation());
 		StateEnd = Now + Tuning.PillarStunTime;
 		SetPostureValue(NagaraBossRules::StunPosture(GetPosture(), Tuning.PillarStunPosture, MaxPosture));
 		ForceStagger(Tuning.PillarStunTime, nullptr);
@@ -661,6 +664,7 @@ void ANagaraBoss::TickCharging(double Now, float DeltaSeconds, APawn* Hero, bool
 
 void ANagaraBoss::FireSporeBurst()
 {
+	NagaraAudio::Play(this, ENagaraSound::BossSpore, GetActorLocation());
 	ClearSporePatches();
 	const double Now = GetWorld()->GetTimeSeconds();
 	const FVector Feet = GetActorLocation() - FVector(0.f, 0.f, GetCapsuleComponent()->GetScaledCapsuleHalfHeight());
@@ -944,6 +948,7 @@ void ANagaraBoss::BeginTransition()
 	ForceStagger(Tuning.TransitionTime, nullptr);
 	// the rope snaps (a stub stays at the seat), the torches gutter, the looters come in held; it is untethered and the clamp is gone after it
 	bRopeSnapped = true;
+	NagaraAudio::Play(this, ENagaraSound::BossRopeSnap, GetActorLocation());
 	RopeSnapPoint = GetActorLocation();
 	StringStep = 0;
 	StartTorchGutter();
