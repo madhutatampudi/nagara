@@ -11,7 +11,13 @@ import random
 import sys
 
 import bpy
-from mathutils import Vector as V
+from mathutils import Vector as Vec
+
+
+def V(*a):
+    return Vec(a[0]) if len(a) == 1 else Vec(a)
+
+
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import swarm_lib as L  # noqa: E402
@@ -73,7 +79,7 @@ for p in range(N_PL):
     y = -W / 2 + pw * (p + 0.5)
     top = Hh / 2 + rnd.uniform(-0.035, 0.0)
     bot = -Hh / 2 + rnd.uniform(0.0, 0.03)
-    zs = [bot + (top - bot) * i / 26 for i in range(27)]
+    zs = [bot + (top - bot) * i / 19 for i in range(20)]
     rings = []
     for i, z in enumerate(zs):
         pass
@@ -89,7 +95,7 @@ for z in (-0.40, 0.0, 0.40):
 # the old hinges: strap plates ending in a barrel, on the left edge (front)
 for z in (-0.28, 0.28):
     pts = [V((0.0335, -W / 2 + 0.01 + 0.34 * i / 6, z)) for i in range(7)]
-    sh.tube(pts, [0.016 - 0.007 * (i / 6) for i in range(7)], [0.0035] * 7, None, 6, "rust", ref=L.Z)
+    sh.tube(pts, [0.024 - 0.010 * (i / 6) for i in range(7)], [0.0045] * 7, None, 6, "rust", ref=L.Z)
     sh.tube([V((0.034, -W / 2 + 0.012, z - 0.03)), V((0.034, -W / 2 + 0.012, z + 0.03))], 0.013, 0.013, None, 8, "iron")
 # back: arm strap and a grip rope between two iron plates; origin (0,0,0) is the grip centre
 for y in (-0.075, 0.075):
@@ -139,10 +145,10 @@ sk.tube([V((0.04, 0.2 - 0.03, neck_z)), V((0.09, 0.2 - 0.05, neck_z - 0.06)), V(
         [0.0065, 0.006, 0.0055, 0.004], None, None, 6, "rope")
 # patches, sewn on with stitches
 for (cx, cz, sz) in ((0.06, -0.58, 0.07), (-0.07, -0.66, 0.06), (0.05, -0.70, 0.05)):
-    sk.box(V((cx, 0.2 - 0.125, cz)), V((sz, 0, 0)), V((0, 0.004, 0)), V((0, 0, sz)), None, "sackpatch")
+    sk.box(V((cx, 0.17, cz)), V((sz, 0, 0)), V((0, 0.006, 0)), V((0, 0, sz)), None, "sackpatch")
     for k in range(8):
         a = 2 * math.pi * k / 8
-        sk.box(V((cx + sz * 1.05 * math.cos(a) * 0.9, 0.2 - 0.13, cz + sz * 1.05 * math.sin(a) * 0.9)), V((0.006, 0, 0)), V((0, 0.0015, 0)), V((0, 0, 0.0015)), None, "rope")
+        sk.box(V((cx + sz * 1.05 * math.cos(a) * 0.9, 0.176, cz + sz * 1.05 * math.sin(a) * 0.9)), V((0.006, 0, 0)), V((0, 0.0015, 0)), V((0, 0, 0.0015)), None, "rope")
 # the sling: front chest -> over the shoulder (origin) -> down the back to the neck of the sack
 path = catmull([V((0, -0.14, -0.34)), V((0, -0.07, -0.10)), V((0, 0.0, 0.0)), V((0, 0.07, -0.10)), V((0, 0.13, -0.24)), V((0, 0.2, neck_z + 0.01))], 8)
 sk.tube(path, 0.02, 0.0045, None, 8, "leather", ref=V((1, 0, 0)))
@@ -209,7 +215,7 @@ hb.tube([V((-0.075, 0, 0)), V((-0.07, 0, 0)), V((0.0, 0, 0)), V((0.07, 0, 0)), V
 helix_line(hb, V((-0.06, 0, 0)), V((0.06, 0, 0)), 10, 0.0195, 0.0035, "leather", 10, 5)
 hb.tube([V((-0.095, 0, 0)), V((-0.075, 0, 0))], [0.014, 0.02], None, None, 8, "iron")      # pommel cap
 link(hb, V((-0.115, 0, 0)), V((1, 0, 0)), V((0, 0, 1)), 0.03, 0.026, 0.004, None, "iron") if False else None
-ring_pts = [V((-0.123 + 0.012 * math.cos(a), 0, 0.012 * math.sin(a))) for a in (2 * math.pi * k / 10 for k in range(10))]
+ring_pts = [V((-0.109 + 0.012 * math.cos(a), 0, 0.012 * math.sin(a))) for a in (2 * math.pi * k / 10 for k in range(10))]
 hb.tube(ring_pts, 0.004, 0.004, None, 5, "iron", ref=V((0, 1, 0)), closed=True)
 hb.box(V((0.082, 0, 0)), V((0.008, 0, 0)), V((0, 0.03, 0)), V((0, 0, 0.012)), None, "iron")   # crude guard
 pp, wd, th = [], [], []
