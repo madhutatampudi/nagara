@@ -4,7 +4,8 @@
 # The editor and game must be closed first.
 param([string]$Tests = "", [string]$Show = "")
 
-$proj = "D:\AI\Game\Nagara\Nagara.uproject"
+$root = Split-Path $PSScriptRoot   # the project this copy of the script sits in, so each worktree builds and runs itself
+$proj = "$root\Nagara.uproject"
 & "D:\UE\UE_5.9\Engine\Build\BatchFiles\Build.bat" NagaraEditor Win64 Development "-Project=$proj" -WaitMutex |
     Select-String -Pattern "error|warning C|Result:" | Select-Object -Last 25 | ForEach-Object { $_.Line }
 if ($LASTEXITCODE -ne 0) { exit 1 }

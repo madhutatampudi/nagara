@@ -107,10 +107,7 @@ void UNagaraRunSubsystem::EndRun(UObject* WorldContext, bool bVictory, float Del
 	UE_LOG(LogNagaraRun, Display, TEXT("NAGARA_RUN loop %d ended (%s), seed %d"), Loop, bVictory ? TEXT("completed") : TEXT("death"), Seed);
 	++Loop;
 	Seed = NagaraRun::NextSeed(Seed);
-	if (WorldIndex > 0)
-	{
-		WorldIndex = NagaraWorlds::PickOther(WorldIndex, uint32(Seed)); // a new loop starts in a different world
-	}
+	// WorldIndex stays: the next visit starts at the current world again (Docs/Decisions.md "World order", 2026-12-09)
 	ReloadLevel = FName(*UGameplayStatics::GetCurrentLevelName(World, true));
 	World->GetTimerManager().SetTimer(ReloadTimer, this, &UNagaraRunSubsystem::Reload, FMath::Max(Delay, 0.1f), false);
 }

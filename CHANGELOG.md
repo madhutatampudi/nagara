@@ -1,5 +1,12 @@
 # NAGARA — Change Log
 
+## 2026-12-15 - A death returns to the same world
+
+- `UNagaraRunSubsystem::EndRun` keeps the current world after a death. It used to pick a different one, which broke the 2026-12-09 decision ("the next visit starts at the current world again") and dropped the player into worlds 2-5, which are mostly bare. The run seed still changes, so loot still varies.
+- `Tools/build_and_test.ps1` and `Tools/run_game.ps1` now use the project folder they sit in, so a git worktree builds and runs itself.
+- `Docs/OpenChecks.md`: repaired the header row of the Owed table.
+- Not verified yet: not compiled, not run in the game (OpenChecks C111).
+
 ## 2026-12-15 (Codex) - World 1 traversal and rendering pass
 
 - Rooted hornbeam placements at their trunk axis and added separate leaf and bark materials using the shared directional wind collection. Rooted exterior temple tufts in the soil, removed loose procedural vine curtains from the temple perimeter and corrected the usage flags on the temple flame and fungus materials.
