@@ -2,6 +2,7 @@
 
 #include "NagaraButton.h"
 #include "NagaraGameUserSettings.h"
+#include "NagaraAudioSubsystem.h"
 #include "NagaraScreen.h"
 #include "NagaraUIStyle.h"
 #include "Blueprint/WidgetTree.h"
@@ -275,6 +276,7 @@ bool UNagaraButton::IsReduceMotion() const
 void UNagaraButton::NativeOnHovered()
 {
 	Super::NativeOnHovered();
+	NagaraAudio::Play(this, ENagaraSound::UiHover);
 	// one highlight: the mouse takes the keyboard / gamepad focus with it
 	if (ItemIndex != INDEX_NONE && GetIsEnabled() && !IsFocusedNow())
 	{
@@ -285,6 +287,7 @@ void UNagaraButton::NativeOnHovered()
 void UNagaraButton::NativeOnClicked()
 {
 	Super::NativeOnClicked();
+	NagaraAudio::Play(this, ENagaraSound::UiClick);
 	if (UNagaraScreen* O = Owner.Get())
 	{
 		O->HandleButtonClicked(this);

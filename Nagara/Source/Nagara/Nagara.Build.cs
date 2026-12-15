@@ -48,6 +48,7 @@ public class Nagara : ModuleRules
 			"Nagara",
 			"Nagara/Physics",
 			"Nagara/Combat",
+			"Nagara/Audio",
 			"Nagara/World",
 			"Nagara/Variant_Platforming",
 			"Nagara/Variant_Platforming/Animation",

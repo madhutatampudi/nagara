@@ -13,6 +13,7 @@
 #include "NiagaraSystem.h"
 #include "WeaponTrailLiteLibrary.h"
 #include "NagaraGameUserSettings.h"
+#include "NagaraAudioSubsystem.h"
 #include "NagaraCharacter.h"
 #include "NagaraEnemy.h"
 #include "NagaraStoryTypes.h"
@@ -141,6 +142,7 @@ void UNagaraCombatComponent::BeginPlay()
 		Arc.LoadSynchronous();
 	}
 
+	NagaraAudio::BindHero(this);
 	BaseMaxHP = MaxHP;
 	HP = MaxHP;
 	RespawnTransform = GetOwner()->GetActorTransform();
@@ -1494,6 +1496,7 @@ void UNagaraCombatComponent::LandFinisherBlow()
 	Hit.Origin = Owner->GetActorLocation();
 	Hit.ImpactPoint = Target->GetActorLocation() + (Owner->GetActorLocation() - Target->GetActorLocation()).GetSafeNormal2D() * 30.f + FVector(0.f, 0.f, 25.f);
 	CT->ReceiveCombatHit(Hit);
+	NagaraAudio::Play(this, ENagaraSound::Finisher, Target->GetActorLocation());
 
 	HitStop(Target, FinisherHitStop);
 	const NagaraLoot::FNagaraOathPay Oath = NagaraLoot::ExecutionPay(WornPowers, MaxAstraEnergy, MaxHP);
@@ -1695,6 +1698,7 @@ void UNagaraCombatComponent::ApplyStepToActor(AActor* Target, UPrimitiveComponen
 			const ENagaraHitResult R = CT->ReceiveCombatHit(Hit);
 			bLanded = (R == ENagaraHitResult::Hit || R == ENagaraHitResult::GuardBroken);
 			bBlocked = (R == ENagaraHitResult::Blocked);
+			NagaraAudio::HeroHit(this, R, Target->GetActorLocation());
 			if (R == ENagaraHitResult::Blocked)
 			{
 				SetFeedback(TEXT("ENEMY GUARDING - hold F for a charged heavy"), FLinearColor(0.8f, 0.8f, 0.8f));
@@ -1896,6 +1900,7 @@ void UNagaraCombatComponent::Dodge()
 	{
 		// out of Breath: no dodge; the HUD flashes its bar on this
 		++BreathRefusals;
+		NagaraAudio::Play(this, ENagaraSound::OutOfBreath, GetOwner()->GetActorLocation());
 		LastBreathRefusalTime = Now();
 		return;
 	}
@@ -1907,6 +1912,7 @@ void UNagaraCombatComponent::Dodge()
 		return;
 	}
 	NagaraBreath::TrySpendDodge(BreathState, BreathTuning);
+	NagaraAudio::Play(this, ENagaraSound::Dodge, GetOwner()->GetActorLocation());
 
 	const FVector Accel = Char->GetCharacterMovement()->GetCurrentAcceleration();
 	const bool bHasInput = Accel.SizeSquared2D() > 1.f;

@@ -2,6 +2,7 @@
 
 #include "NagaraEnemy.h"
 #include "NagaraEnemyCoordinatorSubsystem.h"
+#include "NagaraAudioSubsystem.h"
 #include "Kismet/GameplayStatics.h"
 #include "Components/WidgetComponent.h"
 #include "NagaraPhysicsSubsystem.h"
@@ -191,6 +192,7 @@ void ANagaraEnemy::StartTell(int32 AttackIndex, bool bForceRed)
 	ActiveTell = bCharged ? ENagaraEnemyTell::ChargedRed : ENagaraEnemyTell::NormalGold;
 	TellStartTime = GetWorld()->GetTimeSeconds();
 	TellFireTime = TellStartTime + GetTellTime(ActiveAttackIndex);
+	NagaraAudio::Play(this, bCharged ? ENagaraSound::EnemyTellHeavy : ENagaraSound::EnemyTell, GetActorLocation());
 	if (TellLight)
 	{
 		TellLight->SetLightColor(bCharged ? FLinearColor(1.f, 0.14f, 0.10f) : FLinearColor(1.f, 0.78f, 0.22f));
@@ -215,6 +217,7 @@ void ANagaraEnemy::FireTelegraphedAttack(APawn* Target)
 		Facing.Pitch = 0.f;
 		SetActorRotation(Facing);
 	}
+	NagaraAudio::Play(this, ENagaraSound::EnemySwing, GetActorLocation());
 	if (bCharged)
 	{
 		DoAIChargedAttack();
@@ -849,6 +852,7 @@ void ANagaraEnemy::HandleDeath()
 	bGuarding = false;
 	bStaggered = false;
 	GuardShield->SetHiddenInGame(true);
+	NagaraAudio::Play(this, ENagaraSound::EnemyDeath, GetActorLocation());
 	Super::HandleDeath(); // full ragdoll, life bar hidden, removal timer
 
 	// the death ragdoll counts against the physics budget (oldest ragdolls freeze beyond the cap)
