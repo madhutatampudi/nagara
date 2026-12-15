@@ -1,4 +1,4 @@
-// NAGARA - boss phase 1 on a stand-in body (M2 step 2). PLACEHOLDER name: the raiders' nickname "Grave-Claw Scuttler".
+// NAGARA - boss on a stand-in body (M2 steps 2 and 3). PLACEHOLDER name: the raiders' nickname "Grave-Claw Scuttler".
 // Design: Docs/Design/2026-12-08-design-round/05-boss-temple-grave-claw-scuttler.md sections 4-8, 13-14. Rules: NagaraBossRules.h.
 //
 // The boss runs its own small state machine on top of ANagaraEnemy (which stays passive for the boss's whole life, so the template
@@ -11,6 +11,7 @@
 #include "NagaraBoss.generated.h"
 
 class UStaticMeshComponent;
+class UPointLightComponent;
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE(FNagaraBossDefeated);
 
@@ -27,6 +28,8 @@ enum class ENagaraBossState : uint8
 	Recovery,    // punish window
 	Tidy,        // phase 1 free punish window
 	Transition,  // 55%: the rope snaps (PLACEHOLDER set piece), invulnerable
+	Charging,    // A5: the scuttle charge along a fixed line
+	Stunned,     // A5 ended against a wall or pillar: open for PillarStunTime
 	Dead
 };
 
@@ -143,6 +146,22 @@ struct FNagaraBossAttack
 	/** Stabs while pinned: TimeAfterTell is the time after the catch; spaced over 0.4 s (post-hit i-frames are 0.35 s) */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Grab")
 	TArray<FNagaraBossHit> PinStabs;
+
+	// ---- charge (A5): ChargeDistance > 0 makes this a straight charge along the line fixed at the start of the tell ----
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Charge", meta=(ClampMin=0, Units="cm"))
+	float ChargeDistance = 0.f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Charge", meta=(ClampMin=0, Units="cm/s"))
+	float ChargeSpeed = 900.f;
+
+	/** Width of the charge line (the red floor line and the hit box) */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Charge", meta=(ClampMin=0, Units="cm"))
+	float ChargeWidth = 160.f;
+
+	/** The hit on whoever the charge runs through (hero once per charge; adds too) */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Charge")
+	FNagaraBossHit ChargeHit;
 };
 
 /** Every phase 1 number in one place (design 05 section 13). PLACEHOLDER values until playtest */
@@ -241,6 +260,98 @@ struct FNagaraBossTuning
 	/** Hero capsule radius added to every hit shape (cm) */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Boss|Hits", meta=(ClampMin=0, Units="cm"))
 	float HeroRadius = 34.f;
+
+	// ---- phase 2 (design 05 sections 5, 6, 13) ----
+
+	/** The grab lunge in phase 2 (no tether): 7 m */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Boss|Phase2", meta=(ClampMin=0, Units="cm"))
+	float Phase2LungeDistance = 700.f;
+
+	/** Seconds the boss is stunned after a charge into a wall or pillar */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Boss|Phase2", meta=(ClampMin=0, Units="s"))
+	float PillarStunTime = 2.5f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Boss|Phase2", meta=(ClampMin=0))
+	float PillarStunPosture = 80.f;
+
+	/** The scuttle needs the hero at least this far (cm) */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Boss|Phase2", meta=(ClampMin=0, Units="cm"))
+	float ScuttleMinDistance = 600.f;
+
+	/** Length of the rope stub left on the floor at the seat after the snap (cm) */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Boss|Phase2", meta=(ClampMin=0, Units="cm"))
+	float RopeStubLength = 220.f;
+
+	/** The hero within this distance (cm) for more than SporeHugSeconds earns a spore burst (anti-hugging) */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Boss|Spore", meta=(ClampMin=0, Units="cm"))
+	float SporeHugDistance = 300.f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Boss|Spore", meta=(ClampMin=0, Units="s"))
+	float SporeHugSeconds = 4.f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Boss|Spore", meta=(ClampMin=0, Units="s"))
+	float SporeCooldown = 12.f;
+
+	/** 0 = no fungus patches (the design's first cut) */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Boss|Spore", meta=(ClampMin=0, ClampMax=3))
+	int32 SporePatchCount = 3;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Boss|Spore", meta=(ClampMin=0, Units="s"))
+	float SporePatchDuration = 6.f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Boss|Spore", meta=(ClampMin=0))
+	float SporePatchDps = 5.f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Boss|Spore", meta=(ClampMin=0, Units="cm"))
+	float SporePatchRadius = 200.f;
+
+	/** Patches land between these distances (cm) from the boss */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Boss|Spore", meta=(ClampMin=0, Units="cm"))
+	float SporePatchMinDist = 300.f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Boss|Spore", meta=(ClampMin=0, Units="cm"))
+	float SporePatchMaxDist = 800.f;
+
+	/** Desperation: below this share of max health the mask cracks */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Boss|Desperation", meta=(ClampMin=0, ClampMax=1))
+	float DesperationAt = 0.25f;
+
+	/** Attack speed in desperation (tells and recoveries shorten by this; tells never under 0.42 s) */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Boss|Desperation", meta=(ClampMin=1, ClampMax=1.5))
+	float DesperationSpeed = 1.15f;
+
+	/** Seconds between the strings' strikes (a chained A1 A1 A2) */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Boss|Desperation", meta=(ClampMin=0, Units="s"))
+	float StringGap = 0.15f;
+
+	// ---- adds: Salt Company looters (owner delegation 2026-12-09), the existing raider class with lighter numbers ----
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Boss|Adds", meta=(ClampMin=0, ClampMax=1))
+	float AddWave1At = 0.30f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Boss|Adds", meta=(ClampMin=1))
+	float AddMaxHP = 60.f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Boss|Adds", meta=(ClampMin=0))
+	float AddSwingDamage = 9.f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Boss|Adds", meta=(ClampMin=0))
+	float AddChargedSwingDamage = 15.f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Boss|Adds", meta=(ClampMin=0, ClampMax=6))
+	int32 AddCap = 3;
+
+	/** Seconds the adds linger after the boss dies (they are made passive; no flee clip yet) before they are removed */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Boss|Adds", meta=(ClampMin=0, Units="s"))
+	float AddsLingerAfterDeath = 1.5f;
+
+	// ---- the transition's lights ----
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Boss|Phase2", meta=(ClampMin=0, ClampMax=1))
+	float TorchGutterScale = 0.4f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Boss|Phase2", meta=(ClampMin=0, Units="s"))
+	float TorchGutterTime = 1.5f;
 };
 
 UCLASS()
@@ -285,6 +396,14 @@ public:
 	void SetAutoAttack(bool bOn) { bAutoAttack = bOn; }
 	/** Test hook: back to Idle, no attack running */
 	void DebugResetState();
+	/** Test hook: phase 2 with no transition (rope gone, untethered, no adds, no clamp), waking the boss first if asleep */
+	void DebugEnterPhase2();
+
+	/** World points the adds enter from (the hall's side porches); without them the boss uses two points beside the hall's middle */
+	void SetAddPoints(const TArray<FVector>& WorldPoints) { AddPoints = WorldPoints; }
+
+	/** Second wind (once per visit, decided by the map): full health, phase 1, asleep and roped again at Home, the adds gone */
+	void ResetForSecondWind(const FTransform& Home);
 
 	// ---- HUD getters (the HUD reads these, never the reverse) ----
 	FText GetBossName() const { return BossName; }
@@ -293,6 +412,18 @@ public:
 	bool IsAwake() const { return State != ENagaraBossState::Asleep && State != ENagaraBossState::Dead; }
 	ENagaraBossState GetBossState() const { return State; }
 	bool HasTransitioned() const { return Phase >= 2; }
+	bool IsDesperate() const { return bDesperate; }
+	/** Adds alive now (looters that came in with a wave) */
+	int32 GetLiveAddCount() const;
+	TArray<ANagaraEnemy*> GetLiveAdds() const;
+	int32 GetAddWavesSpawned() const { return AddWavesSpawned; }
+	int32 GetSporePatchCount() const { return SporePatches.Num(); }
+	/** Hero damage dealt by spore patches so far (check hook) */
+	float GetSporeDamageDealt() const { return SporeDamageDealt; }
+	/** True when the last scuttle ended against a wall or pillar */
+	bool LastChargeStunned() const { return bLastChargeStunned; }
+	/** Distance (cm) the last scuttle covered */
+	float GetLastChargeTravelled() const { return LastChargeTravelled; }
 	bool IsTethered() const { return Phase < 2 && Tuning.bTetherEnabled; }
 	FVector GetTetherCentre() const { return TetherCentre; }
 	float GetTetherRadius() const { return Tuning.TetherRadius; }
@@ -309,6 +440,7 @@ public:
 protected:
 
 	virtual void BeginPlay() override;
+	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 	virtual bool UsesBasePressure() const override { return false; }
 	virtual void ModifyIncomingHit(const FNagaraHit& Hit, float& InOutDamageScale, float& InOutPostureScale) const override;
 	virtual float ModifyIncomingDamage(float Amount) override;
@@ -317,12 +449,45 @@ protected:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Components")
 	TObjectPtr<UStaticMeshComponent> TetherRope;
 
+	/** Red floor line drawn from the boss along a charge during its tell (PLACEHOLDER: a flat cube, the design wants a decal) */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Components")
+	TObjectPtr<UStaticMeshComponent> TellLine;
+
+	/** Red floor ring of the spore burst's tell (PLACEHOLDER: a flat cylinder) */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Components")
+	TObjectPtr<UStaticMeshComponent> TellRing;
+
+	/** Fungus patches (PLACEHOLDER flat cylinders; at most 3, shown while their patch lives) */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Components")
+	TArray<TObjectPtr<UStaticMeshComponent>> SporePatchMeshes;
+
 private:
 
 	bool TryStartAttack(int32 Index, bool bUseToken);
 	void FireAttack();
-	ENagaraHitResult DeliverHit(const FNagaraBossAttack& Attack, const FNagaraBossHit& Hit, APawn* Hero, bool bIsStab);
+	/** bShapePreTested: the caller already decided the hero is hit (the charge's own line test), so the shape test is skipped without the stab's unblockable flag */
+	ENagaraHitResult DeliverHit(const FNagaraBossAttack& Attack, const FNagaraBossHit& Hit, APawn* Hero, bool bIsStab, bool bShapePreTested = false);
 	bool HeroInShape(const FNagaraBossHit& Hit, const FVector& HeroLoc) const;
+	/** The same hit on every live add inside the shape: the boss's sweeps do not care who stands there */
+	void DeliverHitToAdds(const FNagaraBossAttack& Attack, const FNagaraBossHit& Hit);
+	void HitAdd(ANagaraEnemy* Add, const FNagaraBossHit& Hit, bool bGuardBreak);
+	float GetLungeDistance(const FNagaraBossAttack& Attack) const;
+	/** 1 normally, 1/DesperationSpeed in desperation: hit timings and recoveries */
+	float TimeScale() const;
+	void EnterDesperation();
+	void StartCharge();
+	void TickCharging(double Now, float DeltaSeconds, APawn* Hero, bool bHeroAlive);
+	void EndCharge(bool bStun);
+	void FireSporeBurst();
+	void TickSporePatches(double Now, APawn* Hero, bool bHeroAlive);
+	void ClearSporePatches();
+	void ShowTellMarkers(int32 AttackIndex, bool bOn);
+	void SpawnAddWave(int32 Wave, bool bHeld);
+	void ActivateAdds();
+	void DismissAdds(bool bDestroyNow);
+	void StartTorchGutter();
+	void TickTorchGutter(double Now);
+	void RestoreTorches();
 	void AbortAttack();
 	void EndAttack(float RecoveryTime, bool bMissedGrab);
 	void BeginTransition();
@@ -357,4 +522,52 @@ private:
 	FVector LungeDir = FVector::ForwardVector;
 	TWeakObjectPtr<APawn> PinnedHero;
 	TArray<int32> History;
+
+	// ---- phase 2 state ----
+	bool bDesperate = false;
+	/** Next step of the desperation string (A1 A1 A2); 0 = no string running */
+	int32 StringStep = 0;
+	/** Seconds the hero has stood within SporeHugDistance */
+	float HugSeconds = 0.f;
+	double LastA6Time = -100.0;
+	/** Where the rope broke (world), for the stub left on the floor */
+	FVector RopeSnapPoint = FVector::ZeroVector;
+	bool bRopeSnapped = false;
+
+	// charge (A5)
+	FVector ChargeDir = FVector::ForwardVector;
+	float ChargeTravelled = 0.f;
+	float LastChargeTravelled = 0.f;
+	bool bChargeHitHero = false;
+	bool bLastChargeStunned = false;
+	TArray<TWeakObjectPtr<ANagaraEnemy>> ChargeHitAdds;
+
+	// spore patches
+	struct FSporePatch
+	{
+		FVector Centre = FVector::ZeroVector;
+		double ExpireAt = 0.0;
+		double NextTick = 0.0;
+	};
+	TArray<FSporePatch> SporePatches;
+	float SporeDamageDealt = 0.f;
+
+	// adds
+	TSubclassOf<ANagaraEnemy> AddClass;
+	TArray<FVector> AddPoints;
+	TArray<TWeakObjectPtr<ANagaraEnemy>> Adds;
+	int32 AddWavesSpawned = 0;
+	/** The hall's axis (the way the boss faced at spawn: toward the entrance), used for the fallback add points */
+	FVector HallForward = FVector::ForwardVector;
+	FTransform HomeTransform;
+	bool bHomeSet = false;
+
+	// the transition's gutter
+	struct FDimmedLight
+	{
+		TWeakObjectPtr<UPointLightComponent> Light;
+		float Original = 0.f;
+	};
+	TArray<FDimmedLight> DimmedLights;
+	double TorchRestoreAt = 0.0;
 };
