@@ -12,6 +12,7 @@
 #include "NagaraHUD.generated.h"
 
 class ANagaraMapGenerator;
+class ANagaraSideMission;
 class UTexture2D;
 class ANagaraRunGenerator;
 struct FNagaraTerrain;
@@ -84,6 +85,9 @@ private:
 	void DrawFullMap(const ANagaraMapGenerator* Map);
 	/** Paints the world as far as it has been seen into FullMapTexture (each time the map opens) */
 	void BuildFullMapTexture(const ANagaraMapGenerator* Map);
+	/** Side missions the hero has found (state not Hidden), re-read once a second; each draws a triangle-family mark */
+	void RefreshMissions();
+	void DrawMissionMark(const ANagaraSideMission* M, float X, float Y, float Scale) const;
 
 	UPROPERTY()
 	TMap<FName, TObjectPtr<UTexture2D>> HudTextures;
@@ -144,6 +148,8 @@ private:
 	// run minimap
 	TWeakObjectPtr<ANagaraRunGenerator> Generator;
 	TWeakObjectPtr<ANagaraMapGenerator> MapGenerator;
+	TArray<TWeakObjectPtr<ANagaraSideMission>> Missions;
+	double MissionsAt = -100.0;
 	bool bLookedForGenerator = false;
 	TSet<int32> VisitedRooms;
 	int32 CurrentRoom = INDEX_NONE;

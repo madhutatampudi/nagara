@@ -17,6 +17,7 @@
 #include "NagaraPlayerController.h"
 #include "NagaraRouteSubsystem.h"
 #include "NagaraRunSubsystem.h"
+#include "NagaraSideMission.h"
 #include "NagaraTerrain.h"
 #include "NagaraTerrainActor.h"
 #include "NagaraWorlds.h"
@@ -777,6 +778,20 @@ void ANagaraHUD::DrawMinimapV2(const ANagaraMapGenerator* Map)
 			Box(P.X - 3.f, P.Y - 3.f, 6.f, 6.f, A(Parchment, 0.9f));
 		}
 	}
+	// missions the hero has found (hollow, solid or dot triangles), only inside the ring
+	RefreshMissions();
+	for (const TWeakObjectPtr<ANagaraSideMission>& Mi : Missions)
+	{
+		if (!Mi.IsValid() || Mi->GetMissionState() == ENagaraSideMissionState::Hidden)
+		{
+			continue;
+		}
+		const FVector2D P = ToScreen(TerrainActor->ToLocal(Mi->GetSiteWorld()));
+		if (FVector2D::Distance(P, FVector2D(CX, CY)) <= Inside)
+		{
+			DrawMissionMark(Mi.Get(), P.X, P.Y, 1.f);
+		}
+	}
 	// the objective: on the map in range, otherwise on the rim pointing toward it
 	if (FVector Target; ObjectiveWorld(GetWorld()->GetSubsystem<UNagaraRouteSubsystem>(), Target))
 	{
@@ -812,6 +827,46 @@ void ANagaraHUD::DrawMinimapV2(const ANagaraMapGenerator* Map)
 	if (UTexture2D* KeyTab = HudTex(TEXT("T_HUD_KeyTab")))
 	{
 		Tex(KeyTab, RX - 34.f, CY + 8.f, 58.f, 58.f * 46.f / 64.f);
+	}
+}
+
+// ------------------------------------------------------------------ side mission marks
+
+void ANagaraHUD::RefreshMissions()
+{
+	if (Time - MissionsAt < 1.0 && Time >= MissionsAt)
+	{
+		return;
+	}
+	MissionsAt = Time;
+	Missions.Reset();
+	for (TActorIterator<ANagaraSideMission> It(GetWorld()); It; ++It)
+	{
+		Missions.Add(*It);
+	}
+}
+
+/** Missions use triangles (sites are squares, camps diamonds, landmarks rings): found = hollow, active = solid gold with a ring, done = a small dot */
+void ANagaraHUD::DrawMissionMark(const ANagaraSideMission* M, float X, float Y, float Scale) const
+{
+	switch (M->GetMissionState())
+	{
+	case ENagaraSideMissionState::Found:
+	case ENagaraSideMissionState::Failed:
+		Arrow(Canvas, S, HudOpacityScale, X, Y, 7.f * Scale, 0.f, Parchment);
+		Arrow(Canvas, S, HudOpacityScale, X, Y, 3.8f * Scale, 0.f, Obsidian);
+		break;
+	case ENagaraSideMissionState::Active:
+		Arc(Canvas, S, HudOpacityScale, X, Y, 9.f * Scale, 0.f, 360.f, 1.5f, A(Gold, 0.6f + 0.4f * FMath::Sin(float(Time) * 5.f)));
+		Arrow(Canvas, S, HudOpacityScale, X, Y, 8.f * Scale, 0.f, Obsidian);
+		Arrow(Canvas, S, HudOpacityScale, X, Y, 6.f * Scale, 0.f, Gold);
+		break;
+	case ENagaraSideMissionState::Done:
+		Disc(Canvas, S, HudOpacityScale, X, Y, 4.f * Scale, Obsidian);
+		Disc(Canvas, S, HudOpacityScale, X, Y, 2.8f * Scale, FLinearColor(0.45f, 0.5f, 0.45f, 1.f));
+		break;
+	default:
+		break;
 	}
 }
 
@@ -974,6 +1029,18 @@ void ANagaraHUD::DrawFullMap(const ANagaraMapGenerator* Map)
 			Label(bQuest ? TEXT("?") : TEXT("D"), P.X, P.Y - 8.f, Font(10.f, true), Obsidian, EAlign::Center);
 		}
 	}
+	RefreshMissions();
+	for (const TWeakObjectPtr<ANagaraSideMission>& Mi : Missions)
+	{
+		if (Mi.IsValid() && Mi->GetMissionState() != ENagaraSideMissionState::Hidden)
+		{
+			const FVector2D P = ToScreen(TerrainActor->ToLocal(Mi->GetSiteWorld()));
+			if (InPanel(P))
+			{
+				DrawMissionMark(Mi.Get(), P.X, P.Y, 1.5f);
+			}
+		}
+	}
 	// planned landmarks (PLACEHOLDER names): a gold ring at each landmark trail's end once seen (the same rule as the side-quest and dungeon ends)
 	for (const FNagaraTrail& Tr : T.Trails)
 	{
@@ -1044,6 +1111,9 @@ void ANagaraHUD::DrawFullMap(const ANagaraMapGenerator* Map)
 	{
 		Legend(TEXT("Landmark (placeholder)"), [&](float X, float Y) { Arc(Canvas, S, HudOpacityScale, X, Y, 6.f, 0.f, 360.f, 2.f, Gold); });
 	}
+	Legend(TEXT("Mission: found"), [&](float X, float Y) { Arrow(Canvas, S, HudOpacityScale, X, Y, 6.f, 0.f, Parchment); Arrow(Canvas, S, HudOpacityScale, X, Y, 3.2f, 0.f, Obsidian); });
+	Legend(TEXT("active"), [&](float X, float Y) { Arrow(Canvas, S, HudOpacityScale, X, Y, 6.f, 0.f, Gold); });
+	Legend(TEXT("done"), [&](float X, float Y) { Disc(Canvas, S, HudOpacityScale, X, Y, 3.f, FLinearColor(0.45f, 0.5f, 0.45f, 1.f)); });
 	Legend(TEXT("Trail"), [&](float X, float Y) { Box(X - 7.f, Y - 2.f, 14.f, 4.f, FLinearColor(0.88f, 0.82f, 0.60f, 1.f)); });
 	Label(FString::Printf(TEXT("Drag to move     Wheel to zoom (x%.1f)     Tab or Esc to close"), MapZoom), W * 0.5f, H - 48.f, Font(11.f, true), A(Parchment, 0.6f), EAlign::Center);
 }
