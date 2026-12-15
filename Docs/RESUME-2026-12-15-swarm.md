@@ -41,3 +41,4 @@ Read this first after a usage-limit stop. Newest log line is at the bottom. Upda
 - Side missions helper finished; lead review next.
 - Side missions reviewed and fixed by the lead on its branch (switch registered, no free reward). CombatCheck with swing logging was running at this point.
 - Boss helper finished (efb7a60); lead review next.
+- Boss map hook reviewed: second wind returns the boss to its saved seat. Dry-run merges checked; nothing merged yet. First CombatCheck with swing logging still running.
