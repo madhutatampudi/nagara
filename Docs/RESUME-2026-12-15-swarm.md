@@ -47,3 +47,11 @@ Read this first after a usage-limit stop. Newest log line is at the bottom. Upda
 - MapCheck seed 7: 26/29, same three rows failing as Codex's last run (Layout 5427 ms, Sightlines 28.3%, Perf). Perf was worse (start/middle/goal 30/24/18 fps vs 28/29/30), one run while other jobs may have been using the PC: repeat on a quiet PC.
 - C111: hero died in world 2 and came back to world 2 (before the fix it would have changed world). Finishing world 1 still goes on to world 2: owner to decide (plan says back to camp).
 - SWING CAUSE FOUND: facing is fine; the sweep began at the hand, which a lunge carries past a close hero. Fixed with SwingSweepStart + test Nagara.Combat.EnemySwingSweep. Build, test and MapCheck seeds 7 and 42 started; logs go to Nagara/Saved/mapcheck_fix_<seed>.log. Remaining C106 repeats after the merges.
+
+### Owner decisions, 2026-12-15 (evening)
+- BUILD NOW: opening boon (idea 1) and combat sound (idea 2). Also do the helpers' leftover next steps.
+- Music too. Use sounds and music from the Fab library, NOT script-made ones. (Free or already owned only; nothing bought without asking.)
+- Target is 60 FPS (was 30).
+- Map build time may exceed 5 s: load fully up front so play does not drop frames.
+- GridShare: stop the rental whenever no task needs it; start it only for a task.
+- Still unanswered: what happens after finishing world 1 (camp or world 2).
