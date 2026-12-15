@@ -77,7 +77,7 @@ ANagaraBoss::ANagaraBoss()
 		TetherRope->SetStaticMesh(CubeFinder.Object);
 	}
 	// PLACEHOLDER floor markers (no decals yet): a flat cube for the charge line, flat cylinders for the spore ring and the fungus patches
-	auto MakeMarker = [this](const TCHAR* Name, UStaticMesh* Mesh) -> UStaticMeshComponent*
+	auto MakeMarker = [this](const TCHAR* Name, UStaticMesh* MarkerMesh) -> UStaticMeshComponent*
 	{
 		UStaticMeshComponent* C = CreateDefaultSubobject<UStaticMeshComponent>(Name);
 		C->SetupAttachment(RootComponent);
@@ -88,9 +88,9 @@ ANagaraBoss::ANagaraBoss()
 		C->SetGenerateOverlapEvents(false);
 		C->SetCastShadow(false);
 		C->SetHiddenInGame(true);
-		if (Mesh)
+		if (MarkerMesh)
 		{
-			C->SetStaticMesh(Mesh);
+			C->SetStaticMesh(MarkerMesh);
 		}
 		return C;
 	};
@@ -832,8 +832,8 @@ void ANagaraBoss::StartTorchGutter()
 		{
 			continue;
 		}
-		const AActor* Owner = L->GetOwner();
-		if (!Owner || Owner->IsA<APawn>() || FVector::Dist(L->GetComponentLocation(), TetherCentre) > 3500.f)
+		const AActor* LightOwner = L->GetOwner();
+		if (!LightOwner || LightOwner->IsA<APawn>() || FVector::Dist(L->GetComponentLocation(), TetherCentre) > 3500.f)
 		{
 			continue; // pawns carry their own lights (tells, the hero's)
 		}
