@@ -6,6 +6,7 @@
 #include "Components/ActorComponent.h"
 #include "NagaraCombatTypes.h"
 #include "NagaraAstraTypes.h"
+#include "NagaraBreathRules.h"
 #include "NagaraItems.h"
 #include "NagaraLoot.h"
 #include "WeaponTrailLiteTypes.h"
@@ -635,6 +636,26 @@ public:
 	UFUNCTION(BlueprintPure, Category="Combat") float GetAstraCooldownRemaining() const;
 	UFUNCTION(BlueprintPure, Category="Combat") FName GetCurrentStepName() const;
 
+	// ---------------- Breath (dodge and sprint only; attacks, blocking and Astras are free) ----------------
+
+	UFUNCTION(BlueprintPure, Category="Combat|Breath") float GetBreath() const { return BreathState.Value; }
+	UFUNCTION(BlueprintPure, Category="Combat|Breath") float GetMaxBreath() const { return BreathTuning.Max; }
+	UFUNCTION(BlueprintPure, Category="Combat|Breath") float GetBreathDodgeCost() const { return BreathTuning.DodgeCost; }
+	/** True while the Breath is at 0 or the out-of-Breath lock runs */
+	UFUNCTION(BlueprintPure, Category="Combat|Breath") bool IsBreathEmpty() const { return NagaraBreath::IsEmpty(BreathState); }
+	/** True when a dodge started now would be allowed by Breath alone */
+	UFUNCTION(BlueprintPure, Category="Combat|Breath") bool HasBreathForDodge() const { return NagaraBreath::CanDodge(BreathState, BreathTuning); }
+	/** Seconds since a dodge was refused for lack of Breath (large when none yet); the HUD flashes on it */
+	float GetSecondsSinceBreathRefusal() const;
+	/** How many dodges have been refused for lack of Breath since the component began */
+	int32 GetBreathRefusals() const { return BreathRefusals; }
+	/** The character's sprint asks this each frame: false while the Breath is out */
+	bool CanSprintOnBreath() const { return NagaraBreath::CanSprint(BreathState); }
+	/** The character's sprint calls this each frame it really runs faster than a jog */
+	void DrainSprintBreath(float Dt);
+	/** Checks only: sets the Breath (0 to max) without starting the refill wait */
+	void SetBreathForTest(float Value);
+
 	// ---------------- Astra queries ----------------
 
 	UFUNCTION(BlueprintPure, Category="Combat|Astras") ENagaraAstraType GetSelectedAstra() const { return SelectedAstra; }
@@ -874,6 +895,11 @@ private:
 
 	bool bBlockHeld = false;
 	double BlockStartTime = 0.0;
+
+	FNagaraBreathTuning BreathTuning;
+	FNagaraBreathState BreathState;
+	double LastBreathRefusalTime = -100.0;
+	int32 BreathRefusals = 0;
 
 	double DodgeStartTime = 0.0;
 	double LastDodgeEndTime = -100.0;

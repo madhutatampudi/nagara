@@ -69,6 +69,10 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Story|Interact")
 	bool bEliteBoonPool = false;
 
+	/** The open-world opening-boon shrine (NagaraBoonOffer): drafts from the run seed, once per run */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Story|Interact")
+	bool bRunShrine = false;
+
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Story|Interact")
 	float InteractRadius = 240.f;
 

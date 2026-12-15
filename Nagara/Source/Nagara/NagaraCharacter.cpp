@@ -276,8 +276,22 @@ void ANagaraCharacter::Tick(float DeltaSeconds)
 	// Last frame's consumed movement input works for every source (keys, gamepad, touch UI)
 	const float Tilt = FMath::Min(GetLastMovementInputVector().Size2D(), 1.f);
 
+	const bool bWasSprinting = bIsSprinting;
 	bIsSprinting = NagaraMovement::StepSprint(bIsSprinting, bSprintHeld, bAutoSprintFromStick, Tilt, DeltaSeconds,
 		SprintHoldTimer, MovementTuning);
+	// Breath: a sprint costs it while the hero really runs faster than a jog, and stops when it is out
+	if (bIsSprinting)
+	{
+		// starting again takes a dodge's worth, or a held sprint button would stutter on every sliver that refills
+		if (!Combat->CanSprintOnBreath() || (!bWasSprinting && !Combat->HasBreathForDodge()))
+		{
+			bIsSprinting = false;
+		}
+		else if (GetVelocity().Size2D() > MovementTuning.JogSpeed + 10.f)
+		{
+			Combat->DrainSprintBreath(DeltaSeconds);
+		}
+	}
 	GetCharacterMovement()->MaxWalkSpeed = NagaraMovement::GetMaxSpeed(bIsSprinting, MovementTuning) * Combat->GetMoveSpeedScale();
 
 	// Cache command-line flags statically on first tick to avoid expensive string scanning every frame

@@ -53,7 +53,7 @@ private:
 
 	enum class EStage : uint8
 	{
-		Warmup, LightCombo, MeleeSparks, Blood, Finisher, HeavyString, Charged, Block, PerfectBlock, GuardBreak, Dodge, PlainHit, HitReacts, Riposte, PostureFinisher, Astra, AstraSerpent, AstraBastion, AstraStorm, HitTiming, Death, AIFight, CrowdFinisher, LockShare, Boss, Done
+		Warmup, LightCombo, MeleeSparks, Blood, Finisher, HeavyString, Charged, Block, PerfectBlock, GuardBreak, Dodge, Breath, PlainHit, HitReacts, Riposte, PostureFinisher, Astra, AstraSerpent, AstraBastion, AstraStorm, HitTiming, Death, AIFight, CrowdFinisher, LockShare, Boss, Done
 	};
 
 	struct FRow
@@ -138,6 +138,11 @@ private:
 	bool bBloodShot = false;
 	float BloodStepT = 0.f;
 	FVector Mark = FVector::ZeroVector;
+	/** Breath stage: dodges that started, whether the last tick was inside a dodge, refusals before the step, the Breath when the swing at zero began */
+	int32 BreathDodgeCount = 0;
+	bool bBreathWasDodging = false;
+	int32 BreathRefusalsBefore = 0;
+	float BreathAtSwing = 0.f;
 	TArray<FVector> PropStart;
 	float ClosestFighter = 1.0e9f;
 	float BarrierBefore = 0.f;
@@ -151,7 +156,12 @@ private:
 	double BossT0 = 0.0;
 	FVector BossCentre = FVector::ZeroVector;
 	FVector BossDir = FVector::ForwardVector;
-	float BossTell[4] = { -1.f, -1.f, -1.f, -1.f };
+	float BossTell[6] = { -1.f, -1.f, -1.f, -1.f, -1.f, -1.f };
+	/** Phase 2 rows: a wall for the charge, the attack order seen, a looter's health before a sweep */
+	TWeakObjectPtr<AActor> BossProp;
+	TArray<int32> BossSeq;
+	double BossSeqLastTell = -100.0;
+	float BossAddHPBefore = 0.f;
 	float BossStaggerSecs = 0.f;
 	float BossMaxDist = 0.f;
 	float BossMinDist = 1.0e9f;

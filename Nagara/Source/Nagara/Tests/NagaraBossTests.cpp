@@ -128,4 +128,115 @@ bool FNagaraBossUnblockableTest::RunTest(const FString&)
 	return true;
 }
 
+// ---- phase 2 (step 3): selection, desperation, adds, stun, second wind
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FNagaraBossPhase2BandsTest, "Nagara.Boss.Rules.Phase2Bands", NagaraBossTestFlags)
+bool FNagaraBossPhase2BandsTest::RunTest(const FString&)
+{
+	const TArray<int32> None;
+	// phase 1 never picks A5 or A6, whatever the hug time or distance
+	for (int32 i = 0; i < 20; ++i)
+	{
+		const float R = i / 20.f;
+		const int32 Close = ChooseAttack(1.5f, 1, None, 99.f, R, 5.f, 8.f, 30.f, 99.f);
+		const int32 Mid = ChooseAttack(6.5f, 1, None, 99.f, R, 5.f, 8.f, 30.f, 99.f);
+		TestTrue(TEXT("phase 1 close: A1 or A2 only"), Close == A1 || Close == A2);
+		TestTrue(TEXT("phase 1 mid: A2, A3 or A4 only"), Mid == A2 || Mid == A3 || Mid == A4);
+	}
+	// phase 2 never picks A3
+	for (int32 i = 0; i < 40; ++i)
+	{
+		const float R = i / 40.f;
+		TestNotEqual(TEXT("phase 2 mid has no A3"), ChooseAttack(5.f, 2, None, 99.f, R), int32(A3));
+		TestNotEqual(TEXT("phase 2 close has no A3"), ChooseAttack(1.5f, 2, None, 99.f, R, 5.f, 8.f, 10.f, 99.f), int32(A3));
+	}
+	// close, no hug: A1 62.5 / A2 37.5 like phase 1 (A6 drops out and the rest renormalise)
+	TestEqual(TEXT("p2 close, no hug, 0.62 -> A1"), ChooseAttack(1.5f, 2, None, 99.f, 0.62f), int32(A1));
+	TestEqual(TEXT("p2 close, no hug, 0.63 -> A2"), ChooseAttack(1.5f, 2, None, 99.f, 0.63f), int32(A2));
+	TestNotEqual(TEXT("p2 close, no hug, never A6"), ChooseAttack(1.5f, 2, None, 99.f, 0.99f), int32(A6));
+	// close, hugged for 5 s, A6 off cooldown: A1 50 / A2 30 / A6 20 in index order
+	TestEqual(TEXT("p2 hug, 0.49 -> A1"), ChooseAttack(1.5f, 2, None, 99.f, 0.49f, 5.f, 8.f, 5.f, 99.f), int32(A1));
+	TestEqual(TEXT("p2 hug, 0.60 -> A2"), ChooseAttack(1.5f, 2, None, 99.f, 0.60f, 5.f, 8.f, 5.f, 99.f), int32(A2));
+	TestEqual(TEXT("p2 hug, 0.90 -> A6"), ChooseAttack(1.5f, 2, None, 99.f, 0.90f, 5.f, 8.f, 5.f, 99.f), int32(A6));
+	// the hug rule: needs more than 4 s, and A6 at most every 12 s
+	TestNotEqual(TEXT("exactly 4 s of hugging is not enough"), ChooseAttack(1.5f, 2, None, 99.f, 0.99f, 5.f, 8.f, 4.f, 99.f), int32(A6));
+	TestNotEqual(TEXT("A6 11 s ago is still on cooldown"), ChooseAttack(1.5f, 2, None, 99.f, 0.99f, 5.f, 8.f, 9.f, 11.f), int32(A6));
+	TestEqual(TEXT("A6 12 s ago is back"), ChooseAttack(1.5f, 2, None, 99.f, 0.99f, 5.f, 8.f, 9.f, 12.f), int32(A6));
+	// mid: under 6 m no scuttle; from 6 m A5 50 of 100 (A2 20, A4 30, A5 50)
+	TestNotEqual(TEXT("5 m: no A5 yet"), ChooseAttack(5.f, 2, None, 99.f, 0.99f, 7.f), int32(A5));
+	TestEqual(TEXT("6.5 m, 0.99 -> A5"), ChooseAttack(6.5f, 2, None, 99.f, 0.99f, 7.f), int32(A5));
+	TestEqual(TEXT("6.5 m, 0.05 -> A2"), ChooseAttack(6.5f, 2, None, 99.f, 0.05f, 7.f), int32(A2));
+	// far: A5 70 / A4 30 inside the phase 2 lunge reach (7 m); beyond it A5 only
+	TestEqual(TEXT("8 m, A4 out of reach: always A5"), ChooseAttack(8.f, 2, None, 99.f, 0.99f, 7.f), int32(A5));
+	TestEqual(TEXT("far, 0.5 -> A5"), ChooseAttack(7.f, 2, None, 99.f, 0.5f, 7.5f), int32(A5));
+	// at most two scuttles in a row, then something else (or nothing when far: the boss closes in)
+	const TArray<int32> TwoA5 = { A5, A5 };
+	for (int32 i = 0; i < 20; ++i)
+	{
+		TestNotEqual(TEXT("A5 never a third time in a row"), ChooseAttack(6.5f, 2, TwoA5, 99.f, i / 20.f, 7.f), int32(A5));
+	}
+	TestEqual(TEXT("far, A5 A5 and A4 out of reach -> none"), ChooseAttack(9.f, 2, TwoA5, 99.f, 0.5f, 7.f), int32(NoAttack));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FNagaraBossDesperationTest, "Nagara.Boss.Rules.DesperationStringAndTimes", NagaraBossTestFlags)
+bool FNagaraBossDesperationTest::RunTest(const FString&)
+{
+	const float Max = 1320.f;
+	TestFalse(TEXT("phase 1 is never desperate"), IsDesperate(1, Max * 0.1f, Max));
+	TestFalse(TEXT("26% is not desperate"), IsDesperate(2, Max * 0.26f, Max));
+	TestTrue(TEXT("25% is desperate"), IsDesperate(2, Max * 0.25f, Max));
+	TestTrue(TEXT("10% is desperate"), IsDesperate(2, Max * 0.10f, Max));
+	TestFalse(TEXT("dead is not desperate"), IsDesperate(2, 0.f, Max));
+	// the string is rake, rake, mace drop, then it ends
+	TestEqual(TEXT("string step 0"), DesperationStringAttack(0), int32(A1));
+	TestEqual(TEXT("string step 1"), DesperationStringAttack(1), int32(A1));
+	TestEqual(TEXT("string step 2"), DesperationStringAttack(2), int32(A2));
+	TestEqual(TEXT("string ends"), DesperationStringAttack(3), int32(NoAttack));
+	TestEqual(TEXT("string is not negative"), DesperationStringAttack(-1), int32(NoAttack));
+	// cadence by phase
+	float Lo = 0.f, Hi = 0.f;
+	CadenceRange(1, false, Lo, Hi); TestTrue(TEXT("phase 1 cadence 1.4-2.4"), Lo == 1.4f && Hi == 2.4f);
+	CadenceRange(2, false, Lo, Hi); TestTrue(TEXT("phase 2 cadence 1.0-1.8"), Lo == 1.0f && Hi == 1.8f);
+	CadenceRange(2, true, Lo, Hi);  TestTrue(TEXT("desperation cadence 0.8-1.4"), Lo == 0.8f && Hi == 1.4f);
+	// tells: x1.15 faster, never under 0.42 s
+	TestTrue(TEXT("1.0 s tell at x1.15 is about 0.87"), FMath::IsNearlyEqual(ScaledTell(1.0f, 1.15f), 1.0f / 1.15f, 0.001f));
+	TestEqual(TEXT("0.45 s tell at x1.15 is held at the 0.42 floor"), ScaledTell(0.45f, 1.15f), 0.42f);
+	TestEqual(TEXT("no speed-up leaves a tell alone"), ScaledTell(0.6f, 1.f), 0.6f);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FNagaraBossAddsTest, "Nagara.Boss.Rules.AddWavesAndCap", NagaraBossTestFlags)
+bool FNagaraBossAddsTest::RunTest(const FString&)
+{
+	TestEqual(TEXT("above 55%: no wave"), NextAddWave(0.60f, 0), -1);
+	TestEqual(TEXT("at 55%: wave 0"), NextAddWave(0.55f, 0), 0);
+	TestEqual(TEXT("wave 0 once only"), NextAddWave(0.50f, 1), -1);
+	TestEqual(TEXT("at 30%: wave 1"), NextAddWave(0.30f, 1), 1);
+	TestEqual(TEXT("wave 1 once only"), NextAddWave(0.10f, 2), -1);
+	TestEqual(TEXT("a big hit to 20% fires the waves one at a time: first wave 0"), NextAddWave(0.20f, 0), 0);
+	TestEqual(TEXT("...then wave 1"), NextAddWave(0.20f, 1), 1);
+	TestEqual(TEXT("wave 0 brings two looters"), AddsInWave(0), 2);
+	TestEqual(TEXT("wave 1 brings one"), AddsInWave(1), 1);
+	TestEqual(TEXT("room for all"), AddsToSpawn(2, 0), 2);
+	TestEqual(TEXT("cap of 3 alive: only one fits beside two"), AddsToSpawn(2, 2), 1);
+	TestEqual(TEXT("cap reached: none"), AddsToSpawn(1, 3), 0);
+	TestEqual(TEXT("over the cap: none, never negative"), AddsToSpawn(1, 5), 0);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FNagaraBossStunAndSecondWindTest, "Nagara.Boss.Rules.StunAndSecondWind", NagaraBossTestFlags)
+bool FNagaraBossStunAndSecondWindTest::RunTest(const FString&)
+{
+	TestTrue(TEXT("a wall or pillar stuns"), ScuttleEndsInStun(true, false));
+	TestFalse(TEXT("running into a pawn is no stun"), ScuttleEndsInStun(true, true));
+	TestFalse(TEXT("an unobstructed charge is no stun"), ScuttleEndsInStun(false, false));
+	TestEqual(TEXT("stun adds 80 posture"), StunPosture(50.f, 80.f, 300.f), 130.f);
+	TestEqual(TEXT("stun never fills the meter by itself"), StunPosture(280.f, 80.f, 300.f), 299.f);
+	TestTrue(TEXT("first death: second wind"), SecondWindAvailable(0));
+	TestFalse(TEXT("second death: normal death"), SecondWindAvailable(1));
+	TestFalse(TEXT("none allowed: no second wind"), SecondWindAvailable(0, 0));
+	return true;
+}
+
 #endif

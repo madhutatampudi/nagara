@@ -10,6 +10,7 @@
 #include "NagaraEncounter.h"
 #include "NagaraEnemy.h"
 #include "NagaraGate.h"
+#include "NagaraBoonOffer.h"
 #include "NagaraInteractable.h"
 #include "NagaraPickup.h"
 #include "NagaraLootDrop.h"
@@ -23,6 +24,7 @@
 #include "NagaraPlayerController.h"
 #include "NagaraStorySubsystem.h"
 #include "NagaraTraits.h"
+#include "NagaraSideMission.h"
 #include "NagaraStoryCheck.h"
 #include "NagaraStoryTrigger.h"
 #include "NagaraPerfGoal.h"
@@ -30,6 +32,7 @@
 #include "NagaraCityLayout.h"
 #include "NagaraTempleDoor.h"
 #include "NagaraBoss.h"
+#include "NagaraBossRules.h"
 #include "HAL/IConsoleManager.h"
 #include "ContentStreaming.h"
 #include "DynamicRHI.h"
@@ -597,6 +600,7 @@ void ANagaraMapGenerator::SetUpPlayer()
 			Chest->FinishSpawning(Xf);
 			StashChest = Chest;
 		}
+		NagaraBoonOffer::SpawnShrine(GetWorld(), FVector(At.X - 250.f, At.Y + 300.f, Z)); // opening boon, once per run
 	}
 	const UNagaraRunSubsystem* Run = GetGameInstance()->GetSubsystem<UNagaraRunSubsystem>();
 	if (UNagaraCombatComponent* Combat = P->GetCombat())
@@ -606,6 +610,7 @@ void ANagaraMapGenerator::SetUpPlayer()
 		const UNagaraRunSubsystem::FCarry& Carry = Run->GetCarry();
 		if (!bStoryMode && Carry.bValid)
 		{
+			for (const TPair<FName, int32>& Boon : Carry.Boons) { for (int32 r = 0; r < Boon.Value; ++r) { Combat->ApplyBoon(Boon.Key); } } // before the saved multipliers, which already include them
 			Combat->DamageMultiplier = Carry.DamageMultiplier;
 			Combat->DamageTakenMultiplier = Carry.DamageTakenMultiplier;
 			Combat->SpeedMultiplier = Carry.SpeedMultiplier;
@@ -655,6 +660,23 @@ void ANagaraMapGenerator::SetUpPlayer()
 
 void ANagaraMapGenerator::OnPlayerDied()
 {
+	// second wind (owner, 2026-12-09): the first death in the boss fight of a visit returns the hero to the forecourt, nothing lost,
+	// and the boss starts over; the second death takes the normal path below. (Potions are not refilled yet.)
+	if (bBossFightStarted && HallBoss && HallBoss->IsCombatAlive() && FrontSeal && CityStreet.Num() > 0 && NagaraBossRules::SecondWindAvailable(BossSecondWindsUsed))
+	{
+		ANagaraCharacter* P = Player.Get();
+		if (UNagaraCombatComponent* Combat = P ? P->GetCombat() : nullptr)
+		{
+			++BossSecondWindsUsed;
+			FrontSeal->Open();
+			bBossFightStarted = false;
+			HallBoss->ResetForSecondWind(HallBoss->GetActorTransform());
+			Combat->SetRespawnTransform(FTransform(CityHallFrame.GetRotation(), CityStreet.Last() + FVector(0.f, 0.f, P->GetSimpleCollisionHalfHeight() + 10.f)));
+			Combat->Respawn();
+			UE_LOG(LogNagaraMap, Display, TEXT("NAGARA_BOSS second wind: the hero is back at the forecourt, the boss starts over"));
+			return;
+		}
+	}
 	const UNagaraStorySubsystem* Story = GetGameInstance() ? GetGameInstance()->GetSubsystem<UNagaraStorySubsystem>() : nullptr;
 	if (bStoryMode || (Story && Story->IsStoryActive()))
 	{
@@ -1083,6 +1105,7 @@ void ANagaraMapGenerator::Tick(float DeltaSeconds)
 		Carry.DamageTakenMultiplier = P->GetCombat()->DamageTakenMultiplier;
 		Carry.SpeedMultiplier = P->GetCombat()->SpeedMultiplier;
 		Carry.HP = P->GetCombat()->GetHP();
+		Carry.Boons = P->GetCombat()->GetActiveBoons();
 		GetGameInstance()->GetSubsystem<UNagaraRunSubsystem>()->AdvanceLevel(this, Carry, bCheck ? 2.f : 7.f);
 	}
 }
@@ -2351,6 +2374,7 @@ void ANagaraMapGenerator::UpdateChunk(int32 Index, const FVector& PlayerLocation
 		{
 			Route->ShowBanner(bElite ? NSLOCTEXT("Nagara", "EliteDown", "WARDEN DEFEATED") : NSLOCTEXT("Nagara", "CampDown", "CAMP CLEARED"), FText::GetEmpty(), 2.f);
 		}
+		if (bElite && !bStoryMode) { NagaraBoonOffer::OfferElite(Player.Get()); }
 		UE_LOG(LogNagaraMap, Display, TEXT("NAGARA_RUN %s at chunk %d cleared"), bElite ? TEXT("elite ground") : TEXT("camp"), Index);
 		return;
 	}
@@ -2578,6 +2602,7 @@ void ANagaraMapGenerator::TickCheck(float DeltaSeconds)
 			// video memory (C30): never over the budget Windows gives the game, and a new loop leaves nothing behind
 			// (loop 2 is read a few seconds after loading, before it streams in fully, so it should be at or below loop 1)
 			const float Loop1 = Run->CheckGpuPeakLoop1MB, Later = Run->CheckGpuPeakLaterMB;
+			{ FString D; const bool bOk = NagaraBoonOffer::CheckReset(World, P, D); CheckRecord(TEXT("BoonReset"), bOk, D); }
 			CheckRecord(TEXT("VideoMem"), Run->CheckGpuWorstOverMB <= 0.f && Loop1 > 0.f && Later <= Loop1 * 1.1f,
 				FString::Printf(TEXT("peak %.0f MB in loop 1, %.0f MB in loop 2 (limit +10%%); worst over budget %.1f MB (limit 0)"), Loop1, Later, Run->CheckGpuWorstOverMB));
 			Finish();
@@ -2588,6 +2613,10 @@ void ANagaraMapGenerator::TickCheck(float DeltaSeconds)
 			CheckRecord(TEXT("NextLevel"), Run->GetLevel() == Run->CheckExpectLevel && FMath::IsNearlyEqual(Combat->DamageMultiplier, Run->CheckExpectDamageMultiplier, 0.01f),
 				FString::Printf(TEXT("after the goal: level %d (expected %d), %d chunks long, damage x%.2f carried (expected x%.2f), buffs [%s]"),
 					Run->GetLevel(), Run->CheckExpectLevel, Layout.Length, Combat->DamageMultiplier, Run->CheckExpectDamageMultiplier, *Run->GetBuffSummary()));
+		}
+		if (Run->CheckExpectLevel != 0)
+		{
+			FString D; const bool bOk = NagaraBoonOffer::CheckCarried(World, P, D); CheckRecord(TEXT("BoonCarried"), bOk, D);
 		}
 		Next(1);
 		return;
@@ -2751,6 +2780,10 @@ void ANagaraMapGenerator::TickCheck(float DeltaSeconds)
 		else
 		CheckRecord(TEXT("Streaming"), Live > 0 && Live < NumSpecs / 4, FString::Printf(TEXT("%d of %d enemies, traps and pickups exist at the start (%d chunks active)"), Live, NumSpecs, ActiveChunks.Num()));
 
+		if (Run->CheckBoonId.IsNone())
+		{
+			FString D; const bool bOk = NagaraBoonOffer::CheckOffered(World, P, D); CheckRecord(TEXT("BoonOffered"), bOk, D);
+		}
 		if (Run->CheckRunsDone >= 1)
 		{
 			// second level: layout and paths only, then die on purpose to test the loop
@@ -5252,6 +5285,7 @@ void ANagaraMapGenerator::ScatterForestV2()
 	{
 		AddTrailRockClusters(T);
 		AddMissionSiteMarkers(T);
+		ANagaraSideMission::SpawnAll(this);   // the playable side missions (NagaraSideMission.cpp)
 	}
 	// Clothe steep mountain slopes across BOTH Story mode and Open World in sculpted cliffs & scree boulders
 	ScatterSlopeCliffsAndBoulders(T, Rng);
