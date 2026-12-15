@@ -16,7 +16,7 @@ Plan: Fab sound packs, CC0 or Fab standard licence. Tells matter most.
 | Hero death | HeroDeath | 2 | 1.0-2.5 s | |
 | Dodge | Dodge | 3 | 0.2-0.4 s | cloth/roll swish |
 | Out of Breath | OutOfBreath | 2 | 0.4-0.8 s | gasp |
-| Footstep (only if a hook exists) | Footstep | 6 | 0.15-0.3 s | soft ground |
+| Footstep (NOT wired: no hook exists yet) | Footstep | 6 | 0.15-0.3 s | skip for now |
 | Enemy tell, normal | EnemyTell | 4 | 0.3-0.5 s | clear, must cut through the mix, hearable from behind |
 | Enemy tell, heavy (red) | EnemyTellHeavy | 3 | 0.5-0.8 s | lower and louder than the normal tell, distinct |
 | Enemy swing | EnemySwing | 4 | 0.2-0.5 s | |
@@ -36,4 +36,4 @@ Plan: Fab sound packs, CC0 or Fab standard licence. Tells matter most.
 | Music: death | MusicDeath | 1 | 10-30 s | one-shot, no loop |
 | Ambience: forest bed | AmbForest | 1 | 1-3 min loop | wind, leaves, distant water; stereo |
 
-Total: about 62 one-shot files, 7 long files. Music and ambience are streamed; one-shots are loaded at level start.
+Total: about 56 one-shot files (without footsteps), 7 long files. Music and ambience are streamed; one-shots are loaded at level start.
