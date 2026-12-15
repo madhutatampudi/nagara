@@ -15,7 +15,7 @@ Read this first after a usage-limit stop. Newest log line is at the bottom. Upda
 | Breath (dodge + sprint stamina) | D:/AI/Game_wt/breath, claude/swarm-breath | code done 4711f97, reviewed; NOT compiled. Check `Nagara.Combat.Breath` tests, CombatCheck Breath* rows, HUD look |
 | Boss phase 2 + looter adds | D:/AI/Game_wt/boss, claude/swarm-boss | helper running. Spec: design-round file 05 + Decisions.md 2026-12-09 |
 | Side missions (bounty, trial, rescue, cache hunt) | D:/AI/Game_wt/missions, claude/swarm-missions | helper running. Spec: design-round files 04, 11, 20 |
-| Boss body, raider shield, looter pack models | D:/AI/Game_wt/models, claude/swarm-models; output in its Downloads/Blender/Swarm | helper running |
+| Boss body, raider shield, looter pack models | D:/AI/Game_wt/models, claude/swarm-models b0b9b16; FBX + previews in its Downloads/Blender/Swarm (git-ignored) | made in Blender; NOT imported or seen in Unreal. Import with Nagara/Tools/Python/swarm_import.py (never run) |
 | UniRig on rented GPU | instance a1bec6bf, /workspace/UniRig; results D:/AI/Blender/Meshy/UniRig_test | helper running |
 | Feature ideas | Docs/Design/2026-12-15-feature-brainstorm-PROPOSED.md | done; OWNER PICKS before anything is built |
 
@@ -34,3 +34,6 @@ Read this first after a usage-limit stop. Newest log line is at the bottom. Upda
 - Codex's pass committed as 2f1f262 (not pushed).
 - Swing trace instrumentation added to NagaraEnemy.cpp; first build in Game_claude finished with exit code 0 (it was started before the death fix).
 - Death now returns to the same world: 127b1dc, not compiled or run.
+- Models helper finished (b0b9b16). Boss body 2.25 m, 39.6k tris, Mannequin bones; shield, sack, hood, hook blade. Self-reported weak spots: flat skin, tube-like limbs, crude sack and hood.
+- Helper left stray previews in C:/Downloads/Blender/Swarm; its delete was blocked, so the owner decides.
+- Second build + CombatCheck with swing logging started; log copies to the job tmp folder, otherwise %TEMP%/nagara_check.log.
