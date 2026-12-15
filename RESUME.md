@@ -1,5 +1,7 @@
 # Boss phase 2 resume
-Done: NagaraBossRules.h (A5/A6, phase 2 bands, desperation, adds, stun, second wind rules), tests in Tests/NagaraBossTests.cpp, NagaraBoss.h declarations.
-In progress: NagaraBoss.cpp implementation of everything declared in NagaraBoss.h (header is ahead of cpp: will not compile until done).
-Next: Tick changes (Charging, Stunned, desperation, adds, hug, cadence), BeginTransition (rope stub, torches, adds), HandleDeath (dismiss adds), CombatCheck rows, generator hooks (second wind in OnPlayerDied, minimal).
-Known problems: nothing compiled or run (by order).
+Done (all committed, nothing compiled or run, by order): NagaraBossRules.h (A5/A6, bands, desperation, adds, stun, second wind) + unit tests;
+NagaraBoss.h/.cpp (transition, A5 charge + pillar stun, A6 spore + patches, desperation, looter adds, sweeps hit adds, torch gutter, rope stub, ResetForSecondWind);
+NagaraCombatCheck rows (BossA5Idle..BossA6Blocked, BossTransition, BossTransitionAdds, BossAddWaves, BossSweepHitsAdds, BossScuttlePillar, BossDesperation);
+NagaraMapGenerator: second wind hook at top of OnPlayerDied + BossSecondWindsUsed member.
+Next: lead builds, runs Nagara.Boss.* tests and -NagaraCombatCheck -NagaraBossOnly, fixes compile errors.
+Known problems: unverified compile; D1 kneel, torch stamp, flee clip, camera beats, potion refill left out.
