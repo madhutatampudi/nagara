@@ -23,6 +23,7 @@ namespace NagaraCLI
 			TEXT("NagaraTutorialCheck"),
 			TEXT("NagaraStoryCheck"),
 			TEXT("NagaraMapCheck"),
+			TEXT("NagaraMissionCheck"),
 			TEXT("NagaraBenchmark"),
 			TEXT("NagaraTerrainCheck"),
 			TEXT("NagaraShot"),

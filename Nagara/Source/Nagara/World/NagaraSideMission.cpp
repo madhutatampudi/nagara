@@ -365,7 +365,8 @@ void ANagaraSideMission::TickActive(const ANagaraCharacter* Hero, float DeltaSec
 	switch (Site.Kind)
 	{
 	case ENagaraMissionKind::Bounty:
-		if (CountAlive() == 0)
+		// an empty list means nothing could be spawned: no fight, so no reward
+		if (Enemies.Num() > 0 && CountAlive() == 0)
 		{
 			Apply(ENagaraSideMissionEvent::Complete);
 		}
@@ -379,7 +380,7 @@ void ANagaraSideMission::TickActive(const ANagaraCharacter* Hero, float DeltaSec
 		{
 			Apply(ENagaraSideMissionEvent::Fail);
 		}
-		else if (CountAlive() == 0)
+		else if (Enemies.Num() > 0 && CountAlive() == 0)
 		{
 			if (Wave + 1 >= NagaraSideMission::ShrineWaves)
 			{
