@@ -2,6 +2,7 @@
 
 #include "NagaraInteractable.h"
 #include "NagaraBoonScreen.h"
+#include "NagaraBoonOffer.h"
 #include "NagaraGearScreen.h"
 #include "NagaraCharacter.h"
 #include "NagaraCLI.h"
@@ -122,6 +123,17 @@ void ANagaraInteractable::BeginPlay()
 			Visual->SetVisibility(false);
 			return;
 		case ENagaraInteractKind::OfferBoon:
+			if (bRunShrine)
+			{
+				// marker: the small glowing shrine cluster already used round the skeleton shrine (PLACEHOLDER); its own material stays
+				if (UStaticMesh* Marker = LoadObject<UStaticMesh>(nullptr, TEXT("/Game/World/POI/SM_Shrine_Prop_FungiCluster/SM_Shrine_Prop_FungiCluster.SM_Shrine_Prop_FungiCluster")))
+				{
+					Visual->SetStaticMesh(Marker);
+					Visual->SetRelativeScale3D(FVector(1.4f));
+					Visual->SetRelativeLocation(FVector::ZeroVector);
+					return;
+				}
+			}
 			MatPath = TEXT("/Game/Physics/Materials/MI_Nagara_Gold");
 			Visual->SetRelativeScale3D(FVector(0.48f, 0.48f, 1.25f));
 			Visual->SetRelativeLocation(FVector(0.f, 0.f, 62.f));
@@ -216,6 +228,15 @@ void ANagaraInteractable::Interact(ANagaraCharacter* Hero)
 		break;
 
 	case ENagaraInteractKind::OfferBoon:
+		if (bRunShrine)
+		{
+			// open world: seeded from the run seed, once per run; nothing is spent if another screen is open
+			if (!NagaraBoonOffer::OfferOpening(Hero)) { return; }
+			bConsumed = true;
+			if (Beacon) { Beacon->SetIntensity(400.f); }
+			Hero->UnregisterNearbyInteractable(this);
+			return;
+		}
 		if (!bBoonGranted && Combat)
 		{
 			bBoonGranted = true;
