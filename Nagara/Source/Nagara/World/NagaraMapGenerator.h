@@ -609,6 +609,8 @@ private:
 	float BossDoorLocalX = 900.f;
 	float BossDoorLocalY = 0.f;
 	bool bBossFightStarted = false;
+	/** Second winds used this visit (one allowed: NagaraBossRules::SecondWindAvailable) */
+	int32 BossSecondWindsUsed = 0;
 	/** Map check: the trigger is blocked until the BossFight stage arms it (the other city stages walk through the hall) */
 	bool bBossFightArmed = false;
 	double BossFightWokeAt = 0.0;

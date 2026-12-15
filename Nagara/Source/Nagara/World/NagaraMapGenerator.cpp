@@ -31,6 +31,7 @@
 #include "NagaraCityLayout.h"
 #include "NagaraTempleDoor.h"
 #include "NagaraBoss.h"
+#include "NagaraBossRules.h"
 #include "HAL/IConsoleManager.h"
 #include "ContentStreaming.h"
 #include "DynamicRHI.h"
@@ -656,6 +657,23 @@ void ANagaraMapGenerator::SetUpPlayer()
 
 void ANagaraMapGenerator::OnPlayerDied()
 {
+	// second wind (owner, 2026-12-09): the first death in the boss fight of a visit returns the hero to the forecourt, nothing lost,
+	// and the boss starts over; the second death takes the normal path below. (Potions are not refilled yet.)
+	if (bBossFightStarted && HallBoss && HallBoss->IsCombatAlive() && FrontSeal && CityStreet.Num() > 0 && NagaraBossRules::SecondWindAvailable(BossSecondWindsUsed))
+	{
+		ANagaraCharacter* P = Player.Get();
+		if (UNagaraCombatComponent* Combat = P ? P->GetCombat() : nullptr)
+		{
+			++BossSecondWindsUsed;
+			FrontSeal->Open();
+			bBossFightStarted = false;
+			HallBoss->ResetForSecondWind(HallBoss->GetActorTransform());
+			Combat->SetRespawnTransform(FTransform(CityHallFrame.GetRotation(), CityStreet.Last() + FVector(0.f, 0.f, P->GetSimpleCollisionHalfHeight() + 10.f)));
+			Combat->Respawn();
+			UE_LOG(LogNagaraMap, Display, TEXT("NAGARA_BOSS second wind: the hero is back at the forecourt, the boss starts over"));
+			return;
+		}
+	}
 	const UNagaraStorySubsystem* Story = GetGameInstance() ? GetGameInstance()->GetSubsystem<UNagaraStorySubsystem>() : nullptr;
 	if (bStoryMode || (Story && Story->IsStoryActive()))
 	{
