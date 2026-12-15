@@ -23,6 +23,7 @@
 #include "NagaraPlayerController.h"
 #include "NagaraStorySubsystem.h"
 #include "NagaraTraits.h"
+#include "NagaraSideMission.h"
 #include "NagaraStoryCheck.h"
 #include "NagaraStoryTrigger.h"
 #include "NagaraPerfGoal.h"
@@ -5252,6 +5253,7 @@ void ANagaraMapGenerator::ScatterForestV2()
 	{
 		AddTrailRockClusters(T);
 		AddMissionSiteMarkers(T);
+		ANagaraSideMission::SpawnAll(this);   // the playable side missions (NagaraSideMission.cpp)
 	}
 	// Clothe steep mountain slopes across BOTH Story mode and Open World in sculpted cliffs & scree boulders
 	ScatterSlopeCliffsAndBoulders(T, Rng);
