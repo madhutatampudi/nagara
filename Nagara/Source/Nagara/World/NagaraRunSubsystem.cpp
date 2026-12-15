@@ -103,6 +103,8 @@ void UNagaraRunSubsystem::EndRun(UObject* WorldContext, bool bVictory, float Del
 	bEnding = true;
 	Level = 1;
 	Carry = FCarry();
+	bOpeningBoonOffered = false;
+	EliteBoonLevel = 0;
 	(bVictory ? Completions : Deaths)++;
 	UE_LOG(LogNagaraRun, Display, TEXT("NAGARA_RUN loop %d ended (%s), seed %d"), Loop, bVictory ? TEXT("completed") : TEXT("death"), Seed);
 	++Loop;

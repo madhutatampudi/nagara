@@ -40,6 +40,8 @@ public:
 		float DamageTakenMultiplier = 1.f;
 		float SpeedMultiplier = 1.f;
 		float HP = 0.f;
+		/** Opening/elite boons owned (id -> rank): re-applied on the next level, lost on death */
+		TMap<FName, int32> Boons;
 	};
 
 	/** Goal reached: go on to the next, harder level of this loop, keeping power-ups and health */
@@ -63,6 +65,15 @@ public:
 
 	/** Power-ups gained this run, in the order they were first picked up */
 	void GetBuffs(TArray<TPair<FString, int32>>& Out) const;
+
+	// ---------------- open-world boon offers (NagaraBoonOffer): once per run, cleared when the run ends ----------------
+
+	bool IsOpeningBoonOffered() const { return bOpeningBoonOffered; }
+	void MarkOpeningBoonOffered() { bOpeningBoonOffered = true; }
+	int32 GetEliteBoonLevel() const { return EliteBoonLevel; }
+	void MarkEliteBoonOffered() { EliteBoonLevel = Level; }
+	/** Scripted check only: the boon the auto-pick took, so the check can follow it through a level change and a death */
+	FName CheckBoonId;
 
 	// ---------------- quick-slot items (drops only; kept from level to level, lost on death) ----------------
 
@@ -106,6 +117,8 @@ private:
 	int32 Completions = 0;
 	bool bRunActive = false;
 	bool bEnding = false;
+	bool bOpeningBoonOffered = false;
+	int32 EliteBoonLevel = 0;
 	TMap<FString, int32> Buffs;
 	TArray<FString> BuffOrder;
 	int32 ItemCounts[NagaraItems::Count] = { 0, 0, 0, 0 };
