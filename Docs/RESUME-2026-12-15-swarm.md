@@ -1,0 +1,36 @@
+# RESUME HERE: swarm of 2026-12-15
+
+Read this first after a usage-limit stop. Newest log line is at the bottom. Update it after every step.
+
+## How to resume
+1. `git worktree list`, then `git log --oneline -5` and `git status --short` in each folder below.
+2. `python D:/AI/GridShare/gs.py list` (a rental costs 22 INR/h: stop it with `gs.py stop <id>` if no UniRig job is running).
+3. Helpers do not survive a closed session. Their committed and uncommitted work stays in their folders; restart only the unfinished ones, from this table.
+4. One Unreal at a time. Codex works in D:/AI/Game: never edit there.
+
+## Parts
+| Part | Folder / branch | State |
+|---|---|---|
+| Lead: raider swing fix, death fix, merge, checks | D:/AI/Game_claude, claude/enemy-swing-reach | in progress |
+| Breath (dodge + sprint stamina) | D:/AI/Game_wt/breath, claude/swarm-breath | code done 4711f97, reviewed; NOT compiled. Check `Nagara.Combat.Breath` tests, CombatCheck Breath* rows, HUD look |
+| Boss phase 2 + looter adds | D:/AI/Game_wt/boss, claude/swarm-boss | helper running. Spec: design-round file 05 + Decisions.md 2026-12-09 |
+| Side missions (bounty, trial, rescue, cache hunt) | D:/AI/Game_wt/missions, claude/swarm-missions | helper running. Spec: design-round files 04, 11, 20 |
+| Boss body, raider shield, looter pack models | D:/AI/Game_wt/models, claude/swarm-models; output in its Downloads/Blender/Swarm | helper running |
+| UniRig on rented GPU | instance a1bec6bf, /workspace/UniRig; results D:/AI/Blender/Meshy/UniRig_test | helper running |
+| Feature ideas | Docs/Design/2026-12-15-feature-brainstorm-PROPOSED.md | done; OWNER PICKS before anything is built |
+
+## Next steps, in order
+1. Build, run CombatCheck and the world 1 fight check; read the `NAGARA_SWING` lines (Verbose LogNagaraEnemy) to see why swings miss; fix in ANagaraEnemy only (not Variant_*); repeat the checks (C106: seeds 7 and 42, three times each).
+2. Confirm the death fix in the game (C111).
+3. Merge breath, then missions, then boss into the lead branch; build and test after each one.
+4. Import the models, look at them in the game.
+5. Remove plugin junctions in Game_claude/Nagara/Plugins (junctions only, not their targets) before deleting the worktree.
+
+## Open questions for the owner
+- Which brainstorm ideas to build (recommended: opening boon, combat sound, valley states).
+- May camps and fog differ between visits? Placeholder script-made sounds or a free pack? May lost gear be won back once?
+
+## Log
+- Codex's pass committed as 2f1f262 (not pushed).
+- Swing trace instrumentation added to NagaraEnemy.cpp; first build in Game_claude finished with exit code 0 (it was started before the death fix).
+- Death now returns to the same world: 127b1dc, not compiled or run.

@@ -906,6 +906,16 @@ void ANagaraEnemy::DoAttackTrace(FName DamageSourceBone)
 	const bool bCharged = Anim && ChargedAttackMontage && Anim->Montage_IsPlaying(ChargedAttackMontage);
 	UE_LOG(LogNagaraEnemy, Verbose, TEXT("NAGARA_TRACE %s swing from bone %s at height %.0f: %d pawn hits"),
 		*GetName(), *DamageSourceBone.ToString(), Start.Z - (GetActorLocation().Z - GetSimpleCollisionHalfHeight()), Hits.Num());
+	if (const APawn* Aim = UE_LOG_ACTIVE(LogNagaraEnemy, Verbose) ? UGameplayStatics::GetPlayerPawn(this, 0) : nullptr)
+	{
+		// where the player stood in this enemy's own space (X ahead, Y right), and where the blow was swept
+		const FTransform Frame(GetActorRotation(), GetActorLocation());
+		const FVector Player = Frame.InverseTransformPosition(Aim->GetActorLocation());
+		const FVector Hand = Frame.InverseTransformPosition(Start);
+		UE_LOG(LogNagaraEnemy, Verbose, TEXT("NAGARA_SWING %s: player ahead %.0f right %.0f up %.0f cm, %.0f deg off facing; hand ahead %.0f right %.0f up %.0f; reach %.0f radius %.0f; controller %.0f deg off body; charged %d"),
+			*GetName(), Player.X, Player.Y, Player.Z, FMath::RadiansToDegrees(FMath::Atan2(Player.Y, Player.X)), Hand.X, Hand.Y, Hand.Z,
+			MeleeTraceDistance, MeleeTraceRadius, FRotator::NormalizeAxis(GetControlRotation().Yaw - GetActorRotation().Yaw), bCharged);
+	}
 
 	TSet<AActor*> Done;
 	for (const FHitResult& H : Hits)
