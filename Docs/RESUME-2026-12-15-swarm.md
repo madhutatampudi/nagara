@@ -37,3 +37,4 @@ Read this first after a usage-limit stop. Newest log line is at the bottom. Upda
 - Models helper finished (b0b9b16). Boss body 2.25 m, 39.6k tris, Mannequin bones; shield, sack, hood, hook blade. Self-reported weak spots: flat skin, tube-like limbs, crude sack and hood.
 - Helper left stray previews in C:/Downloads/Blender/Swarm; its delete was blocked, so the owner decides.
 - Second build + CombatCheck with swing logging started; log copies to the job tmp folder, otherwise %TEMP%/nagara_check.log.
+- Lead looked at the model previews. Boss body REJECTED for the game: mannequin-like tubes, upright not hunched, visible gaps at the hips, jagged mask; far from the owner's picture. Do not import it as the boss look; keep the script only as a size/rig stand-in. Shield and hook blade are good enough to try in the game; hood and sack need rework. Real boss look = Meshy asset bible file 03 (paid, owner's decision).
