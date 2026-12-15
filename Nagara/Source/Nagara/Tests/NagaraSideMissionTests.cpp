@@ -9,11 +9,11 @@
 namespace
 {
 	constexpr EAutomationTestFlags NagaraSideMissionTestFlags = EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter;
-	using S = ENagaraSideMissionState;
-	using E = ENagaraSideMissionEvent;
+	using SideState = ENagaraSideMissionState;
+	using SideEvent = ENagaraSideMissionEvent;
 
 	/** TestEqual has no overload for enum classes */
-	template <typename T> void ExpectEq(FAutomationTestBase& Test, const FString& What, T Actual, T Expected)
+	template <typename T> void SideMissionExpectEq(FAutomationTestBase& Test, const FString& What, T Actual, T Expected)
 	{
 		Test.TestTrue(*What, Actual == Expected);
 	}
@@ -23,31 +23,31 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FNagaraSideMissionStateTest, "Nagara.SideMissio
 bool FNagaraSideMissionStateTest::RunTest(const FString&)
 {
 	// the normal way through
-	ExpectEq(*this, TEXT("hidden + discover = found"), NagaraSideMission::Next(S::Hidden, E::Discover), S::Found);
-	ExpectEq(*this, TEXT("found + start = active"), NagaraSideMission::Next(S::Found, E::Start), S::Active);
-	ExpectEq(*this, TEXT("active + complete = done"), NagaraSideMission::Next(S::Active, E::Complete), S::Done);
+	SideMissionExpectEq(*this, TEXT("hidden + discover = found"), NagaraSideMission::Next(SideState::Hidden, SideEvent::Discover), SideState::Found);
+	SideMissionExpectEq(*this, TEXT("found + start = active"), NagaraSideMission::Next(SideState::Found, SideEvent::Start), SideState::Active);
+	SideMissionExpectEq(*this, TEXT("active + complete = done"), NagaraSideMission::Next(SideState::Active, SideEvent::Complete), SideState::Done);
 	// walking straight into a site skips the found state
-	ExpectEq(*this, TEXT("hidden + start = active"), NagaraSideMission::Next(S::Hidden, E::Start), S::Active);
+	SideMissionExpectEq(*this, TEXT("hidden + start = active"), NagaraSideMission::Next(SideState::Hidden, SideEvent::Start), SideState::Active);
 	// failing and trying again
-	ExpectEq(*this, TEXT("active + fail = failed"), NagaraSideMission::Next(S::Active, E::Fail), S::Failed);
-	ExpectEq(*this, TEXT("failed + retry = found"), NagaraSideMission::Next(S::Failed, E::Retry), S::Found);
+	SideMissionExpectEq(*this, TEXT("active + fail = failed"), NagaraSideMission::Next(SideState::Active, SideEvent::Fail), SideState::Failed);
+	SideMissionExpectEq(*this, TEXT("failed + retry = found"), NagaraSideMission::Next(SideState::Failed, SideEvent::Retry), SideState::Found);
 
 	// done is final, and an event that does not fit changes nothing
-	for (E Event : { E::Discover, E::Start, E::Complete, E::Fail, E::Retry })
+	for (SideEvent Event : { SideEvent::Discover, SideEvent::Start, SideEvent::Complete, SideEvent::Fail, SideEvent::Retry })
 	{
-		ExpectEq(*this, FString::Printf(TEXT("done stays done on event %d"), int32(Event)), NagaraSideMission::Next(S::Done, Event), S::Done);
+		SideMissionExpectEq(*this, FString::Printf(TEXT("done stays done on event %d"), int32(Event)), NagaraSideMission::Next(SideState::Done, Event), SideState::Done);
 	}
-	ExpectEq(*this, TEXT("hidden cannot complete"), NagaraSideMission::Next(S::Hidden, E::Complete), S::Hidden);
-	ExpectEq(*this, TEXT("hidden cannot fail"), NagaraSideMission::Next(S::Hidden, E::Fail), S::Hidden);
-	ExpectEq(*this, TEXT("found cannot complete"), NagaraSideMission::Next(S::Found, E::Complete), S::Found);
-	ExpectEq(*this, TEXT("found ignores a second discover"), NagaraSideMission::Next(S::Found, E::Discover), S::Found);
-	ExpectEq(*this, TEXT("active cannot be discovered again"), NagaraSideMission::Next(S::Active, E::Discover), S::Active);
-	ExpectEq(*this, TEXT("active cannot start again"), NagaraSideMission::Next(S::Active, E::Start), S::Active);
-	ExpectEq(*this, TEXT("failed cannot complete"), NagaraSideMission::Next(S::Failed, E::Complete), S::Failed);
-	ExpectEq(*this, TEXT("failed cannot start without a retry"), NagaraSideMission::Next(S::Failed, E::Start), S::Failed);
+	SideMissionExpectEq(*this, TEXT("hidden cannot complete"), NagaraSideMission::Next(SideState::Hidden, SideEvent::Complete), SideState::Hidden);
+	SideMissionExpectEq(*this, TEXT("hidden cannot fail"), NagaraSideMission::Next(SideState::Hidden, SideEvent::Fail), SideState::Hidden);
+	SideMissionExpectEq(*this, TEXT("found cannot complete"), NagaraSideMission::Next(SideState::Found, SideEvent::Complete), SideState::Found);
+	SideMissionExpectEq(*this, TEXT("found ignores a second discover"), NagaraSideMission::Next(SideState::Found, SideEvent::Discover), SideState::Found);
+	SideMissionExpectEq(*this, TEXT("active cannot be discovered again"), NagaraSideMission::Next(SideState::Active, SideEvent::Discover), SideState::Active);
+	SideMissionExpectEq(*this, TEXT("active cannot start again"), NagaraSideMission::Next(SideState::Active, SideEvent::Start), SideState::Active);
+	SideMissionExpectEq(*this, TEXT("failed cannot complete"), NagaraSideMission::Next(SideState::Failed, SideEvent::Complete), SideState::Failed);
+	SideMissionExpectEq(*this, TEXT("failed cannot start without a retry"), NagaraSideMission::Next(SideState::Failed, SideEvent::Start), SideState::Failed);
 
 	// every state has a name
-	for (S State : { S::Hidden, S::Found, S::Active, S::Done, S::Failed })
+	for (SideState State : { SideState::Hidden, SideState::Found, SideState::Active, SideState::Done, SideState::Failed })
 	{
 		TestTrue(FString::Printf(TEXT("state %d has a name"), int32(State)), FCString::Strcmp(NagaraSideMission::StateName(State), TEXT("?")) != 0);
 	}
@@ -122,10 +122,10 @@ bool FNagaraSideMissionRewardTest::RunTest(const FString&)
 	TestFalse(TEXT("one raider woke: not quiet"), NagaraSideMission::IsQuiet(1));
 
 	const FNagaraMissionReward Bounty = NagaraSideMission::RewardFor(ENagaraMissionKind::Bounty, false);
-	ExpectEq(*this, TEXT("bounty source"), Bounty.Source, ENagaraDropSource::Bounty);
+	SideMissionExpectEq(*this, TEXT("bounty source"), Bounty.Source, ENagaraDropSource::Bounty);
 	TestFalse(TEXT("bounty has no bonus Rare"), Bounty.bBonusRare);
 	const FNagaraMissionReward Shrine = NagaraSideMission::RewardFor(ENagaraMissionKind::ShrineTrial, false);
-	ExpectEq(*this, TEXT("shrine source"), Shrine.Source, ENagaraDropSource::Elite);
+	SideMissionExpectEq(*this, TEXT("shrine source"), Shrine.Source, ENagaraDropSource::Elite);
 	const FNagaraMissionReward Loud = NagaraSideMission::RewardFor(ENagaraMissionKind::Rescue, false);
 	const FNagaraMissionReward Quiet = NagaraSideMission::RewardFor(ENagaraMissionKind::Rescue, true);
 	TestFalse(TEXT("loud rescue: no bonus Rare"), Loud.bBonusRare);
@@ -133,7 +133,7 @@ bool FNagaraSideMissionRewardTest::RunTest(const FString&)
 	TestEqual(TEXT("rescue pays the same gold either way"), Loud.Gold, Quiet.Gold);
 	TestTrue(TEXT("rescue pays gold"), Loud.Gold > 0);
 	const FNagaraMissionReward Cache = NagaraSideMission::RewardFor(ENagaraMissionKind::CacheHunt, true);
-	ExpectEq(*this, TEXT("cache source"), Cache.Source, ENagaraDropSource::Cache);
+	SideMissionExpectEq(*this, TEXT("cache source"), Cache.Source, ENagaraDropSource::Cache);
 	TestFalse(TEXT("quiet means nothing to a cache"), Cache.bBonusRare);
 	TestTrue(TEXT("cache pays gold"), Cache.Gold > 0);
 	const FNagaraMissionReward Cave = NagaraSideMission::RewardFor(ENagaraMissionKind::Cave, true);

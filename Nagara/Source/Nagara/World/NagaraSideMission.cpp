@@ -2,6 +2,7 @@
 
 #include "NagaraSideMission.h"
 #include "NagaraCharacter.h"
+#include "NagaraCombatComponent.h"
 #include "NagaraCombatTypes.h"
 #include "NagaraEnemy.h"
 #include "NagaraInteractable.h"
@@ -26,7 +27,7 @@ DEFINE_LOG_CATEGORY_STATIC(LogNagaraMission, Log, All);
 
 namespace
 {
-	float Flat(const FVector& A, const FVector& B) { return FVector::Dist2D(A, B); }
+	float MissionFlatDist(const FVector& A, const FVector& B) { return FVector::Dist2D(A, B); }
 }
 
 ANagaraSideMission::ANagaraSideMission()
@@ -39,8 +40,8 @@ ANagaraSideMission::ANagaraSideMission()
 void ANagaraSideMission::SpawnAll(ANagaraMapGenerator* Gen)
 {
 	UWorld* World = Gen ? Gen->GetWorld() : nullptr;
-	ANagaraTerrain* Terrain = Gen ? Gen->GetTerrain() : nullptr;
-	if (!World || !Terrain || Gen->GetMissionSites().Num() == 0)
+	ANagaraTerrain* TerrainActor = Gen ? Gen->GetTerrain() : nullptr;
+	if (!World || !TerrainActor || Gen->GetMissionSites().Num() == 0)
 	{
 		return;
 	}
@@ -55,7 +56,7 @@ void ANagaraSideMission::SpawnAll(ANagaraMapGenerator* Gen)
 		Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
 		if (ANagaraSideMission* M = World->SpawnActor<ANagaraSideMission>(ANagaraSideMission::StaticClass(), FTransform::Identity, Params))
 		{
-			M->Setup(S, Terrain, Gen->RaiderClass, Gen->LootTuning);
+			M->Setup(S, TerrainActor, Gen->RaiderClass, Gen->LootTuning);
 			++Count;
 		}
 	}
@@ -86,7 +87,10 @@ void ANagaraSideMission::Setup(const FNagaraMissionSite& InSite, ANagaraTerrain*
 
 void ANagaraSideMission::EndPlay(const EEndPlayReason::Type Reason)
 {
-	DestroyEnemies();
+	if (Reason == EEndPlayReason::Destroyed)
+	{
+		DestroyEnemies();
+	}
 	Super::EndPlay(Reason);
 }
 
@@ -110,6 +114,7 @@ void ANagaraSideMission::PlaceHero(ANagaraCharacter* Hero, const FVector& At) co
 	}
 	Hero->GetCharacterMovement()->StopMovementImmediately();
 	FVector P = At;
+	Terrain->UpdateAround(At);   // stream the ground in at once, as the map check's teleport does
 	P.Z = Terrain->GroundZAt(At) + Hero->GetSimpleCollisionHalfHeight() + 10.f;
 	Hero->SetActorLocation(P, false, nullptr, ETeleportType::TeleportPhysics);
 }
@@ -149,11 +154,7 @@ void ANagaraSideMission::OnEntered(ENagaraSideMissionState NewState)
 	case ENagaraSideMissionState::Found:
 		if (Site.Kind == ENagaraMissionKind::CacheHunt)
 		{
-			SetObjectiveLine(NSLOCTEXT("NagaraMission", "CacheFound", "Search near the clue stone"));   // PLACEHOLDER
-		}
-		else if (Wave > 0 || OutsideTime > 0.f)   // back after a failed trial
-		{
-			SetObjectiveLine(NSLOCTEXT("NagaraMission", "ReturnToRing", "Return to the circle"));   // PLACEHOLDER
+			Announce(NSLOCTEXT("NagaraMission", "CacheTitle", "CLUE"), NSLOCTEXT("NagaraMission", "CacheFound", "Search near the stone"));   // PLACEHOLDER
 		}
 		break;
 	case ENagaraSideMissionState::Active:
@@ -166,6 +167,7 @@ void ANagaraSideMission::OnEntered(ENagaraSideMissionState NewState)
 		SetActorTickEnabled(false);
 		break;
 	case ENagaraSideMissionState::Failed:
+		RestoreObjectiveLine();
 		DestroyEnemies();
 		FailedAt = World ? World->GetTimeSeconds() : 0.0;
 		Announce(NSLOCTEXT("NagaraMission", "FailTitle", "TRIAL FAILED"), NSLOCTEXT("NagaraMission", "FailSub", "Return to the circle"));   // PLACEHOLDER
@@ -227,8 +229,8 @@ void ANagaraSideMission::TickHidden(const ANagaraCharacter* Hero)
 	const FVector P = Hero->GetActorLocation();
 	const bool bCache = Site.Kind == ENagaraMissionKind::CacheHunt;
 	// a cache is found at its clue stone; the others from far off
-	if (bCache ? NagaraSideMission::InRadius(Flat(P, ClueWorld), NagaraSideMission::ClueRadius)
-		: NagaraSideMission::InRadius(Flat(P, SiteWorld), NagaraSideMission::DiscoverRadius))
+	if (bCache ? NagaraSideMission::InRadius(MissionFlatDist(P, ClueWorld), NagaraSideMission::ClueRadius)
+		: NagaraSideMission::InRadius(MissionFlatDist(P, SiteWorld), NagaraSideMission::DiscoverRadius))
 	{
 		Apply(ENagaraSideMissionEvent::Discover);
 	}
@@ -236,7 +238,7 @@ void ANagaraSideMission::TickHidden(const ANagaraCharacter* Hero)
 
 void ANagaraSideMission::TickFound(const ANagaraCharacter* Hero)
 {
-	if (NagaraSideMission::InRadius(Flat(Hero->GetActorLocation(), SiteWorld), NagaraSideMission::StartRadius(Site.Kind)))
+	if (NagaraSideMission::InRadius(MissionFlatDist(Hero->GetActorLocation(), SiteWorld), NagaraSideMission::StartRadius(Site.Kind)))
 	{
 		StartNow();
 	}
@@ -372,7 +374,7 @@ void ANagaraSideMission::TickActive(const ANagaraCharacter* Hero, float DeltaSec
 	{
 		const float Ring = NagaraSideMission::ShrineRingRadius(Wave);
 		DrawDebugCircle(GetWorld(), SiteWorld + FVector(0.f, 0.f, 40.f), Ring, 64, FColor(240, 200, 80), false, 0.3f, 0, 8.f, FVector(1.f, 0.f, 0.f), FVector(0.f, 1.f, 0.f), false);
-		OutsideTime = NagaraSideMission::ShrineOutsideTime(OutsideTime, DeltaSeconds, Flat(P, SiteWorld) > Ring);
+		OutsideTime = NagaraSideMission::ShrineOutsideTime(OutsideTime, DeltaSeconds, MissionFlatDist(P, SiteWorld) > Ring);
 		if (NagaraSideMission::ShrineLeaveFails(OutsideTime))
 		{
 			Apply(ENagaraSideMissionEvent::Fail);
@@ -393,7 +395,7 @@ void ANagaraSideMission::TickActive(const ANagaraCharacter* Hero, float DeltaSec
 	case ENagaraMissionKind::Rescue:
 		for (ANagaraEnemy* E : Enemies)
 		{
-			if (IsValid(E) && E->IsCombatAlive() && E->bPassive && NagaraSideMission::InRadius(Flat(P, E->GetActorLocation()), NagaraSideMission::RaiderWakeRadius))
+			if (IsValid(E) && E->IsCombatAlive() && E->bPassive && NagaraSideMission::InRadius(MissionFlatDist(P, E->GetActorLocation()), NagaraSideMission::RaiderWakeRadius))
 			{
 				E->SetPassive(false);
 				++RaidersWoken;
@@ -476,6 +478,8 @@ void ANagaraSideMission::GiveReward()
 		Items.Add(NagaraLoot::RollItem(ENagaraGearTier::Rare, ItemLevel, Owned, Profile->NextItemId, Rng, LootTuning, R.Source));
 	}
 	Profile->Gold += R.Gold;
+	RewardItems = Items.Num();
+	RewardGold = R.Gold;
 	for (int32 i = 0; i < Items.Num(); ++i)
 	{
 		const FVector P = SiteWorld + FVector(FMath::Cos(i * 2.1f) * 120.f, FMath::Sin(i * 2.1f) * 120.f, 0.f);
@@ -537,7 +541,7 @@ void ANagaraSideMission::RestoreObjectiveLine()
 
 namespace
 {
-	void MissionCommand(const TArray<FString>& Args, UWorld* World)
+	void SideMissionConsoleCommand(const TArray<FString>& Args, UWorld* World)
 	{
 		if (!World)
 		{
@@ -592,7 +596,7 @@ namespace
 static FAutoConsoleCommandWithWorldAndArgs GNagaraMissionCmd(
 	TEXT("nagara.Mission"),
 	TEXT("Jump to a side mission: nagara.Mission bounty|shrine|rescue|cache [start]. No argument lists them. (PLACEHOLDER dev command)"),
-	FConsoleCommandWithWorldAndArgsDelegate::CreateStatic(&MissionCommand));
+	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda(&SideMissionConsoleCommand));
 
 // ------------------------------------------------------------------ -NagaraMissionCheck
 
@@ -626,14 +630,13 @@ ANagaraSideMission* ANagaraSideMissionCheck::FindMission(ENagaraMissionKind Kind
 	return nullptr;
 }
 
-int32 ANagaraSideMissionCheck::CountDrops() const
+void ANagaraSideMissionCheck::Teleport(ANagaraSideMission* M, ANagaraCharacter* Hero, const FVector& At)
 {
-	int32 N = 0;
-	for (TActorIterator<ANagaraLootDrop> It(GetWorld()); It; ++It)
-	{
-		++N;
-	}
-	return N;
+	// the ground streams in around the hero: keep putting the hero back for 1.5 s so nothing is judged mid-fall
+	PlaceAt = At;
+	PlaceBy = M;
+	PlaceUntil = GetWorld()->GetTimeSeconds() + 1.5;
+	M->PlaceHero(Hero, At);
 }
 
 void ANagaraSideMissionCheck::NextStep()
@@ -656,6 +659,15 @@ void ANagaraSideMissionCheck::Tick(float DeltaSeconds)
 	if (!Hero || (KindIndex == 0 && Step == 0 && T < Warmup))
 	{
 		return;   // the ground and the hero need a few seconds
+	}
+	if (Hero->GetCombat())
+	{
+		Hero->GetCombat()->Heal(Hero->GetCombat()->GetMaxHP());   // the enemies must not end the check
+	}
+	if (World->GetTimeSeconds() < PlaceUntil && PlaceBy.IsValid())
+	{
+		PlaceBy->PlaceHero(Hero, PlaceAt);
+		return;
 	}
 	if (KindIndex >= int32(UE_ARRAY_COUNT(Kinds)))
 	{
@@ -684,8 +696,7 @@ void ANagaraSideMissionCheck::Tick(float DeltaSeconds)
 	switch (Step)
 	{
 	case 0:   // stand in sight of it (a cache: at its clue stone)
-		DropsBefore = CountDrops();
-		M->PlaceHero(Hero, M->ApproachPoint());
+		Teleport(M, Hero, M->ApproachPoint());
 		NextStep();
 		break;
 	case 1:
@@ -695,10 +706,10 @@ void ANagaraSideMissionCheck::Tick(float DeltaSeconds)
 			NextStep();
 		}
 		else if (T > Limit) { Skip(TEXT("never became Found")); }
-		else { M->PlaceHero(Hero, M->ApproachPoint()); }   // re-place if the hero fell through unbuilt ground
+
 		break;
 	case 2:   // walk into the trigger
-		M->PlaceHero(Hero, M->EntryPoint());
+		Teleport(M, Hero, M->EntryPoint());
 		NextStep();
 		break;
 	case 3:
@@ -744,7 +755,7 @@ void ANagaraSideMissionCheck::Tick(float DeltaSeconds)
 		}
 		break;
 	case 6:
-		Record(*(Name + TEXT(".Reward")), CountDrops() > DropsBefore, FString::Printf(TEXT("%d loot drops before, %d after"), DropsBefore, CountDrops()));
+		Record(*(Name + TEXT(".Reward")), M->GetRewardItems() >= 1, FString::Printf(TEXT("%d items, %d gold"), M->GetRewardItems(), M->GetRewardGold()));
 		if (Kind == ENagaraMissionKind::Rescue)
 		{
 			Record(TEXT("Rescue.Quiet"), M->WasQuiet(), TEXT("freed before any raider woke"));

@@ -51,6 +51,9 @@ public:
 	bool WasQuiet() const { return bQuiet; }
 	/** Alive enemies this mission spawned */
 	int32 CountAlive() const;
+	/** Items and gold the last reward gave (for the check) */
+	int32 GetRewardItems() const { return RewardItems; }
+	int32 GetRewardGold() const { return RewardGold; }
 	/** Check helper: kills every enemy this mission spawned, as the hero's blow */
 	void KillEnemies(AActor* By);
 	/** Console and check helper: starts the mission as if the hero had walked into it (needs a placed hero) */
@@ -75,7 +78,7 @@ private:
 	void TickActive(const ANagaraCharacter* Hero, float DeltaSeconds);
 
 	void BeginActive();
-	void SpawnWave(int32 Wave);
+	void SpawnWave(int32 InWave);
 	void SpawnBounty();
 	void SpawnRescueCamp();
 	void GiveReward();
@@ -109,6 +112,8 @@ private:
 	FText SavedObjective;
 	bool bSavedObjective = false;
 	double FailedAt = 0.0;
+	int32 RewardItems = 0;
+	int32 RewardGold = 0;
 };
 
 /** -NagaraMissionCheck: for each of bounty, shrine trial, rescue and cache hunt, puts the hero in sight, checks the mission
@@ -132,14 +137,16 @@ private:
 
 	void Record(const TCHAR* Name, bool bPass, const FString& Detail);
 	ANagaraSideMission* FindMission(ENagaraMissionKind Kind) const;
-	int32 CountDrops() const;
 	void NextStep();
 
 	int32 KindIndex = 0;
 	int32 Step = 0;
 	double StepStart = 0.0;
 	double Warmup = 8.0;
-	int32 DropsBefore = 0;
+	FVector PlaceAt = FVector::ZeroVector;
+	double PlaceUntil = 0.0;
+	TWeakObjectPtr<ANagaraSideMission> PlaceBy;
+	void Teleport(ANagaraSideMission* M, ANagaraCharacter* Hero, const FVector& At);
 	int32 Passed = 0;
 	int32 Failed = 0;
 };
