@@ -22,6 +22,18 @@ namespace
 	}
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FNagaraEnemySwingSweepTest, "Nagara.Combat.EnemySwingSweep", NagaraCombatTestFlags)
+bool FNagaraEnemySwingSweepTest::RunTest(const FString&)
+{
+	// measured 2026-12-15 on world 1: a charged lunge put the hand 166 cm ahead with the hero only 71 cm ahead, and missed
+	const FVector Fwd = FVector::ForwardVector;
+	const FVector Lunge = NagaraEnemyRules::SwingSweepStart(FVector(166.f, -19.f, 32.f), FVector::ZeroVector, Fwd);
+	TestTrue(TEXT("a lunge's sweep begins at the body, level with the hand"), Lunge.Equals(FVector(0.f, -19.f, 32.f), 0.01f));
+	TestTrue(TEXT("a hand behind the body keeps its own start"),
+		NagaraEnemyRules::SwingSweepStart(FVector(-20.f, 10.f, 5.f), FVector::ZeroVector, Fwd).Equals(FVector(-20.f, 10.f, 5.f), 0.01f));
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FNagaraComboFlowTest, "Nagara.Combat.Combo.LightLightHeavyFinisher", NagaraCombatTestFlags)
 bool FNagaraComboFlowTest::RunTest(const FString&)
 {

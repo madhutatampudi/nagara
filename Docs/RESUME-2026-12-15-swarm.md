@@ -44,3 +44,6 @@ Read this first after a usage-limit stop. Newest log line is at the bottom. Upda
 - Boss map hook reviewed: second wind returns the boss to its saved seat. Dry-run merges checked; nothing merged yet. First CombatCheck with swing logging still running.
 - Build with the death fix: OK. CombatCheck 62/62 (one run). It logged no swings: `-LogCmds="A B"` loses its quotes through run_game.ps1. Use `-ini:Engine:[Core.Log]:LogNagaraEnemy=Verbose` instead.
 - World 1 MapCheck started with swing logging (seed 7, -NagaraWorld=1); log copied to Nagara/Saved/mapcheck_swing_7.log when done. It also covers C111.
+- MapCheck seed 7: 26/29, same three rows failing as Codex's last run (Layout 5427 ms, Sightlines 28.3%, Perf). Perf was worse (start/middle/goal 30/24/18 fps vs 28/29/30), one run while other jobs may have been using the PC: repeat on a quiet PC.
+- C111: hero died in world 2 and came back to world 2 (before the fix it would have changed world). Finishing world 1 still goes on to world 2: owner to decide (plan says back to camp).
+- SWING CAUSE FOUND: facing is fine; the sweep began at the hand, which a lunge carries past a close hero. Fixed with SwingSweepStart + test Nagara.Combat.EnemySwingSweep. Build, test and MapCheck seeds 7 and 42 started; logs go to Nagara/Saved/mapcheck_fix_<seed>.log. Remaining C106 repeats after the merges.

@@ -58,6 +58,13 @@ struct FNagaraDangerArcSample
 
 namespace NagaraEnemyRules
 {
+	/** Where a melee swing's sweep begins: level with the hand, but never ahead of the attacker's own body. A lunge can carry the
+	 *  hand past a target standing close, and a sweep that began at the hand then missed them. */
+	inline FVector SwingSweepStart(const FVector& Hand, const FVector& Body, const FVector& Forward)
+	{
+		return Hand - Forward * FMath::Max(FVector::DotProduct(Hand - Body, Forward), 0.0);
+	}
+
 	inline float ScoreTokenCandidate(const FNagaraTokenCandidate& C, double Now, const FNagaraTokenConfig& Cfg)
 	{
 		if (!C.bEligible)

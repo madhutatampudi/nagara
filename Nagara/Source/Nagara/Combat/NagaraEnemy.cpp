@@ -899,7 +899,8 @@ void ANagaraEnemy::DoAttackTrace(FName DamageSourceBone)
 	const FVector End = Start + GetActorForwardVector() * MeleeTraceDistance;
 	FCollisionQueryParams Params(SCENE_QUERY_STAT(NagaraEnemyTrace), false, this);
 	TArray<FHitResult> Hits;
-	GetWorld()->SweepMultiByObjectType(Hits, Start, End, FQuat::Identity, FCollisionObjectQueryParams(ECC_Pawn),
+	const FVector SweepStart = NagaraEnemyRules::SwingSweepStart(Start, GetActorLocation(), GetActorForwardVector());
+	GetWorld()->SweepMultiByObjectType(Hits, SweepStart, End, FQuat::Identity, FCollisionObjectQueryParams(ECC_Pawn),
 		FCollisionShape::MakeSphere(MeleeTraceRadius), Params);
 
 	const UAnimInstance* Anim = GetMesh()->GetAnimInstance();

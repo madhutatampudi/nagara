@@ -1,5 +1,11 @@
 # NAGARA — Change Log
 
+## 2026-12-15 - Raider swings no longer pass through a hero standing close
+
+- Cause, measured on world 1: the raiders face the hero within 1 degree, but a charged lunge put the hand 166 cm ahead while the hero stood 71 cm ahead. The hit sweep started at the hand, so it began behind the hero. It now starts level with the hand at the raider's own body (`NagaraEnemyRules::SwingSweepStart`); its far end is unchanged, so raiders gain no reach.
+- Two other misses in the same run were real: the hero was 2.3 m and 3.9 m away and well below the raider.
+- Verbose `LogNagaraEnemy` now prints a `NAGARA_SWING` line per swing. Turn it on with `-ini:Engine:[Core.Log]:LogNagaraEnemy=Verbose`.
+
 ## 2026-12-15 - A death returns to the same world
 
 - `UNagaraRunSubsystem::EndRun` keeps the current world after a death. It used to pick a different one, which broke the 2026-12-09 decision ("the next visit starts at the current world again") and dropped the player into worlds 2-5, which are mostly bare. The run seed still changes, so loot still varies.
