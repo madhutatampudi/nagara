@@ -13,7 +13,11 @@
 #include "NagaraRunSubsystem.h"
 #include "NagaraTerrainActor.h"
 #include "Components/SceneComponent.h"
-#include "DrawDebugHelpers.h"
+#include "Components/InstancedStaticMeshComponent.h"
+#include "Animation/AnimationAsset.h"
+#include "Engine/SkeletalMesh.h"
+#include "Engine/StaticMesh.h"
+#include "Materials/MaterialInterface.h"
 #include "Engine/GameInstance.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
@@ -161,12 +165,14 @@ void ANagaraSideMission::OnEntered(ENagaraSideMissionState NewState)
 		BeginActive();
 		break;
 	case ENagaraSideMissionState::Done:
+		HideRing();
 		GiveReward();
 		Announce(NSLOCTEXT("NagaraMission", "DoneTitle", "MISSION COMPLETE"), NSLOCTEXT("NagaraMission", "DoneSub", "Reward dropped"));   // PLACEHOLDER
 		RestoreObjectiveLine();
 		SetActorTickEnabled(false);
 		break;
 	case ENagaraSideMissionState::Failed:
+		HideRing();
 		RestoreObjectiveLine();
 		DestroyEnemies();
 		FailedAt = World ? World->GetTimeSeconds() : 0.0;
@@ -320,6 +326,7 @@ void ANagaraSideMission::SpawnWave(int32 InWave)
 	Wave = InWave;
 	DestroyEnemies();
 	const float Ring = NagaraSideMission::ShrineRingRadius(InWave);
+	ShowRing(Ring);
 	const int32 N = NagaraSideMission::ShrineWaveSize(InWave);
 	for (int32 i = 0; i < N; ++i)
 	{
@@ -332,6 +339,53 @@ void ANagaraSideMission::SpawnWave(int32 InWave)
 	}
 	SetObjectiveLine(FText::Format(NSLOCTEXT("NagaraMission", "ShrineObj", "Defeat wave {0} of {1}: stay in the ring"),   // PLACEHOLDER
 		FText::AsNumber(InWave + 1), FText::AsNumber(NagaraSideMission::ShrineWaves)));
+}
+
+void ANagaraSideMission::ShowRing(float Radius)
+{
+	// one instanced component of flat cube segments, each set on the ground under it so the ring follows uneven land
+	if (!RingMarks)
+	{
+		UStaticMesh* Cube = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube"));
+		if (!Cube)
+		{
+			return;
+		}
+		RingMarks = NewObject<UInstancedStaticMeshComponent>(this, TEXT("RingMarks"));
+		RingMarks->SetStaticMesh(Cube);
+		if (UMaterialInterface* Gold = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Combat/Materials/MI_Astra_Gold"), nullptr, LOAD_NoWarn))
+		{
+			RingMarks->SetMaterial(0, Gold);
+		}
+		RingMarks->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		RingMarks->SetGenerateOverlapEvents(false);
+		RingMarks->SetCastShadow(false);
+		RingMarks->SetMobility(EComponentMobility::Movable);
+		RingMarks->SetupAttachment(RootComponent);
+		RingMarks->RegisterComponent();
+	}
+	RingMarks->ClearInstances();
+	constexpr int32 Segments = 72;
+	const float Step = 2.f * UE_PI * Radius / Segments;
+	for (int32 i = 0; i < Segments; ++i)
+	{
+		const float Deg = 360.f * i / Segments;
+		FVector P = GroundAround(Radius, Deg);
+		P.Z += 12.f;
+		// tilt each piece along the slope between its two neighbours' ground points
+		const FVector A = GroundAround(Radius, Deg - 360.f / Segments);
+		const FVector B = GroundAround(Radius, Deg + 360.f / Segments);
+		const FRotator Rot = (B - A).Rotation();
+		RingMarks->AddInstance(FTransform(Rot, P, FVector(Step * 1.1f / 100.f, 0.35f, 0.04f)), true);
+	}
+}
+
+void ANagaraSideMission::HideRing()
+{
+	if (RingMarks)
+	{
+		RingMarks->ClearInstances();
+	}
 }
 
 void ANagaraSideMission::SpawnRescueCamp()
@@ -348,6 +402,11 @@ void ANagaraSideMission::SpawnRescueCamp()
 			C->PromptLabel = NSLOCTEXT("NagaraMission", "FreePrompt", "Free the prisoner");   // PLACEHOLDER
 			C->bReusable = false;
 			C->InteractRadius = NagaraSideMission::FreeRadius;
+			// an existing Manny stands in for the captive (no bound or kneeling clip exists in the project: idle only)
+			if (USkeletalMesh* Manny = LoadObject<USkeletalMesh>(nullptr, TEXT("/Game/Characters/Mannequins/Meshes/SKM_Manny_Simple")))
+			{
+				C->SetNpcCharacter(Manny, LoadObject<UAnimationAsset>(nullptr, TEXT("/Game/Characters/Mannequins/Anims/Unarmed/MM_Idle")), nullptr);
+			}
 			C->FinishSpawning(Xf);
 			Captive = C;
 		}
@@ -374,7 +433,6 @@ void ANagaraSideMission::TickActive(const ANagaraCharacter* Hero, float DeltaSec
 	case ENagaraMissionKind::ShrineTrial:
 	{
 		const float Ring = NagaraSideMission::ShrineRingRadius(Wave);
-		DrawDebugCircle(GetWorld(), SiteWorld + FVector(0.f, 0.f, 40.f), Ring, 64, FColor(240, 200, 80), false, 0.3f, 0, 8.f, FVector(1.f, 0.f, 0.f), FVector(0.f, 1.f, 0.f), false);
 		OutsideTime = NagaraSideMission::ShrineOutsideTime(OutsideTime, DeltaSeconds, MissionFlatDist(P, SiteWorld) > Ring);
 		if (NagaraSideMission::ShrineLeaveFails(OutsideTime))
 		{

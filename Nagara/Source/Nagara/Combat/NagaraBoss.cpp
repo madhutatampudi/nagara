@@ -15,6 +15,7 @@
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Kismet/GameplayStatics.h"
 #include "Materials/MaterialInstanceDynamic.h"
+#include "Materials/MaterialInterface.h"
 #include "UObject/ConstructorHelpers.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogNagaraBoss, Log, All);
@@ -961,6 +962,10 @@ float ANagaraBoss::ModifyIncomingDamage(float Amount)
 	{
 		return 0.f;
 	}
+	if (State == ENagaraBossState::Kneeling)
+	{
+		return FMath::Max(Amount, CurrentHP); // the hero's last blow, whatever its size
+	}
 	if (Phase == 1 && Tuning.bPhaseClamp)
 	{
 		const float Allowed = NagaraBossRules::ClampPhaseDamage(CurrentHP, Amount, MaxHP, Tuning.Phase2At);
@@ -968,9 +973,55 @@ float ANagaraBoss::ModifyIncomingDamage(float Amount)
 		{
 			BeginTransition();
 		}
-		return Allowed;
+		Amount = Allowed;
+	}
+	if (Amount >= CurrentHP && State != ENagaraBossState::Dead && State != ENagaraBossState::Transition)
+	{
+		BeginKneel(); // D1: it does not fall to this blow; it kneels at 1 health
+		return FMath::Max(0.f, CurrentHP - 1.f);
 	}
 	return Amount;
+}
+
+void ANagaraBoss::BeginKneel()
+{
+	AbortAttack();
+	State = ENagaraBossState::Kneeling;
+	KneelEnd = GetWorld()->GetTimeSeconds() + Tuning.KneelTimeout;
+	SetWalk(false, FVector::ZeroVector);
+	ShowTellMarkers(-1, false);
+	ClearSporePatches();
+	DismissAdds(false);
+	ForceStagger(Tuning.KneelTimeout, nullptr); // no kneel clip exists: the heavy stagger clip, then held still
+	if (USkeletalMeshComponent* M = GetMesh())
+	{
+		M->AddRelativeLocation(FVector(0.f, 0.f, -45.f)); // sink the body so it reads as down on its knees
+	}
+	UE_LOG(LogNagaraBoss, Log, TEXT("NAGARA_BOSS kneels at %.0f health: any blow from the hero ends it, or it falls after %.0f s"), CurrentHP, Tuning.KneelTimeout);
+}
+
+void ANagaraBoss::DropMask()
+{
+	UStaticMesh* Disc = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cylinder.Cylinder"));
+	USkeletalMeshComponent* Body = GetMesh();
+	if (!Disc || !Body)
+	{
+		return;
+	}
+	const FVector At = Body->DoesSocketExist(TEXT("head")) ? Body->GetSocketLocation(TEXT("head")) : GetActorLocation() + FVector(0.f, 0.f, 90.f);
+	UStaticMeshComponent* Mask = NewObject<UStaticMeshComponent>(this, TEXT("FallenMask"));
+	Mask->SetStaticMesh(Disc);
+	if (UMaterialInterface* Gold = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Physics/Materials/MI_Nagara_Gold"), nullptr, LOAD_NoWarn))
+	{
+		Mask->SetMaterial(0, Gold);
+	}
+	Mask->SetWorldScale3D(FVector(0.4f, 0.4f, 0.06f));
+	Mask->SetWorldLocationAndRotation(At, GetActorRotation() + FRotator(90.f, 0.f, 0.f));
+	Mask->SetCastShadow(false);
+	Mask->RegisterComponent();
+	Mask->SetCollisionProfileName(TEXT("PhysicsActor"));
+	Mask->SetSimulatePhysics(true);
+	Mask->AddImpulse(GetActorForwardVector() * 120.f, NAME_None, true);
 }
 
 void ANagaraBoss::ModifyIncomingHit(const FNagaraHit& Hit, float& InOutDamageScale, float& InOutPostureScale) const
@@ -1001,7 +1052,8 @@ void ANagaraBoss::HandleDeath()
 	ClearSporePatches();
 	RestoreTorches();
 	DismissAdds(false); // the looters stand down (no flee clip yet) and go
-	Super::HandleDeath(); // normal death for now (the kneel is step 3)
+	Super::HandleDeath(); // then the usual ragdoll
+	DropMask();
 	UE_LOG(LogNagaraBoss, Log, TEXT("NAGARA_BOSS defeated"));
 	OnBossDefeated.Broadcast();
 }
@@ -1130,6 +1182,14 @@ void ANagaraBoss::Tick(float DeltaSeconds)
 			NextAttackTime = Now + 1.0;
 			ActivateAdds();
 			UE_LOG(LogNagaraBoss, Log, TEXT("NAGARA_BOSS transition over: untethered, the looters join in"));
+		}
+	}
+	else if (State == ENagaraBossState::Kneeling)
+	{
+		SetWalk(false, FVector::ZeroVector);
+		if (Now >= KneelEnd)
+		{
+			ApplyHP(CurrentHP); // the hero walked away: it falls on its own, so the fight ends
 		}
 	}
 	else if (State == ENagaraBossState::Stunned)

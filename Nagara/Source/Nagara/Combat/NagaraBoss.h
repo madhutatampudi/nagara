@@ -30,7 +30,8 @@ enum class ENagaraBossState : uint8
 	Transition,  // 55%: the rope snaps (PLACEHOLDER set piece), invulnerable
 	Charging,    // A5: the scuttle charge along a fixed line
 	Stunned,     // A5 ended against a wall or pillar: open for PillarStunTime
-	Dead
+	Dead,
+	Kneeling     // 0 health reached (death beat D1): harmless, any blow from the hero ends it; a timeout ends it too
 };
 
 UENUM(BlueprintType)
@@ -345,6 +346,10 @@ struct FNagaraBossTuning
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Boss|Adds", meta=(ClampMin=0, Units="s"))
 	float AddsLingerAfterDeath = 1.5f;
 
+	/** Death beat D1: seconds the boss kneels at 1 health waiting for the hero's last blow; then it falls on its own (the fight must end) */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Boss|Death", meta=(ClampMin=1, Units="s"))
+	float KneelTimeout = 20.f;
+
 	// ---- the transition's lights ----
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Boss|Phase2", meta=(ClampMin=0, ClampMax=1))
@@ -495,6 +500,11 @@ private:
 	void ApplyTether();
 	void UpdateRope();
 	void SetWalk(bool bWalking, const FVector& Dir);
+	/** D1: the boss stops at 1 health, kneels (the heavy stagger clip, body sunk) and waits for the hero's last blow */
+	void BeginKneel();
+	/** The mask comes off at death: a gold disc dropped from the head (PLACEHOLDER shape) */
+	void DropMask();
+	double KneelEnd = 0.0;
 
 	ENagaraBossState State = ENagaraBossState::Asleep;
 	int32 Phase = 1;

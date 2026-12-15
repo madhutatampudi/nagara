@@ -18,6 +18,7 @@ class ANagaraEnemy;
 class ANagaraInteractable;
 class ANagaraMapGenerator;
 class ANagaraTerrain;
+class UInstancedStaticMeshComponent;
 
 UCLASS()
 class ANagaraSideMission : public AActor
@@ -91,6 +92,9 @@ private:
 	void RestoreObjectiveLine();
 	void StartNow();
 	void DestroyEnemies();
+	/** The shrine's ground ring: flat segments on the ground at Radius cm; HideRing removes them */
+	void ShowRing(float Radius);
+	void HideRing();
 
 	FNagaraMissionSite Site;
 	FVector SiteWorld = FVector::ZeroVector;
@@ -103,6 +107,7 @@ private:
 
 	UPROPERTY(Transient) TArray<TObjectPtr<ANagaraEnemy>> Enemies;
 	UPROPERTY(Transient) TObjectPtr<ANagaraInteractable> Captive;
+	UPROPERTY(Transient) TObjectPtr<UInstancedStaticMeshComponent> RingMarks;
 
 	int32 Wave = 0;
 	float OutsideTime = 0.f;
