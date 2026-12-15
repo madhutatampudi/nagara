@@ -42,3 +42,5 @@ Read this first after a usage-limit stop. Newest log line is at the bottom. Upda
 - Side missions reviewed and fixed by the lead on its branch (switch registered, no free reward). CombatCheck with swing logging was running at this point.
 - Boss helper finished (efb7a60); lead review next.
 - Boss map hook reviewed: second wind returns the boss to its saved seat. Dry-run merges checked; nothing merged yet. First CombatCheck with swing logging still running.
+- Build with the death fix: OK. CombatCheck 62/62 (one run). It logged no swings: `-LogCmds="A B"` loses its quotes through run_game.ps1. Use `-ini:Engine:[Core.Log]:LogNagaraEnemy=Verbose` instead.
+- World 1 MapCheck started with swing logging (seed 7, -NagaraWorld=1); log copied to Nagara/Saved/mapcheck_swing_7.log when done. It also covers C111.
