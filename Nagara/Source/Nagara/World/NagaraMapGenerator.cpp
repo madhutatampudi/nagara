@@ -670,6 +670,10 @@ void ANagaraMapGenerator::OnPlayerDied()
 			HallBoss->ResetForSecondWind(HallBoss->GetActorTransform());
 			Combat->SetRespawnTransform(FTransform(CityHallFrame.GetRotation(), CityStreet.Last() + FVector(0.f, 0.f, P->GetSimpleCollisionHalfHeight() + 10.f)));
 			Combat->Respawn();
+			if (UNagaraRunSubsystem* RunSub = GetGameInstance()->GetSubsystem<UNagaraRunSubsystem>())   // the wind also refills the potions
+			{
+				RunSub->AddItem(ENagaraItem::HealthPotion, Combat->ItemTuning.MaxCarry, Combat->ItemTuning.MaxCarry);
+			}
 			UE_LOG(LogNagaraMap, Display, TEXT("NAGARA_BOSS second wind: the hero is back at the forecourt, the boss starts over"));
 			return;
 		}
