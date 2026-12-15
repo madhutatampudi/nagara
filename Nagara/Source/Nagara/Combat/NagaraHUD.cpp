@@ -236,6 +236,7 @@ void ANagaraHUD::DrawHUD()
 	DrawRunPanel(Combat);
 	DrawDevInspectPanel();
 	DrawVitals(Combat, Dt);
+	DrawBreath(Combat, Dt);
 	DrawCombatText(Combat, bShowCombatText, bShowMoveNames);
 	DrawInteractPrompt();
 	DrawMoves(Combat, Dt, HintMode);
@@ -558,6 +559,51 @@ void ANagaraHUD::DrawMapPanel(const ANagaraMapGenerator* Map, const UNagaraRunSu
 	}
 	Label(FString::Printf(TEXT("GOAL  %.0f m"), Metres), RX, MY + MapH + 14.f, Font(11.f, true), A(Gold, 0.95f), EAlign::Right);
 	Label(FString::Printf(TEXT("seed %d"), Run->GetSeed()), RX, MY + MapH + 36.f, Font(9.f), A(Parchment, 0.4f), EAlign::Right);
+}
+
+// ------------------------------------------------------------------ Breath (bottom centre)
+
+void ANagaraHUD::DrawBreath(const UNagaraCombatComponent* Combat, float Dt)
+{
+	const float MaxBreath = FMath::Max(Combat->GetMaxBreath(), 1.f);
+	const float Frac = FMath::Clamp(Combat->GetBreath() / MaxBreath, 0.f, 1.f);
+	const bool bEmpty = Combat->IsBreathEmpty();
+	const bool bShort = !bEmpty && !Combat->HasBreathForDodge(); // some left, but less than a dodge costs
+	const float SinceRefusal = Combat->GetSecondsSinceBreathRefusal();
+	const float Flash = SinceRefusal < 0.4f ? 1.f - SinceRefusal / 0.4f : 0.f; // a dodge was just refused
+
+	// shown while it is not full; fades out once full (quickly in, slowly out)
+	const bool bShown = bEmpty || Frac < 0.999f || Flash > 0.f;
+	BreathAlpha = FMath::FInterpConstantTo(BreathAlpha, bShown ? 1.f : 0.f, Dt, bShown ? 6.f : 1.2f);
+	if (BreathAlpha <= 0.01f || !Combat->IsAlive())
+	{
+		return;
+	}
+	const float Al = BreathAlpha;
+	const float BW = 240.f, BH = 8.f;
+	const float X = (W - BW) * 0.5f;
+	const float Y = H - 84.f;
+
+	Box(X - 2.f, Y - 2.f, BW + 4.f, BH + 4.f, A(Obsidian, 0.7f * Al));
+	const FLinearColor FillColour = bEmpty ? Blood : (bShort ? GoldDim : Gold);
+	Box(X, Y, BW * Frac, BH, A(FillColour, 0.95f * Al));
+	// a notch per dodge (shape, not colour): the bar reads as four dodges
+	const float Step = MaxBreath > 0.f ? Combat->GetBreathDodgeCost() / MaxBreath : 0.25f;
+	for (float N = Step; N < 0.999f; N += Step)
+	{
+		Box(X + BW * N - 1.f, Y - 2.f, 2.f, BH + 4.f, A(Obsidian, 0.95f * Al));
+	}
+	// the frame turns thick and red when out, and flashes parchment on a refused dodge
+	const FLinearColor FrameColour = FMath::Lerp(bEmpty ? Blood : GoldDim, Parchment, Flash);
+	Frame(X - 2.f, Y - 2.f, BW + 4.f, BH + 4.f, A(FrameColour, Al), bEmpty ? 2.f : 1.f);
+	if (bEmpty)
+	{
+		Label(TEXT("OUT OF BREATH"), W * 0.5f, Y - 24.f, Font(11.f, true), A(Blood, Al), EAlign::Center);
+	}
+	else if (bShort)
+	{
+		Label(TEXT("RECOVERING"), W * 0.5f, Y - 24.f, Font(11.f, true), A(Parchment, 0.8f * Al), EAlign::Center);
+	}
 }
 
 // ------------------------------------------------------------------ combat text
