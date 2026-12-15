@@ -942,8 +942,12 @@ void ANagaraBoss::BeginTransition()
 	TransitionEnd = GetWorld()->GetTimeSeconds() + Tuning.TransitionTime;
 	SetPostureValue(0.f);
 	ForceStagger(Tuning.TransitionTime, nullptr);
-	// PLACEHOLDER: step 3 builds the real transition (rope snap beat, torches, adds). Phase 1 moves continue untethered after it
-	UE_LOG(LogNagaraBoss, Log, TEXT("NAGARA_BOSS phase 2 placeholder: the rope snaps, %.1f s invulnerable, then untethered"), Tuning.TransitionTime);
+	// the rope snaps (a stub stays at the seat), the torches gutter, the looters come in held; it is untethered and the clamp is gone after it
+	bRopeSnapped = true;
+	RopeSnapPoint = GetActorLocation();
+	StringStep = 0;
+	StartTorchGutter();
+	UE_LOG(LogNagaraBoss, Log, TEXT("NAGARA_BOSS transition: the rope snaps, %.1f s invulnerable, then untethered; looters enter"), Tuning.TransitionTime);
 }
 
 float ANagaraBoss::ModifyIncomingDamage(float Amount)
@@ -988,6 +992,10 @@ void ANagaraBoss::HandleDeath()
 	{
 		TetherRope->SetHiddenInGame(true);
 	}
+	ShowTellMarkers(-1, false);
+	ClearSporePatches();
+	RestoreTorches();
+	DismissAdds(false); // the looters stand down (no flee clip yet) and go
 	Super::HandleDeath(); // normal death for now (the kneel is step 3)
 	UE_LOG(LogNagaraBoss, Log, TEXT("NAGARA_BOSS defeated"));
 	OnBossDefeated.Broadcast();
@@ -1045,14 +1053,21 @@ void ANagaraBoss::UpdateRope()
 	{
 		return;
 	}
-	const bool bShow = IsTethered() && State != ENagaraBossState::Dead;
+	const bool bStub = bRopeSnapped && Phase >= 2 && State != ENagaraBossState::Dead;
+	const bool bShow = (IsTethered() && State != ENagaraBossState::Dead) || bStub;
 	TetherRope->SetHiddenInGame(!bShow);
 	if (!bShow)
 	{
 		return;
 	}
-	const FVector A = TetherCentre + FVector(0.f, 0.f, 60.f);
-	const FVector B = GetActorLocation();
+	const FVector A = TetherCentre + FVector(0.f, 0.f, bStub ? 8.f : 60.f);
+	FVector B = GetActorLocation();
+	if (bStub)
+	{
+		// the frayed end left on the floor at the seat, pointing where the rope broke
+		const FVector Dir = FVector(RopeSnapPoint.X - A.X, RopeSnapPoint.Y - A.Y, 0.f).GetSafeNormal();
+		B = A + Dir * Tuning.RopeStubLength;
+	}
 	const FVector D = B - A;
 	const float Len = D.Size();
 	if (Len < 1.f)
@@ -1080,6 +1095,23 @@ void ANagaraBoss::Tick(float DeltaSeconds)
 	const INagaraCombatTarget* HeroCT = Cast<INagaraCombatTarget>(Hero);
 	const bool bHeroAlive = Hero && HeroCT && HeroCT->IsCombatAlive();
 
+	if (Phase >= 2)
+	{
+		if (!bDesperate && NagaraBossRules::IsDesperate(Phase, CurrentHP, MaxHP, Tuning.DesperationAt))
+		{
+			EnterDesperation();
+		}
+		const int32 Wave = NagaraBossRules::NextAddWave(GetHPFill(), AddWavesSpawned, Tuning.Phase2At, Tuning.AddWave1At);
+		if (Wave >= 0 && State != ENagaraBossState::Asleep)
+		{
+			SpawnAddWave(Wave, State == ENagaraBossState::Transition); // outside the hit that crossed the threshold
+		}
+		HugSeconds = (bHeroAlive && State != ENagaraBossState::Asleep && FVector::Dist2D(Hero->GetActorLocation(), GetActorLocation()) <= Tuning.SporeHugDistance)
+			? HugSeconds + DeltaSeconds : 0.f;
+		TickSporePatches(Now, Hero, bHeroAlive);
+		TickTorchGutter(Now);
+	}
+
 	if (State == ENagaraBossState::Asleep)
 	{
 		SetWalk(false, FVector::ZeroVector);
@@ -1091,13 +1123,23 @@ void ANagaraBoss::Tick(float DeltaSeconds)
 		{
 			State = ENagaraBossState::Idle;
 			NextAttackTime = Now + 1.0;
-			UE_LOG(LogNagaraBoss, Log, TEXT("NAGARA_BOSS phase 2 placeholder over: untethered"));
+			ActivateAdds();
+			UE_LOG(LogNagaraBoss, Log, TEXT("NAGARA_BOSS transition over: untethered, the looters join in"));
+		}
+	}
+	else if (State == ENagaraBossState::Stunned)
+	{
+		SetWalk(false, FVector::ZeroVector);
+		if (Now >= StateEnd)
+		{
+			State = ENagaraBossState::Idle;
+			NextAttackTime = Now + 0.6;
 		}
 	}
 	else if (IsStaggered())
 	{
 		SetWalk(false, FVector::ZeroVector);
-		if (State == ENagaraBossState::Tell || State == ENagaraBossState::Active || State == ENagaraBossState::Lunging || State == ENagaraBossState::Pinning)
+		if (State == ENagaraBossState::Tell || State == ENagaraBossState::Active || State == ENagaraBossState::Lunging || State == ENagaraBossState::Charging || State == ENagaraBossState::Pinning)
 		{
 			UE_LOG(LogNagaraBoss, Log, TEXT("NAGARA_BOSS staggered: attack %d cut short"), CurAttack);
 			AbortAttack();
@@ -1126,10 +1168,34 @@ void ANagaraBoss::Tick(float DeltaSeconds)
 			const float Dist = bHeroAlive ? FVector::Dist2D(Hero->GetActorLocation(), GetActorLocation()) : 0.f;
 			if (bAutoAttack && bHeroAlive && Now >= NextAttackTime)
 			{
-				const int32 Pick = NagaraBossRules::ChooseAttack(Dist / 100.f, Phase, History, float(Now - LastA4Time), FMath::FRand(),
-					BossAttacks.IsValidIndex(NagaraBossRules::A4) ? BossAttacks[NagaraBossRules::A4].LungeDistance / 100.f : 5.f, Tuning.A4Cooldown);
+				// desperation: a started string (rake, rake, mace drop) carries on while the hero is close; otherwise the usual choice
+				const bool bStringOn = bDesperate && StringStep > 0 && Dist <= 450.f;
+				int32 Pick;
+				if (bStringOn)
+				{
+					Pick = NagaraBossRules::DesperationStringAttack(StringStep);
+				}
+				else
+				{
+					StringStep = 0;
+					Pick = NagaraBossRules::ChooseAttack(Dist / 100.f, Phase, History, float(Now - LastA4Time), FMath::FRand(),
+						BossAttacks.IsValidIndex(NagaraBossRules::A4) ? GetLungeDistance(BossAttacks[NagaraBossRules::A4]) / 100.f : 5.f, Tuning.A4Cooldown,
+						HugSeconds >= Tuning.SporeHugSeconds ? HugSeconds : 0.f, float(Now - LastA6Time), Tuning.ScuttleMinDistance / 100.f, Tuning.SporeHugSeconds, Tuning.SporeCooldown);
+				}
 				if (Pick != NagaraBossRules::NoAttack && TryStartAttack(Pick, true))
 				{
+					if (bDesperate)
+					{
+						if (bStringOn)
+						{
+							++StringStep;
+							if (NagaraBossRules::DesperationStringAttack(StringStep) == NagaraBossRules::NoAttack) { StringStep = 0; }
+						}
+						else if (Pick == NagaraBossRules::A1)
+						{
+							StringStep = 1;
+						}
+					}
 					SetWalk(false, FVector::ZeroVector);
 					break;
 				}
@@ -1164,14 +1230,15 @@ void ANagaraBoss::Tick(float DeltaSeconds)
 		{
 			SetWalk(false, FVector::ZeroVector);
 			const FNagaraBossAttack& A = BossAttacks[CurAttack];
-			while (NextHitIdx < A.Hits.Num() && Now >= FireTime + A.Hits[NextHitIdx].TimeAfterTell)
+			while (NextHitIdx < A.Hits.Num() && Now >= FireTime + A.Hits[NextHitIdx].TimeAfterTell * TimeScale())
 			{
 				DeliverHit(A, A.Hits[NextHitIdx], Hero, false);
+				DeliverHitToAdds(A, A.Hits[NextHitIdx]); // the sweeps do not care who stands in them
 				++NextHitIdx;
 			}
 			if (NextHitIdx >= A.Hits.Num())
 			{
-				EndAttack(A.RecoveryTime, false);
+				EndAttack(A.RecoveryTime * TimeScale(), false);
 			}
 			break;
 		}
@@ -1181,13 +1248,14 @@ void ANagaraBoss::Tick(float DeltaSeconds)
 			SetWalk(false, FVector::ZeroVector);
 			const FNagaraBossAttack& A = BossAttacks[CurAttack];
 			const FVector Prev = GetActorLocation();
-			const float Step = FMath::Min(A.LungeSpeed * DeltaSeconds, A.LungeDistance - LungeTravelled);
+			const float LungeMax = GetLungeDistance(A);
+			const float Step = FMath::Min(A.LungeSpeed * DeltaSeconds, LungeMax - LungeTravelled);
 			AddActorWorldOffset(LungeDir * Step, true);
 			ApplyTether();
 			const FVector Cur = GetActorLocation();
 			const float Moved = FVector::Dist2D(Prev, Cur);
 			LungeTravelled += Moved;
-			const bool bStopped = Moved < Step * 0.5f || LungeTravelled >= A.LungeDistance - 1.f;
+			const bool bStopped = Moved < Step * 0.5f || LungeTravelled >= LungeMax - 1.f;
 			if (bHeroAlive && FMath::Abs(Hero->GetActorLocation().Z - Cur.Z) < 220.f
 				&& PointSegmentDist2D(Hero->GetActorLocation(), Prev, Cur) <= A.LungeWidth * 0.5f + Tuning.HeroRadius)
 			{
@@ -1205,15 +1273,20 @@ void ANagaraBoss::Tick(float DeltaSeconds)
 				}
 				else if (bStopped)
 				{
-					EndAttack(A.MissRecoveryTime, true);
+					EndAttack(A.MissRecoveryTime * TimeScale(), true);
 				}
 			}
 			else if (bStopped)
 			{
-				EndAttack(A.MissRecoveryTime, true);
+				EndAttack(A.MissRecoveryTime * TimeScale(), true);
 			}
 			break;
 		}
+
+		case ENagaraBossState::Charging:
+			SetWalk(false, FVector::ZeroVector);
+			TickCharging(Now, DeltaSeconds, Hero, bHeroAlive);
+			break;
 
 		case ENagaraBossState::Pinning:
 		{
@@ -1232,7 +1305,7 @@ void ANagaraBoss::Tick(float DeltaSeconds)
 			}
 			if (Now >= CatchTime + A.PinTime)
 			{
-				EndAttack(A.RecoveryTime, false);
+				EndAttack(A.RecoveryTime * TimeScale(), false);
 			}
 			break;
 		}
@@ -1252,7 +1325,12 @@ void ANagaraBoss::Tick(float DeltaSeconds)
 				else
 				{
 					State = ENagaraBossState::Idle;
-					NextAttackTime = Now + FMath::FRandRange(Tuning.CadenceMin, Tuning.CadenceMax);
+					float Lo = Tuning.CadenceMin, Hi = Tuning.CadenceMax;
+					if (Phase >= 2)
+					{
+						NagaraBossRules::CadenceRange(Phase, bDesperate, Lo, Hi);
+					}
+					NextAttackTime = Now + (StringStep > 0 ? double(Tuning.StringGap) : double(FMath::FRandRange(Lo, Hi)));
 				}
 			}
 			break;
