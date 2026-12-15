@@ -3,6 +3,12 @@
 Claude may stop at its usage limit. This file is enough to continue without it.
 Detailed log: `D:/AI/Game_claude/Docs/RESUME-2026-12-15-swarm.md`. Rules: `CLAUDE.md` at the repo root.
 
+## UPDATE at the stop (read first; it overrides anything below)
+- Claude hit its usage limit. No Claude helper, build or Unreal run is active.
+- First combined build (D:/AI/Game_claude, without sound) FAILED on two errors in NagaraBoss.cpp: locals `Mesh` and `Owner` hid class members. Both renamed in 880dd1c. NOT rebuilt: start there. More errors may follow.
+- claude/swarm-polish (D:/AI/Game_wt/models, d5b9f83) is committed and clean: shrine ring, map marks, captive, boss kneel, potion refill, hood and sack script. Its helper was stopped while still tuning the hood and sack. Not reviewed, not merged, never compiled.
+- UniRig: the rental was stopped, see `gs.py list`. Its example skeleton ran; skinning was never confirmed, the hero was never tried, and no result files were saved. Assume the install is gone. To retry: `gs.py launch <id>`, run D:/AI/GridShare/setup_unirig.sh, and first install the missing system library libXrender (an import error in setup.log). Hero inputs are ready in D:/AI/Blender/Meshy/UniRig_test/inputs.
+
 ## What the owner asked for
 - Make the game better: new features and models. Approved: opening boon, combat sound, music.
 - Sounds and music from the owner's Fab library, not script-made. Buy nothing.
