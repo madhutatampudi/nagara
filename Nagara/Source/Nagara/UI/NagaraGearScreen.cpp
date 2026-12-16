@@ -126,9 +126,7 @@ void UNagaraGearScreen::BuildTree()
 	UOverlay* Root = WidgetTree->ConstructWidget<UOverlay>(UOverlay::StaticClass());
 	WidgetTree->RootWidget = Root;
 
-	UBorder* Bg = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass());
-	Bg->SetBrushColor(NagaraUI::Obsidian(0.88f));
-	if (UOverlaySlot* S = Root->AddChildToOverlay(Bg)) { S->SetHorizontalAlignment(HAlign_Fill); S->SetVerticalAlignment(VAlign_Fill); }
+	AddGloom(Root, 0.84f);
 
 	USafeZone* Safe = WidgetTree->ConstructWidget<USafeZone>(USafeZone::StaticClass());
 	if (UOverlaySlot* S = Root->AddChildToOverlay(Safe)) { S->SetHorizontalAlignment(HAlign_Fill); S->SetVerticalAlignment(VAlign_Fill); }
@@ -163,8 +161,8 @@ void UNagaraGearScreen::BuildTree()
 		Size->SetHeightOverride(470.f);
 		if (UHorizontalBoxSlot* S = Cols->AddChildToHorizontalBox(Size)) { S->SetPadding(FMargin(10.f, 0.f)); }
 		UBorder* Frame = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass());
-		Frame->SetBrushColor(NagaraUI::Charcoal(0.96f));
-		Frame->SetPadding(FMargin(18.f, 16.f));
+		Frame->SetBrushColor(NagaraUI::Obsidian(0.55f));
+		Frame->SetPadding(FMargin(30.f, 28.f));
 		Size->AddChild(Frame);
 		UVerticalBox* Col = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass());
 		Frame->SetContent(Col);
@@ -464,7 +462,8 @@ void UNagaraGearScreen::ShowDetail(int32 RowIndex)
 	const FNagaraGearItem I = Rows.IsValidIndex(RowIndex) ? RowItem(Rows[RowIndex]) : FNagaraGearItem();
 	if (!Profile || !I.IsValid())
 	{
-		DetailName->SetText(FText::GetEmpty());
+		DetailName->SetText(LOCTEXT("NoPiece", "Nothing selected"));
+		DetailName->SetColorAndOpacity(FSlateColor(NagaraUI::Muted()));
 		DetailSub->SetText(FText::GetEmpty());
 	}
 	else

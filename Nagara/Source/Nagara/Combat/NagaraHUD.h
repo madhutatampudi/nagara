@@ -13,6 +13,7 @@
 
 class ANagaraMapGenerator;
 class ANagaraSideMission;
+class ANagaraInteractable;
 class UTexture2D;
 class ANagaraRunGenerator;
 struct FNagaraTerrain;
@@ -42,6 +43,8 @@ private:
 	void Box(float X, float Y, float W, float H, const FLinearColor& Color);
 	void Frame(float X, float Y, float W, float H, const FLinearColor& Color, float Thickness = 1.f);
 	void Diamond(float CX, float CY, float Radius, const FLinearColor& Color);
+	/** The owner's gilded panel, 9-sliced so its corners never stretch */
+	void Panel(float X, float Y, float PanelW, float PanelH, float Corner = 72.f);
 
 	// ---- panels
 	void DrawVitals(const UNagaraCombatComponent* Combat, float Dt);
@@ -65,6 +68,10 @@ private:
 	/** Top-of-screen boss bar (name, health, posture) while a boss is awake; reads the boss's getters */
 	void DrawBossBar();
 	void DrawInteractPrompt();
+	/** -NagaraUITour: photographs the bars, map and in-game screens (Saved/Screenshots or -NagaraShotDir=), then quits */
+	void TickUITour();
+	double TourStart = -1.0;
+	int32 TourStep = 0;
 	/** Developer live location pin + surface/texture look-trace panel under top-right minimap ([F8] toggle, [F9] bookmark) */
 	void DrawDevInspectPanel();
 
@@ -85,9 +92,12 @@ private:
 	void DrawFullMap(const ANagaraMapGenerator* Map);
 	/** Paints the world as far as it has been seen into FullMapTexture (each time the map opens) */
 	void BuildFullMapTexture(const ANagaraMapGenerator* Map);
-	/** Side missions the hero has found (state not Hidden), re-read once a second; each draws a triangle-family mark */
+	/** Cache mission and opening-shrine references once per second, not once per map marker. */
 	void RefreshMissions();
 	void DrawMissionMark(const ANagaraSideMission* M, float X, float Y, float Scale) const;
+	void DrawShrinePin(float X, float Y, float Scale, FLinearColor Tint, int32 Number = 0);
+	TWeakObjectPtr<ANagaraInteractable> MapBoonShrine;
+	FVector2D LastDiscCentre = FVector2D::ZeroVector;
 
 	UPROPERTY()
 	TMap<FName, TObjectPtr<UTexture2D>> HudTextures;
@@ -120,6 +130,21 @@ private:
 	FVector2D MapCentre = FVector2D::ZeroVector;
 	FVector2D LastMouse = FVector2D::ZeroVector;
 	bool bMapDragging = false;
+	bool bMapMouseDown = false;
+	/** Where the wheel is easing to, the cursor point it keeps still, and the point the view is gliding to (a picked shrine) */
+	float MapZoomTarget = 1.f;
+	FVector2D MapZoomAnchor = FVector2D::ZeroVector;
+	FVector2D MapGlideTo = FVector2D::ZeroVector;
+	bool bMapGliding = false;
+	float MapPressTravel = 0.f;
+	int32 MapRow = INDEX_NONE;   // the gamepad's row
+	/** The player's own mark, set on the map; also on the compass and minimap. Clears on arrival. */
+	FVector Waypoint = FVector::ZeroVector;
+	bool bWaypoint = false;
+	/** Quick slots answer a pick or a use with a short pop */
+	float SlotPop[8] = {};
+	int32 SlotSeen[8] = { -1, -1, -1, -1, -1, -1, -1, -1 };
+	int32 SlotSelected = -1;
 
 	UPROPERTY()
 	TObjectPtr<UFont> RuntimeFont;
@@ -131,10 +156,11 @@ private:
 	float HudOpacityScale = 1.f;
 	double Time = 0.0;
 
-	// health bar animation
-	float ShownHP = -1.f;      // smoothed fill
-	float GhostHP = -1.f;      // slower "damage taken" trail
-	float LastHP = -1.f;
+	// Normalized bar values so equipment changes never overflow a rail.
+	float ShownHP = -1.f, GhostHP = -1.f, LastHP = -1.f;
+	float ShownEnergy = -1.f, GhostEnergy = -1.f, LastEnergy = -1.f;
+	float EnergyGlow = 0.f;
+	bool bWasAstraReady = false;
 	float HurtFlash = 0.f;
 	float HealFlash = 0.f;
 

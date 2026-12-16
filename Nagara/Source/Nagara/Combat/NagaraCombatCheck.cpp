@@ -136,6 +136,16 @@ void ANagaraCombatCheck::PrepareAstra(float Distance)
 	FacePlayerToward(E->GetActorLocation());
 	EnemyHPBefore = E->CurrentHP;
 	Mark = E->GetActorLocation();
+	for (int32 i = 0; i < AstraProps.Num() && i < PropHome.Num(); ++i)
+	{
+		if (!AstraProps[i]) { continue; }
+		AstraProps[i]->SetActorTransform(PropHome[i], false, nullptr, ETeleportType::ResetPhysics);
+		if (UPrimitiveComponent* Body = Cast<UPrimitiveComponent>(AstraProps[i]->GetRootComponent()); Body && Body->IsSimulatingPhysics())
+		{
+			Body->SetPhysicsLinearVelocity(FVector::ZeroVector);
+			Body->SetPhysicsAngularVelocityInDegrees(FVector::ZeroVector);
+		}
+	}
 	PropStart.Reset();
 	for (AActor* A : AstraProps) { PropStart.Add(A ? A->GetActorLocation() : FVector::ZeroVector); }
 }
@@ -287,6 +297,7 @@ void ANagaraCombatCheck::Tick(float DeltaSeconds)
 			{
 				Player->GetCombat()->bBladeHitTrace = BladeTrace != 0;
 			}
+			for (const AActor* A : AstraProps) { PropHome.Add(A ? A->GetActorTransform() : FTransform::Identity); }
 			float StepIn = -1.f;
 			if (FParse::Value(FCommandLine::Get(), TEXT("NagaraStepIn="), StepIn) && StepIn >= 0.f)
 			{
@@ -329,6 +340,56 @@ void ANagaraCombatCheck::Tick(float DeltaSeconds)
 			const float Full = FullStringDamage({ TEXT("Light1"), TEXT("Light2"), TEXT("Light3") });
 			Record(TEXT("LightCombo"), Seq.Contains(TEXT("Light1 Light2 Light3")) && Dmg + 0.5f >= Full,
 				FString::Printf(TEXT("steps [%s] enemy damage %.0f (all landed = %.0f+)"), *Seq.TrimEnd(), Dmg, Full));
+			EnterStage(EStage::Flow);
+		}
+		break;
+
+	case EStage::Flow: // a press past the combo point chains at once; moving breaks a recovery and keeps the string; an early dodge is remembered
+		if (Step == 0 && T > 0.5)
+		{
+			E->ResetForTest(); E->CurrentHP = 1000.f;
+			C->ResetCombat();
+			PlaceEnemyInFront(E, 160.f);
+			FacePlayerToward(E->GetActorLocation());
+			P->DoLightAttack();
+			Step = 1;
+		}
+		else if (Step == 1 && C->IsComboOpen()) { FlowMark = T; Step = 2; }
+		else if (Step == 2 && T - FlowMark > 0.05) { P->DoLightAttack(); FlowMark = T; Step = 3; }
+		else if (Step == 3 && (C->GetCurrentStepName() == TEXT("Light2") || T - FlowMark > 2.0))
+		{
+			const double Wait = T - FlowMark;
+			Record(TEXT("LateChain"), Wait < 0.1, FString::Printf(TEXT("a press after Light1's combo point started %s after %.2f s (want under 0.10)"), *C->GetCurrentStepName().ToString(), Wait));
+			Step = 4;
+		}
+		else if (Step == 4 && C->IsComboOpen()) { FlowMark = T; Step = 5; }
+		else if (Step == 5)
+		{
+			P->AddMovementInput(P->GetActorForwardVector(), 1.f);
+			if (C->GetState() == ENagaraCombatState::Idle || T - FlowMark > 2.0)
+			{
+				FlowWait = T - FlowMark;
+				P->DoLightAttack();
+				FlowMark = T;
+				Step = 6;
+			}
+		}
+		else if (Step == 6 && T - FlowMark > 0.1)
+		{
+			Record(TEXT("MoveCancel"), FlowWait < 0.2 && C->GetCurrentStepName() == TEXT("Light3"),
+				FString::Printf(TEXT("moving ended Light2's recovery after %.2f s (want under 0.20), the next press gave %s (want Light3)"), FlowWait, *C->GetCurrentStepName().ToString()));
+			C->ResetCombat();
+			FlowMark = T;
+			Step = 7;
+		}
+		else if (Step == 7 && T - FlowMark > 1.0) { P->DoDodge(); FlowMark = T; Step = 8; }
+		else if (Step == 8 && T - FlowMark > 0.42) { P->DoDodge(); Step = 9; }
+		else if (Step == 9 && C->GetState() != ENagaraCombatState::Dodging) { Step = 10; }
+		else if (Step == 10 && (C->GetState() == ENagaraCombatState::Dodging || T - FlowMark > 1.5))
+		{
+			Record(TEXT("DodgeBuffer"), C->GetState() == ENagaraCombatState::Dodging, FString::Printf(TEXT("a dodge pressed during a dodge: %s, %.2f s after the first"),
+				C->GetState() == ENagaraCombatState::Dodging ? TEXT("came out") : TEXT("LOST"), T - FlowMark));
+			C->ResetCombat();
 			EnterStage(EStage::MeleeSparks);
 		}
 		break;
@@ -995,7 +1056,7 @@ void ANagaraCombatCheck::Tick(float DeltaSeconds)
 			if (AstraProps.Num() > 0)
 			{
 				FVector Sum = FVector::ZeroVector;
-				for (AActor* A : AstraProps) { if (A) { Sum += A->GetActorLocation(); } }
+				for (const FTransform& H : PropHome) { Sum += H.GetLocation(); }
 				Spot = Sum / AstraProps.Num();
 				Spot.Z = StartLocation.Z;
 			}
@@ -1051,7 +1112,9 @@ void ANagaraCombatCheck::Tick(float DeltaSeconds)
 			const FVector Delta = E->GetActorLocation() - Mark;
 			const float Side = FMath::Abs(FVector::DotProduct(Delta, P->GetActorRightVector()));
 			Record(TEXT("AstraSerpent"), FMath::IsNearlyEqual(Dmg, Want, 0.5f) && Side > 60.f,
-				FString::Printf(TEXT("enemy damage %.1f (want %.1f), sideways push %.0f cm, total %.0f cm"), Dmg, Want, Side, Delta.Size2D()));
+				FString::Printf(TEXT("enemy damage %.1f (want %.1f), sideways push %.0f cm, total %.0f cm; enemy %.0f cm away, %.0f cm higher, %.0f deg off the hero's facing"),
+					Dmg, Want, Side, Delta.Size2D(), FVector::Dist2D(Mark, P->GetActorLocation()), Mark.Z - P->GetActorLocation().Z,
+					FMath::RadiansToDegrees(FMath::Acos(FVector::DotProduct((Mark - P->GetActorLocation()).GetSafeNormal2D(), P->GetActorForwardVector())))));
 			EnterStage(EStage::AstraBastion);
 		}
 		break;
@@ -1258,7 +1321,8 @@ void ANagaraCombatCheck::Tick(float DeltaSeconds)
 			bCrowdFinisherSeen = false;
 			Step = 1;
 		}
-		else if (Step == 1 && T > 1.9)   // the attackers have had about a second to engage and wind up
+		// the attackers have had about a second to engage and wind up; a hero still reeling from a hit cannot act, so wait that out
+		else if (Step == 1 && T > 1.9 && (PlayerIdle() || T > 5.0))
 		{
 			if (ANagaraEnemy* V = Victim.Get())
 			{
@@ -1276,7 +1340,7 @@ void ANagaraCombatCheck::Tick(float DeltaSeconds)
 			{
 				bCrowdFinisherSeen = true;
 			}
-			else if (bCrowdFinisherSeen || T > 6.0)
+			else if (bCrowdFinisherSeen || T > 8.0)
 			{
 				// the execution is over (or never ran): judge it, then give the AI ten seconds to hit
 				CrowdHPAtFinisherEnd = C->GetHP();

@@ -1,0 +1,22 @@
+ID,Priority,Status,Discipline,Deliverable,Reference,Dependency,Acceptance
+W01-01,P0,Existing prototype,Gameplay,Opening draft and elite offer,References/Loop1_start.png,Boon draft rules,Pick once and verify carry and reset
+W01-02,P1,Make,Props,Soot-dark oil lamp with wick pick,References/Loop1_start.png,Opening interaction volume,Recognizable at 12 m with no beacon or extra lights
+W01-03,P1,Make,Props,Replacement board and double-notched railing,References/Bridge.png,Bridge deck extents,One shared material and no collision edits
+W01-04,P1,Make,Character,Worker with callused hands and repaired apron,References/Loop1_Camp.png,Approve role and body proportions,Replace temporary mannequin without changing radius
+W01-05,P1,Make,Animation,Worker stand and balance plus quiet warning,RE01/RE02,Worker skeleton,Feet planted on slope and no compulsory camera
+W01-06,P1,Design,Gameplay,Persistent worker and camp table states,RT01-RT06,Save migration and household ID,One permanent arrival through death and reload
+W01-07,P1,Make,Set dressing,Repaired table and extra bowl,RT01-RT03,Camp state,Visible repair from spawn and navigation unchanged
+W01-08,P1,Make,Environment,Public bench arc and repeated notch,References/City_Hall.png,Owner approval of hall interpretation,Reverse view reads as public hearing and boss lanes stay clear
+W01-09,P1,Make,Animation,Boss kneel and held wrists,References/BossFight_Sealed.png,Boss rig approval,Replace stagger offset and hold up to 20 s with no ground penetration
+W01-10,P1,Make,Props,Fallen work mask,References/BossFight_Sealed.png,Approve mask silhouette,Replace physics disc and avoid obstruction of both doorways
+W01-11,P2,Design,Environment,Waterfall alcove and dry arc on dial stand,FA01-FA05,Pool clearance survey,Read without a glowing marker
+W01-12,P2,Make,Props,Rotating brass pointer with removable pivot,FA01-FA05,Approve persistence and relic outcome,Tick matches movement and stops on removal
+W01-13,P2,Design,UI,Survey chalk bearing and optional map mark,FA04-FA05,Approve destination,Only reveal after survey and never overwrite main objective
+W01-14,P1,Cast,Voice,Warrior preview takes,Lines.csv,Story approval,Record isolated dry mono 48 kHz 24-bit WAV by ID with two reads each
+W01-15,P1,Cast,Voice,Bridge worker preview takes,RE01-RE04,Story approval,Separate whisper and alert takes with matching continuation
+W01-16,P2,Cast,Voice,Surveyor and camp return lines,FA01-RT06,Branch approval,Record both paths with feeding lines and two seconds of handles
+W01-17,P0,Imported,Audio,52 effects and six score cues,Tools/Audio/prep_fab_audio.py,Fab attribution and pack licence checks,Runtime load confirmed. Listening and tell audibility checks pending
+W01-18,P1,Source,Audio,Hero exertion hurt death footsteps and UI,Docs/AudioEvents.md,Owned Fab sources only,Review each cue for timing and range on speakers
+W01-19,P1,Review,Character,Looter hood and sack,Tools/Blender/build_looter_props.py,Visual approval,No clipping during kneel or run
+W01-20,P2,Hold,Character,Final boss body,References/BossFight_Sealed.png,Owner art and cost approval,Reject mannequin silhouette and review in hall lighting before rig
+W01-21,P1,Verify,Rendering,Forest and temple camera sweep,References/City_TargetTemple.png,Quiet GPU and repeatable run,1080p 60 FPS with frame distribution and Stat RHI below 3.8 GB

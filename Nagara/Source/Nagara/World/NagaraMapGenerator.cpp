@@ -1,6 +1,7 @@
 // NAGARA - open level generator.
 
 #include "NagaraMapGenerator.h"
+#include "NagaraAudioSubsystem.h"
 #include "NagaraWorlds.h"
 #include "NagaraWindSubsystem.h"
 #include "NagaraBreakableActor.h"
@@ -35,6 +36,9 @@
 #include "NagaraBossRules.h"
 #include "HAL/IConsoleManager.h"
 #include "ContentStreaming.h"
+#if WITH_EDITOR
+#include "AssetCompilingManager.h"
+#endif
 #include "DynamicRHI.h"
 #include "RHIStats.h"
 #include "UObject/UObjectIterator.h"
@@ -555,6 +559,23 @@ void ANagaraMapGenerator::BeginPlay()
 		}
 	}
 
+	// Finish the opening view while loading, before handing control to the player. Don't pin far-away mips.
+	if (CurrentWorld == 1 && GetWorld()->WorldType == EWorldType::Game && !IsRunningDedicatedServer()
+		&& !FParse::Param(FCommandLine::Get(), TEXT("NagaraSkipWarmup")))
+	{
+		const double WarmStart = FPlatformTime::Seconds();
+#if WITH_EDITOR
+		FAssetCompilingManager::Get().FinishAllCompilation();
+#endif
+		const bool bAtBridge = !TrailBridgeStart.IsNearlyZero() && (FParse::Param(FCommandLine::Get(), TEXT("NagaraPreviewBridge"))
+			|| FParse::Param(FCommandLine::Get(), TEXT("NagaraBridgeCheck")));
+		const FVector FirstView = bAtBridge ? TrailBridgeStart : ChunkCenter(Layout.Start);
+		FStreamingManagerCollection& Stream = IStreamingManager::Get();
+		Stream.AddViewInformation(FirstView, 1920.f, 1920.f, 1.f, false, 0.f, nullptr, GetWorld());
+		const int32 Pending = Stream.StreamAllResources(8.f);
+		UE_LOG(LogNagaraMap, Display, TEXT("NAGARA_WARMUP %.0f ms, %d streaming requests remaining"),
+			(FPlatformTime::Seconds() - WarmStart) * 1000.0, Pending);
+	}
 	GetWorldTimerManager().SetTimerForNextTick(this, &ANagaraMapGenerator::SetUpPlayer);
 	CheckStageTime = GetWorld()->GetTimeSeconds();
 	if (bStoryMode && FParse::Param(FCommandLine::Get(), TEXT("NagaraStoryCheck")) && GetWorld())
@@ -600,7 +621,8 @@ void ANagaraMapGenerator::SetUpPlayer()
 			Chest->FinishSpawning(Xf);
 			StashChest = Chest;
 		}
-		NagaraBoonOffer::SpawnShrine(GetWorld(), FVector(At.X - 250.f, At.Y + 300.f, Z)); // opening boon, once per run
+		const FVector ShrineStep = OpeningShrineStep.IsNearlyZero() ? FVector(At.X - 250.f, At.Y + 300.f, Z) : OpeningShrineStep;
+		NagaraBoonOffer::SpawnShrine(GetWorld(), ShrineStep);
 	}
 	const UNagaraRunSubsystem* Run = GetGameInstance()->GetSubsystem<UNagaraRunSubsystem>();
 	if (UNagaraCombatComponent* Combat = P->GetCombat())
@@ -639,6 +661,7 @@ void ANagaraMapGenerator::SetUpPlayer()
 					? FText::FromString(FString::Printf(TEXT("Loop %d   World %d: %s"), Run->GetLoop(), WorldIdx, NagaraWorlds::Get(WorldIdx).Name))
 					: FText::FromString(FString::Printf(TEXT("Loop %d   Seed %d"), Run->GetLoop(), Run->GetSeed())), 4.5f);
 			Route->SetObjective(NSLOCTEXT("Nagara", "MapObjective", "Cross the forest to the flame on the high ground"));
+			if (CurrentWorld == 1 && IsWorldV2()) { Route->BeginForestDraft(); }
 		}
 	}
 	if (!TrailBridgeStart.IsNearlyZero() && (FParse::Param(FCommandLine::Get(), TEXT("NagaraPreviewBridge"))
@@ -661,7 +684,7 @@ void ANagaraMapGenerator::SetUpPlayer()
 void ANagaraMapGenerator::OnPlayerDied()
 {
 	// second wind (owner, 2026-12-09): the first death in the boss fight of a visit returns the hero to the forecourt, nothing lost,
-	// and the boss starts over; the second death takes the normal path below. (Potions are not refilled yet.)
+	// and the boss starts over with the hero's potions refilled. The second death takes the normal path below.
 	if (bBossFightStarted && HallBoss && HallBoss->IsCombatAlive() && FrontSeal && CityStreet.Num() > 0 && NagaraBossRules::SecondWindAvailable(BossSecondWindsUsed))
 	{
 		ANagaraCharacter* P = Player.Get();
@@ -731,6 +754,13 @@ void ANagaraMapGenerator::Tick(float DeltaSeconds)
 		const bool bOverBridge = !TrailBridgeStart.IsNearlyZero() && Feet >= TrailBridgeDeckZ - 18.f
 			&& FVector::DistSquared2D(At, FMath::ClosestPointOnSegment(At, TrailBridgeStart, TrailBridgeEnd)) <= FMath::Square(220.f);
 		P->GetCombat()->EnvironmentSpeedScale = Depth > 10.f && !bOverBridge ? WadeSpeedScale : 1.f;
+		if (CurrentWorld == 1 && !bStoryMode)
+		{
+			if (UNagaraRouteSubsystem* Route = GetWorld()->GetSubsystem<UNagaraRouteSubsystem>(); Route && Route->IsForestDraft())
+			{
+				Route->TickForestDraft(bOverBridge && Depth > 10.f && P->GetCharacterMovement()->IsMovingOnGround());
+			}
+		}
 
 		static const bool bBridgeCheck = FParse::Param(FCommandLine::Get(), TEXT("NagaraBridgeCheck"));
 		if (bBridgeCheck && Now - CheckStageTime > 4.0)
@@ -1187,9 +1217,15 @@ void ANagaraMapGenerator::BuildLevel()
 			BuildEdges(i); // before content: ramps reserve space that scenery must stay out of
 		}
 	}
+	ShrineLocations.Reset();
+	OpeningShrineStep = FVector::ZeroVector;
 	for (int32 i = 0; i < Layout.Chunks.Num(); ++i)
 	{
 		BuildContent(i);
+	}
+	if (CurrentWorld == 1)
+	{
+		UE_LOG(LogNagaraMap, Display, TEXT("NAGARA_SHRINE forest buildings=%d opening=%d"), ShrineLocations.Num(), !OpeningShrineStep.IsNearlyZero());
 	}
 	if (IsWorldV2())
 	{
@@ -1215,6 +1251,7 @@ void ANagaraMapGenerator::BuildLevel()
 			BuildRimFormationsV2();
 		}
 		BuildHillCity();
+		BuildWorldPlaces();
 		if (CurrentWorld == 1)
 		{
 			// Keep the dense trail edges. The forest interior uses wider, broken patches of cards.
@@ -1778,6 +1815,7 @@ void ANagaraMapGenerator::BuildContent(int32 Index)
 				AddModelScaled(Log, RingPoint(210.f, SeatAngle) - FVector(0.f, 0.f, 18.f), FRotator(0.f, SeatAngle + (SeatSize.X >= SeatSize.Y ? 90.f : 0.f), 0.f), 0.8f);
 			}
 			AddLight(C + FVector(0.f, 0.f, 70.f), 1600.f, FLinearColor(1.f, 0.45f, 0.12f), 900.f);
+			NagaraAudio::AddFire(this, C + FVector(0.f, 0.f, 40.f));
 			for (int32 k = 0; k < 2; ++k)
 			{
 				const FVector P = RingPoint(260.f, 40.f + k * 150.f);
@@ -1799,7 +1837,7 @@ void ANagaraMapGenerator::BuildContent(int32 Index)
 
 	case ENagaraChunkType::TrapGround:
 	{
-		ScatterTrees(Index, Rng, 4, 800.f);
+		ScatterTrees(Index, Rng, 4, CurrentWorld == 1 ? 1650.f : 800.f);
 		if (CurrentWorld == 1)
 		{
 			// world 1: a ruined skeleton shrine (PLACEHOLDER name) instead of the traps. No mesh: a plain clearing.
@@ -1807,7 +1845,7 @@ void ANagaraMapGenerator::BuildContent(int32 Index)
 			static const TCHAR* FungiPath = TEXT("/Game/World/POI/SM_Shrine_Prop_FungiCluster/SM_Shrine_Prop_FungiCluster.SM_Shrine_Prop_FungiCluster");
 			UStaticMesh* Shrine = LoadObject<UStaticMesh>(nullptr, ShrinePath);
 			UStaticMesh* Fungi = LoadObject<UStaticMesh>(nullptr, FungiPath);
-			if (!Shrine || !Fungi)
+			if (!Shrine)
 			{
 				static bool bLogged = false;
 				if (!bLogged)
@@ -1834,6 +1872,8 @@ void ANagaraMapGenerator::BuildContent(int32 Index)
 			const FVector Base(C.X, C.Y, Sum / 5.f - 50.f);
 			// the mesh's own hulls collide (poi_kit), so the stairs and plinth stay walkable; AddBuilding's block box would not
 			AddShape(Shrine, nullptr, FTransform(FRotator(0.f, Yaw, 0.f).Quaternion(), Base), true);
+			ShrineLocations.Add(C);
+			UE_LOG(LogNagaraMap, Display, TEXT("NAGARA_SHRINE #%d %s at %s"), ShrineLocations.Num(), *Shrine->GetName(), *Base.ToCompactString());
 			RT.KeepOut.Add(FVector(C.X, C.Y, ShrineKeepOut));
 			// a few loose glowing clusters round the stair foot (the mesh has its own baked ones), and one small cyan light at the door
 			const FVector Side(-Out.Y, Out.X, 0.f);
@@ -1923,6 +1963,21 @@ void ANagaraMapGenerator::BuildContent(int32 Index)
 
 	case ENagaraChunkType::Start:
 	{
+		if (CurrentWorld == 1 && Terrain && !bStoryMode)
+		{
+			// Keep the approach open between the stash and the right edge of the clearing.
+			if (UStaticMesh* Tower = LoadObject<UStaticMesh>(nullptr, TEXT("/Game/World/City/SM_City_Shrine_A/SM_City_Shrine_A.SM_City_Shrine_A")))
+			{
+				const FVector Approach(940.f, 480.f, 0.f);
+				FVector Plinth = C + FVector(-300.f, 0.f, 0.f) + Approach;
+				Plinth.Z = Terrain->GroundZAt(Plinth) - 10.f;
+				AddShape(Tower, nullptr, FTransform(Approach.Rotation(), Plinth, FVector(0.65f)), true, true, true, 16000.f);
+				RT.KeepOut.Add(FVector(Plinth.X, Plinth.Y, 390.f));
+				OpeningShrineStep = Plinth - Approach.GetSafeNormal() * 220.f;
+				OpeningShrineStep.Z = Terrain->GroundZAt(OpeningShrineStep);
+				AddLight(Plinth - Approach.GetSafeNormal() * 85.f + FVector(0,0,120), 780.f, FLinearColor(1.f,0.63f,0.24f), 290.f);
+			}
+		}
 		const FVector Base = C + FVector(-650.f, 500.f, 0.f);
 		AddBox(Base + FVector(-200.f, -200.f, 0.f), Base + FVector(200.f, 200.f, 80.f), RuinMat);
 		AddCylinder(Base + FVector(0.f, 0.f, 80.f), 30.f, 360.f, RuinMat);
@@ -2634,8 +2689,7 @@ void ANagaraMapGenerator::TickCheck(float DeltaSeconds)
 			// walkable share); local navmesh paths are tested near sites in stage 5, where the navigation box is
 			const FNagaraTerrain& TV = Terrain->GetTerrain();
 			const FString ProblemV2 = NagaraTerrain::Validate(TV);
-			// 5000 ms since erosion (handmade-pieces design, section 4); it was 3000
-			CheckRecord(TEXT("Layout"), ProblemV2.IsEmpty() && BuildMs < 5000.0, FString::Printf(TEXT("%s; built in %.0f ms, %d instances, navmesh settled after %.0f s; score %.2f. %s"),
+			CheckRecord(TEXT("Layout"), ProblemV2.IsEmpty() && BuildMs < NagaraWorld::LayoutWatchdogMs, FString::Printf(TEXT("%s; built in %.0f ms, %d instances, navmesh settled after %.0f s; score %.2f. %s"),
 				ProblemV2.IsEmpty() ? TEXT("valid") : *ProblemV2, BuildMs, NumInstances, CheckValue, NagaraTerrain::Score(TV), *NagaraTerrain::Describe(TV)));
 			const TArray<FVector2D> Route = NagaraTerrain::FindWalkPath(TV, TV.Sites[TV.StartSite].Local, TV.Sites[TV.GoalSite].Local);
 			CheckRecord(TEXT("Paths"), Route.Num() > 0 && NagaraTerrain::CountSeparateRoutes(TV) >= 2,
@@ -3839,6 +3893,20 @@ void ANagaraMapGenerator::TickCheck(float DeltaSeconds)
 		}
 		if (CheckStep == 66 && T > 1.0)
 		{
+			const bool bKneeling = HallBoss->GetBossState() == ENagaraBossState::Kneeling && HallBoss->IsCombatAlive();
+			CheckRecord(TEXT("BossKneel"), bKneeling && !FrontSeal->IsOpen() && !TempleDoor->IsOpen(),
+				TEXT("lethal damage should leave the boss kneeling with both doors shut"));
+			if (bKneeling)
+			{
+				FNagaraHit Last;
+				Last.Damage = 10.f; Last.Instigator = P; Last.Origin = P->GetActorLocation(); Last.ImpactPoint = HallBoss->GetActorLocation();
+				HallBoss->ReceiveCombatHit(Last);
+			}
+			CheckStep = 67; CheckStageTime = Now;
+			return;
+		}
+		if (CheckStep == 67 && T > 1.0)
+		{
 			FCollisionQueryParams Q(SCENE_QUERY_STAT(BossOpen), false, P);
 			const FCollisionShape Hero = FCollisionShape::MakeSphere(35.f);
 			const FVector FA = CityHallFrame.TransformPosition(FVector(BossDoorLocalX + 260.f, BossDoorLocalY, 130.f));
@@ -4312,6 +4380,20 @@ void ANagaraMapGenerator::AddMissionSiteMarkers(const FNagaraTerrain& T)
 		}
 		const FVector2D In = (Back - S.Local).GetSafeNormal();
 		const FVector2D Side(-In.Y, In.X);
+		if (CurrentWorld == 1 && S.Kind == ENagaraMissionKind::ShrineTrial && !In.IsNearlyZero())
+		{
+			if (UStaticMesh* Trial = LoadObject<UStaticMesh>(nullptr, TEXT("/Game/World/City/SM_City_Shrine_B/SM_City_Shrine_B.SM_City_Shrine_B")))
+			{
+				// Face the arriving player. Even the projecting stair is outside the 14 m defence ring.
+				const FVector Facing(In.X, In.Y, 0.f);
+				const FVector Base = World(S.Local - In * 1750.f) - FVector(0,0,16);
+				AddShape(Trial, nullptr, FTransform((-Facing).Rotation(), Base, FVector(0.82f)), true, true, true, 22000.f);
+				AddLight(Base + Facing * 100.f + FVector(0,0,145), 900.f, FLinearColor(0.45f,0.95f,0.85f), 370.f);
+				UE_LOG(LogNagaraMap, Display, TEXT("NAGARA_SHRINE trial %s at %s"), *Trial->GetName(), *Base.ToCompactString());
+				++Markers;
+				continue;
+			}
+		}
 		const FVector2D At = S.Local + In * T.Spec.Trails.EndClearingRadius + Side * (Tr.HalfWidth + 200.f);
 		UStaticMesh* Mesh = PickMesh(Uprights, Rng);
 		if (!Mesh)
@@ -4943,10 +5025,17 @@ void ANagaraMapGenerator::ScatterForestV2()
 		}
 		for (const FNagaraSite& Site : T.Sites)
 		{
-			if (FVector2D::DistSquared(Site.Local, L) < FMath::Square(FromPads))
+			const float Clearance = CurrentWorld == 1 && Site.Chunk.Type == ENagaraChunkType::TrapGround ? FMath::Max(FromPads, 1600.f) : FromPads;
+			if (FVector2D::DistSquared(Site.Local, L) < FMath::Square(Clearance))
 			{
 				return false;
 			}
+		}
+		// the trial's shrine stands 17.5 m behind its ring (AddMissionSiteMarkers): no tree in it or between it and the trail
+		if (CurrentWorld == 1 && FromPads >= S.PadRadius && MissionSites.ContainsByPredicate([&L](const FNagaraMissionSite& M)
+			{ return M.Kind == ENagaraMissionKind::ShrineTrial && FVector2D::DistSquared(M.Local, L) < FMath::Square(2600.f); }))
+		{
+			return false;
 		}
 		if (FromPads >= S.PadRadius && T.Sites.IsValidIndex(T.GoalSite))
 		{
@@ -7564,6 +7653,7 @@ void ANagaraMapGenerator::TickBossHall()
 
 void ANagaraMapGenerator::OnHallBossDefeated()
 {
+	if (UNagaraRouteSubsystem* Route = GetWorld()->GetSubsystem<UNagaraRouteSubsystem>()) { Route->ForestHallCleared(); }
 	if (FrontSeal) { FrontSeal->Open(); }
 	if (TempleDoor) { TempleDoor->Open(); }
 	bBossFightStarted = false;
@@ -7585,6 +7675,34 @@ void ANagaraMapGenerator::GoToBossHall()
 	}
 	UE_LOG(LogNagaraMap, Display, TEXT("NAGARA_BOSS nagara.GoBoss: hero at the hall entrance"));
 }
+
+void ANagaraMapGenerator::GoToShrine(int32 Number)
+{
+	ANagaraCharacter* Hero = Player.Get();
+	if (!Hero || !Terrain || Number < 1 || Number > ShrineLocations.Num() || !SiteCenters.IsValidIndex(Layout.Start.X)) { return; }
+	const FVector Centre = ShrineLocations[Number - 1];
+	const FVector Forward = (Centre - SiteCenters[Layout.Start.X]).GetSafeNormal2D();
+	FVector At = Centre - Forward * 1950.f;
+	Terrain->UpdateAround(At);
+	At.Z = Terrain->GroundZAt(At) + Hero->GetSimpleCollisionHalfHeight() + 12.f;
+	Hero->GetCharacterMovement()->StopMovementImmediately();
+	if (!Hero->TeleportTo(At, Forward.Rotation())) { return; }
+	if (APlayerController* PC = Cast<APlayerController>(Hero->GetController()))
+	{
+		PC->SetControlRotation(FRotator(3.f, Forward.Rotation().Yaw, 0.f));
+	}
+	UpdateStreaming();
+	UE_LOG(LogNagaraMap, Display, TEXT("NAGARA_SHRINE arrived #%d at %s"), Number, *At.ToCompactString());
+}
+
+static FAutoConsoleCommandWithWorldAndArgs GNagaraGoShrineCmd(
+	TEXT("nagara.GoShrine"), TEXT("Visit a numbered forest shrine on the World 1 map, e.g. nagara.GoShrine 1"),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
+	{
+		if (!World) { return; }
+		const int32 Number = Args.Num() ? FCString::Atoi(*Args[0]) : 1;
+		for (TActorIterator<ANagaraMapGenerator> It(World); It; ++It) { It->GoToShrine(Number); }
+	}));
 
 static FAutoConsoleCommandWithWorld GNagaraGoBossCmd(
 	TEXT("nagara.GoBoss"), TEXT("Teleports the hero just outside the boss hall's front entrance (world 1's hill city)."),
@@ -7622,6 +7740,7 @@ void ANagaraMapGenerator::UpdateStreamingV2(const FVector& PlayerLocation)
 {
 	Terrain->UpdateAround(PlayerLocation);
 	UpdateCityEnemies(PlayerLocation);
+	UpdateWorldPlaces(PlayerLocation);
 	ApplyAtmosphere(PlayerLocation);
 	// the ground within 60 m is now known to the map
 	{
@@ -7806,6 +7925,7 @@ void ANagaraMapGenerator::BuildStoryAct1Route()
 	};
 	auto AddAmberFlame = [&](const FVector& BasePos, float Scale)
 	{
+		NagaraAudio::AddFire(this, BasePos);
 		if (RockMeshes.Num() > 0)
 		{
 			AddShape(RockMeshes[0], nullptr, FTransform(FRotator(0.f, 25.f, 0.f).Quaternion(), BasePos - FVector(0.f, 0.f, 8.f * Scale), FVector(0.24f, 0.24f, 0.14f) * Scale), false, true, true);

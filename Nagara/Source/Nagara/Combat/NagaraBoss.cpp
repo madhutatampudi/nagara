@@ -889,6 +889,10 @@ void ANagaraBoss::ResetForSecondWind(const FTransform& Home)
 	RestoreTorches();
 	DismissAdds(true);
 	ClearSporePatches();
+	if (State == ENagaraBossState::Kneeling && GetMesh())
+	{
+		GetMesh()->AddRelativeLocation(FVector(0.f, 0.f, 45.f));
+	}
 	ResetEncounterEnemy(bHomeSet ? HomeTransform : Home, true); // full health, posture and poise, back on the seat, passive
 	Phase = 1;
 	State = ENagaraBossState::Asleep;
@@ -1152,7 +1156,8 @@ void ANagaraBoss::Tick(float DeltaSeconds)
 	const INagaraCombatTarget* HeroCT = Cast<INagaraCombatTarget>(Hero);
 	const bool bHeroAlive = Hero && HeroCT && HeroCT->IsCombatAlive();
 
-	if (Phase >= 2)
+	// A large phase-two hit can cross an add threshold and the kneel threshold together.
+	if (Phase >= 2 && State != ENagaraBossState::Kneeling)
 	{
 		if (!bDesperate && NagaraBossRules::IsDesperate(Phase, CurrentHP, MaxHP, Tuning.DesperationAt))
 		{

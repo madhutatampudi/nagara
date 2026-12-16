@@ -29,7 +29,6 @@ ANagaraBloodBurst::ANagaraBloodBurst()
 		StonePool->SetStaticMesh(Sphere.Object);   // round droplets (the stone pool is a cube by default)
 	}
 	StoneColor = DropColor;
-	DecalMaterial = nullptr;   // the splat is laid here with its own delay, not by the base's crack decal
 
 	// only droplets: the other pools stay tiny so the persistent actor costs little
 	EnergyCapacity = 0;

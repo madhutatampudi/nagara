@@ -58,6 +58,13 @@ namespace NagaraAudio
 			{ ENagaraSound::BossStun,       TEXT("BossStun"),       G::Effects, 2000.f, 5000.f, 1, 0.03f, 0.05f, false },
 			{ ENagaraSound::UiClick,        TEXT("UiClick"),        G::Interface, 0.f,    0.f, 2, 0.03f, 0.05f, false },
 			{ ENagaraSound::UiHover,        TEXT("UiHover"),        G::Interface, 0.f,    0.f, 2, 0.03f, 0.05f, false },
+			{ ENagaraSound::Footstep, TEXT("Footstep"), G::Effects, 0.f, 0.f, 3, 0.14f, 0.25f, false },
+			{ ENagaraSound::AstraGather, TEXT("AstraGather"), G::Effects, 0.f, 0.f, 1, 0.05f, 0.05f, false },
+			{ ENagaraSound::AstraBreaker, TEXT("AstraBreaker"), G::Effects, 0.f, 0.f, 2, 0.05f, 0.05f, false },
+			{ ENagaraSound::AstraSerpent, TEXT("AstraSerpent"), G::Effects, 0.f, 0.f, 2, 0.05f, 0.05f, false },
+			{ ENagaraSound::AstraBastion, TEXT("AstraBastion"), G::Effects, 0.f, 0.f, 2, 0.03f, 0.05f, false },
+			{ ENagaraSound::AstraStorm, TEXT("AstraStorm"), G::Effects, 0.f, 0.f, 1, 0.03f, 0.00f, false },
+			{ ENagaraSound::AstraBolt, TEXT("AstraBolt"), G::Effects, 1500.f, 4000.f, 4, 0.12f, 0.15f, false },
 			{ ENagaraSound::MusicMenu,      TEXT("MusicMenu"),      G::Music,     0.f,    0.f, 1, 0.f,   0.f,   true  },
 			{ ENagaraSound::MusicExplore,   TEXT("MusicExplore"),   G::Music,     0.f,    0.f, 1, 0.f,   0.f,   true  },
 			{ ENagaraSound::MusicCombat,    TEXT("MusicCombat"),    G::Music,     0.f,    0.f, 1, 0.f,   0.f,   true  },
@@ -65,6 +72,7 @@ namespace NagaraAudio
 			{ ENagaraSound::MusicVictory,   TEXT("MusicVictory"),   G::Music,     0.f,    0.f, 1, 0.f,   0.f,   false },
 			{ ENagaraSound::MusicDeath,     TEXT("MusicDeath"),     G::Music,     0.f,    0.f, 1, 0.f,   0.f,   false },
 			{ ENagaraSound::AmbForest,      TEXT("AmbForest"),      G::Ambience,  0.f,    0.f, 1, 0.f,   0.f,   true  },
+			{ ENagaraSound::FireLoop, TEXT("FireLoop"), G::Ambience, 180.f, 1300.f, 1, 0.f, 0.f, true },
 		};
 		static_assert(UE_ARRAY_COUNT(Table) == int32(ENagaraSound::Count), "one spec row per ENagaraSound");
 		return Table[FMath::Clamp(int32(E), 0, int32(ENagaraSound::Count) - 1)];

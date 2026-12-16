@@ -56,13 +56,14 @@ namespace
 			Landform(K::Ridge, { { 0.12, -0.20 }, { 0.20, -0.22 }, { 0.28, -0.19 } }, 4000.f, 6500.f, 0.f, FVector2D::ZeroVector, true),
 			Landform(K::Ridge, { { 0.47, 0.22 }, { 0.52, 0.12 }, { 0.58, 0.10 } }, 5600.f, 7500.f, 0.f, FVector2D::ZeroVector, true),
 			Landform(K::Ridge, { { 0.62, -0.20 }, { 0.70, -0.14 }, { 0.80, -0.12 } }, 1800.f, 4000.f),
-			Landform(K::Ridge, { { 0.82, 0.16 }, { 0.86, 0.10 } }, 3700.f, 5500.f, 0.f, FVector2D::ZeroVector, true),
+			Landform(K::Ridge, { { 0.82, 0.16 }, { 0.86, 0.10 } }, 3300.f, 5500.f, 0.f, FVector2D::ZeroVector, true),
 			Landform(K::Ridge, { { 0.855, -0.115 }, { 0.865, -0.04 }, { 0.845, 0.045 } }, 3500.f, 6500.f, 0.f, FVector2D::ZeroVector, true),   // across the long east view
 			Landform(K::Knoll, { { 0.44, -0.20 } }, 3000.f, 7000.f, 900.f, FVector2D(0.0, 1.0)),          // tower
 			Landform(K::Knoll, { { 0.715, 0.165 } }, 1200.f, 6000.f, 3500.f, FVector2D(-0.89, -0.46)),    // waterfall step
 			Landform(K::Hilltop, { { 0.27, 0.20 } }, 1800.f, 9000.f, 2000.f),                              // circle
 			Landform(K::Hollow, { { 0.33, 0.02 } }, 300.f, 5000.f),
-			Landform(K::Hollow, { { 0.58, -0.12 } }, 250.f, 4000.f) };
+			Landform(K::Hollow, { { 0.58, -0.12 } }, 250.f, 4000.f),
+			Landform(K::Hilltop, { { 0.20, 0.246 } }, 700.f, 7400.f, 2900.f) };                           // the Keep's terrace; last, so the others keep their random draws
 		P.OffTrailRelief = {
 			Landform(K::Ridge, { { 0.405, -0.16 }, { 0.435, -0.12 }, { 0.468, -0.105 } }, 1150.f, 4550.f),
 			Landform(K::Ridge, { { 0.492, -0.205 }, { 0.515, -0.16 }, { 0.548, -0.145 } }, 1300.f, 5200.f),
@@ -94,6 +95,8 @@ namespace
 		P.City.Terraces = { { 0.f, 0.f }, { 7300.f, 1875.f, 4000.f }, { 10400.f, 2600.f, 2200.f } };
 		// its landmark: the trail ends at the main gate, passing 15 m outside it
 		P.Landmarks.Add(Landmark(ENagaraLandmarkId::HillCity, P.City.Market, P.City.Market + FVector2D(0.0, 1500.0 / PlanSizeY), 9000.f));
+		// the Raiders' Keep (places design 2026-11-29, place 1): faces north, the trail ends 7 m before its gate
+		P.Landmarks.Add(Landmark(ENagaraLandmarkId::RaidersKeep, FVector2D(0.20, 0.24), FVector2D(0.20, 0.2275), 3500.f));
 		return P;
 	}
 }

@@ -247,6 +247,18 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Combat|Dodge", meta=(ClampMin=0, Units="s"))
 	float DodgeCooldown = 0.3f;
 
+	/** A dodge pressed while one is impossible (mid-dodge, staggered, casting) comes out if it becomes possible within this */
+	UPROPERTY(EditAnywhere, Category="Combat|Dodge", meta=(ClampMin=0, Units="s"))
+	float DodgeBufferTime = 0.35f;
+
+	/** Moving breaks out of a swing's recovery this long after its combo point */
+	UPROPERTY(EditAnywhere, Category="Combat|Combo", meta=(ClampMin=0, Units="s"))
+	float MoveCancelDelay = 0.06f;
+
+	/** After moving out of a recovery, an attack within this still carries the string on */
+	UPROPERTY(EditAnywhere, Category="Combat|Combo", meta=(ClampMin=0, Units="s"))
+	float ComboMemoryTime = 0.4f;
+
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Combat|Dodge")
 	TObjectPtr<UAnimSequenceBase> DodgeAnim;
 
@@ -450,6 +462,10 @@ public:
 	UPROPERTY(EditAnywhere, Category="Combat|Slash Arc")
 	TSoftObjectPtr<class UNiagaraSystem> SwingArcSystems[2];
 
+	/** Keeps them in memory: unheld, the engine drops them and the first heavy blow froze ~0.8 s loading them again (2026-12-16) */
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<class UNiagaraSystem>> LoadedArcs;
+
 	/** Arc scale for heavy and special blows, how far in front of the hero it starts, and its height above the feet (cm) */
 	UPROPERTY(EditAnywhere, Category="Combat|Slash Arc")
 	float SwingArcScale[2] = { 0.9f, 1.25f };
@@ -617,6 +633,8 @@ public:
 	bool DebugStartStep(FName StepName);
 
 	/** True from the start of a finisher until its swing ends (the hero cannot be hurt meanwhile) */
+	/** The swing is past its combo point: a press chains at once, moving breaks out */
+	bool IsComboOpen() const { return ComboOpenTime > 0.0 && State == ENagaraCombatState::Attacking; }
 	bool IsFinishing() const { return bFinisherActive && State == ENagaraCombatState::Attacking; }
 
 	/** The enemy a Light press would finish right now, or null (HUD prompt) */
@@ -829,7 +847,7 @@ private:
 	int32 ResolveOpenerStep(ENagaraAttackInput Input) const;
 	void ReturnToNeutral();
 	void EnterBlock();
-	void StopAttackAnims();
+	void StopAttackAnims(float BlendOut = 0.1f);
 	void FaceBestTarget();
 	AActor* FindTarget(const FVector& Desired, float Radius, float ConeDegrees) const;
 	void SetDesiredYawToward(const AActor* Target, bool bSnap);
@@ -885,6 +903,10 @@ private:
 	TSet<TWeakObjectPtr<AActor>> HitThisStep;
 
 	double LastAttackInputTime = 0.0;
+	double LastDodgeInputTime = 0.0;
+	double ComboOpenTime = 0.0;        // when this swing passed its combo point without a press (0 = not yet)
+	double MoveCancelTime = -100.0;
+	int32 MoveCancelStep = INDEX_NONE; // the swing the hero walked out of
 	ENagaraAttackInput BufferedInput = ENagaraAttackInput::None;
 
 	bool bHeavyHeld = false;
@@ -937,6 +959,12 @@ private:
 	bool bAstraHovering = false;
 	bool bAstraSlamming = false;
 	TWeakObjectPtr<UAnimMontage> AstraMontage;
+
+	// the Storm's cut-scene: time slowed and the hero untouchable from the cast to the slam
+	bool bAstraCine = false;
+	void EndAstraCine();
+	/** Ends it early and gives the camera back (skipped with Dodge, death, reset) */
+	void CutAstraCine();
 
 	/** spawn the Fab effect for the current Astra's cast (bImpact false) or impact */
 	void PlayAstraFabFX(bool bImpact);

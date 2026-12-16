@@ -9,12 +9,28 @@
 #include "NagaraEnemyCoordinatorSubsystem.h"
 #include "NagaraEnemyRules.h"
 #include "NagaraGameUserSettings.h"
+#include "NagaraBoonDraft.h"
+#include "NagaraBoonScreen.h"
+#include "NagaraGearScreen.h"
+#include "NagaraPauseScreen.h"
+#include "NagaraPlayerController.h"
+#include "NagaraUIManager.h"
+#include "UnrealClient.h"
+#include "Engine/Engine.h"
+#include "Engine/GameViewportClient.h"
+#include "Widgets/SViewport.h"
 #include "NagaraInteractable.h"
 #include "NagaraRouteSubsystem.h"
 #include "NagaraMapGenerator.h"
 #include "NagaraRunGenerator.h"
 #include "NagaraRunSubsystem.h"
 #include "NagaraStorySubsystem.h"
+#include "NagaraDeathScreen.h"
+#include "NagaraModeScreen.h"
+#include "NagaraTitleScreen.h"
+#include "NagaraSettingsScreen.h"
+#include "NagaraMovesScreen.h"
+#include "NagaraSideMission.h"
 #include "NagaraTerrainActor.h"
 #include "Camera/PlayerCameraManager.h"
 #include "CanvasItem.h"
@@ -112,7 +128,7 @@ ANagaraHUD::ANagaraHUD()
 
 FSlateFontInfo ANagaraHUD::Font(float Size, bool bBold) const
 {
-	return FCoreStyle::GetDefaultFontStyle(bBold ? "Bold" : "Regular", FMath::Max(6, FMath::RoundToInt(Size * S)));
+	return FCoreStyle::GetDefaultFontStyle(bBold ? "BoldCondensed" : "Regular", FMath::Max(6, FMath::RoundToInt(Size * S)));
 }
 
 FVector2D ANagaraHUD::Measure(const FString& Text, const FSlateFontInfo& InFont) const
@@ -162,6 +178,27 @@ void ANagaraHUD::Frame(float X, float Y, float BoxW, float BoxH, const FLinearCo
 	Box(X + BoxW - Thickness, Y + Thickness, Thickness, BoxH - 2.f * Thickness, Color);
 }
 
+void ANagaraHUD::Panel(float X, float Y, float PanelW, float PanelH, float Corner)
+{
+	UTexture2D* Art = HudTex(TEXT("T_HUD_Panel"));
+	if (!Art)
+	{
+		Box(X, Y, PanelW, PanelH, NagaraHUDPalette::A(Obsidian, 0.96f));
+		Frame(X, Y, PanelW, PanelH, GoldDim);
+		return;
+	}
+	const float C = FMath::Min3(Corner, PanelW * 0.5f, PanelH * 0.5f);
+	const float Xs[] = { X, X + C, X + PanelW - C, X + PanelW }, Ys[] = { Y, Y + C, Y + PanelH - C, Y + PanelH };
+	constexpr float UV[] = { 0.f, 0.375f, 0.625f, 1.f };
+	for (int32 Row = 0; Row < 3; ++Row)
+	{
+		for (int32 Col = 0; Col < 3; ++Col)
+		{
+			Tex(Art, Xs[Col], Ys[Row], Xs[Col + 1] - Xs[Col], Ys[Row + 1] - Ys[Row], FLinearColor::White, UV[Col], UV[Row], UV[Col + 1], UV[Row + 1]);
+		}
+	}
+}
+
 void ANagaraHUD::Diamond(float CX, float CY, float Radius, const FLinearColor& Color)
 {
 	FLinearColor C = Color;
@@ -197,6 +234,15 @@ void ANagaraHUD::DrawHUD()
 		return;
 	}
 
+	// the Storm's cut-scene has the screen to itself, between two black bars
+	if (const ANagaraCharacter* Hero = Cast<ANagaraCharacter>(Pawn); Hero && Hero->GetAstraCineWeight() > 0.f)
+	{
+		const float Bar = Canvas->ClipY * 0.11f * Hero->GetAstraCineWeight();
+		DrawRect(FLinearColor::Black, 0.f, 0.f, Canvas->ClipX, Bar);
+		DrawRect(FLinearColor::Black, 0.f, Canvas->ClipY - Bar, Canvas->ClipX, Bar);
+		if (Hero->GetAstraCineWeight() > 0.5f) { return; }
+	}
+
 	const UNagaraGameUserSettings* Settings = UNagaraGameUserSettings::Get();
 	HudOpacityScale = Settings ? FMath::Clamp(Settings->HudOpacity / 100.f, 0.f, 1.f) : 1.f;
 	const float UserScale = Settings ? FMath::Clamp(Settings->HudScale / 100.f, 0.7f, 1.4f) : 1.f;
@@ -220,6 +266,20 @@ void ANagaraHUD::DrawHUD()
 	}
 	const UNagaraRouteSubsystem* Route = GetWorld()->GetSubsystem<UNagaraRouteSubsystem>();
 
+	if (bWaypoint && FVector::DistSquared2D(Waypoint, Pawn->GetActorLocation()) < FMath::Square(800.f)) { bWaypoint = false; }
+
+	static const bool bTour = FParse::Param(FCommandLine::Get(), TEXT("NagaraUITour"));
+	if (bTour) { TickUITour(); }
+	// a menu has the screen to itself, and so does the map (which keeps the damage warnings: the fight goes on behind it)
+	const ANagaraPlayerController* NPC = Cast<ANagaraPlayerController>(GetOwningPlayerController());
+	if (const UNagaraUIManager* UI = NPC ? UNagaraUIManager::Get(NPC) : nullptr; UI && UI->HasActiveUI()) { return; }
+	if (NPC && NPC->IsFullMapOpen())
+	{
+		DrawFullMap(MapGenerator.Get());
+		DrawWarnings(Combat, Dt, EdgeScale);
+		DrawVitals(Combat, Dt);
+		return;
+	}
 	DrawWarnings(Combat, Dt, EdgeScale);
 	DrawEnemyTellsAndPosture();
 	DrawBossBar();
@@ -231,7 +291,7 @@ void ANagaraHUD::DrawHUD()
 			DrawObjective(Route);
 			DrawCompass(Route);
 		}
-		DrawWhisper(Route, bSpeakerNames);
+		if (!Route->IsForestDraft() || !Settings || Settings->bSubtitles) { DrawWhisper(Route, bSpeakerNames); }
 	}
 	DrawRunPanel(Combat);
 	DrawDevInspectPanel();
@@ -240,7 +300,115 @@ void ANagaraHUD::DrawHUD()
 	DrawCombatText(Combat, bShowCombatText, bShowMoveNames);
 	DrawInteractPrompt();
 	DrawMoves(Combat, Dt, HintMode);
-	DrawFullMap(MapGenerator.Get()); // Tab: over everything while open
+	DrawFullMap(MapGenerator.Get()); // shut: lets go of the drag
+}
+
+void ANagaraHUD::TickUITour()
+{
+	const double Now = FPlatformTime::Seconds(); // real time: the menus pause the world
+	if (TourStart < 0.0) { TourStart = Now + 12.0; }
+	ANagaraCharacter* Hero = Cast<ANagaraCharacter>(GetOwningPawn());
+	ANagaraPlayerController* PC = Cast<ANagaraPlayerController>(GetOwningPlayerController());
+	if (!Hero || !PC) { return; }
+	UNagaraCombatComponent* Combat = Hero->GetCombat();
+	auto Shot = [](const TCHAR* Name)
+	{
+		FString Dir;
+		if (!FParse::Value(FCommandLine::Get(), TEXT("NagaraShotDir="), Dir)) { Dir = FPaths::ProjectSavedDir() / TEXT("Screenshots"); }
+		FScreenshotRequest::RequestScreenshot(Dir / (FString(TEXT("UI_")) + Name + TEXT(".png")), true, false);
+	};
+	auto CloseMenus = [PC]() { if (UNagaraUIManager* UI = UNagaraUIManager::Get(PC)) { UI->ClearAll(true); } PC->SetPause(false); };
+	auto Hit = [Hero, Combat](float Share)
+	{
+		FNagaraHit H;
+		H.Damage = Combat->GetMaxHP() * Share;
+		H.Origin = Hero->GetActorLocation() + FVector(100.f, 0.f, 0.f);
+		Hero->ReceiveCombatHit(H);
+	};
+	// a real mouse event at a share of the viewport, through Slate, the way the player's mouse arrives
+	auto Mouse = [](float FX, float FY, int32 Button) // 0 move, 1 press, 2 release
+	{
+		const TSharedPtr<SViewport> View = GEngine->GameViewport ? GEngine->GameViewport->GetGameViewportWidget() : nullptr;
+		if (!View) { return; }
+		static FVector2D Last = FVector2D::ZeroVector;
+		const FVector2D At = View->GetCachedGeometry().LocalToAbsolute(View->GetCachedGeometry().GetLocalSize() * FVector2D(FX, FY));
+		FSlateApplication& App = FSlateApplication::Get();
+		const TSet<FKey> Held = Button == 1 ? TSet<FKey>{ EKeys::LeftMouseButton } : TSet<FKey>();
+		const FPointerEvent Event(0, At, Last, Held, Button == 0 ? EKeys::Invalid : EKeys::LeftMouseButton, 0.f, FModifierKeysState());
+		Last = At;
+		if (Button == 0) { App.ProcessMouseMoveEvent(Event); }
+		else if (Button == 1) { App.ProcessMouseButtonDownEvent(nullptr, Event); }
+		else { App.ProcessMouseButtonUpEvent(Event); }
+	};
+	// the real cursor takes over again every frame, so a hover is re-sent until it is let go
+	static FVector2D Hold(-1.0, -1.0);
+	if (Hold.X >= 0.0) { Mouse(float(Hold.X), float(Hold.Y), 0); }
+	auto LookAt = [Hero, PC](const FVector& At) { PC->SetControlRotation(FRotator(-2.f, (At - Hero->GetActorLocation()).Rotation().Yaw, 0.f)); };
+	const double At = Now - TourStart;
+	if ((At > 4.0 && At < 5.4) || (At > 9.0 && At < 9.8))
+	{
+		UE_LOG(LogTemp, Display, TEXT("NAGARA_UITOUR t=%.2f health shown %.3f trail %.3f, astra shown %.3f trail %.3f"), At, ShownHP, GhostHP, ShownEnergy, GhostEnergy);
+	}
+	struct FStep { float At; TFunction<void()> Do; };
+	const FStep Steps[] = {
+		{ 0.f, [&]() { Combat->Heal(1.0e6f); Combat->AddAstraEnergy(1.0e6f); } },
+		{ 3.f, [&]() { Shot(TEXT("01_Full")); } },
+		{ 4.f, [&]() { Hit(0.45f); } },
+		{ 4.2f, [&]() { Shot(TEXT("02_Hurt")); } },
+		{ 6.f, [&]() { Hit(0.35f); Combat->AddAstraEnergy(-0.6f * Combat->GetMaxAstraEnergy()); } },
+		{ 8.f, [&]() { Shot(TEXT("03_Low")); } },
+		{ 9.f, [&]() { Combat->Heal(0.5f * Combat->GetMaxHP()); Combat->AddAstraEnergy(0.4f * Combat->GetMaxAstraEnergy()); } },
+		{ 9.1f, [&]() { Shot(TEXT("04_Heal")); } },
+		{ 11.f, [&]() { PC->ToggleFullMap(); } },
+		{ 13.f, [&]() { Shot(TEXT("05_Map")); } },
+		{ 14.f, [&]() { for (int32 i = 0; i < 4; ++i) { PC->MapZoomIn(); } } },
+		{ 14.8f, [&]() { Shot(TEXT("06_MapZoom")); } },
+		{ 15.f, [&]() { for (int32 i = 0; i < 12; ++i) { PC->MapZoomOut(); } } },
+		{ 15.5f, [&]() { Hold = FVector2D(0.5, 0.45); } },
+		{ 15.6f, [&]() { Mouse(0.5f, 0.45f, 1); } },
+		{ 15.7f, [&]() { Mouse(0.5f, 0.45f, 2); } },
+		{ 15.9f, [&]() { UE_LOG(LogTemp, Display, TEXT("NAGARA_UITOUR [%s] a click on the map sets a mark"), bWaypoint ? TEXT("PASS") : TEXT("FAIL")); Hold = FVector2D(0.88, 0.24); } },
+		{ 16.1f, [&]() { Shot(TEXT("06b_MapMark")); } },
+		{ 16.4f, [&]() { Hold.X = -1.0; PC->ToggleFullMap(); } },
+		{ 16.8f, [&]() { Shot(TEXT("06c_HudMark")); } },
+		{ 17.f, [&]() { UNagaraBoonScreen::OpenDraft(PC, NagaraBoonRules::RollOpening(7, 1, Combat->GetActiveBoons()), NSLOCTEXT("NagaraBoon", "OpeningTitle", "OPENING BOON"), false); } },
+		{ 18.5f, [&]() { Shot(TEXT("07_Boon")); } },
+		{ 19.f, [&]() { Mouse(0.5f, 0.47f, 0); } },
+		{ 19.5f, [&]() { Shot(TEXT("07b_BoonHover")); } },
+		{ 19.8f, [&]() { Mouse(0.5f, 0.47f, 1); } },
+		{ 19.9f, [&]() { Mouse(0.5f, 0.47f, 2); } },
+		{ 20.2f, [&]()
+		{
+			const UNagaraUIManager* UI = UNagaraUIManager::Get(PC);
+			const bool bTaken = Combat->GetActiveBoons().Num() > 0 && UI && !UI->HasActiveUI();
+			UE_LOG(LogTemp, Display, TEXT("NAGARA_UITOUR [%s] a click on a card's body takes the boon"), bTaken ? TEXT("PASS") : TEXT("FAIL"));
+			CloseMenus();
+		} },
+		{ 21.f, [&]() { UNagaraPauseScreen::Open(PC); } },
+		{ 23.f, [&]() { Shot(TEXT("08_Pause")); } },
+		{ 24.f, CloseMenus },
+		{ 25.f, [&]() { UNagaraGearScreen::Open(PC); } },
+		{ 27.f, [&]() { Shot(TEXT("09_Gear")); } },
+		{ 28.f, CloseMenus },
+		{ 28.5f, [&]() { if (UNagaraUIManager* UI = UNagaraUIManager::Get(PC)) { UI->PushScreen(UNagaraMovesScreen::StaticClass()); } } },
+		{ 30.5f, [&]() { Shot(TEXT("10_Moves")); } },
+		{ 31.f, CloseMenus },
+		{ 31.5f, [&]() { if (UNagaraUIManager* UI = UNagaraUIManager::Get(PC)) { UI->PushScreen(UNagaraSettingsScreen::StaticClass()); } } },
+		{ 33.5f, [&]() { Shot(TEXT("11_Settings")); } },
+		{ 34.f, CloseMenus },
+		{ 34.5f, [&]() { if (UNagaraUIManager* UI = UNagaraUIManager::Get(PC)) { UI->PushScreen(UNagaraTitleScreen::StaticClass()); } } },
+		{ 38.f, [&]() { Shot(TEXT("12_Title")); } },
+		{ 38.5f, [&]() { if (UNagaraUIManager* UI = UNagaraUIManager::Get(PC)) { UI->PushScreen(UNagaraModeScreen::StaticClass()); } } },
+		{ 40.5f, [&]() { Shot(TEXT("13_Modes")); } },
+		{ 41.f, CloseMenus },
+		{ 41.5f, [&]() { if (UNagaraUIManager* UI = UNagaraUIManager::Get(PC)) { UI->PushScreen(UNagaraDeathScreen::StaticClass()); } } },
+		{ 44.f, [&]() { Shot(TEXT("14_Death")); } },
+		{ 46.f, []() { FPlatformMisc::RequestExit(false, TEXT("NagaraUITour")); } },
+	};
+	if (TourStep < int32(UE_ARRAY_COUNT(Steps)) && Now - TourStart >= Steps[TourStep].At)
+	{
+		Steps[TourStep++].Do();
+	}
 }
 
 // ------------------------------------------------------------------ vitals (bottom left)
@@ -1368,12 +1536,15 @@ void ANagaraHUD::DrawInteractPrompt()
 		return;
 	}
 	const FString LabelTxt = Item->PromptLabel.IsEmpty() ? TEXT("Interact") : Item->PromptLabel.ToString();
-	const FString Full = FString::Printf(TEXT("[R]  %s"), *LabelTxt);
-	const FSlateFontInfo F = Font(14.f, true);
-	const float PillW = FMath::Max(Measure(Full, F).X + 44.f, 180.f);
+	const FSlateFontInfo F = Font(17.f, true);
+	const float PillW = Measure(LabelTxt, F).X + 72.f;
 	const float X = W * 0.5f - PillW * 0.5f;
 	const float Y = H - 246.f;
-	Box(X, Y, PillW, 34.f, A(Obsidian, 0.82f));
-	Frame(X, Y, PillW, 34.f, A(Gold, 0.85f), 1.5f);
-	Label(Full, W * 0.5f, Y + 8.f, F, Gold, EAlign::Center);
+	// the key on a cap, then what it does, on a band that fades out to the right
+	for (int32 i = 0; i < 12; ++i) { Box(X + PillW * i / 12.f, Y, PillW / 12.f, 36.f, A(Obsidian, 0.85f * (1.f - i / 14.f))); }
+	Box(X, Y, 3.f, 36.f, Gold);
+	Box(X + 12.f, Y + 5.f, 28.f, 26.f, GoldDim);
+	Box(X + 13.5f, Y + 6.5f, 25.f, 21.f, Obsidian);
+	Label(TEXT("R"), X + 26.f, Y + 6.f, Font(15.f, true), Parchment, EAlign::Center);
+	Label(LabelTxt, X + 54.f, Y + 6.f, F, Gold);
 }

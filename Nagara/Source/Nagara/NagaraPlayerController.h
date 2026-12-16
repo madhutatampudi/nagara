@@ -86,13 +86,13 @@ public:
 	bool IsFullMapOpen() const { return bFullMapOpen; }
 	/** The wheel's zoom steps since the HUD last asked (the HUD reads and clears it) */
 	float ConsumeMapZoomSteps() { const float Z = MapZoomSteps; MapZoomSteps = 0.f; return Z; }
+	void MapZoomIn();
+	void MapZoomOut();
 
 private:
 
 	void CycleItemNext();
 	void CycleItemPrev();
-	void MapZoomIn();
-	void MapZoomOut();
 	void HandleEscape();
 	bool bFullMapOpen = false;
 	float MapZoomSteps = 0.f;

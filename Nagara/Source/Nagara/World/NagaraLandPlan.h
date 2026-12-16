@@ -9,7 +9,7 @@
 enum class ENagaraLandformKind : uint8 { Ridge, Knoll, Hilltop, Hollow };
 
 /** PLACEHOLDER names */
-enum class ENagaraLandmarkId : uint8 { Waterfall, Watchtower, StoneCircle, HillCity };
+enum class ENagaraLandmarkId : uint8 { Waterfall, Watchtower, StoneCircle, HillCity, RaidersKeep };
 
 struct FNagaraPlannedLandform
 {

@@ -15,6 +15,7 @@
 #include "NagaraGameUserSettings.h"
 #include "NagaraAudioSubsystem.h"
 #include "NagaraCharacter.h"
+#include "NagaraAstraEffects.h"
 #include "NagaraEnemy.h"
 #include "NagaraStoryTypes.h"
 #include "NagaraStorySubsystem.h"
@@ -52,8 +53,8 @@ static TAutoConsoleVariable<int32> CVarCombatDebug(
 	TEXT("1 = draw attack sweeps, Astra radius and log every hit result"));
 
 static TAutoConsoleVariable<int32> CVarFabVFX(
-	TEXT("nagara.FabVFX"), 1,
-	TEXT("1 = the owner's Fab effects on Astra casts (circles, bursts, lightning, barrier shader); 0 = only the built-in effects"));
+	TEXT("nagara.FabVFX"), 0,
+	TEXT("1 = also play the old Fab effects on Astra casts; 0 = only our own (2026-12-16, owner: no Fab effects on Astras)"));
 
 static TAutoConsoleVariable<int32> CVarSwingTrail(
 	TEXT("nagara.SwingTrail"), 1,
@@ -139,7 +140,7 @@ void UNagaraCombatComponent::BeginPlay()
 	// load the slash arc effects now: a synchronous load inside the swing window costs frames the blade sweep needs
 	for (const TSoftObjectPtr<UNiagaraSystem>& Arc : SwingArcSystems)
 	{
-		Arc.LoadSynchronous();
+		LoadedArcs.Add(Arc.LoadSynchronous());
 	}
 
 	NagaraAudio::BindHero(this);
@@ -230,6 +231,7 @@ void UNagaraCombatComponent::SetState(ENagaraCombatState NewState)
 	}
 
 	State = NewState;
+	ComboOpenTime = 0.0;
 
 	// While attacking or blocking, this component turns the character (toward the target / threat / camera)
 	// instead of the movement component turning it toward the stick.
@@ -624,6 +626,30 @@ void UNagaraCombatComponent::TickComponent(float DeltaTime, ELevelTick TickType,
 		DoAstraImpact();
 	}
 
+	// a remembered dodge press
+	if (LastDodgeInputTime > 0.0)
+	{
+		if (!NagaraCombat::IsInputFresh(T, LastDodgeInputTime, DodgeBufferTime)) { LastDodgeInputTime = 0.0; }
+		else if ((State == ENagaraCombatState::Idle || State == ENagaraCombatState::Attacking || State == ENagaraCombatState::Blocking) && T >= LastDodgeEndTime + DodgeCooldown)
+		{
+			LastDodgeInputTime = 0.0;
+			Dodge();
+		}
+	}
+
+	// moving breaks out of a swing's recovery (never out of a finisher, never before the blow has landed)
+	if (IsComboOpen() && !bFinisherActive && T - ComboOpenTime >= MoveCancelDelay)
+	{
+		const ACharacter* Char = GetCharacter();
+		if (Char && Char->GetCharacterMovement()->GetCurrentAcceleration().SizeSquared2D() > 1.f)
+		{
+			MoveCancelStep = CurrentStep;
+			StopAttackAnims(0.22f);
+			ReturnToNeutral();
+			MoveCancelTime = T;
+		}
+	}
+
 	// guard tracks the nearest threat; with none around it follows the camera
 	if (State == ENagaraCombatState::Blocking)
 	{
@@ -834,6 +860,17 @@ void UNagaraCombatComponent::PressAttack(ENagaraAttackInput Input)
 	{
 	case ENagaraCombatState::Idle:
 	case ENagaraCombatState::Blocking: // attacking drops the guard
+		if (State == ENagaraCombatState::Idle && Now() - MoveCancelTime <= ComboMemoryTime)
+		{
+			// walked out of the last swing's recovery a moment ago: the string carries on
+			const int32 Next = NagaraCombat::ResolveNextStep(ComboData->Steps, MoveCancelStep, Input, ComboData->LightStart, ComboData->HeavyStart);
+			MoveCancelTime = -100.0;
+			if (!(Input == ENagaraAttackInput::Light && TryStartFinisher()) && !(Next != INDEX_NONE && StartStep(Next, true)))
+			{
+				StartStep(ResolveOpenerStep(Input), true);
+			}
+			return;
+		}
 		if (Input == ENagaraAttackInput::Heavy)
 		{
 			StartCharge();
@@ -858,7 +895,12 @@ void UNagaraCombatComponent::PressAttack(ENagaraAttackInput Input)
 	case ENagaraCombatState::Staggered:
 	case ENagaraCombatState::CastingAstra:
 		LastAttackInputTime = Now();
+		LastDodgeInputTime = 0.0; // the latest press wins
 		BufferedInput = Input;
+		if (IsComboOpen())
+		{
+			TryChain(false); // past the combo point: chain now, not at the end of the recovery
+		}
 		break;
 
 	default:
@@ -885,6 +927,7 @@ bool UNagaraCombatComponent::StartStep(int32 StepIndex, bool bForceRestart)
 	SetState(ENagaraCombatState::Attacking);
 	CurrentStep = StepIndex;
 	StepStartTime = Now();
+	ComboOpenTime = 0.0;
 	bChargeActive = false;
 	HitThisStep.Reset();
 	SetupBladeWindow(Step);
@@ -931,6 +974,7 @@ void UNagaraCombatComponent::StartCharge()
 	SetState(ENagaraCombatState::Attacking);
 	CurrentStep = ComboData->HeavyStart;
 	StepStartTime = Now();
+	ComboOpenTime = 0.0;
 	bChargeActive = true;
 	SetupSwingTrail(nullptr, -1.f, 0.f, 0.f); // no trail while the blow is held; the release sets one
 	bCharged = false;
@@ -1015,9 +1059,9 @@ void UNagaraCombatComponent::ResolveCharge()
 
 void UNagaraCombatComponent::HandleCheckCombo()
 {
-	if (State == ENagaraCombatState::Attacking && !bChargeActive)
+	if (State == ENagaraCombatState::Attacking && !bChargeActive && !TryChain(false))
 	{
-		TryChain(false);
+		ComboOpenTime = Now();
 	}
 }
 
@@ -1030,6 +1074,7 @@ bool UNagaraCombatComponent::TryChain(bool bForceRestart)
 		return false;
 	}
 	const ENagaraAttackInput Input = BufferedInput;
+	const double PressedAt = LastAttackInputTime;
 	LastAttackInputTime = 0.0; // consume
 	// souls-like rule: a light press with an enemy open to a finisher is the finisher, even in the middle of a string
 	if (Input == ENagaraAttackInput::Light && !bFinisherActive && TryStartFinisher())
@@ -1037,7 +1082,12 @@ bool UNagaraCombatComponent::TryChain(bool bForceRestart)
 		return true;
 	}
 	const int32 Next = NagaraCombat::ResolveNextStep(ComboData->Steps, CurrentStep, Input, ComboData->LightStart, ComboData->HeavyStart);
-	return Next != INDEX_NONE && StartStep(Next, bForceRestart);
+	if (Next == INDEX_NONE)
+	{
+		LastAttackInputTime = PressedAt; // the string ends here: a late press opens a new one when the swing is over
+		return false;
+	}
+	return StartStep(Next, bForceRestart);
 }
 
 void UNagaraCombatComponent::OnAttackBlendingOut(UAnimMontage* Montage, bool bInterrupted, int32 Id)
@@ -1052,7 +1102,7 @@ void UNagaraCombatComponent::OnAttackBlendingOut(UAnimMontage* Montage, bool bIn
 	}
 }
 
-void UNagaraCombatComponent::StopAttackAnims()
+void UNagaraCombatComponent::StopAttackAnims(float BlendOut)
 {
 	bChargeActive = false;
 	++PlayId; // invalidate pending blend-out callbacks
@@ -1065,12 +1115,12 @@ void UNagaraCombatComponent::StopAttackAnims()
 	{
 		if (Step.Montage)
 		{
-			Anim->Montage_Stop(0.1f, Step.Montage);
+			Anim->Montage_Stop(BlendOut, Step.Montage);
 		}
 	}
 	if (ComboData->ChargeMontage)
 	{
-		Anim->Montage_Stop(0.1f, ComboData->ChargeMontage);
+		Anim->Montage_Stop(BlendOut, ComboData->ChargeMontage);
 	}
 }
 
@@ -1891,9 +1941,16 @@ void UNagaraCombatComponent::SetBreathForTest(float Value)
 
 void UNagaraCombatComponent::Dodge()
 {
+	if (bAstraCine) // skip the cut-scene: the cast goes on at full speed behind the normal camera
+	{
+		CutAstraCine();
+		return;
+	}
 	const bool bCanDodge = State == ENagaraCombatState::Idle || State == ENagaraCombatState::Attacking || State == ENagaraCombatState::Blocking;
 	if (!bCanDodge || Now() < LastDodgeEndTime + DodgeCooldown)
 	{
+		LastDodgeInputTime = Now(); // remembered: comes out as soon as it can (DodgeBufferTime)
+		LastAttackInputTime = 0.0;
 		return;
 	}
 	if (!NagaraBreath::CanDodge(BreathState, BreathTuning))
@@ -1911,6 +1968,7 @@ void UNagaraCombatComponent::Dodge()
 	{
 		return;
 	}
+	LastDodgeInputTime = 0.0;
 	NagaraBreath::TrySpendDodge(BreathState, BreathTuning);
 	NagaraAudio::Play(this, ENagaraSound::Dodge, GetOwner()->GetActorLocation());
 
@@ -1979,7 +2037,7 @@ ENagaraHitResult UNagaraCombatComponent::ReceiveHit(const FNagaraHit& Hit)
 	D.FacingDot = ToAttacker.IsNearlyZero() ? 1.f : FVector::DotProduct(Owner->GetActorForwardVector().GetSafeNormal2D(), ToAttacker);
 
 	// a finisher cannot be interrupted: the hero is untouchable until its swing ends (souls-like riposte i-frames)
-	if (IsFinishing())
+	if (IsFinishing() || bAstraCine)
 	{
 		LastHitResult = ENagaraHitResult::Dodged;
 		OnHitReceived.Broadcast(LastHitResult);
@@ -2597,6 +2655,23 @@ bool UNagaraCombatComponent::CastAstra(ENagaraAstraType Type)
 
 	PlayAstraFeel(Spec->CastFeel, Char->GetActorLocation(), 1.f, nullptr); // anticipation
 	PlayAstraFabFX(false);
+	{
+		FActorSpawnParameters P;
+		P.Owner = Char;
+		P.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+		const float HalfHeight = Char->GetCapsuleComponent() ? Char->GetCapsuleComponent()->GetScaledCapsuleHalfHeight() : 90.f;
+		if (ANagaraAstraEffect* Gather = GetWorld()->SpawnActor<ANagaraAstra_Gather>(Char->GetActorLocation() - FVector(0.f, 0.f, HalfHeight - 2.f), Aim.Rotation(), P))
+		{
+			Gather->StartAstra(this, *Spec, Aim);
+		}
+		NagaraAudio::Play(this, ENagaraSound::AstraGather);
+	}
+	if (ANagaraCharacter* Hero = Cast<ANagaraCharacter>(Char); Hero && Type == ENagaraAstraType::VajraStorm && Hero->StartAstraCine(Aim, Spec->ImpactDelay))
+	{
+		EndAstraHitStop(); // it saves and restores the time speed this sets
+		bAstraCine = true;
+		UGameplayStatics::SetGlobalTimeDilation(this, 0.42f);
+	}
 	SetFeedback(AstraDisplayName(Type), Type == ENagaraAstraType::VajraStorm ? AstraGold : AstraEmerald);
 	StepHistory.Add(Spec->Name);
 	OnStepStarted.Broadcast(Spec->Name);
@@ -2650,8 +2725,27 @@ void UNagaraCombatComponent::TickAstraMotion(float E0, float DeltaTime)
 	}
 }
 
+void UNagaraCombatComponent::EndAstraCine()
+{
+	if (bAstraCine)
+	{
+		bAstraCine = false;
+		UGameplayStatics::SetGlobalTimeDilation(this, 1.f);
+	}
+}
+
+void UNagaraCombatComponent::CutAstraCine()
+{
+	if (ANagaraCharacter* Hero = bAstraCine ? Cast<ANagaraCharacter>(GetCharacter()) : nullptr)
+	{
+		Hero->StopAstraCine();
+	}
+	EndAstraCine();
+}
+
 void UNagaraCombatComponent::EndAstraMotion()
 {
+	CutAstraCine(); // only when cut short (death, reset): the slam ends it otherwise
 	ACharacter* Char = GetCharacter();
 	if (Char && Char->GetCharacterMovement()->MovementMode == MOVE_Flying && (bAstraHovering || State == ENagaraCombatState::CastingAstra))
 	{
@@ -2706,6 +2800,7 @@ void UNagaraCombatComponent::PlayAstraFabFX(bool bImpact)
 void UNagaraCombatComponent::DoAstraImpact()
 {
 	bAstraImpactPending = false;
+	EndAstraCine(); // full speed for the blow
 	ACharacter* Char = GetCharacter();
 	const FNagaraAstraSpec* Spec = FindAstraSpec(CastingType);
 	if (!Char || !Spec)
@@ -2752,6 +2847,14 @@ void UNagaraCombatComponent::DoAstraImpact()
 	}
 
 	PlayAstraFeel(Spec->ImpactFeel, Feet, 1.f, nullptr);
+	if (ANagaraCharacter* Hero = Cast<ANagaraCharacter>(Char))
+	{
+		// the camera takes the blow's direction: driven down by the slams, whipped aside by the serpent, lifted by the bud
+		static const FRotator Kicks[] = { FRotator(-2.6f, 0.f, 1.2f), FRotator(-0.6f, -1.8f, -3.f), FRotator(1.6f, 0.f, 0.8f), FRotator(-4.f, 0.f, 2.4f) };
+		Hero->AddCameraKick(Kicks[FMath::Clamp(int32(CastingType), 0, 3)]);
+	}
+	static const ENagaraSound ImpactSounds[] = { ENagaraSound::AstraBreaker, ENagaraSound::AstraSerpent, ENagaraSound::AstraBastion, ENagaraSound::AstraStorm };
+	NagaraAudio::Play(this, ImpactSounds[FMath::Clamp(int32(CastingType), 0, 3)]);
 	OnAstraImpact.Broadcast(CastingType);
 
 	if (CVarCombatDebug.GetValueOnGameThread() > 0)
@@ -2928,6 +3031,7 @@ void UNagaraCombatComponent::NotifyBarrierEnded(ANagaraAstraEffect* Barrier)
 
 void UNagaraCombatComponent::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
+	EndAstraCine();
 	EndAstraHitStop(); // never leave the world or an actor slowed down
 	StopSwingTrail(true);
 	if (BladeTick.IsTickFunctionRegistered())

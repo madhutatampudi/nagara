@@ -13,8 +13,10 @@
 #include "Components/StaticMeshComponent.h"
 #include "Engine/OverlapResult.h"
 #include "Engine/StaticMesh.h"
+#include "Engine/Texture2D.h"
 #include "Engine/World.h"
 #include "GameFramework/Character.h"
+#include "GameFramework/PlayerController.h"
 #include "HAL/IConsoleManager.h"
 #include "Kismet/GameplayStatics.h"
 #include "Materials/MaterialInstanceDynamic.h"
@@ -34,8 +36,13 @@ namespace
 	const FName ColorParam(TEXT("Color"));
 	const FName GlowParam(TEXT("Glow"));
 
-	/** Basic shapes are 100 cm across; cylinders are 100 cm tall */
-	constexpr float ShapeSize = 100.f;
+	const FName TexParam(TEXT("Tex"));
+	const FName LifeParam(TEXT("Life"));
+}
+
+UStaticMesh* ANagaraAstraEffect::FXMesh(const TCHAR* Name)
+{
+	return ConstructorHelpers::FObjectFinder<UStaticMesh>(*FString::Printf(TEXT("/Game/Combat/FX/%s.%s"), Name, Name)).Object;
 }
 
 ANagaraAstraEffect::ANagaraAstraEffect()
@@ -44,9 +51,7 @@ ANagaraAstraEffect::ANagaraAstraEffect()
 	SetCanBeDamaged(false);
 	InitialLifeSpan = 25.f; // safety net; the effect destroys itself when finished
 
-	static ConstructorHelpers::FObjectFinder<UStaticMesh> CubeMesh(TEXT("/Engine/BasicShapes/Cube.Cube"));
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> PlaneMesh(TEXT("/Engine/BasicShapes/Plane.Plane"));
-	static ConstructorHelpers::FObjectFinder<UStaticMesh> SphereMesh(TEXT("/Engine/BasicShapes/Sphere.Sphere"));
 	static ConstructorHelpers::FObjectFinder<UMaterialInterface> BasicMat(TEXT("/Engine/BasicShapes/BasicShapeMaterial.BasicShapeMaterial"));
 
 	Root = CreateDefaultSubobject<USceneComponent>(TEXT("Root"));
@@ -66,15 +71,17 @@ ANagaraAstraEffect::ANagaraAstraEffect()
 		ISM->SetMobility(EComponentMobility::Movable);
 		return ISM;
 	};
-	EnergyPool = MakePool(TEXT("EnergyPool"), CubeMesh.Object);
-	GoldPool = MakePool(TEXT("GoldPool"), CubeMesh.Object);
-	StonePool = MakePool(TEXT("StonePool"), CubeMesh.Object);
-	RingPool = MakePool(TEXT("RingPool"), PlaneMesh.Object);
-	GoldRingPool = MakePool(TEXT("GoldRingPool"), PlaneMesh.Object);
+	EnergyPool = MakePool(TEXT("EnergyPool"), FXMesh(TEXT("SM_FX_Spark")));
+	GoldPool = MakePool(TEXT("GoldPool"), FXMesh(TEXT("SM_FX_Spark")));
+	StonePool = MakePool(TEXT("StonePool"), FXMesh(TEXT("SM_FX_Rock")));
+	RingPool = MakePool(TEXT("RingPool"), FXMesh(TEXT("SM_FX_Wall")));
+	GoldRingPool = MakePool(TEXT("GoldRingPool"), FXMesh(TEXT("SM_FX_Wall")));
+	CrystalPool = MakePool(TEXT("CrystalPool"), FXMesh(TEXT("SM_FX_Spike")));
+	SmokePool = MakePool(TEXT("SmokePool"), PlaneMesh.Object);
+	BoltPool = MakePool(TEXT("BoltPool"), FXMesh(TEXT("SM_FX_Bolt")));
 
 	Shape = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Shape"));
 	Shape->SetupAttachment(Root);
-	Shape->SetStaticMesh(SphereMesh.Object);
 	Shape->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	Shape->SetGenerateOverlapEvents(false);
 	Shape->SetCastShadow(false);
@@ -82,17 +89,6 @@ ANagaraAstraEffect::ANagaraAstraEffect()
 	Shape->SetCanEverAffectNavigation(false);
 	Shape->SetVisibility(false);
 	Shape->SetMobility(EComponentMobility::Movable);
-
-	CrackDisc = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("CrackDisc"));
-	CrackDisc->SetupAttachment(Root);
-	CrackDisc->SetStaticMesh(PlaneMesh.Object);
-	CrackDisc->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-	CrackDisc->SetGenerateOverlapEvents(false);
-	CrackDisc->SetCastShadow(false);
-	CrackDisc->SetReceivesDecals(false);
-	CrackDisc->SetCanEverAffectNavigation(false);
-	CrackDisc->SetVisibility(false);
-	CrackDisc->SetMobility(EComponentMobility::Movable);
 
 	Light = CreateDefaultSubobject<UPointLightComponent>(TEXT("Light"));
 	Light->SetupAttachment(Root);
@@ -104,15 +100,20 @@ ANagaraAstraEffect::ANagaraAstraEffect()
 	EnergyMaterial = BasicMat.Object;
 	GoldMaterial = BasicMat.Object;
 	StoneMaterial = BasicMat.Object;
-	ShapeMaterial = BasicMat.Object;
-	static ConstructorHelpers::FObjectFinderOptional<UMaterialInterface> DefaultCrackMat(TEXT("/Game/Combat/Materials/M_AstraCrackDecal"));
-	if (DefaultCrackMat.Succeeded())
-	{
-		DecalMaterial = DefaultCrackMat.Get();
-	}
+	auto Mat = [](const TCHAR* Name) { return ConstructorHelpers::FObjectFinder<UMaterialInterface>(*FString::Printf(TEXT("/Game/Combat/FX/%s.%s"), Name, Name)).Object; };
+	auto Tex = [](const TCHAR* Name) { return ConstructorHelpers::FObjectFinder<UTexture2D>(*FString::Printf(TEXT("/Game/Combat/FX/%s.%s"), Name, Name)).Object; };
+	InkMaterial = Mat(TEXT("M_FX_Ink"));
+	GroundMaterial = Mat(TEXT("M_FX_InkDecal"));
+	ObsidianMaterial = Mat(TEXT("M_FX_Obsidian"));
+	StreakTex = Tex(TEXT("T_FX_Streak"));
+	CrackTex = Tex(TEXT("T_FX_Crack"));
+	SealTex = Tex(TEXT("T_FX_Seal"));
+	PuffTex = Tex(TEXT("T_FX_Puff"));
+	PetalTex = Tex(TEXT("T_FX_Petal"));
+	BoltTex = Tex(TEXT("T_FX_Bolt"));
 }
 
-UMaterialInstanceDynamic* ANagaraAstraEffect::MakeMID(UMaterialInterface* Base, const FLinearColor& Color, float InGlow)
+UMaterialInstanceDynamic* ANagaraAstraEffect::MakeMID(UMaterialInterface* Base, const FLinearColor& Color, float InGlow, UTexture2D* Tex)
 {
 	if (!Base)
 	{
@@ -121,6 +122,10 @@ UMaterialInstanceDynamic* ANagaraAstraEffect::MakeMID(UMaterialInterface* Base, 
 	UMaterialInstanceDynamic* MID = UMaterialInstanceDynamic::Create(Base, this);
 	MID->SetVectorParameterValue(ColorParam, Color);
 	MID->SetScalarParameterValue(GlowParam, InGlow);
+	if (Tex)
+	{
+		MID->SetTextureParameterValue(TexParam, Tex);
+	}
 	return MID;
 }
 
@@ -140,8 +145,8 @@ void ANagaraAstraEffect::InitPool(uint8 Index, UInstancedStaticMeshComponent* IS
 	{
 		ISM->SetMaterial(0, MID);
 	}
-	// one custom float per instance = fade (the phase6 material multiplies its glow by it; others ignore it)
-	ISM->SetNumCustomDataFloats(1);
+	// custom floats per instance: 0 = life left (the glow materials fade by it, the ink burns away by it), 1 = a random seed
+	ISM->SetNumCustomDataFloats(2);
 	ISM->ClearInstances();
 	for (int32 i = 0; i < Capacity; ++i)
 	{
@@ -164,9 +169,29 @@ void ANagaraAstraEffect::StartAstra(UNagaraCombatComponent* InCombat, const FNag
 	InitPool(NagaraAstraPool::Energy, EnergyPool, Cap(EnergyCapacity), EnergyMaterial, EnergyColor, Glow);
 	InitPool(NagaraAstraPool::Gold, GoldPool, Cap(GoldCapacity), GoldMaterial, GoldColor, Glow * 0.8f);
 	InitPool(NagaraAstraPool::Stone, StonePool, Cap(StoneCapacity), StoneMaterial, StoneColor, 0.f);
-	UMaterialInterface* RingMat = RingMaterial ? RingMaterial.Get() : EnergyMaterial.Get();
-	InitPool(NagaraAstraPool::Ring, RingPool, FMath::Max(RingCapacity, 1), RingMat, EnergyColor, Glow * 0.4f);
-	InitPool(NagaraAstraPool::GoldRing, GoldRingPool, FMath::Max(RingCapacity, 1), RingMat, GoldColor, Glow * 0.4f);
+	InitPool(NagaraAstraPool::Ring, RingPool, RingCapacity, InkMaterial, EnergyColor, InkGlow);
+	InitPool(NagaraAstraPool::GoldRing, GoldRingPool, RingCapacity, InkMaterial, GoldColor, InkGlow);
+	InitPool(NagaraAstraPool::Crystal, CrystalPool, Cap(CrystalCapacity), ObsidianMaterial, EnergyColor, InkGlow);
+	InitPool(NagaraAstraPool::Smoke, SmokePool, Cap(SmokeCapacity), InkMaterial, SmokeColor, 1.f);
+	InitPool(NagaraAstraPool::Bolt, BoltPool, BoltCapacity, InkMaterial, FMath::Lerp(EnergyColor, FLinearColor::White, 0.25f), InkGlow * 4.f);
+	auto Ink = [](UInstancedStaticMeshComponent* ISM, UTexture2D* Tex, float Pan, float Core, float Dark)
+	{
+		if (UMaterialInstanceDynamic* MID = Cast<UMaterialInstanceDynamic>(ISM->GetMaterial(0)))
+		{
+			MID->SetTextureParameterValue(TexParam, Tex);
+			MID->SetScalarParameterValue(TEXT("PanU"), Pan);
+			MID->SetScalarParameterValue(TEXT("Core"), Core);
+			MID->SetScalarParameterValue(TEXT("Ink"), Dark);
+		}
+	};
+	Ink(RingPool, StreakTex, 0.35f, 0.8f, 0.04f);
+	Ink(GoldRingPool, StreakTex, -0.5f, 0.8f, 0.04f);
+	Ink(SmokePool, PuffTex, 0.f, 0.035f, 0.35f);
+	if (UMaterialInstanceDynamic* MID = Cast<UMaterialInstanceDynamic>(SmokePool->GetMaterial(0)))
+	{
+		MID->SetScalarParameterValue(TEXT("Opacity"), 0.62f);
+	}
+	Ink(BoltPool, BoltTex, 3.f, 1.f, 0.2f);
 
 	Light->SetLightColor(EnergyColor);
 	Light->SetAttenuationRadius(LightRadius * SizeScale);
@@ -203,6 +228,7 @@ bool ANagaraAstraEffect::SpawnParticle(uint8 PoolIndex, const FVector& Pos, cons
 		P.Rot = Rot;
 		P.SpinAxis = Rng.VRand();
 		P.SpinRad = FMath::DegreesToRadians(SpinDegPerSec);
+		P.Seed = Rng.FRand();
 		P.Scale0 = Scale0;
 		P.Scale1 = Scale1;
 		P.Age = 0.f;
@@ -218,14 +244,37 @@ bool ANagaraAstraEffect::SpawnParticle(uint8 PoolIndex, const FVector& Pos, cons
 	return false;
 }
 
-void ANagaraAstraEffect::SpawnRing(const FVector& Center, float RadiusFrom, float RadiusTo, float Life, float Thickness, bool bGold)
+void ANagaraAstraEffect::SpawnRing(const FVector& Center, float RadiusFrom, float RadiusTo, float Life, float Height, bool bGold)
 {
-	// cylinders are 100 cm across and tall: scale = diameter / 100
-	const float H = Thickness / ShapeSize;
-	const FVector S0(RadiusFrom * 2.f / ShapeSize, RadiusFrom * 2.f / ShapeSize, H);
-	const FVector S1(RadiusTo * 2.f / ShapeSize, RadiusTo * 2.f / ShapeSize, H * 0.3f);
-	SpawnParticle(bGold ? NagaraAstraPool::GoldRing : NagaraAstraPool::Ring, Center + FVector(0, 0, 4.f), FVector::ZeroVector, S0, S1, Life,
-		0.f, 0.f, 0.f, NagaraAstraParticleFlags::FlattenOut | NagaraAstraParticleFlags::NoGrow);
+	// the wall mesh is 1 m in radius and 1 m tall; it starts a little under the ground so slopes do not show its foot
+	SpawnParticle(bGold ? NagaraAstraPool::GoldRing : NagaraAstraPool::Ring, Center - FVector(0, 0, 12.f), FVector::ZeroVector,
+		FVector(RadiusFrom, RadiusFrom, Height) / 100.f, FVector(RadiusTo, RadiusTo, Height * 0.7f) / 100.f, Life, 0.f, 0.f, 0.f,
+		NagaraAstraParticleFlags::NoGrow | NagaraAstraParticleFlags::KeepSize, FRotator(0.f, Rng.FRandRange(0.f, 360.f), 0.f).Quaternion());
+}
+
+void ANagaraAstraEffect::SpawnCrystal(const FVector& Pos, const FVector& Lean, float LeanDegrees, float Height, float Life)
+{
+	const FVector Axis = FVector::CrossProduct(FVector::UpVector, Lean.GetSafeNormal2D());
+	const FQuat Tilt = Axis.IsNearlyZero() ? FQuat::Identity : FQuat(Axis.GetSafeNormal(), FMath::DegreesToRadians(LeanDegrees));
+	const float H = Height / 100.f, W = H * Rng.FRandRange(0.38f, 0.55f);
+	SpawnParticle(NagaraAstraPool::Crystal, FVector(Pos.X, Pos.Y, GroundZ(Pos) - 6.f), FVector::ZeroVector, FVector(W * 0.6f, W * 0.6f, H * 0.2f), FVector(W, W, H), Life,
+		0.f, 0.f, 0.f, NagaraAstraParticleFlags::NoGrow | NagaraAstraParticleFlags::KeepSize, Tilt * FRotator(0.f, Rng.FRandRange(0.f, 360.f), 0.f).Quaternion());
+}
+
+void ANagaraAstraEffect::SpawnSmoke(const FVector& Center, int32 Num, const FVector& Dir, float Speed, float SizeFrom, float SizeTo, float Life, float Spread)
+{
+	Num = Budget(Num);
+	const FVector Flat = Dir.GetSafeNormal2D();
+	for (int32 i = 0; i < Num; ++i)
+	{
+		const float A = 2.f * PI * (i + Rng.FRand()) / Num;
+		const FVector Around(FMath::Cos(A), FMath::Sin(A), 0.f);
+		const FVector Out = Flat.IsNearlyZero() ? Around : (Flat + Around * 0.5f).GetSafeNormal2D();
+		const float S0 = SizeFrom * Rng.FRandRange(0.8f, 1.2f) / 100.f, S1 = SizeTo * Rng.FRandRange(0.8f, 1.25f) / 100.f;
+		SpawnParticle(NagaraAstraPool::Smoke, Center + Around * Spread + FVector(0, 0, SizeFrom * 0.25f), Out * Speed * Rng.FRandRange(0.6f, 1.2f) + FVector(0, 0, Rng.FRandRange(30.f, 90.f)),
+			FVector(S0), FVector(S1), Life * Rng.FRandRange(0.75f, 1.2f), 0.f, 3.2f, Rng.FRandRange(-25.f, 25.f),
+			NagaraAstraParticleFlags::FaceCamera | NagaraAstraParticleFlags::KeepSize);
+	}
 }
 
 void ANagaraAstraEffect::SpawnSparks(uint8 PoolIndex, const FVector& Center, int32 Num, float SpeedMin, float SpeedMax, float UpBias, float Life, float Size)
@@ -270,44 +319,32 @@ void ANagaraAstraEffect::PulseLight(const FVector& Location, float Intensity, fl
 	LightDuration = FMath::Max(Duration, 0.05f);
 }
 
-void ANagaraAstraEffect::SpawnGroundDecal(const FVector& Location, float Radius, float Yaw)
+void ANagaraAstraEffect::SpawnMark(UTexture2D* Tex, const FVector& Location, float Radius, float Yaw, float Life, float In, float Out,
+	const FLinearColor& Color, float Brightness, float SpinDegPerSec, USceneComponent* Follow)
 {
-	if (!DecalMaterial)
+	if (!GroundMaterial || !Tex)
 	{
 		return;
 	}
-	if (DecalMaterial->GetMaterial() && DecalMaterial->GetMaterial()->MaterialDomain != MD_DeferredDecal && CrackDisc)
+	// decals project along their X axis: point it down
+	const FVector Size(160.f, Radius, Radius);
+	const FRotator Down(-90.f, Yaw, 0.f);
+	UDecalComponent* Decal = Follow
+		? UGameplayStatics::SpawnDecalAttached(GroundMaterial, Size, Follow, NAME_None, Location, Down, EAttachLocation::KeepWorldPosition, 0.f)
+		: UGameplayStatics::SpawnDecalAtLocation(this, GroundMaterial, Size, Location, Down, 0.f);
+	if (!Decal)
 	{
-		const FVector GroundPos(Location.X, Location.Y, GroundZ(Location) + 2.5f);
-		CrackDisc->SetWorldLocationAndRotation(GroundPos, FRotator(0.f, Yaw, 0.f));
-		CrackDisc->SetWorldScale3D(FVector((Radius * 2.f) / ShapeSize, (Radius * 2.f) / ShapeSize, 1.f));
-		CrackDiscMID = MakeMID(DecalMaterial, EnergyColor, FMath::Max(Glow * 3.f, 3.2f));
-		if (CrackDiscMID)
-		{
-			static const FName AlphaFadeParam(TEXT("AlphaFade"));
-			CrackDiscMID->SetScalarParameterValue(AlphaFadeParam, 1.f);
-			CrackDisc->SetMaterial(0, CrackDiscMID);
-		}
-		CrackDisc->SetVisibility(true);
-		CrackAge = 0.f;
-		CrackDuration = FMath::Max(DecalLife, 0.1f);
 		return;
 	}
-	// decals project along their X axis: point it down with generous depth and no screen-size cull
-	if (UDecalComponent* Decal = UGameplayStatics::SpawnDecalAtLocation(this, DecalMaterial, FVector(180.f, Radius, Radius),
-		Location, FRotator(-90.f, Yaw, 0.f), DecalLife + 1.f))
-	{
-		Decal->SetFadeScreenSize(0.f);
-		Decal->SetSortOrder(10);
-		// tint the crack ring with this Astra's palette (crisp emerald fissures over floor)
-		if (UMaterialInstanceDynamic* DMID = Decal->CreateDynamicMaterialInstance())
-		{
-			DMID->SetVectorParameterValue(ColorParam, EnergyColor);
-			DMID->SetScalarParameterValue(GlowParam, FMath::Max(Glow * 3.f, 5.f));
-		}
-		Decal->SetFadeIn(0.f, 0.06f);
-		Decal->SetFadeOut(DecalLife * 0.65f, DecalLife * 0.35f, false);
-	}
+	Decal->SetFadeScreenSize(0.f);
+	Decal->SetSortOrder(10);
+	FMark& M = Marks.AddDefaulted_GetRef();
+	M.Decal = Decal;
+	M.Life = Life; M.In = FMath::Max(In, 0.01f); M.Out = FMath::Max(Out, 0.01f); M.Spin = SpinDegPerSec;
+	UMaterialInstanceDynamic* MID = MakeMID(GroundMaterial, Color, Brightness, Tex);
+	MID->SetScalarParameterValue(LifeParam, 0.f);
+	Decal->SetDecalMaterial(MID);
+	M.MID = MID;
 }
 
 float ANagaraAstraEffect::GroundZ(const FVector& Location) const
@@ -412,32 +449,38 @@ void ANagaraAstraEffect::Tick(float DeltaSeconds)
 	TickAstra(DeltaSeconds);
 	UpdatePools(DeltaSeconds);
 	UpdateLight(DeltaSeconds);
-	UpdateCrackDisc(DeltaSeconds);
+	UpdateMarks(DeltaSeconds);
 
-	if (IsAstraDone() && GetLiveParticleCount() == 0 && LightAge >= LightDuration)
+	if (IsAstraDone() && GetLiveParticleCount() == 0 && Marks.Num() == 0 && LightAge >= LightDuration)
 	{
 		Destroy();
 	}
 }
 
-void ANagaraAstraEffect::UpdateCrackDisc(float DeltaSeconds)
+void ANagaraAstraEffect::UpdateMarks(float DeltaSeconds)
 {
-	if (CrackDuration <= 0.f || !CrackDisc || !CrackDisc->IsVisible())
+	for (int32 i = Marks.Num() - 1; i >= 0; --i)
 	{
-		return;
-	}
-	CrackAge += DeltaSeconds;
-	if (CrackAge >= CrackDuration)
-	{
-		CrackDisc->SetVisibility(false);
-		CrackDuration = 0.f;
-		return;
-	}
-	if (CrackDiscMID)
-	{
-		static const FName AlphaFadeParam(TEXT("AlphaFade"));
-		const float Fade = 1.f - FMath::Clamp((CrackAge - CrackDuration * 0.55f) / FMath::Max(CrackDuration * 0.45f, 0.01f), 0.f, 1.f);
-		CrackDiscMID->SetScalarParameterValue(AlphaFadeParam, Fade);
+		FMark& M = Marks[i];
+		UDecalComponent* Decal = M.Decal.Get();
+		M.Age += DeltaSeconds;
+		if (!Decal || M.Age >= M.Life)
+		{
+			if (Decal)
+			{
+				Decal->DestroyComponent();
+			}
+			Marks.RemoveAtSwap(i);
+			continue;
+		}
+		if (M.Spin != 0.f)
+		{
+			Decal->AddWorldRotation(FQuat(FVector::UpVector, FMath::DegreesToRadians(M.Spin * DeltaSeconds)));
+		}
+		if (UMaterialInstanceDynamic* MID = M.MID.Get())
+		{
+			MID->SetScalarParameterValue(LifeParam, FMath::Min3(1.f, M.Age / M.In, (M.Life - M.Age) / M.Out));
+		}
 	}
 }
 
@@ -462,6 +505,13 @@ void ANagaraAstraEffect::UpdateLight(float DeltaSeconds)
 void ANagaraAstraEffect::UpdatePools(float Dt)
 {
 	using namespace NagaraAstraParticleFlags;
+	const APlayerController* Viewer = GetWorld()->GetFirstPlayerController();
+	FVector Eye = FVector::ZeroVector;
+	FRotator EyeRot = FRotator::ZeroRotator;
+	if (Viewer)
+	{
+		Viewer->GetPlayerViewPoint(Eye, EyeRot);
+	}
 	for (FPool& Pool : Pools)
 	{
 		if (!Pool.ISM || (!Pool.bDirty && Pool.Live == 0))
@@ -502,7 +552,7 @@ void ANagaraAstraEffect::UpdatePools(float Dt)
 
 			const float U = P.Age / P.Life;
 			FVector S = FMath::Lerp(P.Scale0, P.Scale1, FMath::InterpEaseOut(0.f, 1.f, U, 2.f));
-			const float Env = NagaraAstra::SizeEnvelope(U, (P.Flags & NoGrow) ? 0.f : 0.12f, 0.4f);
+			const float Env = NagaraAstra::SizeEnvelope(U, (P.Flags & NoGrow) ? 0.f : 0.12f, (P.Flags & KeepSize) ? 0.f : 0.4f);
 			if (P.Flags & FlattenOut)
 			{
 				S.Z *= Env;
@@ -523,11 +573,17 @@ void ANagaraAstraEffect::UpdatePools(float Dt)
 				Rot = FRotationMatrix::MakeFromX(P.Vel).ToQuat();
 				S.X *= 1.f + FMath::Min(float(P.Vel.Size()) * 0.002f, 4.f);
 			}
+			if (P.Flags & FaceCamera)
+			{
+				const float Roll = P.Seed * 2.f * PI + P.SpinRad * P.Age;
+				Rot = FQuat((Eye - P.Pos).GetSafeNormal(), Roll) * FRotationMatrix::MakeFromZX(Eye - P.Pos, FVector::UpVector).ToQuat();
+			}
 			X.SetLocation(P.Pos);
 			X.SetRotation(Rot);
 			X.SetScale3D(S);
 			// fade: bright at birth, eased out (the material multiplies glow by this)
 			Pool.ISM->SetCustomDataValue(i, 0, FMath::InterpEaseIn(1.f, 0.f, U, 1.6f), false);
+			Pool.ISM->SetCustomDataValue(i, 1, P.Seed, false);
 		}
 		Pool.Live = Live;
 		Pool.ISM->BatchUpdateInstancesTransforms(0, Pool.Transforms, /*bWorldSpace*/ true, /*bMarkRenderStateDirty*/ true, /*bTeleport*/ true);
@@ -548,6 +604,14 @@ int32 ANagaraAstraEffect::GetLiveParticleCount() const
 void ANagaraAstraEffect::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
 	Super::EndPlay(EndPlayReason);
+	for (const FMark& M : Marks)
+	{
+		if (UDecalComponent* Decal = M.Decal.Get())
+		{
+			Decal->DestroyComponent();
+		}
+	}
+	Marks.Reset();
 	for (FPool& Pool : Pools)
 	{
 		Pool.ISM = nullptr;

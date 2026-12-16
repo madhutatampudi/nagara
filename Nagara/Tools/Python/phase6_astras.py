@@ -369,10 +369,7 @@ for name, cls in EFFECTS:
     cdo.set_editor_property("energy_material", MI_EMERALD)
     cdo.set_editor_property("gold_material", MI_GOLD)
     cdo.set_editor_property("stone_material", MAT_STONE)
-    cdo.set_editor_property("shape_material", MI_BARRIER)
-    cdo.set_editor_property("ring_material", M_RING)
-    if M_DECAL is not None:
-        cdo.set_editor_property("decal_material", M_DECAL)
+    # the ink, obsidian and ground-mark materials are C++ defaults (astra_fx_import.py, 2026-12-16)
     bp.modify()
     compile_and_save(bp)
     effect_classes.append(bp.generated_class())

@@ -485,8 +485,8 @@ def build_materials():
     # round 4: WearGain 3 left nearly all of it in grime (the wear texture is dark), so brass read olive-black
     instance("MI_POI_Gold", metal, scalars={"Metallic": 1.0, "RoughMin": 0.3, "RoughMax": 0.55, "WearGain": 9.0})
     # Raiders' Keep (2026-11-30): blackened iron for hinge straps, the portcullis and torch brackets
-    instance("MI_POI_Iron", metal, scalars={"Metallic": 0.8, "RoughMin": 0.45, "RoughMax": 0.8, "WearGain": 6.0},
-             vectors={"BaseColor": (0.09, 0.085, 0.08), "GrimeColor": (0.03, 0.025, 0.02)})
+    instance("MI_POI_Iron", metal, scalars={"Metallic": 0.5, "RoughMin": 0.5, "RoughMax": 0.85, "WearGain": 3.0},
+             vectors={"BaseColor": (0.045, 0.042, 0.04), "GrimeColor": (0.014, 0.011, 0.009)})     # 2026-12-16: read cream beside fires
     instance("MI_POI_Door", metal, scalars={"Metallic": 0.85, "RoughMin": 0.38, "RoughMax": 0.7, "WearGain": 6.0},
              vectors={"BaseColor": (0.24, 0.16, 0.08), "GrimeColor": (0.04, 0.035, 0.03)})
     # round 4: leaves read pale lime in full sun (two-sided light through them): darker, less light through, less shine
@@ -697,6 +697,7 @@ if os.environ.get("POI_SKIP_MATS") != "1":
     build_materials()
 mats = role_materials()
 city_mats = role_materials(city=True)
+mats["Rock"] = city_mats["Rock"]     # the Moss Cave's outcrop (place_materials.py gives it its own rock)
 only = [s for s in os.environ.get("POI_ONLY", "").split(",") if s]
 names = only or sorted(f[:-4] for f in os.listdir(FBX_DIR) if f.lower().endswith(".fbx"))
 if os.environ.get("POI_SKIP_MESHES") == "1":     # material tuning only

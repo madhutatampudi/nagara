@@ -25,13 +25,10 @@ void UNagaraCreditsScreen::BuildTree()
 	UOverlay* Root = WidgetTree->ConstructWidget<UOverlay>(UOverlay::StaticClass());
 	WidgetTree->RootWidget = Root;
 
-	UBorder* Bg = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass());
-	Bg->SetBrushColor(NagaraUI::Backdrop());
-	if (UOverlaySlot* S = Root->AddChildToOverlay(Bg)) { S->SetHorizontalAlignment(HAlign_Fill); S->SetVerticalAlignment(VAlign_Fill); }
+	AddGloom(Root, 1.f);
 
 	UImage* Trunk = WidgetTree->ConstructWidget<UImage>(UImage::StaticClass());
-	Trunk->SetBrush(NagaraUI::SolidBrush(NagaraUI::GoldDim()));
-	Trunk->SetDesiredSizeOverride(FVector2D(2.f, 8.f));
+	Trunk->SetBrush(NagaraUI::SolidBrush(NagaraUI::GoldDim(), FVector2D(2.f, 8.f)));
 	if (UOverlaySlot* S = Root->AddChildToOverlay(Trunk)) { S->SetHorizontalAlignment(HAlign_Left); S->SetVerticalAlignment(VAlign_Fill); S->SetPadding(FMargin(TrunkX + 12.f, 0.f, 0.f, 0.f)); }
 
 	Scroll = WidgetTree->ConstructWidget<UScrollBox>(UScrollBox::StaticClass());
@@ -64,6 +61,8 @@ void UNagaraCreditsScreen::BuildTree()
 	Line(LOCTEXT("CrEngineNote", "Wording and logo to be checked against the Epic EULA before release (PLACEHOLDER)"));
 	Heading(LOCTEXT("CrAssets", "THIRD-PARTY ASSETS"));
 	Line(LOCTEXT("CrPolyHaven", "Poly Haven textures and models (CC0), listed per set"));
+	Line(LOCTEXT("CrErwin", "100 RPG Fantasy SFX Pack by Erwin's Studio (Fab, Creative Commons Attribution). Selected effects trimmed, levelled and faded."));
+	Line(FText::FromString(TEXT("https://www.fab.com/listings/f5d46546-03be-4b15-886d-d5c847b935c5")));
 	Line(LOCTEXT("CrAssetsNote", "Full list generated from Docs/Assets before release (PLACEHOLDER)"));
 	Heading(LOCTEXT("CrFonts", "FONTS"));
 	Line(LOCTEXT("CrFontNote", "Roboto (engine default font); licence to be checked before release"));

@@ -86,6 +86,8 @@ ANagaraEnemy::ANagaraEnemy()
 void ANagaraEnemy::BeginPlay()
 {
 	Super::BeginPlay();
+	// ground marks (blood, the Astras' cracks and seals) must not paint the fighters standing on them
+	ForEachComponent<UMeshComponent>(false, [](UMeshComponent* M) { M->SetReceivesDecals(false); });
 	MarkEnemyUnwalkable(GetCapsuleComponent(), GetMesh());
 	if (WeaponMesh)
 	{
@@ -312,8 +314,11 @@ void ANagaraEnemy::Tick(float DeltaSeconds)
 			StateTraceTime = 0.f;
 			const UAnimInstance* TraceAnim = GetMesh()->GetAnimInstance();
 			const UAnimMontage* Montage = TraceAnim ? TraceAnim->GetCurrentActiveMontage() : nullptr;
-			UE_LOG(LogNagaraEnemy, Verbose, TEXT("NAGARA_STATE %s locked %d staggered %d guarding %d attacking %d montage %s engaged %.1fs walk %.0f"),
-				*GetName(), bAILocked, bStaggered, bGuarding, bIsAttacking, *GetNameSafe(Montage), TimeInReach, GetCharacterMovement()->MaxWalkSpeed);
+			const APawn* TraceHero = PlayerPawn ? PlayerPawn : UGameplayStatics::GetPlayerPawn(this, 0);
+			const FVector Gap = TraceHero ? TraceHero->GetActorLocation() - GetActorLocation() : FVector::ZeroVector;
+			UE_LOG(LogNagaraEnemy, Verbose, TEXT("NAGARA_STATE %s locked %d staggered %d guarding %d attacking %d montage %s engaged %.1fs walk %.0f distance %.0f dz %.0f speed %.0f reach %.0f"),
+				*GetName(), bAILocked, bStaggered, bGuarding, bIsAttacking, *GetNameSafe(Montage), TimeInReach, GetCharacterMovement()->MaxWalkSpeed,
+				TraceHero ? Gap.Size2D() : -1.0, Gap.Z, GetVelocity().Size2D(), GetSimpleCollisionRadius() + 34.f + AttackReach);
 		}
 	}
 

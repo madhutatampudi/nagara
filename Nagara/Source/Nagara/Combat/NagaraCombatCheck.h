@@ -53,8 +53,12 @@ private:
 
 	enum class EStage : uint8
 	{
-		Warmup, LightCombo, MeleeSparks, Blood, Finisher, HeavyString, Charged, Block, PerfectBlock, GuardBreak, Dodge, Breath, PlainHit, HitReacts, Riposte, PostureFinisher, Astra, AstraSerpent, AstraBastion, AstraStorm, HitTiming, Death, AIFight, CrowdFinisher, LockShare, Boss, Done
+		Warmup, LightCombo, Flow, MeleeSparks, Blood, Finisher, HeavyString, Charged, Block, PerfectBlock, GuardBreak, Dodge, Breath, PlainHit, HitReacts, Riposte, PostureFinisher, Astra, AstraSerpent, AstraBastion, AstraStorm, HitTiming, Death, AIFight, CrowdFinisher, LockShare, Boss, Done
 	};
+
+	double FlowMark = 0.0;
+	TArray<FTransform> PropHome; // where the level put the props: earlier stages knock them off the arena
+	double FlowWait = 0.0;
 
 	struct FRow
 	{

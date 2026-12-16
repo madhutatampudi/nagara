@@ -16,6 +16,7 @@ namespace NagaraCLI
 			return false;
 		}
 		static const TCHAR* CheckSwitches[] = {
+			TEXT("NagaraUITour"),
 			TEXT("NagaraCombatCheck"),
 			TEXT("NagaraAstraCheck"),
 			TEXT("NagaraRouteCheck"),

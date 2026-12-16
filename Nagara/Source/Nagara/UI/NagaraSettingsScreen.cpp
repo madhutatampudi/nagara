@@ -82,6 +82,7 @@ void UNagaraSettingsScreen::BuildTree()
 	if (BgBrush.DrawAs == ESlateBrushDrawType::NoDrawType) { BgBrush = NagaraUI::SolidBrush(NagaraUI::Backdrop()); }
 	Bg->SetBrush(BgBrush);
 	FillSlot(Root->AddChildToOverlay(Bg));
+	AddGloom(Root, 0.6f);
 
 	// the gilded settings frame (art cut from the reference image); content is laid out over it in its own units
 	USizeBox* FrameBox = WidgetTree->ConstructWidget<USizeBox>(USizeBox::StaticClass());
@@ -90,7 +91,7 @@ void UNagaraSettingsScreen::BuildTree()
 	UOverlay* FrameOv = WidgetTree->ConstructWidget<UOverlay>(UOverlay::StaticClass());
 	FrameBox->AddChild(FrameOv);
 	UImage* Frame = WidgetTree->ConstructWidget<UImage>(UImage::StaticClass());
-	Frame->SetBrush(NagaraUI::ArtBrush(TEXT("SettingsFrame")));
+	Frame->SetBrush(NagaraUI::SolidBrush(NagaraUI::Obsidian(0.5f)));
 	Frame->SetVisibility(ESlateVisibility::HitTestInvisible);
 	FillSlot(FrameOv->AddChildToOverlay(Frame));
 	if (UOverlaySlot* S = Root->AddChildToOverlay(FrameBox)) { S->SetHorizontalAlignment(HAlign_Center); S->SetVerticalAlignment(VAlign_Center); S->SetPadding(FMargin(0.f, 0.f, 0.f, 20.f)); }

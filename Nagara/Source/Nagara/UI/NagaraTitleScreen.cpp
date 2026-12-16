@@ -66,12 +66,13 @@ void UNagaraTitleScreen::BuildTree()
 	Backdrop->SetBrush(BackdropBrush);
 	Backdrop->SetVisibility(ESlateVisibility::HitTestInvisible);
 	FillSlot(Root->AddChildToOverlay(Backdrop));
+	AddGloom(Root, 0.45f);
 
 	// 2. a few drifting gold motes (never takes clicks)
 	Ambient = WidgetTree->ConstructWidget<UCanvasPanel>(UCanvasPanel::StaticClass());
 	Ambient->SetVisibility(ESlateVisibility::HitTestInvisible);
 	FillSlot(Root->AddChildToOverlay(Ambient));
-	Motes.SetNum(FMath::Min(NagaraUI::MaxMotes(), 14));
+	Motes.Reset(); // the gloom has its own embers
 	for (int32 i = 0; i < Motes.Num(); ++i)
 	{
 		UImage* Img = WidgetTree->ConstructWidget<UImage>(UImage::StaticClass());
@@ -85,26 +86,23 @@ void UNagaraTitleScreen::BuildTree()
 	UVerticalBox* TitleCol = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass());
 	TitleBlock = TitleCol;
 	TitleCol->SetVisibility(ESlateVisibility::HitTestInvisible);
-	TitleText = MakeText(LOCTEXT("Title", "NAGARA"), 40.f, NagaraUI::Gold(), true, 500); // PLACEHOLDER title
+	TitleText = MakeText(LOCTEXT("Title", "NAGARA"), 108.f, NagaraUI::GoldBright(), true, 620); // PLACEHOLDER title
 	TitleText->SetJustification(ETextJustify::Center);
 	if (UVerticalBoxSlot* S = TitleCol->AddChildToVerticalBox(TitleText)) { S->SetHorizontalAlignment(HAlign_Center); }
-	UTextBlock* Sub = MakeText(LOCTEXT("Subtitle", "THE FORGOTTEN YUGA"), 14.f, NagaraUI::GoldDim(), true, 380);
+	UTextBlock* Sub = MakeText(LOCTEXT("Subtitle", "THE FORGOTTEN YUGA"), 16.f, NagaraUI::Gold(), true, 760);
+	if (UVerticalBoxSlot* S = TitleCol->AddChildToVerticalBox(MakeRule(1000.f))) { S->SetHorizontalAlignment(HAlign_Center); S->SetPadding(FMargin(0.f, 2.f, 0.f, 14.f)); }
 	if (UVerticalBoxSlot* S = TitleCol->AddChildToVerticalBox(Sub)) { S->SetHorizontalAlignment(HAlign_Center); }
-	if (UOverlaySlot* S = Root->AddChildToOverlay(TitleCol)) { S->SetHorizontalAlignment(HAlign_Center); S->SetVerticalAlignment(VAlign_Top); S->SetPadding(FMargin(0.f, 18.f, 0.f, 0.f)); }
+	if (UOverlaySlot* S = Root->AddChildToOverlay(TitleCol)) { S->SetHorizontalAlignment(HAlign_Center); S->SetVerticalAlignment(VAlign_Top); S->SetPadding(FMargin(0.f, 190.f, 0.f, 0.f)); }
 
-	// 4. the gilded frame (reference art) with the three plates inside it
+	// 4. the three words, under the name
 	USizeBox* FrameBox = WidgetTree->ConstructWidget<USizeBox>(USizeBox::StaticClass());
 	FrameBox->SetWidthOverride(890.f);
-	FrameBox->SetHeightOverride(770.f);
+	FrameBox->SetHeightOverride(340.f);
 	UOverlay* FrameOv = WidgetTree->ConstructWidget<UOverlay>(UOverlay::StaticClass());
 	FrameBox->AddChild(FrameOv);
-	UImage* Frame = WidgetTree->ConstructWidget<UImage>(UImage::StaticClass());
-	Frame->SetBrush(NagaraUI::ArtBrush(TEXT("TitleFrame")));
-	Frame->SetVisibility(ESlateVisibility::HitTestInvisible);
-	FillSlot(FrameOv->AddChildToOverlay(Frame));
 	UVerticalBox* Plates = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass());
-	if (UOverlaySlot* S = FrameOv->AddChildToOverlay(Plates)) { S->SetHorizontalAlignment(HAlign_Left); S->SetVerticalAlignment(VAlign_Top); S->SetPadding(FMargin(143.f, 149.f, 0.f, 0.f)); }
-	if (UOverlaySlot* S = Root->AddChildToOverlay(FrameBox)) { S->SetHorizontalAlignment(HAlign_Center); S->SetVerticalAlignment(VAlign_Center); S->SetPadding(FMargin(0.f, 36.f, 0.f, 0.f)); }
+	if (UOverlaySlot* S = FrameOv->AddChildToOverlay(Plates)) { S->SetHorizontalAlignment(HAlign_Left); S->SetVerticalAlignment(VAlign_Top); S->SetPadding(FMargin(143.f, 0.f, 0.f, 0.f)); }
+	if (UOverlaySlot* S = Root->AddChildToOverlay(FrameBox)) { S->SetHorizontalAlignment(HAlign_Center); S->SetVerticalAlignment(VAlign_Bottom); S->SetPadding(FMargin(0.f, 0.f, 0.f, 90.f)); }
 	Trunk = FrameBox; // the whole frame is what the intro reveals
 
 	Entries.Add(EEntry::Start);

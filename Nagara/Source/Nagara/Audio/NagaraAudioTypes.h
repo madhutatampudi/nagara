@@ -6,7 +6,7 @@
 #include "CoreMinimal.h"
 #include "NagaraAudioTypes.generated.h"
 
-/** Every sound the game can ask for. Order is free to grow at the end; the config names events by name. */
+/** Every sound the game can ask for. Everything from MusicMenu on is a long track with a component of its own; the config names events by name. */
 UENUM(BlueprintType)
 enum class ENagaraSound : uint8
 {
@@ -32,6 +32,13 @@ enum class ENagaraSound : uint8
 	BossStun,
 	UiClick,
 	UiHover,
+	Footstep,
+	AstraGather,
+	AstraBreaker,
+	AstraSerpent,
+	AstraBastion,
+	AstraStorm,
+	AstraBolt,
 	MusicMenu,
 	MusicExplore,
 	MusicCombat,
@@ -39,6 +46,7 @@ enum class ENagaraSound : uint8
 	MusicVictory,
 	MusicDeath,
 	AmbForest,
+	FireLoop, // one voice that sits at the fire nearest the hero
 	Count UMETA(Hidden)
 };
 

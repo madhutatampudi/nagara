@@ -73,9 +73,7 @@ void UNagaraDeathScreen::BuildTree()
 	UOverlay* Root = WidgetTree->ConstructWidget<UOverlay>(UOverlay::StaticClass());
 	WidgetTree->RootWidget = Root;
 
-	UBorder* Bg = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass());
-	Bg->SetBrushColor(NagaraUI::Obsidian(0.92f));
-	if (UOverlaySlot* S = Root->AddChildToOverlay(Bg)) { S->SetHorizontalAlignment(HAlign_Fill); S->SetVerticalAlignment(VAlign_Fill); }
+	AddGloom(Root, 0.88f);
 
 	USafeZone* Safe = WidgetTree->ConstructWidget<USafeZone>(USafeZone::StaticClass());
 	if (UOverlaySlot* S = Root->AddChildToOverlay(Safe)) { S->SetHorizontalAlignment(HAlign_Fill); S->SetVerticalAlignment(VAlign_Fill); }
@@ -94,8 +92,9 @@ void UNagaraDeathScreen::BuildTree()
 
 	UTextBlock* Title = MakeText(
 		bStoryVariant ? LOCTEXT("StoryFallTitle", "DEFEATED") : LOCTEXT("LoopFallTitle", "YOU FELL"),
-		42.f, NagaraUI::Gold(), true, 420);
-	CenterAdd(Title, FMargin(32.f, 110.f, 32.f, 10.f));
+		84.f, FLinearColor(0.34f, 0.018f, 0.012f), true, 620);
+	CenterAdd(Title, FMargin(32.f, 150.f, 32.f, 0.f));
+	CenterAdd(MakeRule(1100.f), FMargin(0.f, 4.f, 0.f, 18.f));
 
 	const FText SubText = bStoryVariant
 		? (Tel.KillerName.IsEmpty() ? LOCTEXT("StorySubFallback", "Nothing is lost. Your footing awaits nearby.")
@@ -132,6 +131,10 @@ void UNagaraDeathScreen::BuildTree()
 	AddItem(Choices, ENagaraButtonKind::Plate,
 		bStoryVariant ? LOCTEXT("RetryCp", "CONTINUE FROM CHECKPOINT") : LOCTEXT("NextLoop", "BEGIN NEXT LOOP"), 26.f);
 	AddItem(Choices, ENagaraButtonKind::BackPlate, LOCTEXT("RetTitle", "RETURN TO TITLE"), 22.f);
+	for (int32 i = 0; i < NumItems(); ++i)
+	{
+		if (UVerticalBoxSlot* S = Cast<UVerticalBoxSlot>(GetItem(i)->Slot)) { S->SetHorizontalAlignment(HAlign_Center); }
+	}
 	WrapNavigation(Choices, true);
 
 	PromptText = MakeText(FText::GetEmpty(), 15.f, NagaraUI::Muted());

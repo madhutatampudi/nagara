@@ -59,8 +59,7 @@ void UNagaraConfirmDialog::BuildTree()
 	auto Hairline = [&]()
 	{
 		UImage* L = WidgetTree->ConstructWidget<UImage>(UImage::StaticClass());
-		L->SetBrush(NagaraUI::SolidBrush(NagaraUI::GoldDim()));
-		L->SetDesiredSizeOverride(FVector2D(8.f, 1.f));
+		L->SetBrush(NagaraUI::SolidBrush(NagaraUI::GoldDim(), FVector2D(8.f, 1.f)));
 		if (UVerticalBoxSlot* S = BandBox->AddChildToVerticalBox(L)) { S->SetHorizontalAlignment(HAlign_Fill); }
 	};
 	Hairline();

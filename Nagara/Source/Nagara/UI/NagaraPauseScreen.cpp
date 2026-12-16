@@ -22,7 +22,9 @@
 #include "Components/Image.h"
 #include "Components/Overlay.h"
 #include "Components/OverlaySlot.h"
+#include "Components/ProgressBar.h"
 #include "Components/SafeZone.h"
+#include "Components/SizeBox.h"
 #include "Components/TextBlock.h"
 #include "Components/VerticalBox.h"
 #include "Components/VerticalBoxSlot.h"
@@ -61,14 +63,7 @@ void UNagaraPauseScreen::BuildTree()
 	UOverlay* Root = WidgetTree->ConstructWidget<UOverlay>(UOverlay::StaticClass());
 	WidgetTree->RootWidget = Root;
 
-	UBorder* Bg = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass());
-	Bg->SetBrushColor(NagaraUI::Obsidian(0.84f));
-	if (UOverlaySlot* S = Root->AddChildToOverlay(Bg)) { S->SetHorizontalAlignment(HAlign_Fill); S->SetVerticalAlignment(VAlign_Fill); }
-
-	UImage* Trunk = WidgetTree->ConstructWidget<UImage>(UImage::StaticClass());
-	Trunk->SetBrush(NagaraUI::SolidBrush(NagaraUI::GoldDim()));
-	Trunk->SetDesiredSizeOverride(FVector2D(2.f, 8.f));
-	if (UOverlaySlot* S = Root->AddChildToOverlay(Trunk)) { S->SetHorizontalAlignment(HAlign_Left); S->SetVerticalAlignment(VAlign_Fill); S->SetPadding(FMargin(TrunkX, 0.f, 0.f, 0.f)); }
+	AddGloom(Root, 0.80f);
 
 	USafeZone* Safe = WidgetTree->ConstructWidget<USafeZone>(USafeZone::StaticClass());
 	if (UOverlaySlot* S = Root->AddChildToOverlay(Safe)) { S->SetHorizontalAlignment(HAlign_Fill); S->SetVerticalAlignment(VAlign_Fill); }
@@ -91,10 +86,11 @@ void UNagaraPauseScreen::BuildTree()
 		S->SetVerticalAlignment(VAlign_Center);
 	}
 
-	if (UVerticalBoxSlot* S = LeftCol->AddChildToVerticalBox(MakeText(LOCTEXT("PausedHdr", "PAUSED"), 36.f, NagaraUI::Gold(), true, 320)))
+	if (UVerticalBoxSlot* S = LeftCol->AddChildToVerticalBox(MakeText(LOCTEXT("PausedHdr", "PAUSED"), 40.f, NagaraUI::GoldBright(), true, 520)))
 	{
-		S->SetPadding(FMargin(16.f, 0.f, 0.f, 22.f));
+		S->SetPadding(FMargin(18.f, 0.f, 0.f, 6.f));
 	}
+	if (UVerticalBoxSlot* S = LeftCol->AddChildToVerticalBox(MakeRule(420.f))) { S->SetHorizontalAlignment(HAlign_Left); S->SetPadding(FMargin(-60.f, 0.f, 0.f, 26.f)); }
 
 	UVerticalBox* NavCol = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass());
 	LeftCol->AddChildToVerticalBox(NavCol);
@@ -120,13 +116,19 @@ void UNagaraPauseScreen::BuildTree()
 	}
 	WrapNavigation(NavCol, true);
 
-	TrackerBox = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass());
-	if (UHorizontalBoxSlot* S = Split->AddChildToHorizontalBox(TrackerBox))
+	// no panel: the words lie on the smoke
+	UBorder* Paper = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass());
+	Paper->SetBrushColor(NagaraUI::Clear());
+	Paper->SetPadding(FMargin(120.f, 0.f, 40.f, 0.f));
+	Ledger = Paper;
+	if (UHorizontalBoxSlot* S = Split->AddChildToHorizontalBox(Paper))
 	{
 		S->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
 		S->SetVerticalAlignment(VAlign_Center);
 		S->SetPadding(FMargin(24.f, 0.f, 0.f, 0.f));
 	}
+	TrackerBox = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass());
+	Paper->SetContent(TrackerBox);
 
 	PromptText = MakeText(FText::GetEmpty(), 16.f, NagaraUI::Muted());
 	if (UOverlaySlot* S = Inner->AddChildToOverlay(PromptText))
@@ -140,7 +142,24 @@ void UNagaraPauseScreen::BuildTree()
 void UNagaraPauseScreen::OnScreenActivated()
 {
 	FocusIndex = 0;
+	bSettled = false;
 	RefreshTracker();
+}
+
+void UNagaraPauseScreen::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
+{
+	Super::NativeTick(MyGeometry, InDeltaTime);
+	if (bSettled) { return; }
+	// the entries branch out of the trunk one after another (about 0.3 s in all); input works from the first frame
+	const float T = IsReduceMotion() ? 10.f : GetScreenTime();
+	for (int32 i = 0; i < NumItems(); ++i)
+	{
+		if (UNagaraButton* B = GetItem(i)) { B->SetReveal(NagaraUI::EaseOutCubic((T - 0.025f * i) / 0.16f)); }
+	}
+	const float In = NagaraUI::EaseOutCubic((T - 0.06f) / 0.22f);
+	Ledger->SetRenderOpacity(In);
+	Ledger->SetRenderTranslation(FVector2D(36.f * (1.f - In), 0.f));
+	bSettled = T > 0.5f;
 }
 
 void UNagaraPauseScreen::RefreshTracker()
@@ -150,10 +169,13 @@ void UNagaraPauseScreen::RefreshTracker()
 
 	auto AddHeader = [&](const FText& T)
 	{
-		if (UVerticalBoxSlot* S = TrackerBox->AddChildToVerticalBox(MakeText(T, 22.f, NagaraUI::Gold(), true, 160)))
+		UTextBlock* Title = MakeText(T, 20.f, NagaraUI::Gold(), true, 120);
+		Title->SetAutoWrapText(true);
+		if (UVerticalBoxSlot* S = TrackerBox->AddChildToVerticalBox(Title))
 		{
-			S->SetPadding(FMargin(0.f, 0.f, 0.f, 10.f));
+			S->SetPadding(FMargin(0.f, 0.f, 0.f, 4.f));
 		}
+		if (UVerticalBoxSlot* S = TrackerBox->AddChildToVerticalBox(MakeRule(560.f))) { S->SetHorizontalAlignment(HAlign_Left); S->SetPadding(FMargin(-90.f, 0.f, 0.f, 12.f)); }
 	};
 	auto AddBody = [&](const FText& T, const FLinearColor& Col)
 	{
@@ -188,18 +210,51 @@ void UNagaraPauseScreen::RefreshTracker()
 	}
 	else if (Run)
 	{
-		AddHeader(FText::Format(LOCTEXT("RunHdr", "OPEN WORLD  ·  LOOP {0}  ·  LEVEL {1}"),
-			FText::AsNumber(Run->GetLoop()), FText::AsNumber(Run->GetLevel())));
-		AddBody(FText::Format(LOCTEXT("SeedLine", "World Seed: {0}"), FText::AsNumber(Run->GetSeed())), NagaraUI::Muted());
+		AddHeader(Run->GetWorldIndex() > 0
+			? FText::Format(LOCTEXT("RunWorld", "WORLD {0}  ·  LOOP {1}  ·  LEVEL {2}"),
+				FText::AsNumber(Run->GetWorldIndex()), FText::AsNumber(Run->GetLoop()), FText::AsNumber(Run->GetLevel()))
+			: FText::Format(LOCTEXT("RunHdr", "OPEN WORLD  ·  LOOP {0}  ·  LEVEL {1}"),
+				FText::AsNumber(Run->GetLoop()), FText::AsNumber(Run->GetLevel())));
+		if (Route && !Route->GetObjective().IsEmpty())
+		{
+			AddBody(Route->GetObjective(), NagaraUI::Parchment());
+		}
 		const FString Buffs = Run->GetBuffSummary();
-		AddBody(Buffs.IsEmpty() ? LOCTEXT("NoBuffs", "Active Buffs: None yet")
-			: FText::FromString(FString::Printf(TEXT("Active Buffs: %s"), *Buffs)), NagaraUI::Parchment());
+		if (!Buffs.IsEmpty())
+		{
+			AddBody(FText::Format(LOCTEXT("RunEffects", "Effects   {0}"), FText::FromString(Buffs)), NagaraUI::GoldBright());
+		}
+		AddBody(FText::Format(LOCTEXT("RunSeed", "Seed   {0}"), FText::AsNumber(Run->GetSeed(), &FNumberFormattingOptions::DefaultNoGrouping())), NagaraUI::Muted());
 	}
 
 	if (Combat)
 	{
-		AddBody(FText::FromString(FString::Printf(TEXT("Vitality: %.0f / %.0f    Astra Energy: %.0f / %.0f"),
-			Combat->GetHP(), Combat->GetMaxHP(), Combat->GetAstraEnergy(), Combat->GetMaxAstraEnergy())), NagaraUI::Parchment());
+		auto AddResource = [&](const FText& Label, float Value, float Limit, const FLinearColor& Fill)
+		{
+			UHorizontalBox* Row = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass());
+			if (UVerticalBoxSlot* S = TrackerBox->AddChildToVerticalBox(Row)) { S->SetPadding(FMargin(0.f, 8.f, 0.f, 2.f)); }
+			if (UHorizontalBoxSlot* S = Row->AddChildToHorizontalBox(MakeText(Label, 15.f, NagaraUI::Gold(), true, 90)))
+			{
+				S->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
+			}
+			const FText Values = FText::Format(LOCTEXT("ResourceValues", "{0} / {1}"),
+				FText::AsNumber(FMath::RoundToInt(Value)), FText::AsNumber(FMath::RoundToInt(Limit)));
+			Row->AddChildToHorizontalBox(MakeText(Values, 16.f, NagaraUI::Parchment(), true));
+			UProgressBar* Bar = WidgetTree->ConstructWidget<UProgressBar>(UProgressBar::StaticClass());
+			FProgressBarStyle Style;
+			Style.SetBackgroundImage(NagaraUI::SolidBrush(FLinearColor(0.02f, 0.028f, 0.025f), FVector2D(8.f, 5.f)));
+			Style.SetFillImage(NagaraUI::SolidBrush(FLinearColor::White, FVector2D(8.f, 5.f)));
+			Bar->SetWidgetStyle(Style);
+			Bar->SetFillColorAndOpacity(Fill);
+			Bar->SetPercent(Limit > 0.f ? Value / Limit : 0.f);
+			USizeBox* Thin = WidgetTree->ConstructWidget<USizeBox>(USizeBox::StaticClass());
+			Thin->SetHeightOverride(3.f);
+			Thin->AddChild(Bar);
+			if (UVerticalBoxSlot* S = TrackerBox->AddChildToVerticalBox(Thin)) { S->SetPadding(FMargin(0.f, 0.f, 0.f, 4.f)); }
+		};
+		AddResource(LOCTEXT("PauseVitality", "VITALITY"), Combat->GetHP(), Combat->GetMaxHP(), FLinearColor(0.30f, 0.02f, 0.015f));
+		AddResource(LOCTEXT("PauseAstra", "ASTRA"), Combat->GetAstraEnergy(), Combat->GetMaxAstraEnergy(), FLinearColor(0.05f, 0.27f, 0.16f));
+		AddResource(LOCTEXT("PauseBreath", "BREATH"), Combat->GetBreath(), Combat->GetMaxBreath(), NagaraUI::GoldDim());
 
 		const TMap<FName, int32>& Boons = Combat->GetActiveBoons();
 		if (Boons.Num() > 0)

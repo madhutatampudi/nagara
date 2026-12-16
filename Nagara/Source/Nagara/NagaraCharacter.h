@@ -285,6 +285,22 @@ public:
 	 */
 	void AddCameraPunch(float FOVKick, float InTime, float OutTime, float ArmPush, float ShakeAmplitude, float ShakeDuration, float ShakeFrequency);
 
+	/** A push on the camera's angle that swings back and settles (degrees). Scaled by the Camera Shake setting. */
+	void AddCameraKick(const FRotator& Kick);
+
+	/** The Storm's three-shot cut-scene, timed to a cast that lands at ImpactDelay. False = off (Reduce Motion, not the player). */
+	bool StartAstraCine(const FVector& Aim, float ImpactDelay);
+	void StopAstraCine();
+
+	/** 0 = the player's camera, 1 = the cut-scene's (the HUD steps aside for it) */
+	/** Feet that have touched down while moving (the footstep sound counts them) */
+	int32 FootSteps = 0;
+	int32 SeenLocks[2] = {};
+
+	float GetAstraCineWeight() const { return CineWeight; }
+
+	virtual void CalcCamera(float DeltaTime, struct FMinimalViewInfo& OutResult) override;
+
 	/** Black-and-white impact frame (a finisher's blow) for Duration seconds of real time; nothing with Reduce Motion on */
 	void PlayImpactFrame(float Duration);
 
@@ -433,6 +449,13 @@ private:
 	float DesiredCameraDistance = 350.f;
 
 	void TickCameraPunch(float DeltaSeconds);
+
+	FRotator CameraKick = FRotator::ZeroRotator;
+	float KickTime = 10.f;
+	FVector CineFeet = FVector::ZeroVector, CineAim = FVector::ForwardVector;
+	float CineTime = -1.f;     // world seconds since the cast; < 0 = not running
+	float CineImpact = 0.68f;
+	float CineWeight = 0.f;
 
 	// impact frame: seconds left, and the camera's own colour settings to put back
 	float ImpactFrameLeft = 0.f;

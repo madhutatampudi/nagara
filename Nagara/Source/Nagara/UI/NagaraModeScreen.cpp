@@ -35,6 +35,7 @@ void UNagaraModeScreen::BuildTree()
 	if (BackdropBrush.DrawAs == ESlateBrushDrawType::NoDrawType) { BackdropBrush = NagaraUI::SolidBrush(NagaraUI::Backdrop()); }
 	Backdrop->SetBrush(BackdropBrush);
 	FillSlot(Root->AddChildToOverlay(Backdrop));
+	AddGloom(Root, 0.55f);
 
 	// frame + three plates
 	USizeBox* FrameBox = WidgetTree->ConstructWidget<USizeBox>(USizeBox::StaticClass());
@@ -43,12 +44,8 @@ void UNagaraModeScreen::BuildTree()
 	FrameWidget = FrameBox;
 	UOverlay* FrameOv = WidgetTree->ConstructWidget<UOverlay>(UOverlay::StaticClass());
 	FrameBox->AddChild(FrameOv);
-	UImage* Frame = WidgetTree->ConstructWidget<UImage>(UImage::StaticClass());
-	Frame->SetBrush(NagaraUI::ArtBrush(TEXT("TitleFrame")));
-	Frame->SetVisibility(ESlateVisibility::HitTestInvisible);
-	FillSlot(FrameOv->AddChildToOverlay(Frame));
 	UVerticalBox* Plates = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass());
-	if (UOverlaySlot* S = FrameOv->AddChildToOverlay(Plates)) { S->SetHorizontalAlignment(HAlign_Left); S->SetVerticalAlignment(VAlign_Top); S->SetPadding(FMargin(143.f, 149.f, 0.f, 0.f)); }
+	if (UOverlaySlot* S = FrameOv->AddChildToOverlay(Plates)) { S->SetHorizontalAlignment(HAlign_Left); S->SetVerticalAlignment(VAlign_Top); S->SetPadding(FMargin(143.f, 230.f, 0.f, 0.f)); }
 	if (UOverlaySlot* S = Root->AddChildToOverlay(FrameBox)) { S->SetHorizontalAlignment(HAlign_Center); S->SetVerticalAlignment(VAlign_Center); S->SetPadding(FMargin(0.f, 36.f, 0.f, 0.f)); }
 
 	// STORY MODE (now playable: Chapter I continuous trail & Ember Camp)
@@ -76,6 +73,7 @@ void UNagaraModeScreen::BuildTree()
 	UImage* LoadBg = WidgetTree->ConstructWidget<UImage>(UImage::StaticClass());
 	LoadBg->SetBrush(BackdropBrush);
 	FillSlot(Loading->AddChildToOverlay(LoadBg));
+	AddGloom(Loading, 0.7f);
 	UVerticalBox* LoadCol = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass());
 	UTextBlock* LoadTitle = MakeText(LOCTEXT("Loading", "LOADING"), 40.f, NagaraUI::Gold(), true, 500);
 	LoadTitle->SetJustification(ETextJustify::Center);
@@ -133,7 +131,7 @@ void UNagaraModeScreen::ShowModePage()
 		if (UOverlay* Row = Cast<UOverlay>(StoryRowPanel.Get()); Row && StoryTagWidget)
 		{
 			StoryTagWidget->RemoveFromParent(); // the chapter tag draws over the plate, so it goes in after the button
-			if (UOverlaySlot* S = Row->AddChildToOverlay(StoryTagWidget)) { S->SetHorizontalAlignment(HAlign_Center); S->SetVerticalAlignment(VAlign_Bottom); S->SetPadding(FMargin(0.f, 0.f, 0.f, 32.f)); }
+			if (UOverlaySlot* S = Row->AddChildToOverlay(StoryTagWidget)) { S->SetHorizontalAlignment(HAlign_Center); S->SetVerticalAlignment(VAlign_Bottom); S->SetPadding(FMargin(0.f, 0.f, 0.f, 2.f)); }
 		}
 	}
 	AddItem(ModePlates, ENagaraButtonKind::Plate, LOCTEXT("OpenWorld", "OPEN WORLD"), 30.f);

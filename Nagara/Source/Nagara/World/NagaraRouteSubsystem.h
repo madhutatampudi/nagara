@@ -8,6 +8,7 @@
 #include "NagaraRouteSubsystem.generated.h"
 
 class ANagaraRoomModule;
+enum class ENagaraMissionKind : uint8;
 
 UCLASS()
 class UNagaraRouteSubsystem : public UWorldSubsystem
@@ -26,6 +27,15 @@ public:
 	/** Bottom-center non-blocking speaker whisper for story dialogue & companion guidance */
 	UFUNCTION(BlueprintCallable, Category="Nagara|Route")
 	void ShowWhisper(const FText& Speaker, const FText& Line, float Duration = 4.f);
+
+	// Opt-in World 1 draft. This world owns the entire queue, including replay suppression.
+	void BeginForestDraft();
+	void TickForestDraft(bool bOnDeck);
+	void ForestMissionDone(ENagaraMissionKind Kind, bool bQuiet);
+	void ForestHallCleared();
+	bool IsForestDraft() const { return bForestDraft; }
+	bool HasForestLine(FName Id) const { return ForestSeen.Contains(Id); }
+	bool ForestQueueEmpty() const { return ForestLines.IsEmpty(); }
 
 	/** Sets or clears a world-space compass target (First Light, Ember Camp, Shrine, etc.) */
 	UFUNCTION(BlueprintCallable, Category="Nagara|Route")
@@ -63,6 +73,20 @@ public:
 private:
 
 	double Now() const;
+	void QueueForestLine(FName Id, const FText& Text, float Seconds, bool bWorker = false);
+	struct FForestLine
+	{
+		FName Id;
+		FText Text;
+		float Seconds;
+		bool bWorker;
+	};
+	TArray<FForestLine> ForestLines;
+	TSet<FName> ForestSeen;
+	double ForestStart = 0.0;
+	bool bForestDraft = false;
+	bool bMetWorker = false;
+	bool bReachedDeck = false;
 
 	FText BannerTitle;
 	FText BannerSubtitle;

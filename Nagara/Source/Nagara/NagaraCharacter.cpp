@@ -31,6 +31,7 @@
 #include "EngineUtils.h"
 #include "NagaraEnemy.h"
 #include "NagaraHeroAnimInstance.h"
+#include "NagaraAudioSubsystem.h"
 #include "HAL/IConsoleManager.h"
 #include "Engine/SkeletalMesh.h"
 #include "NagaraInteractable.h"
@@ -135,6 +136,8 @@ static TAutoConsoleVariable<int32> CVarNagaraHero(
 void ANagaraCharacter::BeginPlay()
 {
 	Super::BeginPlay();
+	// ground marks (blood, the Astras' cracks and seals) must not paint the fighters standing on them
+	ForEachComponent<UMeshComponent>(false, [](UMeshComponent* M) { M->SetReceivesDecals(false); });
 	// hero body: swap the Eternal Warrior's mesh for the second hero's on the same skeleton (before the sword attaches)
 	if (USkeletalMeshComponent* Body = GetMesh())
 	{
@@ -272,6 +275,27 @@ void ANagaraCharacter::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
 	UpdateSwordAttach(DeltaSeconds);
+
+	// a foot that has just planted (the foot lock found it down) while the hero moves is a footstep
+	if (UNagaraHeroAnimInstance* HAI = Cast<UNagaraHeroAnimInstance>(GetMesh()->GetAnimInstance()))
+	{
+		for (int32 k = 0; k < 2; ++k)
+		{
+			const int32 Locks = HAI->GetFootLockState(k).Locks;
+			const float Speed = GetVelocity().Size2D();
+			if (Locks != SeenLocks[k] && Speed > 60.f)
+			{
+				++FootSteps;
+				static const bool bLogSteps = FParse::Param(FCommandLine::Get(), TEXT("NagaraGaitClip"));
+				if (bLogSteps) { UE_LOG(LogTemp, Display, TEXT("NAGARA_FOOTFALL %d foot=%s speed=%.0f t=%.2f"), FootSteps, k ? TEXT("R") : TEXT("L"), Speed, GetWorld()->GetTimeSeconds()); }
+				if (UNagaraAudioSubsystem* A = UNagaraAudioSubsystem::Get(this))
+				{
+					A->PlayEvent(ENagaraSound::Footstep, GetActorLocation(), FMath::GetMappedRangeValueClamped(FVector2D(150.f, 700.f), FVector2D(0.45f, 1.f), Speed));
+				}
+			}
+			SeenLocks[k] = Locks;
+		}
+	}
 
 	// Last frame's consumed movement input works for every source (keys, gamepad, touch UI)
 	const float Tilt = FMath::Min(GetLastMovementInputVector().Size2D(), 1.f);
@@ -669,7 +693,7 @@ void ANagaraCharacter::Tick(float DeltaSeconds)
 		const TCHAR* Names[] = { TEXT("Breaker"), TEXT("Serpent"), TEXT("Bastion"), TEXT("Storm") };
 		// run with -UseFixedTimeStep -FPS=30: a still takes ~0.45 s to save, and with a real-time clock that frame skipped the
 		// Breaker's slam (seen 2026-11-30); a fixed step keeps every pose of the cast on screen
-		const float Starts[] = { 1.5f, 4.0f, 6.5f, 9.0f };
+		const float Starts[] = { 1.5f, 4.0f, 6.5f, 11.5f };
 		static float WorstFrame = 0.f;
 		static float RightMost = -1000.f, ImpactRight = 0.f;
 		UNagaraHeroAnimInstance* HAI = Cast<UNagaraHeroAnimInstance>(GetMesh()->GetAnimInstance());
@@ -742,7 +766,7 @@ void ANagaraCharacter::Tick(float DeltaSeconds)
 					int32(Combat->GetState()), D.X, D.Y, D.Z, D.W, HAI->GetSlotMontageGlobalWeight(TEXT("DefaultSlot")), Mon ? *Mon->GetName() : TEXT("none"));
 			}
 		}
-		if (CastT > 12.f)
+		if (CastT > 15.f)
 		{
 			Finish();
 			CastIdx = -1;
@@ -1039,6 +1063,22 @@ void ANagaraCharacter::Tick(float DeltaSeconds)
 
 	TickLocomotionFeel(DeltaSeconds);
 
+	// the cut-scene runs on world time, like the cast it films; it cuts in at once and eases out
+	if (CineTime >= 0.f)
+	{
+		CineTime += DeltaSeconds;
+		CineWeight = 1.f;
+		if (CineTime > CineImpact + 0.45f)
+		{
+			CineTime = -1.f;
+		}
+	}
+	else if (CineWeight > 0.f)
+	{
+		CineWeight = FMath::Max(0.f, CineWeight - FMath::Min(float(FApp::GetDeltaTime()), 0.05f) / 0.4f);
+	}
+	KickTime += FMath::Min(float(FApp::GetDeltaTime()), 0.05f);
+
 	// camera punch / shake / glow run on undilated app time (a hit-stop must not freeze or stretch the camera)
 	TickCameraPunch(FMath::Min(float(FApp::GetDeltaTime()), 0.1f));
 
@@ -1077,6 +1117,89 @@ void ANagaraCharacter::AddCameraPunch(float FOVKick, float InTime, float OutTime
 		ShakeHz = FMath::Max(ShakeFrequency, 1.f);
 		ShakeTime = 0.f;
 	}
+}
+
+void ANagaraCharacter::AddCameraKick(const FRotator& Kick)
+{
+	const UNagaraGameUserSettings* Settings = UNagaraGameUserSettings::Get();
+	CameraKick = Kick * (Settings ? Settings->GetEffectiveCameraShake() : 1.f);
+	KickTime = 0.f;
+}
+
+static TAutoConsoleVariable<int32> CVarAstraCine(TEXT("nagara.AstraCine"), 1, TEXT("1 = the Storm plays its short cut-scene; 0 = the camera stays behind the hero"));
+
+bool ANagaraCharacter::StartAstraCine(const FVector& Aim, float ImpactDelay)
+{
+	const UNagaraGameUserSettings* Settings = UNagaraGameUserSettings::Get();
+	if (!IsPlayerControlled() || CVarAstraCine.GetValueOnGameThread() == 0 || (Settings && Settings->bReduceMotion))
+	{
+		return false;
+	}
+	CineFeet = GetActorLocation() - FVector(0.f, 0.f, GetSimpleCollisionHalfHeight());
+	CineAim = Aim.GetSafeNormal2D();
+	CineImpact = ImpactDelay;
+	CineTime = 0.f;
+	return true;
+}
+
+void ANagaraCharacter::StopAstraCine()
+{
+	CineTime = -1.f;
+}
+
+void ANagaraCharacter::CalcCamera(float DeltaTime, FMinimalViewInfo& OutResult)
+{
+	Super::CalcCamera(DeltaTime, OutResult);
+
+	// the kick: out fast, back past the middle, settled in about half a second
+	if (KickTime < 1.f)
+	{
+		OutResult.Rotation += CameraKick * (FMath::Sin(KickTime * 15.f) * FMath::Exp(-KickTime * 6.f) * 1.6f);
+	}
+	if (CineWeight <= 0.f)
+	{
+		return;
+	}
+
+	// three shots, hard cuts between them: from the ground up at the gathering; from above, over the raised sword, the seal turning
+	// below; from the side, low and wide, for the slam. Offsets: forward, right, up (cm) from where the cast began.
+	struct FShot { FVector From, To, Look; float Roll, FOV; };
+	static const FShot Shots[] = {
+		{ FVector(250.f, 105.f, 28.f),    FVector(195.f, 80.f, 40.f),    FVector(0.f, 0.f, 175.f),  -7.f, 62.f },
+		{ FVector(-270.f, -120.f, 560.f), FVector(-210.f, -95.f, 640.f), FVector(60.f, 0.f, 120.f),  5.f, 78.f },
+		{ FVector(250.f, 520.f, 55.f),    FVector(230.f, 470.f, 62.f),   FVector(30.f, 0.f, 120.f),  -4.f, 80.f } };
+	const float Cut1 = CineImpact * 0.46f, Cut2 = CineImpact * 0.84f, End = CineImpact + 0.45f;
+	const float T = CineTime < 0.f ? End : CineTime;
+	const int32 i = T < Cut1 ? 0 : T < Cut2 ? 1 : 2;
+	const float U = FMath::Clamp(i == 0 ? T / Cut1 : i == 1 ? (T - Cut1) / (Cut2 - Cut1) : (T - Cut2) / (End - Cut2), 0.f, 1.f);
+	const FVector Right(-CineAim.Y, CineAim.X, 0.f);
+	auto Place = [&](const FVector& O) { return CineFeet + CineAim * O.X + Right * O.Y + FVector(0.f, 0.f, O.Z); };
+	const FVector Look = Place(Shots[i].Look);
+	FVector Eye = Place(FMath::Lerp(Shots[i].From, Shots[i].To, FMath::SmoothStep(0.f, 1.f, U)));
+
+	// never behind a wall or under a slope
+	FHitResult Hit;
+	if (GetWorld()->SweepSingleByChannel(Hit, Look, Eye, FQuat::Identity, ECC_Camera, FCollisionShape::MakeSphere(14.f), FCollisionQueryParams(SCENE_QUERY_STAT(NagaraCine), false, this)))
+	{
+		Eye = Hit.Location;
+	}
+	FRotator Rot = (Look - Eye).Rotation();
+	Rot.Roll = Shots[i].Roll;
+	Eye += Rot.RotateVector(FollowCamera->GetRelativeLocation() - BaseCameraLocation); // the shake lives on the player's camera
+
+	const float W = FMath::SmoothStep(0.f, 1.f, CineWeight);
+	OutResult.Location = FMath::Lerp(OutResult.Location, Eye, W);
+	OutResult.Rotation = FQuat::Slerp(OutResult.Rotation.Quaternion(), Rot.Quaternion(), W).Rotator();
+	OutResult.FOV = FMath::Lerp(OutResult.FOV, Shots[i].FOV + (OutResult.FOV - BaseFOV), W);
+
+	// the sky closes over until the blow
+	FPostProcessSettings& PP = OutResult.PostProcessSettings;
+	const float Dark = W * (T < CineImpact ? FMath::SmoothStep(0.f, 1.f, T / Cut1) : FMath::Clamp(1.f - (T - CineImpact) / 0.2f, 0.f, 1.f));
+	PP.bOverride_ColorGain = true;
+	PP.ColorGain = FMath::Lerp(FVector4(1, 1, 1, 1), FVector4(0.6, 0.74, 0.7, 1), Dark);
+	PP.bOverride_VignetteIntensity = true;
+	PP.VignetteIntensity = FMath::Lerp(0.4f, 1.1f, Dark);
+	OutResult.PostProcessBlendWeight = 1.f;
 }
 
 void ANagaraCharacter::PlayImpactFrame(float Duration)
@@ -1279,6 +1402,10 @@ void ANagaraCharacter::Move(const FInputActionValue& Value)
 
 void ANagaraCharacter::Look(const FInputActionValue& Value)
 {
+	if (IsFullMapOpen())
+	{
+		return; // the right stick moves the full map instead
+	}
 	const FVector2D LookAxisVector = Value.Get<FVector2D>();
 	ApplyLook(LookAxisVector.X, LookAxisVector.Y, GamepadLookSensitivity);
 }
@@ -1384,7 +1511,8 @@ void ANagaraCharacter::DoDodge() { Combat->Dodge(); }
 void ANagaraCharacter::DoAstra() { Combat->Astra(); }
 void ANagaraCharacter::DoAstraSlot(int32 Slot)
 {
-	if (Slot >= 0 && Slot < int32(ENagaraAstraType::Count))
+	// the D-pad walks the full map's list while it is open
+	if (!IsFullMapOpen() && Slot >= 0 && Slot < int32(ENagaraAstraType::Count))
 	{
 		Combat->CastAstra(ENagaraAstraType(Slot));
 	}

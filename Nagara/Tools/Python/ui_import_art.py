@@ -6,6 +6,7 @@ Run: Tools/run_game.ps1 -Script ui_import_art.py   (or UnrealEditor-Cmd -run=pyt
 import unreal, os
 FOLDERS = [("D:/AI/Game/Nagara/Tools/UIArt", "/Game/UI/Textures"),
            ("D:/AI/Game/Nagara/Tools/UIArt/HUD", "/Game/UI/Textures/HUD")]
+ONLY = [n for n in os.environ.get("NAGARA_UI_ONLY", "").split(",") if n]   # e.g. T_HUD_Panel,T_HUD_Glow; empty = all
 tools = unreal.AssetToolsHelpers.get_asset_tools()
 for SRC, DST in FOLDERS:
     if not os.path.isdir(SRC):
@@ -13,6 +14,7 @@ for SRC, DST in FOLDERS:
     tasks = []
     for f in sorted(os.listdir(SRC)):
         if not f.endswith(".png") or f.startswith("_"): continue
+        if ONLY and os.path.splitext(f)[0] not in ONLY: continue
         t = unreal.AssetImportTask(); t.filename = f"{SRC}/{f}"; t.destination_path = DST
         t.destination_name = os.path.splitext(f)[0]; t.replace_existing = True; t.automated = True; t.save = True
         tasks.append(t)

@@ -223,7 +223,7 @@ void ANagaraPlayerController::UseSelectedItem()
 	UNagaraRunSubsystem* Run = GetGameInstance() ? GetGameInstance()->GetSubsystem<UNagaraRunSubsystem>() : nullptr;
 	ANagaraCharacter* Hero = Cast<ANagaraCharacter>(GetPawn());
 	UNagaraCombatComponent* Combat = Hero ? Hero->GetCombat() : nullptr;
-	if (!Run || !Combat || IsPaused())
+	if (!Run || !Combat || IsPaused() || bFullMapOpen) // the right trigger zooms the full map while it is open
 	{
 		return;
 	}

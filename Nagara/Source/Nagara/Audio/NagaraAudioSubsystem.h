@@ -37,6 +37,9 @@ public:
 	/** Plays an event. Placed events (tells, hits) use At; 2D events ignore it. Silent when nothing is loaded. */
 	void PlayEvent(ENagaraSound Event, const FVector& At, float VolumeScale = 1.f);
 
+	/** A burning fire: the nearest one to the hero crackles */
+	void AddFire(const FVector& At) { Fires.Add(At); }
+
 	/** Listens to the hero's combat component (swings, blocks, hurt, death) */
 	void BindHero(UNagaraCombatComponent* Combat);
 
@@ -73,6 +76,8 @@ private:
 	FSlot Slots[int32(ENagaraSound::Count)];
 	TArray<TArray<FSoftObjectPath>> Wanted; // per event, from config or file-name convention
 
+	TArray<FVector> Fires;
+
 	FNagaraMusicState MusicState;
 	FNagaraMusicTuning MusicTuning;
 	ENagaraMusicState PlayingMusic = ENagaraMusicState::None;
@@ -90,6 +95,7 @@ private:
 namespace NagaraAudio
 {
 	void Play(const UObject* WorldContext, ENagaraSound Event, const FVector& At = FVector::ZeroVector);
+	void AddFire(const UObject* WorldContext, const FVector& At);
 	/** Called once from the combat component's BeginPlay */
 	void BindHero(UNagaraCombatComponent* Combat);
 	/** The hero's blow landed on Target (flesh, guard, guard broken) */

@@ -114,13 +114,8 @@ void UNagaraButton::Setup(UNagaraScreen* InOwner, ENagaraButtonKind InKind, cons
 	case ENagaraButtonKind::Branch:
 	{
 		Box->SetHeightOverride(NagaraUI::RowHeight());
-		Fit(Content->AddChildToOverlay(Glow), HAlign_Fill, VAlign_Fill);
-		Joint = Img(NagaraUI::SolidBrush(FLinearColor::White), FVector2D(10.f, 10.f));
-		Joint->SetRenderTransformAngle(45.f);
-		Line = Img(NagaraUI::SolidBrush(FLinearColor::White), FVector2D(120.f, 2.f));
-		Line->SetRenderTransformPivot(FVector2D(0.f, 0.5f));
-		Mid(Row->AddChildToHorizontalBox(Joint), FMargin(0.f, 0.f, 0.f, 0.f));
-		Mid(Row->AddChildToHorizontalBox(Line));
+		Glow->SetBrush(NagaraUI::VeilBrush(NagaraUI::Emerald()));
+		if (UOverlaySlot* S = Content->AddChildToOverlay(Glow)) { Fit(S, HAlign_Fill, VAlign_Fill); S->SetPadding(FMargin(-90.f, -12.f)); } // smoke spills past the word
 		Mid(Row->AddChildToHorizontalBox(Label), FMargin(18.f, 0.f, 24.f, 0.f));
 		Fit(Content->AddChildToOverlay(Row), HAlign_Left, VAlign_Center);
 		break;
@@ -170,17 +165,13 @@ void UNagaraButton::Setup(UNagaraScreen* InOwner, ENagaraButtonKind InKind, cons
 	{
 		const bool bPlate = Kind == ENagaraButtonKind::Plate;
 		const bool bTab = Kind == ENagaraButtonKind::Tab;
-		const FVector2D Sz = bPlate ? FVector2D(604.f, 158.f) : (bTab ? FVector2D(196.f, 58.f) : FVector2D(260.f, 75.f));
+		const FVector2D Sz = bPlate ? FVector2D(604.f, 84.f) : (bTab ? FVector2D(196.f, 58.f) : FVector2D(260.f, 75.f));
 		Box->SetWidthOverride(Sz.X);
 		Box->SetHeightOverride(Sz.Y);
-		ImgIdle = Img(NagaraUI::ArtBrush(bPlate ? TEXT("BtnIdle") : (bTab ? TEXT("TabIdle") : TEXT("BtnBack"))), Sz);
-		Fit(Content->AddChildToOverlay(ImgIdle), HAlign_Fill, VAlign_Fill);
-		if (bPlate || bTab)
-		{
-			ImgLit = Img(NagaraUI::ArtBrush(bPlate ? TEXT("BtnFocus") : TEXT("TabActive")), Sz);
-			ImgLit->SetRenderOpacity(0.f);
-			Fit(Content->AddChildToOverlay(ImgLit), HAlign_Fill, VAlign_Fill);
-		}
+		// a word on the smoke; the chosen one has an emerald breath behind it
+		ImgLit = Img(NagaraUI::VeilBrush(NagaraUI::Emerald()), Sz);
+		ImgLit->SetRenderOpacity(0.f);
+		Fit(Content->AddChildToOverlay(ImgLit), HAlign_Fill, VAlign_Fill);
 		Content->SetRenderTransformPivot(FVector2D(0.5f, 0.5f));
 		Label->SetJustification(ETextJustify::Center);
 		Fit(Content->AddChildToOverlay(Label), HAlign_Center, VAlign_Center);
@@ -247,7 +238,7 @@ void UNagaraButton::RefreshFonts(float TextScale)
 {
 	const bool bBold = Kind != ENagaraButtonKind::Row;
 	const bool bArt = Kind == ENagaraButtonKind::Plate || Kind == ENagaraButtonKind::Tab || Kind == ENagaraButtonKind::BackPlate;
-	const int32 Spacing = bArt ? 60 : (Kind == ENagaraButtonKind::Branch ? 160 : (Kind == ENagaraButtonKind::Row ? 0 : 80));
+	const int32 Spacing = bArt ? 260 : (Kind == ENagaraButtonKind::Branch ? 260 : (Kind == ENagaraButtonKind::Row ? 0 : 80));
 	if (Label) { Label->SetFont(NagaraUI::Font(TextSize, bBold, TextScale, Spacing)); }
 	if (Value) { Value->SetFont(NagaraUI::Font(TextSize, true, TextScale)); }
 	if (Mark) { Mark->SetFont(NagaraUI::Font(14.f, false, TextScale)); Mark->SetColorAndOpacity(FSlateColor(NagaraUI::Gold())); }
@@ -356,9 +347,9 @@ void UNagaraButton::ApplyVisuals(bool bForce)
 	FLinearColor Rest = NagaraUI::Parchment();
 	switch (Kind)
 	{
-	case ENagaraButtonKind::Plate:     Rest = FLinearColor(0.88f, 0.74f, 0.46f); break;
-	case ENagaraButtonKind::Tab:       Rest = bActive ? LitText : FLinearColor(0.80f, 0.70f, 0.52f); break;
-	case ENagaraButtonKind::BackPlate: Rest = LitText; break;
+	case ENagaraButtonKind::Plate:     Rest = NagaraUI::Parchment(); break;
+	case ENagaraButtonKind::Tab:       Rest = bActive ? LitText : NagaraUI::Muted(); break;
+	case ENagaraButtonKind::BackPlate: Rest = NagaraUI::Gold(); break;
 	case ENagaraButtonKind::Branch: Rest = NagaraUI::Parchment(); break;
 	case ENagaraButtonKind::Rail:   Rest = bActive ? NagaraUI::GoldBright() : NagaraUI::Muted(); break;
 	case ENagaraButtonKind::Row:    Rest = NagaraUI::Parchment(); break;
@@ -387,7 +378,7 @@ void UNagaraButton::ApplyVisuals(bool bForce)
 	}
 	if (Glow)
 	{
-		Glow->SetRenderOpacity(L * Breath * (Kind == ENagaraButtonKind::Branch ? 0.35f : 0.25f));
+		Glow->SetRenderOpacity(L * Breath * (Kind == ENagaraButtonKind::Branch ? 0.95f : 0.25f));
 	}
 	if (Joint && Kind != ENagaraButtonKind::Row)
 	{

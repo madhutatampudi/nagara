@@ -1,6 +1,6 @@
 // NAGARA - base actor for the four Astra effects: a budgeted, mobile-friendly CPU particle system drawn with
-// instanced cube / cylinder meshes (no Niagara or authored assets needed), a light pulse, an optional ground decal,
-// and helpers that send hits back to the caster's combat component. Subclasses own the gameplay shape.
+// our own instanced meshes and ink material (/Game/Combat/FX, made by Tools/Blender/build_astra_fx.py, Tools/UIArt/src/fx_art.py
+// and Tools/Python/astra_fx_import.py; no Niagara), a light pulse, ground marks (decals, so they follow slopes), and helpers that send hits back to the caster's combat component. Subclasses own the gameplay shape.
 
 #pragma once
 
@@ -9,19 +9,31 @@
 #include "NagaraAstraTypes.h"
 #include "NagaraAstraEffect.generated.h"
 
+class UDecalComponent;
 class UInstancedStaticMeshComponent;
 class UMaterialInstanceDynamic;
 class UMaterialInterface;
 class UPointLightComponent;
 class UPrimitiveComponent;
 class USceneComponent;
+class UStaticMesh;
 class UStaticMeshComponent;
+class UTexture2D;
 class UNagaraCombatComponent;
 
 /** Which instanced mesh a particle is drawn with */
 namespace NagaraAstraPool
 {
-	enum Type : uint8 { Energy, Gold, Stone, Ring, GoldRing, Count };
+	enum Type : uint8
+	{
+		Energy, Gold,      // needles of light
+		Stone,             // broken rock
+		Ring, GoldRing,    // shock walls: scale = radius and height in metres
+		Crystal,           // obsidian spikes growing along +Z
+		Smoke,             // ink billows (use FaceCamera)
+		Bolt,              // lightning, standing on its spawn point
+		Count
+	};
 }
 
 /** Particle behaviour flags */
@@ -33,7 +45,9 @@ namespace NagaraAstraParticleFlags
 		Stretch = 1,     // long axis follows the velocity (sparks, streaks)
 		FlattenOut = 2,  // fades out by flattening Z only (rings, ground cracks)
 		ThinOut = 4,     // fades out by thinning X/Y only (light pillars)
-		NoGrow = 8       // starts at full size (the grow-in is part of Scale0 -> Scale1)
+		NoGrow = 8,      // starts at full size (the grow-in is part of Scale0 -> Scale1)
+		FaceCamera = 16, // a flat card turned to the viewer
+		KeepSize = 32    // does not shrink at the end: the ink material burns it away instead
 	};
 }
 
@@ -46,6 +60,7 @@ struct FNagaraAstraParticle
 	FVector Scale0 = FVector::OneVector;
 	FVector Scale1 = FVector::OneVector;
 	float SpinRad = 0.f;   // rad/s
+	float Seed = 0.f;      // 0..1, varies the material and a card's roll
 	float Age = 0.f;
 	float Life = 0.f;      // 0 = dead slot
 	float Gravity = 0.f;   // cm/s^2 (negative = falls)
@@ -118,21 +133,25 @@ protected:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Astra")
 	TObjectPtr<UInstancedStaticMeshComponent> StonePool;
 
-	/** Cylinders: shockwave rings, telegraph circles, light pillars */
+	/** Walls of torn light racing outward (emerald, accent) */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Astra")
 	TObjectPtr<UInstancedStaticMeshComponent> RingPool;
 
-	/** Cylinders: gold/accent shockwave rings and telegraph circles */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Astra")
 	TObjectPtr<UInstancedStaticMeshComponent> GoldRingPool;
 
-	/** One sphere: the Bastion dome, the Storm's flash dome */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Astra")
+	TObjectPtr<UInstancedStaticMeshComponent> CrystalPool;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Astra")
+	TObjectPtr<UInstancedStaticMeshComponent> SmokePool;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Astra")
+	TObjectPtr<UInstancedStaticMeshComponent> BoltPool;
+
+	/** One big moving piece: the Breaker's front, the serpent's head. Hidden until an effect uses it. */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Astra")
 	TObjectPtr<UStaticMeshComponent> Shape;
-
-	/** Flat floor fissure disc driven by M_AstraCrackDecal (Surface Unlit Translucent) */
-	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Astra")
-	TObjectPtr<UStaticMeshComponent> CrackDisc;
 
 	// ---------------- look (phase6_astras.py assigns the emissive materials) ----------------
 
@@ -145,20 +164,32 @@ protected:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Astra|Look")
 	TObjectPtr<UMaterialInterface> StoneMaterial;
 
-	/** Dome / flash sphere material (translucent fresnel in phase6_astras.py) */
+	/** Drawn look: dark outline, coloured body, pale core; eroded by the particle's life (M_FX_Ink) */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Astra|Look")
-	TObjectPtr<UMaterialInterface> ShapeMaterial;
+	TObjectPtr<UMaterialInterface> InkMaterial;
 
-	/** Hollow ground shockwave ring material (radial ring mask; falls back to EnergyMaterial if unset) */
+	/** The same for marks on the ground (M_FX_InkDecal) */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Astra|Look")
-	TObjectPtr<UMaterialInterface> RingMaterial;
+	TObjectPtr<UMaterialInterface> GroundMaterial;
 
-	/** Optional deferred decal left on the ground (crack / scorch). None = skipped. */
+	/** Near-black crystal lit from inside (M_FX_Obsidian) */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Astra|Look")
-	TObjectPtr<UMaterialInterface> DecalMaterial;
+	TObjectPtr<UMaterialInterface> ObsidianMaterial;
 
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Astra|Look", meta=(ClampMin=0, Units="s"))
-	float DecalLife = 4.f;
+	/** The drawn shapes the ink material shows */
+	UPROPERTY() TObjectPtr<UTexture2D> StreakTex;
+	UPROPERTY() TObjectPtr<UTexture2D> CrackTex;
+	UPROPERTY() TObjectPtr<UTexture2D> SealTex;
+	UPROPERTY() TObjectPtr<UTexture2D> PuffTex;
+	UPROPERTY() TObjectPtr<UTexture2D> PetalTex;
+	UPROPERTY() TObjectPtr<UTexture2D> BoltTex;
+
+	/** Brightness of the ink and obsidian pieces */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Astra|Look", meta=(ClampMin=0))
+	float InkGlow = 1.3f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Astra|Look")
+	FLinearColor SmokeColor = FLinearColor(0.012f, 0.03f, 0.025f);
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Astra|Look")
 	FLinearColor EnergyColor = FLinearColor(0.04f, 1.f, 0.38f);
@@ -186,6 +217,15 @@ protected:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Astra|Budget", meta=(ClampMin=0, ClampMax=128))
 	int32 RingCapacity = 8;
 
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Astra|Budget", meta=(ClampMin=0, ClampMax=128))
+	int32 CrystalCapacity = 0;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Astra|Budget", meta=(ClampMin=0, ClampMax=128))
+	int32 SmokeCapacity = 0;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Astra|Budget", meta=(ClampMin=0, ClampMax=64))
+	int32 BoltCapacity = 0;
+
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Astra|Look", meta=(ClampMin=0, Units="cm"))
 	float LightRadius = 1600.f;
 
@@ -195,8 +235,14 @@ protected:
 	bool SpawnParticle(uint8 Pool, const FVector& Pos, const FVector& Vel, const FVector& Scale0, const FVector& Scale1,
 		float Life, float Gravity = 0.f, float Drag = 0.f, float SpinDegPerSec = 0.f, uint8 Flags = 0, const FQuat& Rot = FQuat::Identity);
 
-	/** Flat expanding ring (cylinder) on the ground */
-	void SpawnRing(const FVector& Center, float RadiusFrom, float RadiusTo, float Life, float Thickness = 6.f, bool bGold = false);
+	/** A wall of torn light running outward over the ground */
+	void SpawnRing(const FVector& Center, float RadiusFrom, float RadiusTo, float Life, float Height = 60.f, bool bGold = false);
+
+	/** Obsidian spikes bursting out of the ground at Pos, leaning along Lean */
+	void SpawnCrystal(const FVector& Pos, const FVector& Lean, float LeanDegrees, float Height, float Life);
+
+	/** Ink billows rolling out along the ground (zero Dir = all around) */
+	void SpawnSmoke(const FVector& Center, int32 Num, const FVector& Dir, float Speed, float SizeFrom, float SizeTo, float Life, float Spread = 40.f);
 
 	/** Radial burst of stretched sparks */
 	void SpawnSparks(uint8 Pool, const FVector& Center, int32 Num, float SpeedMin, float SpeedMax, float UpBias, float Life, float Size = 0.06f);
@@ -207,14 +253,18 @@ protected:
 	/** Eased light flash at Location */
 	void PulseLight(const FVector& Location, float Intensity, float Duration);
 
-	/** Fading ground decal (only if DecalMaterial is set) */
-	void SpawnGroundDecal(const FVector& Location, float Radius, float Yaw = 0.f);
+	/** A mark on the ground: drawn in over In seconds, burnt away over the last Out seconds. Returns its index. */
+	void SpawnMark(UTexture2D* Tex, const FVector& Location, float Radius, float Yaw, float Life, float In, float Out, const FLinearColor& Color,
+		float Brightness, float SpinDegPerSec = 0.f, USceneComponent* Follow = nullptr);
 
 	/** Number of particles to emit after the budget scale (at least Min) */
 	int32 Budget(int32 Num, int32 Min = 1) const;
 
 	/** Material instance helper ("Color" and "Glow" parameters) */
-	UMaterialInstanceDynamic* MakeMID(UMaterialInterface* Base, const FLinearColor& Color, float InGlow);
+	UMaterialInstanceDynamic* MakeMID(UMaterialInterface* Base, const FLinearColor& Color, float InGlow, UTexture2D* Tex = nullptr);
+
+	/** A mesh of ours from /Game/Combat/FX (constructor only) */
+	static UStaticMesh* FXMesh(const TCHAR* Name);
 
 	// ---------------- gameplay helpers ----------------
 
@@ -250,15 +300,20 @@ private:
 	void InitPool(uint8 Index, UInstancedStaticMeshComponent* ISM, int32 Capacity, UMaterialInterface* Material, const FLinearColor& Color, float InGlow);
 	void UpdatePools(float DeltaSeconds);
 	void UpdateLight(float DeltaSeconds);
-	void UpdateCrackDisc(float DeltaSeconds);
+	void UpdateMarks(float DeltaSeconds);
+
+	struct FMark
+	{
+		TWeakObjectPtr<UDecalComponent> Decal;
+		TWeakObjectPtr<UMaterialInstanceDynamic> MID;
+		float Age = 0.f, Life = 1.f, In = 0.1f, Out = 1.f, Spin = 0.f;
+	};
+	TArray<FMark> Marks;
 
 	FPool Pools[NagaraAstraPool::Count];
-	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> CrackDiscMID;
 	int32 PropsPushed = 0;
 	float LightPeak = 0.f;
 	float LightAge = 0.f;
 	float LightDuration = 0.f;
-	float CrackAge = 0.f;
-	float CrackDuration = 0.f;
 	bool bStarted = false;
 };

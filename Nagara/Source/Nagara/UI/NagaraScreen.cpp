@@ -2,6 +2,7 @@
 
 #include "NagaraScreen.h"
 #include "NagaraGameUserSettings.h"
+#include "NagaraGloom.h"
 #include "NagaraUIManager.h"
 #include "NagaraUIStyle.h"
 #include "Nagara.h"
@@ -9,6 +10,9 @@
 #include "CommonInputSubsystem.h"
 #include "Components/HorizontalBox.h"
 #include "Components/HorizontalBoxSlot.h"
+#include "Components/Image.h"
+#include "Components/Overlay.h"
+#include "Components/OverlaySlot.h"
 #include "Components/PanelWidget.h"
 #include "Components/TextBlock.h"
 #include "Components/VerticalBox.h"
@@ -213,6 +217,21 @@ UTextBlock* UNagaraScreen::MakeText(const FText& Text, float Size, const FLinear
 	S.bBold = bBold;
 	S.LetterSpacing = LetterSpacing;
 	return T;
+}
+
+void UNagaraScreen::AddGloom(UOverlay* Root, float Dark)
+{
+	UNagaraGloom* Gloom = WidgetTree->ConstructWidget<UNagaraGloom>(UNagaraGloom::StaticClass());
+	Gloom->Dark = Dark;
+	if (UOverlaySlot* S = Root->AddChildToOverlay(Gloom)) { S->SetHorizontalAlignment(HAlign_Fill); S->SetVerticalAlignment(VAlign_Fill); }
+}
+
+UWidget* UNagaraScreen::MakeRule(float Width)
+{
+	UImage* Rule = WidgetTree->ConstructWidget<UImage>(UImage::StaticClass());
+	Rule->SetBrush(NagaraUI::RuleBrush(Width));
+	Rule->SetVisibility(ESlateVisibility::HitTestInvisible);
+	return Rule;
 }
 
 int32 UNagaraScreen::AddItem(UPanelWidget* Parent, ENagaraButtonKind Kind, const FText& Label, float Size)

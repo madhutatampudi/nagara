@@ -1,0 +1,24 @@
+ID,Status,Speaker,Cue,Line,Seconds,Direction,Sound or action
+WA01,Preview,Warrior,First quiet five seconds,"Someone has to bring oil up that hill.",3.8,Thinking about the climb. Quiet curiosity.,Let the opening banner fall away
+BR01,Preview,Warrior,On wet crossing before rescue,"Step over the beams. How do I know that?",4.0,First sentence automatic. A breath before the question.,Eyes down on the boards
+BR02,Preview,Warrior,On crossing after meeting worker,"Still holding. Your family did good work.",3.6,Speak to someone already gone. Allow warmth.,One solid footfall before the line
+RE01,Preview,Bridge worker,Freed quietly,"Easy. That board squeaks worse than I do.",3.8,Whisper and almost laugh. Stop to listen.,Keep breathing small
+RE02,Preview,Bridge worker,Freed after alarm,"Move your elbow. I can stand.",3.1,Short of breath. Proud and irritated.,Catch balance without accepting help
+RE03,Preview,Bridge worker,After RE01 or RE02,"My mother laid that bridge. I drove the pegs.",4.2,Recover composure on mother. Quiet pride on I.,Turn hands palm up
+RE04,Preview,Bridge worker,After RE03,"Between us, we had exactly no votes.",3.7,Very dry. Land exactly without shouting.,Leave space for the player
+BO01,Preview,Warrior,Bounty completed,"Let's see who collects the toll tomorrow.",3.7,A practical worry. No victory flourish.,After the last clash
+CA01,Preview,Warrior,First concealed cache opened,"I'd trade the lot for a handful of nails.",4.0,Allow a little rueful amusement.,Look back at the bridge
+SH01,Preview,Warrior,Trial survived,"All that fighting for ten paces of ground.",4.0,Count the steps with your eyes. Winded.,Wait for the last wave to end
+HA01,Preview,Warrior,Hall cleared without rescue,"Who sat here when the doors were open?",4.0,Ask the empty room. No supernatural reply.,Let the doors move
+HA02,Preview,Warrior,Hall cleared after rescue,"Next time, we ask the bridge crew first.",4.0,Decide mid-sentence. First is private and firm.,Look past the seat toward the exit
+FA01,Proposed,Surveyor,At falls after a tick,"Wait. Count the drops between clicks.",3.5,Excited but intent on the sound.,Let the next interval play in full
+FA02,Proposed,Warrior,Only if the dial is removed,"It stopped.",2.0,The relief turns into regret.,Music holds out for two seconds
+FA03,Proposed,Surveyor,Answer to FA02,"Well, you've got a very fine stick.",3.6,Flat. Look at the empty mounting.,Pocket the unused chalk
+FA04,Proposed,Surveyor,Only if it stays,"Hold this end. My hands shake in the spray.",4.0,Invite help without ceremony.,Pull the chalk line taut
+FA05,Proposed,Warrior,After plotting the bearing,"That line goes under the houses.",3.2,Work it out aloud. Do not explain it.,A mark appears on the map
+RT01,Proposed,Bridge worker,First persistent return to camp,"Elbows off. The glue's still wet.",3.1,Already working. Smile only on wet.,Wipe a thumb on an apron
+RT02,Proposed,Warrior,Answer to RT01,"We expecting someone?",2.4,Notice the extra setting.,Run a hand under the new edge
+RT03,Proposed,Bridge worker,Answer to RT02,"We are now. Go get another bowl.",3.2,Warm instruction. The worker has decided to stay.,End on the scrape of a stool
+RT04,Proposed,Warrior,If hall cleared before late rescue,"There's a seat up there. I kept it for you.",4.1,Offer rather than promise authority.,Stay at the same eye level
+RT05,Proposed,Bridge worker,Answer to RT04,"A seat I can make. Will you listen?",3.6,Hold eye contact. Ask a real question.,No score until the reply
+RT06,Proposed,Warrior,Answer to RT05,"I'm listening.",2.1,Put down what you are carrying first.,Hand control back without a cut

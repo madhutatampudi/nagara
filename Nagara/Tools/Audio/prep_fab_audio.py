@@ -11,7 +11,7 @@ VK = 'viking_war_horns/Viking War Horns/VWH/'
 ML = 'free_music_15_loops/wav/'
 FO = 'forest_ambient_mp3/Enchanted Forest Music '
 def n(p, *k): return [p % i for i in k]
-# event: (files, longest seconds, peak dB)
+# event: (files, longest seconds, peak dB[, start here: seconds])
 ONE = {
  'HeroSwingLight': (n(SW + 'Sword Swoosh/Swoosh %d.wav', 1, 2, 3, 5), .5, -9),
  'HeroSwingHeavy': (n(WH + 'Layered/GW_Whoosh_Combo_Heavy_%d.wav', 1, 2, 3), .9, -6),
@@ -30,6 +30,16 @@ ONE = {
  'BossSpore':      (n(RP + 'Dark Magic, Curses & Summoning/1 (%d).wav', 1, 2), 1., -4),
  'BossRopeSnap':   (n(RP + 'Combat impacts and environmental destruction/5 (%d).wav', 3, 4), 1., -2),
  'BossStun':       (n(RP + 'Undead, Skeletons & Ghosts/1 (%d).wav', 1, 2), 1., -3),
+ # 2026-12-16, chosen by measurement (length, attack, brightness), not by ear: the owner judges
+ 'HeroHurt':       (n(SW + 'Sword Attack/Sword Attack %d.wav', 6, 7, 8), .5, -6),
+ 'UiClick':        (n(RP + 'Enchantment, Runes & Magical Objects/1 (%d).wav', 2), .45, -16),
+ 'UiHover':        (n(WH + 'Update/Swooshes_Swish_Airy_Stick_Quick_%d.wav', 1, 3), .16, -26),
+ 'AstraGather':    (n(WH + 'Update/Swooshes_Whoosh_Low_%d.wav', 1, 2), 1.2, -8),
+ 'AstraBreaker':   (n(RP + 'Elemental Magic Effects/2 (%d).wav', 1, 3), 1., -2),
+ 'AstraSerpent':   (n(RP + 'Dragons & Large Reptilian Creatures/1 (%d).wav', 1, 2), 1., -4),
+ 'AstraBastion':   (n(RP + 'Enchantment, Runes & Magical Objects/1 (%d).wav', 3, 4), 1., -10),
+ 'AstraStorm':     ([WH + 'Update/Swooshes_Whoosh_Heavy_Hard_Fast_Impact.wav'], 2.2, -1, 1.25),
+ 'AstraBolt':      (n(RP + 'Elemental Magic Effects/2 (%d).wav', 2, 4), .9, -6),
 }
 # music: (file, seconds or None for the whole loop, loudness in LUFS)
 LONG = {
@@ -46,12 +56,12 @@ def peak(f, flt):
     return float(r.stderr.split('max_volume:')[1].split('dB')[0])
 os.makedirs(OUT, exist_ok=True)
 bad = []
-for ev, (files, cap, db) in ONE.items():
+for ev, (files, cap, db, *at) in ONE.items():
     for i, f in enumerate(files, 1):
         f = os.path.join(SRC, f)
         if not os.path.exists(f): bad.append(f); continue
         # cut leading silence so the sound lands on the blow, stop at the cap with a short fade
-        flt = f'aformat=channel_layouts=mono,silenceremove=start_periods=1:start_threshold=-45dB,atrim=0:{cap},afade=t=out:st={cap*.8:.3f}:d={cap*.2:.3f}'
+        flt = (f'atrim=start={at[0]},asetpts=PTS-STARTPTS,' if at else '') + f'aformat=channel_layouts=mono,silenceremove=start_periods=1:start_threshold=-45dB,atrim=0:{cap},afade=t=out:st={cap*.8:.3f}:d={cap*.2:.3f}'
         out = f'{OUT}/{ev}_{i:02d}.wav'
         r = ff('-i', f, '-af', f'{flt},volume={db - peak(f, flt):.2f}dB', '-ar', '48000', '-c:a', 'pcm_s16le', out)
         if r.returncode: bad.append(out)

@@ -57,7 +57,9 @@ namespace NagaraUI
 		{
 			return Found->Get();
 		}
-		UTexture2D* Tex = LoadObject<UTexture2D>(nullptr, *FString::Printf(TEXT("/Game/UI/Textures/T_UI_%s.T_UI_%s"), Name, Name));
+		UTexture2D* Tex = LoadObject<UTexture2D>(nullptr, *(FCString::Strncmp(Name, TEXT("T_HUD_"), 6) == 0
+			? FString::Printf(TEXT("/Game/UI/Textures/HUD/%s.%s"), Name, Name)
+			: FString::Printf(TEXT("/Game/UI/Textures/T_UI_%s.T_UI_%s"), Name, Name)));
 		if (Tex) { Tex->AddToRoot(); }
 		Loaded.Add(Key, Tex);
 		return Tex;
@@ -95,7 +97,7 @@ namespace NagaraUI
 		}
 		else
 		{
-			F = FCoreStyle::GetDefaultFontStyle(bBold ? "Bold" : "Regular", Px);
+			F = FCoreStyle::GetDefaultFontStyle(bBold && Size < 18.f ? "BoldCondensed" : (bBold && Size >= 30.f ? "Light" : "Regular"), Px); // large words are thin and widely spaced, small labels condensed
 		}
 		F.LetterSpacing = LetterSpacing;
 		return F;
@@ -105,23 +107,44 @@ namespace NagaraUI
 	{
 		FSlateBrush B;
 		B.TintColor = FSlateColor(Tint);
-		if (UTexture2D* Tex = Cache().Haze.Get())
+		UTexture2D* Tex = Cache().Haze.Get();
+		if (!Tex) { Tex = LoadArt(TEXT("T_HUD_Glow")); }
+		if (Tex)
 		{
 			B.SetResourceObject(Tex);
 			B.DrawAs = ESlateBrushDrawType::Image;
 		}
 		else
 		{
-			// no texture: a fully rounded box (a soft-edged sprite is the TODO art)
+			// no texture: a fully rounded box
 			B.DrawAs = ESlateBrushDrawType::RoundedBox;
 			B.OutlineSettings.RoundingType = ESlateBrushRoundingType::HalfHeightRadius;
 		}
 		return B;
 	}
 
-	FSlateBrush SolidBrush(const FLinearColor& Tint)
+	FSlateBrush VeilBrush(const FLinearColor& Tint)
+	{
+		FSlateBrush B = ArtBrush(TEXT("T_HUD_Veil"));
+		if (!B.GetResourceObject()) { return SoftBrush(Tint); }
+		B.ImageSize = FVector2D(8.f, 8.f); // always stretched by its slot, never asks for room
+		B.TintColor = FSlateColor(Tint);
+		return B;
+	}
+
+	FSlateBrush RuleBrush(float Width)
+	{
+		FSlateBrush B = ArtBrush(TEXT("T_HUD_Rule"));
+		if (!B.GetResourceObject()) { return SolidBrush(GoldDim(), FVector2D(Width, 1.f)); }
+		B.ImageSize = FVector2D(Width, 8.f);
+		B.TintColor = FSlateColor(Gold());
+		return B;
+	}
+
+	FSlateBrush SolidBrush(const FLinearColor& Tint, const FVector2D& Size)
 	{
 		FSlateBrush B;
+		B.ImageSize = Size;
 		B.TintColor = FSlateColor(Tint);
 		B.DrawAs = ESlateBrushDrawType::Image; // no resource: a flat white quad tinted
 		return B;

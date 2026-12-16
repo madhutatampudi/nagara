@@ -3,6 +3,7 @@
 
 #include "Misc/AutomationTest.h"
 #include "NagaraTerrain.h"
+#include "NagaraPerfGoal.h"
 #include "NagaraTestHelpers.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
@@ -143,15 +144,14 @@ bool FNagaraTerrainLevel8Test::RunTest(const FString& Parameters)
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FNagaraTerrainTimingTest, "Nagara.World.Terrain.Timing", NagaraTerrainTestFlags)
 bool FNagaraTerrainTimingTest::RunTest(const FString& Parameters)
 {
-	// The limit was 3000 ms. The handmade-pieces design (section 4) raised it openly to 5000 ms for the erosion pass;
-	// above that the erosion is cut back, not the limit. Level 8 is the largest world of the first two rounds.
+	// The owner waived the 5 s loading limit on Dec 15. Keep a regression watchdog and log the raw time.
 	for (int32 Level : { 1, 4, 8 })
 	{
 		const double Start = FPlatformTime::Seconds();
 		const FNagaraTerrain T = NagaraTerrain::Generate(4321, Level);
 		const double Ms = (FPlatformTime::Seconds() - Start) * 1000.0;
 		AddInfo(FString::Printf(TEXT("level %d: %d x %d samples generated in %.0f ms"), Level, T.NumX, T.NumY, Ms));
-		TestTrue(FString::Printf(TEXT("level %d generates in under 5000 ms (took %.0f ms)"), Level, Ms), Ms < 5000.0);
+		TestTrue(FString::Printf(TEXT("level %d generates in under %.0f ms (took %.0f ms)"), Level, NagaraWorld::LayoutWatchdogMs, Ms), Ms < NagaraWorld::LayoutWatchdogMs);
 		TestEqual(FString::Printf(TEXT("level %d is %d m longer"), Level, (Level - 1) * 60), T.SizeX, T.Spec.SizeX + T.Spec.LengthPerLevel * (Level - 1));
 	}
 	// the open worlds' branching trail network (Docs/Design/2026-11-28-branching-trails-design.md) costs extra time:
@@ -167,7 +167,7 @@ bool FNagaraTerrainTimingTest::RunTest(const FString& Parameters)
 		const FNagaraTerrain T = NagaraTerrain::Generate(4321, Level, Spec);
 		const double With = (FPlatformTime::Seconds() - Start1) * 1000.0;
 		AddInfo(FString::Printf(TEXT("level %d with trails: %.0f ms (%.0f ms without, trails add %.0f ms); %s"), Level, With, Without, With - Without, *NagaraTerrain::DescribeTrails(T)));
-		TestTrue(FString::Printf(TEXT("level %d with trails generates in under 5000 ms (took %.0f ms)"), Level, With), With < 5000.0);
+		TestTrue(FString::Printf(TEXT("level %d with trails generates in under %.0f ms (took %.0f ms)"), Level, NagaraWorld::LayoutWatchdogMs, With), With < NagaraWorld::LayoutWatchdogMs);
 	}
 	return true;
 }

@@ -157,7 +157,7 @@ bool FNagaraPlanWorld1DataTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("world 1's plan is sound"), NagaraTerrain::ValidatePlan(Plan, Spec), FString());
 	TestTrue(TEXT("outline has 12-20 points"), Plan.Outline.Num() >= 12 && Plan.Outline.Num() <= 20);
 
-	for (const ENagaraLandmarkId Id : { ENagaraLandmarkId::Waterfall, ENagaraLandmarkId::Watchtower, ENagaraLandmarkId::StoneCircle, ENagaraLandmarkId::HillCity })
+	for (const ENagaraLandmarkId Id : { ENagaraLandmarkId::Waterfall, ENagaraLandmarkId::Watchtower, ENagaraLandmarkId::StoneCircle, ENagaraLandmarkId::HillCity, ENagaraLandmarkId::RaidersKeep })
 	{
 		int32 Found = 0;
 		for (const FNagaraPlannedLandmark& L : Plan.Landmarks)
@@ -175,8 +175,9 @@ bool FNagaraPlanWorld1DataTest::RunTest(const FString& Parameters)
 		for (int32 b = a + 1; b < Plan.Landmarks.Num(); ++b)
 		{
 			const float D = FVector2D::Distance(Plan.Landmarks[a].Spot * Scale, Plan.Landmarks[b].Spot * Scale);
-			const bool bCity = Plan.Landmarks[a].Id == ENagaraLandmarkId::HillCity || Plan.Landmarks[b].Id == ENagaraLandmarkId::HillCity;
-			const float Need = bCity ? 14000.f : 40000.f;   // cm
+			// the hill city and the Raiders' Keep keep the places design's 140 m; the first three landmarks 400 m
+			const auto Near = [&](int32 i) { return Plan.Landmarks[i].Id == ENagaraLandmarkId::HillCity || Plan.Landmarks[i].Id == ENagaraLandmarkId::RaidersKeep; };
+			const float Need = Near(a) || Near(b) ? 14000.f : 40000.f;   // cm
 			TestTrue(FString::Printf(TEXT("landmarks %d and %d are at least %.0f m apart (%.0f cm)"), a, b, Need / 100.f, D), D >= Need);
 		}
 	}
@@ -455,7 +456,7 @@ bool FNagaraPlanLandformsTest::RunTest(const FString& Parameters)
 		{
 			Tower = &L;
 		}
-		if (L.Kind == ENagaraLandformKind::Hilltop)
+		if (L.Kind == ENagaraLandformKind::Hilltop && FMath::IsNearlyEqual(L.Line[0].X, 0.27)) // the Keep's terrace is a Hilltop too
 		{
 			Circle = &L;
 		}

@@ -59,6 +59,9 @@ public:
 
 	/** nagara.GoBoss: puts the hero just outside the boss hall's front entrance (world 1's hill city) */
 	void GoToBossHall();
+	/** nagara.GoPlace: 1 = the Keep, 2 = the Watchtower, 3 = the Stone Circle */
+	void GoToPlace(int32 Number);
+	void GoToShrine(int32 Number);
 
 	// ---------------- level shape ----------------
 
@@ -372,6 +375,7 @@ public:
 	ANagaraTerrain* GetTerrain() const { return Terrain; }
 	/** World 1's side-mission sites (NagaraMissions), empty in every other world; for the mission actors and the HUD */
 	const TArray<FNagaraMissionSite>& GetMissionSites() const { return MissionSites; }
+	const TArray<FVector>& GetShrineLocations() const { return ShrineLocations; }
 	/** v2: has the hero been near this point (local to the terrain)? The HUD map shows only ground seen so far. */
 	bool IsSeenV2(const FVector2D& Local) const
 	{
@@ -575,6 +579,21 @@ private:
 	void TickCheck(float DeltaSeconds);
 	void CheckRecord(const FString& Name, bool bPass, const FString& Detail);
 	void CheckTeleport(const FVector& Location);
+	// ---- world 1's hand-placed places (NagaraWorldPlaces.cpp): the Keep, the Watchtower, the Stone Circle (PLACEHOLDER names)
+	struct FPlace
+	{
+		FText Name;
+		/** Where the trail ends; what to look at; the way out, toward the trail */
+		FVector Spot = FVector::ZeroVector, Look = FVector::ZeroVector, Out = FVector::ForwardVector;
+		TArray<FVector> Guards;
+		FVector Reward = FVector::ZeroVector;
+		bool bAwake = false, bNamed = false;
+	};
+	TArray<FPlace> Places;
+	void BuildWorldPlaces();
+	/** Wakes a place's guards and reward within 90 m; names it on the first visit */
+	void UpdateWorldPlaces(const FVector& PlayerLocation);
+
 	// ---- the hill city (PLACEHOLDER names), built in world 1 when its plan has a city
 	void BuildHillCity();
 	/** The boss hall's dressing (PLACEHOLDER kit SM_Boss_*): torches, braziers, dais + throne, banners, chains, reliefs, bones, fungus. HallW = the temple's world frame (model z 0 = hall floor) */
@@ -629,6 +648,8 @@ private:
 	TArray<FVector2D> StoryRouteLocal;
 	/** v2: world location of each site's pad centre, indexed like Layout.Chunks */
 	TArray<FVector> SiteCenters;
+	TArray<FVector> ShrineLocations;
+	FVector OpeningShrineStep = FVector::ZeroVector;
 	/** v2: ground the hero has come within 60 m of, one byte per SeenCell square */
 	TArray<uint8> SeenV2;
 	int32 SeenNX = 0;

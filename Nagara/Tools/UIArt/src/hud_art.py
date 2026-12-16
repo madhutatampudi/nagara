@@ -145,6 +145,7 @@ p.clear_rect(343, 186, 356, 292); p.clear_rect(1015, 186, 1028, 292)   # callout
 p.clear_rect(590, 186, 664, 236); p.clear_rect(716, 186, 812, 236)   # the haze and sparkles beside the crest (drawn live later)
 p.glow_rect(664, 186, 716, 233, lo=0.10, hi=0.28)                    # the crest above the bar: metal kept, haze faded out
 put("T_HUD_CompassBar", p.finish())
+import compass_crest; compass_crest.recut()   # the crest and its carved rail along their true outline
 
 # 4. vitals (the clean lower copy): medallion, long bar emptied, small bar emptied, three diamonds
 p = Piece(18, 653, 562, 764)

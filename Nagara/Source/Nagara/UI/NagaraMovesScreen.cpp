@@ -24,14 +24,7 @@ void UNagaraMovesScreen::BuildTree()
 	UOverlay* Root = WidgetTree->ConstructWidget<UOverlay>(UOverlay::StaticClass());
 	WidgetTree->RootWidget = Root;
 
-	UBorder* Bg = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass());
-	Bg->SetBrushColor(NagaraUI::Obsidian(0.92f));
-	if (UOverlaySlot* S = Root->AddChildToOverlay(Bg)) { S->SetHorizontalAlignment(HAlign_Fill); S->SetVerticalAlignment(VAlign_Fill); }
-
-	UImage* Trunk = WidgetTree->ConstructWidget<UImage>(UImage::StaticClass());
-	Trunk->SetBrush(NagaraUI::SolidBrush(NagaraUI::GoldDim()));
-	Trunk->SetDesiredSizeOverride(FVector2D(2.f, 8.f));
-	if (UOverlaySlot* S = Root->AddChildToOverlay(Trunk)) { S->SetHorizontalAlignment(HAlign_Left); S->SetVerticalAlignment(VAlign_Fill); S->SetPadding(FMargin(TrunkX, 0.f, 0.f, 0.f)); }
+	AddGloom(Root, 0.90f);
 
 	USafeZone* Safe = WidgetTree->ConstructWidget<USafeZone>(USafeZone::StaticClass());
 	if (UOverlaySlot* S = Root->AddChildToOverlay(Safe)) { S->SetHorizontalAlignment(HAlign_Fill); S->SetVerticalAlignment(VAlign_Fill); }

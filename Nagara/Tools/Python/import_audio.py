@@ -49,12 +49,15 @@ def main():
                 continue
             stem = os.path.splitext(f)[0].replace(" ", "_").replace("-", "_")
             dest = folder_for(stem)
+            if unreal.EditorAssetLibrary.does_asset_exist(dest + "/" + stem):
+                unreal.log("NAGARA_AUDIO keeping existing " + dest + "/" + stem)
+                continue
             task = unreal.AssetImportTask()
             task.set_editor_property("filename", os.path.join(dirpath, f))
             task.set_editor_property("destination_path", dest)
             task.set_editor_property("destination_name", stem)
             task.set_editor_property("automated", True)
-            task.set_editor_property("replace_existing", True)
+            task.set_editor_property("replace_existing", False)
             task.set_editor_property("save", False)
             task.set_editor_property("factory", unreal.SoundFactory())
             tasks.append(task)
@@ -80,7 +83,9 @@ def main():
                     pass
         except Exception as e:  # property names differ between engine versions: report, keep going
             unreal.log_warning("NAGARA_AUDIO: could not set flags on %s: %s" % (path, e))
-        unreal.EditorAssetLibrary.save_loaded_asset(asset)
+        if not unreal.EditorAssetLibrary.save_loaded_asset(asset, only_if_is_dirty=False):
+            unreal.log_error("NAGARA_AUDIO save failed for " + path)
+            continue
         made.append(path)
     for p in made:
         print("NAGARA_AUDIO imported " + p + "." + p.rsplit("/", 1)[1])

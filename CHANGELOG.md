@@ -1,5 +1,56 @@
 # NAGARA — Change Log
 
+## 2026-12-16 - The Moss Cave (World 1, place 4)
+
+- New place (name PLACEHOLDER), approved 2026-11-29: a fractured rock outcrop with four carved pillars, a lintel and an arched window, roots and ivy over the lip, a sealed slab at the back, teal light. One warden and a reward inside. Model `Tools/Blender/build_poi_moss_cave.py`, rock texture our own.
+- **Where:** (254, -316) m, the clearing the trail planner already keeps for a cave entrance, in the empty north-west. The design had it at (0.49, 0.13) in the middle. This spot has a trail and a flat clearing, so no land or trail changed. Approved by the owner 2026-12-16.
+- `-NagaraShotPlaces` now also checks each place (`NAGARA_PLACE_CHECK`: a whole walking path to the reward, guards present). `-NagaraShotNear=<cm>` takes close-ups. `nagara.GoPlace 4`.
+- A place with a single guard gets a warden.
+- Fires at the places: the light sits at the flame's tip and is softer; it had bleached the braziers and banners. Raider banners use our woven cloth texture (`MI_Place_RaiderCloth`), `MI_POI_Iron` is darker everywhere it is used.
+- Verified: build clean, places check 4/4, photos far and close looked at (`Saved/Review/places6`, `places6n`, `places9`). With the cave in the world: side missions 19/19, MapCheck seed 42 31/33 (Sightlines 31.9%, strict FPS). Combat check 82/82 twice more. These ran before the fire, cloth and iron change. Unit tests 173/174 over two runs: 117 before that change, the 57 world tests after it; only LandmarkTrails fails (trial seed 38 of 50). Blueprint compile: 30 errors, all in downloaded packs or the AnimGenExample sample plugin, none in ours.
+
+## 2026-12-16 - Own textures on the places, checks on World 1
+
+- Textures made on the rented GPU now have normal and roughness maps (`Tools/UIArt/src/tile_maps.py` -> `Downloads/OwnTiles`) and are in the game (`Tools/Python/place_materials.py`): blockwork on the Watchtower (`SM_Place_Watchtower`, a copy, so the city keeps its tower), flagstones in the Stone Circle.
+- `DefaultGame.ini`: `/Game/World/Places` and `/Game/Vefects/Free_Fire/Shared/Audio` are always cooked, so a packaged build has them.
+- CrowdFinisher check: both failures had the hero at 88 HP, every pass at 100, so it probably pressed while the hero reeled from a hit. It now waits until the hero can act. That case has not come up since, so this is not proven.
+- `-NagaraGaitClip` logs `NAGARA_FOOTFALL`: 33 steps from walk to sprint, one missed on a curve.
+- PROPOSED: `Docs/Design/2026-12-16-more-places-PROPOSED.md`.
+- Verified: build clean. Combat check 82/82 once after the fix. World 1 (seed 7): side missions 19/19, MapCheck 31/33, NavReach 11/11, video memory 2535 MB peak with none over budget. Two misses: strict 60 FPS (shown as 60/60/60), and Sightlines, which failed before but is worse now: 28.3% -> 31.9%, from the Keep terrace and the lowered ridge 4.
+
+## 2026-12-16 - Dark menus, three new places, custom Astra effects, sound, combat flow
+
+- Menus: dark souls-like restyle with drifting smoke and embers (`UI/NagaraGloom`, art from `Tools/UIArt/src/{smoke,souls}_art.py`).
+- Places in World 1 (names PLACEHOLDER): the raiders' Keep, the Watchtower with a beacon, the Stone Circle (`World/NagaraWorldPlaces.cpp`). `nagara.GoPlace 1-3` jumps to one. The Keep re-routed trails, which left ridge 4 too steep to cross, so that ridge is 4 m lower (37 -> 33 m).
+- Astras: the free Fab effects are off (`nagara.FabVFX 0`). Own meshes, textures and materials (`build_astra_fx.py`, `fx_art.py`, `astra_fx_import.py`), a wind-up seal before every cast, a camera kick per Astra. Vajra Storm has a three-shot cut-scene. PROPOSED: time runs at 0.42 and the hero cannot be hurt until the slam; Dodge skips it; off with Reduce Motion.
+- Sound: 17 files from the local Fab packs (each Astra, lightning, hero hurt, menu click and hover), crackling fires, footsteps from the foot lock. Chosen by measurement, NOT by ear.
+- Combat flow: a press after the combo point chains at once; moving breaks out of a swing's recovery and the string carries on for 0.4 s; a dodge pressed too early is remembered for 0.35 s.
+- Fixed: the first heavy blow froze the game about 0.8 s (slash effect loaded mid-swing). This was the old Hit_Heavy failure. The old AstraSerpent and AstraStorm failures were the check's own fault (props knocked off the arena, hero moved after them).
+- Verified: UE 5.9 build. Combat check 80/82 then 81/82 after the prop fix. The last run failed CrowdFinisher once, which passed the run before. New rows LateChain, MoveCancel, DodgeBuffer pass. Casts filmed in the arena and the forest and looked at. `Nagara.World.Plan` 13/14, `Nagara.Audio` 5/5.
+- Not verified: see C117.
+
+## 2026-12-16 - World 1 shrines built, HUD, menus and map reworked
+
+- Shrines (Codex's unbuilt code, now built): 6 skeleton shrines, the opening shrine and the trial shrine stand in World 1. Trees now keep 26 m back from the trial's ring; they had hidden its shrine. `nagara.GoShrine N` jumps to one.
+- HUD: bars fill to the arrow tip, with a soft moving edge and a trailing loss. The compass crest is re-cut from the owner's sheet (`Tools/UIArt/src/compass_crest.py`). The HUD hides behind menus.
+- Map: eased zoom at the cursor, drag, hover, shrine list, and a mark set by click that shows on the compass and minimap. Gamepad controls added.
+- Boon cards use the owner's frame and the whole card can be clicked. Pause and gear use one gilded panel (`T_HUD_Panel`).
+- `-NagaraUITour -NagaraShotDir=<dir>` photographs the UI and shrines and sends real mouse events. `NAGARA_UI_ONLY=<names>` limits `ui_import_art.py` to the named textures.
+- Verified: UE 5.9 build. Tour at 1920x1080, 1280x800 and 2560x1080: map click and card click passed, shots looked at. Bar values logged easing on a hit and a heal. After the tree change: tour at 1920x1080, side missions 19/19, World 1 MapCheck 31/33 (Sightlines and strict FPS fail, as in Codex's seed 42 run).
+- Not verified: gamepad, map drag, wheel, right click, reduced motion, unit tests, Blueprint compile, combat check (C116). The first full import re-saved 22 existing UI textures from unchanged PNGs; they show as modified in git.
+
+## 2026-12-16 (Codex) — World 1 preview validation
+
+- Build passed. Focused tests 45/45. Imported 58/58 Fab assets, loaded 59 including ambience. Fixed the direct bridge start after the clearing cue delayed its dialogue. Bridge passed, side missions 19/19 and boss-only 24/24.
+- Map seed 42 passed 31/33, failing sightlines and strict FPS. Peak sampled GPU use 2490 MB. Full combat 73/79 then 75/79. Both failed AstraSerpent, AstraStorm and Hit_Heavy. C112–C115 remain open. Details in Nagara/Narrative/World1/Review.md.
+
+## 2026-12-15 (Codex) — World 1 story preview and Claude integration
+
+- Integrated the fixed Claude lead (5bc6f9f), sound (fc78c3f) and polish (d5b9f83) locally on codex/world1-visual-combat-pass. Includes Breath, boon draft, side missions, shrine ring, mission markers, captive, boss phase two, kneel, mask prototype, potion refill and music code. No push or change to the owner story bible.
+- Added the optional -NagaraForestDraft subtitle sequence and preview launcher. The illustrated proposal, voice script, asset register and verification record are under Nagara/Narrative/World1. No voice performances recorded.
+- Added the opening-view stream warmup, raider gap and speed trace, kneeling and mission checks, second-wind mesh correction and an add-wave guard during kneeling. Kept raw build timings and used a 10 s loading regression threshold after the 5 s limit was waived. No change to saved FPS preferences.
+- Preserved existing audio on import, configured the local nature bed and credited the effects pack. The lead build passed 96 tests before stopping the long terrain sweep. For combined results see Nagara/Narrative/World1/Review.md and C112–C115.
+
 ## 2026-12-15 - Raider swings no longer pass through a hero standing close
 
 - Cause, measured on world 1: the raiders face the hero within 1 degree, but a charged lunge put the hand 166 cm ahead while the hero stood 71 cm ahead. The hit sweep started at the hand, so it began behind the hero. It now starts level with the hand at the raider's own body (`NagaraEnemyRules::SwingSweepStart`); its far end is unchanged, so raiders gain no reach.

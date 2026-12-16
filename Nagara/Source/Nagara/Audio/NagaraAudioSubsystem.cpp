@@ -205,6 +205,7 @@ void UNagaraAudioSubsystem::OnSoundsLoaded()
 		}
 	}
 	bLoaded = true;
+	UE_LOG(LogNagaraAudio, Display, TEXT("NAGARA_AUDIO loaded %d sounds"), Pool.Num());
 
 	// the long tracks: one component each, created now so no allocation happens when the music changes
 	for (int32 i = int32(ENagaraSound::MusicMenu); i < N; ++i)
@@ -214,6 +215,11 @@ void UNagaraAudioSubsystem::OnSoundsLoaded()
 	if (UAudioComponent* Bed = Loops[int32(ENagaraSound::AmbForest)]; Bed && !bMenuLevel)
 	{
 		Bed->FadeIn(FadeSeconds, 1.f, 0.f);
+	}
+	if (UAudioComponent* Fire = Loops[int32(ENagaraSound::FireLoop)])
+	{
+		Fire->bAllowSpatialization = true;
+		Fire->AttenuationSettings = Attenuations[int32(ENagaraSound::FireLoop)];
 	}
 	PlayingMusic = ENagaraMusicState::None;
 	PollWorld(0.f);
@@ -325,6 +331,19 @@ void UNagaraAudioSubsystem::PollWorld(float Dt)
 	if (!bMenuLevel)
 	{
 		const APawn* Pawn = UGameplayStatics::GetPlayerPawn(World, 0);
+		// shortcut: only the nearest fire is heard; give each its own voice if two fires ever stand close together
+		if (UAudioComponent* Fire = Pawn ? Loops[int32(ENagaraSound::FireLoop)].Get() : nullptr)
+		{
+			const FVector* Near = nullptr;
+			float Best = FMath::Square(2000.f);
+			for (const FVector& F : Fires)
+			{
+				const float D = FVector::DistSquared(F, Pawn->GetActorLocation());
+				if (D < Best) { Best = D; Near = &F; }
+			}
+			if (Near) { Fire->SetWorldLocation(*Near); }
+			if ((Near != nullptr) != Fire->IsPlaying()) { if (Near) { Fire->Play(); } else { Fire->Stop(); } }
+		}
 		const ANagaraCharacter* Hero2 = Cast<ANagaraCharacter>(Pawn);
 		const UNagaraCombatComponent* HC = Hero2 ? Hero2->GetCombat() : nullptr;
 		In.bHeroDead = HC && HC->GetState() == ENagaraCombatState::Dead;
@@ -386,6 +405,11 @@ namespace NagaraAudio
 	void Play(const UObject* WorldContext, ENagaraSound Event, const FVector& At)
 	{
 		if (UNagaraAudioSubsystem* A = UNagaraAudioSubsystem::Get(WorldContext)) { A->PlayEvent(Event, At); }
+	}
+
+	void AddFire(const UObject* WorldContext, const FVector& At)
+	{
+		if (UNagaraAudioSubsystem* A = UNagaraAudioSubsystem::Get(WorldContext)) { A->AddFire(At); }
 	}
 
 	void BindHero(UNagaraCombatComponent* Combat)

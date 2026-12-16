@@ -167,6 +167,10 @@ void ANagaraSideMission::OnEntered(ENagaraSideMissionState NewState)
 	case ENagaraSideMissionState::Done:
 		HideRing();
 		GiveReward();
+		if (UNagaraRouteSubsystem* Route = World ? World->GetSubsystem<UNagaraRouteSubsystem>() : nullptr)
+		{
+			Route->ForestMissionDone(Site.Kind, bQuiet);
+		}
 		Announce(NSLOCTEXT("NagaraMission", "DoneTitle", "MISSION COMPLETE"), NSLOCTEXT("NagaraMission", "DoneSub", "Reward dropped"));   // PLACEHOLDER
 		RestoreObjectiveLine();
 		SetActorTickEnabled(false);
@@ -730,6 +734,17 @@ void ANagaraSideMissionCheck::Tick(float DeltaSeconds)
 	}
 	if (KindIndex >= int32(UE_ARRAY_COUNT(Kinds)))
 	{
+		if (UNagaraRouteSubsystem* Route = World->GetSubsystem<UNagaraRouteSubsystem>(); Route && Route->IsForestDraft())
+		{
+			// Let the real reveal and the cache line reach the HUD before exiting the scripted walk.
+			if (!Route->ForestQueueEmpty() && T < 24.0) { return; }
+			Record(TEXT("Draft.Aftermath"), Route->ForestQueueEmpty() && Route->HasForestLine(TEXT("BO01"))
+				&& Route->HasForestLine(TEXT("SH01")) && Route->HasForestLine(TEXT("CA01")),
+				TEXT("bounty, trial and cache responses displayed"));
+			Record(TEXT("Draft.Quiet"), Route->HasForestLine(TEXT("RE01")) && !Route->HasForestLine(TEXT("RE02"))
+				&& Route->HasForestLine(TEXT("RE03")) && Route->HasForestLine(TEXT("RE04")),
+				TEXT("quiet rescue and both family lines, no alarm line"));
+		}
 		UE_LOG(LogNagaraMission, Display, TEXT("NAGARA_CHECK side missions: %d passed, %d failed"), Passed, Failed);
 		KindIndex = -1;
 		FPlatformMisc::RequestExit(false, TEXT("NagaraMissionCheck"));

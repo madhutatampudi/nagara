@@ -20,6 +20,7 @@ protected:
 
 	virtual void BuildTree() override;
 	virtual void OnScreenActivated() override;
+	virtual void NativeTick(const FGeometry& MyGeometry, float InDeltaTime) override;
 	virtual void OnActivateItem(int32 Index) override;
 	virtual FText GetPromptText(ECommonInputType InputType) const override;
 
@@ -34,4 +35,6 @@ private:
 	TArray<EPauseItem> Entries;
 
 	UPROPERTY() TObjectPtr<UVerticalBox> TrackerBox = nullptr;
+	UPROPERTY() TObjectPtr<UWidget> Ledger = nullptr;
+	bool bSettled = false;
 };

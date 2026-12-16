@@ -18,6 +18,7 @@
 #include "NagaraButton.h"
 #include "NagaraScreen.generated.h"
 
+class UOverlay;
 class UPanelWidget;
 class UTextBlock;
 class UNagaraUIManager;
@@ -83,6 +84,10 @@ protected:
 
 	// ---- builders (all text goes through FText / NSLOCTEXT: UI rule)
 	UTextBlock* MakeText(const FText& Text, float Size, const FLinearColor& Color, bool bBold = false, int32 LetterSpacing = 0);
+	/** The living background (NagaraGloom): smoke, embers, black edges. Dark = how much of what is behind is blacked out. */
+	void AddGloom(UOverlay* Root, float Dark);
+	/** A worn tapered line across a column */
+	UWidget* MakeRule(float Width);
 	/** A focus stop. Adds it to Parent (vertical / horizontal box or any panel) and returns the item index. */
 	int32 AddItem(UPanelWidget* Parent, ENagaraButtonKind Kind, const FText& Label, float Size = 22.f);
 	/** A mouse / touch button with its own hotkey (not a focus stop); clicks go to OnButtonClicked(Id) */

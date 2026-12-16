@@ -1,6 +1,7 @@
 // NAGARA - the four Astra effect actors.
 
 #include "NagaraAstraEffects.h"
+#include "NagaraAudioSubsystem.h"
 #include "NagaraCombatComponent.h"
 #include "NagaraCombatTarget.h"
 #include "NagaraPhysicsInterfaces.h"
@@ -12,7 +13,6 @@
 #include "Engine/OverlapResult.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
-#include "HAL/IConsoleManager.h"
 #include "GameFramework/Character.h"
 #include "GameFramework/ProjectileMovementComponent.h"
 #include "Materials/MaterialInstanceDynamic.h"
@@ -31,12 +31,11 @@ namespace
 		return FVector(-Fwd.Y, Fwd.X, 0.f);
 	}
 
-	UInstancedStaticMeshComponent* MakeExtraISM(AActor* Owner, USceneComponent* Parent, const TCHAR* Name)
+	UInstancedStaticMeshComponent* MakeExtraISM(AActor* Owner, USceneComponent* Parent, const TCHAR* Name, UStaticMesh* Mesh)
 	{
-		static ConstructorHelpers::FObjectFinder<UStaticMesh> CubeMesh(TEXT("/Engine/BasicShapes/Cube.Cube"));
 		UInstancedStaticMeshComponent* ISM = Owner->CreateDefaultSubobject<UInstancedStaticMeshComponent>(Name);
 		ISM->SetupAttachment(Parent);
-		ISM->SetStaticMesh(CubeMesh.Object);
+		ISM->SetStaticMesh(Mesh);
 		ISM->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 		ISM->SetGenerateOverlapEvents(false);
 		ISM->SetCastShadow(false);
@@ -72,15 +71,18 @@ namespace
 
 ANagaraAstra_VajraBreaker::ANagaraAstra_VajraBreaker()
 {
-	EnergyCapacity = 150; // cracks + spikes
+	EnergyCapacity = 70;
 	GoldCapacity = 60;
-	StoneCapacity = 60;
-	RingCapacity = 6;
+	StoneCapacity = 70;
+	RingCapacity = 4;
+	CrystalCapacity = 60;
+	SmokeCapacity = 48;
 	LightRadius = 1800.f;
 	// palette (C54 polish): pure emerald-jade so additive overlap never washes out white around hero feet
 	EnergyColor = FLinearColor(0.03f, 0.78f, 0.32f);
 	GoldColor = FLinearColor(0.04f, 0.58f, 0.44f);
-	Glow = 0.75f;
+	Glow = 2.f;
+	Shape->SetStaticMesh(FXMesh(TEXT("SM_FX_Front")));
 }
 
 void ANagaraAstra_VajraBreaker::BeginAstra()
@@ -103,24 +105,20 @@ void ANagaraAstra_VajraBreaker::BeginAstra()
 		}
 	}
 	const float AimYaw = float(Aim.Rotation().Yaw);
-	const float Half = Spec.ConeDegrees * 0.5f;
-	CrackYaw.Reset();
-	CrackDone.Reset();
-	for (int32 i = 0; i < CrackLines; ++i)
-	{
-		const float A = CrackLines > 1 ? FMath::Lerp(-Half, Half, float(i) / float(CrackLines - 1)) : 0.f;
-		CrackYaw.Add(AimYaw + A * 0.9f + Rng.FRandRange(-4.f, 4.f));
-		CrackDone.Add(90.f);
-	}
 
-	// the slam itself: hollow shock ring, rock burst, forward sparks, flash, grounded crack fissure disc
-	SpawnRing(Feet, 45.f, Spec.Radius * 1.6f * SizeScale, 0.45f, 4.f);
-	SpawnRing(Feet, 35.f, Spec.Radius * 1.1f * SizeScale, 0.35f, 3.f, true);
-	SpawnChunks(NagaraAstraPool::Stone, Feet + Aim * 80.f, 14, Aim, 150.f, 450.f, 650.f, 0.08f, 0.2f, 1.3f);
-	SpawnSparks(NagaraAstraPool::Gold, Feet + Aim * 195.f + FVector(0, 0, 18.f), 6, 420.f, 840.f, 0.5f, 0.4f, 0.025f);
-	PulseLight(Feet + Aim * 210.f, FMath::Min(Spec.ImpactFeel.LightIntensity, 10000.f), 0.45f);
-	const FVector DecalPos = Feet + Aim * (Range * 0.28f);
-	SpawnGroundDecal(FVector(DecalPos.X, DecalPos.Y, GroundZ(DecalPos)), Range * 0.42f, AimYaw);
+	// the slam: the ground splits, a low wall of force, rock and ink thrown forward
+	SpawnMark(CrackTex, Feet + Aim * 120.f, 330.f * SizeScale, AimYaw, 3.6f, 0.12f, 1.8f, EnergyColor, InkGlow * 0.75f);
+	SpawnRing(Feet + Aim * 60.f, 40.f, Spec.Radius * 2.f * SizeScale, 0.42f, 85.f);
+	SpawnChunks(NagaraAstraPool::Stone, Feet + Aim * 80.f, 16, Aim, 150.f, 520.f, 700.f, 0.08f, 0.26f, 1.4f);
+	SpawnSparks(NagaraAstraPool::Gold, Feet + Aim * 150.f + FVector(0, 0, 18.f), 14, 500.f, 1300.f, 0.5f, 0.45f, 0.05f);
+	SpawnSmoke(Feet + Aim * 150.f, 10, Aim, 420.f, 45.f, 130.f, 1.f);
+	PulseLight(Feet + Aim * 210.f, FMath::Min(Spec.ImpactFeel.LightIntensity, 20000.f), 0.6f);
+
+	// the front itself: a curved blade of force that widens with the cone
+	FrontMID = MakeMID(InkMaterial, EnergyColor, InkGlow * 1.3f, StreakTex);
+	FrontMID->SetScalarParameterValue(TEXT("PanU"), 1.2f);
+	Shape->SetMaterial(0, FrontMID);
+	Shape->SetVisibility(true);
 }
 
 void ANagaraAstra_VajraBreaker::TickAstra(float Dt)
@@ -129,44 +127,35 @@ void ANagaraAstra_VajraBreaker::TickAstra(float Dt)
 	Front = Range * FMath::InterpEaseOut(0.f, 1.f, U, 1.6f);
 	const FVector Feet = Origin;
 
-	// ground cracks race along each line behind the front
-	const float SegLen = 60.f * 100.f / float(Budget(100, 35));
-	for (int32 i = 0; i < CrackYaw.Num(); ++i)
-	{
-		while (CrackDone[i] + SegLen <= Front)
-		{
-			const float D = CrackDone[i] + SegLen * 0.5f;
-			CrackDone[i] += SegLen;
-			const float Yaw = CrackYaw[i] + Rng.FRandRange(-14.f, 14.f);
-			const FVector Pos = Feet + YawDir(CrackYaw[i]) * D + FVector(0, 0, 3.f);
-			const float Width = FMath::Lerp(0.12f, 0.05f, D / Range);
-			const FVector S1(SegLen * 1.15f / 100.f, Width, 0.03f);
-			SpawnParticle(NagaraAstraPool::Energy, Pos, FVector::ZeroVector, FVector(S1.X * 0.3f, Width * 0.5f, 0.03f), S1,
-				1.3f + 0.4f * D / Range, 0.f, 0.f, 0.f, NagaraAstraParticleFlags::FlattenOut | NagaraAstraParticleFlags::NoGrow,
-				FRotator(0.f, Yaw, 0.f).Quaternion());
-		}
-	}
+	const FRotator AimRot(0.f, float(Aim.Rotation().Yaw), 0.f);
+	const float HalfWidth = FMath::Max(Spec.Radius * 0.8f, Front * FMath::Tan(FMath::DegreesToRadians(Spec.ConeDegrees * 0.5f)));
+	const FVector Head = Feet + Aim * Front;
+	Shape->SetWorldTransform(FTransform(AimRot, FVector(Head.X, Head.Y, GroundZ(Head) - 10.f),
+		FVector(1.3f, HalfWidth / 100.f, FMath::Lerp(1.9f, 1.1f, U)) * FMath::Clamp(Age / 0.08f, 0.2f, 1.f)));
+	FrontMID->SetScalarParameterValue(TEXT("Life"), 1.f - FMath::Square(U));
+	Shape->SetVisibility(U < 1.f);
 
-	// vajra spikes, rock and sparks erupt at the front
-	const float AimYaw = float(Aim.Rotation().Yaw);
+	// behind it the ground splits again and again, and obsidian thorns grow out of the split: small near the hero, tall at the end
 	while (LastEmit + EmitSpacing <= Front)
 	{
 		LastEmit += EmitSpacing;
-		const float Spread = Spec.ConeDegrees * 0.5f * FMath::Min(1.f, LastEmit / 200.f);
-		const int32 N = Budget(3);
-		for (int32 k = 0; k < N; ++k)
-		{
-			const float Yaw = AimYaw + Rng.FRandRange(-Spread, Spread);
-			const FVector Pos = Feet + YawDir(Yaw) * LastEmit;
-			const float Tall = Rng.FRandRange(0.8f, 1.4f) * SizeScale * FMath::Lerp(1.2f, 0.7f, LastEmit / Range);
-			const FQuat Tilt = FRotator(Rng.FRandRange(-16.f, -6.f), Yaw, Rng.FRandRange(-12.f, 12.f)).Quaternion();
-			// alternate emerald spikes with accent (white/blue lightning) spikes
-			SpawnParticle((k % 2) ? NagaraAstraPool::Gold : NagaraAstraPool::Energy, Pos, FVector::ZeroVector, FVector(0.08f, 0.08f, 0.1f), FVector(0.16f, 0.16f, Tall),
-				0.55f, 0.f, 0.f, 0.f, NagaraAstraParticleFlags::None, Tilt);
-		}
+		const float K = LastEmit / Range;
 		const FVector Mid = Feet + Aim * LastEmit;
-		SpawnChunks(NagaraAstraPool::Stone, Mid, 3, Aim, 100.f, 350.f, 600.f, 0.06f, 0.14f, 1.1f);
-		SpawnSparks(NagaraAstraPool::Gold, Mid + FVector(0, 0, 10.f), 3, 300.f, 700.f, 0.8f, 0.5f);
+		const FVector Side = RightOf(Aim);
+		const float Spread = FMath::Min(HalfWidth, 60.f + LastEmit * 0.32f);
+		for (int32 s = -1; s <= 1; ++s)
+		{
+			const FVector At = Mid + Side * (s * Spread * Rng.FRandRange(0.55f, 1.f)) + Aim * Rng.FRandRange(-20.f, 20.f);
+			SpawnCrystal(At, Aim + Side * (s * 0.8f), Rng.FRandRange(14.f, 34.f), (s ? 0.65f : 1.f) * FMath::Lerp(90.f, 230.f, K * K) * Rng.FRandRange(0.8f, 1.15f) * SizeScale,
+				Rng.FRandRange(1.0f, 1.4f));
+		}
+		SpawnChunks(NagaraAstraPool::Stone, FVector(Mid.X, Mid.Y, GroundZ(Mid)), 3, Aim, 100.f, 380.f, 620.f, 0.06f, 0.18f, 1.1f);
+		SpawnSparks(NagaraAstraPool::Energy, FVector(Mid.X, Mid.Y, GroundZ(Mid) + 20.f), 3, 300.f, 800.f, 1.f, 0.5f, 0.05f);
+		SpawnSmoke(FVector(Mid.X, Mid.Y, GroundZ(Mid)), 2, Aim, 240.f, 40.f, 110.f * (0.6f + K), 0.9f, Spread * 0.7f);
+		if (++Splits % 3 == 0)
+		{
+			SpawnMark(CrackTex, FVector(Mid.X, Mid.Y, GroundZ(Mid)), FMath::Lerp(190.f, 300.f, K) * SizeScale, Rng.FRandRange(0.f, 360.f), 3.2f, 0.1f, 1.8f, EnergyColor, InkGlow * 0.75f);
+		}
 	}
 
 	// hits as the front reaches them
@@ -199,16 +188,18 @@ void ANagaraAstra_VajraBreaker::TickAstra(float Dt)
 
 ANagaraAstra_SerpentsReach::ANagaraAstra_SerpentsReach()
 {
-	EnergyCapacity = 110;
+	EnergyCapacity = 90;
 	GoldCapacity = 40;
-	StoneCapacity = 0;
+	StoneCapacity = 24;
 	RingCapacity = 4;
+	CrystalCapacity = 14;
+	SmokeCapacity = 48;
 	LightRadius = 1100.f;
-	// palette: teal serpent with green glints
 	EnergyColor = FLinearColor(0.04f, 1.f, 0.38f);   // emerald core (Madhu, 17 Nov)
 	GoldColor = FLinearColor(0.f, 0.8f, 0.7f);       // accent: teal
 	Glow = 4.5f;
-	Crescent = MakeExtraISM(this, Root, TEXT("Crescent"));
+	Body = MakeExtraISM(this, Root, TEXT("Body"), FXMesh(TEXT("SM_FX_SerpentLink")));
+	Shape->SetStaticMesh(FXMesh(TEXT("SM_FX_SerpentHead")));
 }
 
 FVector ANagaraAstra_SerpentsReach::HeadAt(float T, FVector* OutHeading) const
@@ -224,35 +215,57 @@ FVector ANagaraAstra_SerpentsReach::HeadAt(float T, FVector* OutHeading) const
 	return Origin + Aim * (Spec.Speed * T) + Right * (Amp * FMath::Sin(W * T)) + FVector(0, 0, Height);
 }
 
-void ANagaraAstra_SerpentsReach::DrawCrescent(const FVector& Head, const FVector& Heading, float Scale)
+FVector ANagaraAstra_SerpentsReach::SpineAt(float T) const
 {
-	const FVector Side = RightOf(Heading);
-	const float R = Spec.Radius * SizeScale * FMath::Max(Scale, 0.f);
-	const int32 N = SegmentXf.Num();
-	const float SegLen = (2.f * PI * R * (150.f / 360.f)) / FMath::Max(N, 1) / 100.f * 1.3f;
-	for (int32 i = 0; i < N; ++i)
+	// the hit path, laid on the ground it passes over; past its end the serpent leaps and dives into the earth
+	const float Dive = FMath::Max(0.f, T - TravelTime);
+	FVector P = HeadAt(FMath::Min(T, TravelTime)) + Aim * (Spec.Speed * 0.75f * Dive);
+	const float G = FMath::Clamp(T / FMath::Max(TravelTime, 0.01f), 0.f, 1.f) * (Ground.Num() - 1);
+	const int32 i = FMath::Min(int32(G), Ground.Num() - 2);
+	P.Z = FMath::Lerp(Ground[i], Ground[i + 1], G - i) + Height + 26.f * FMath::Sin(T * 17.f) + 950.f * Dive - 5200.f * Dive * Dive;
+	return P;
+}
+
+void ANagaraAstra_SerpentsReach::DrawSerpent()
+{
+	const float Girth = Spec.Radius * SizeScale / 110.f;
+	const int32 N = LinkXf.Num();
+	for (int32 i = -1; i < N; ++i)
 	{
-		const float A = FMath::DegreesToRadians(FMath::Lerp(-75.f, 75.f, N > 1 ? float(i) / float(N - 1) : 0.5f));
-		const FVector Offset = Heading * ((FMath::Cos(A) - 1.f) * R * 0.6f) + Side * (FMath::Sin(A) * R);
-		const FVector Tangent = (Heading * (-FMath::Sin(A) * 0.6f) + Side * FMath::Cos(A)).GetSafeNormal();
-		const float Taper = 0.04f + 0.2f * FMath::Pow(FMath::Cos(A), 1.5f);
-		const FQuat Rot = FRotationMatrix::MakeFromXZ(Tangent, FVector::UpVector).ToQuat();
-		SegmentXf[i] = FTransform(Rot, Head + Offset, Scale > 0.f ? FVector(SegLen, Taper * 0.7f, Taper * 1.5f) * Scale : FVector::ZeroVector);
+		const float T = Age - (i + 1) * LinkLag;
+		const FVector P = SpineAt(FMath::Max(T, 0.f)), Ahead = SpineAt(FMath::Max(T, 0.f) + 0.02f);
+		const FQuat Rot = FRotationMatrix::MakeFromXZ(Ahead - P, FVector::UpVector).ToQuat();
+		if (i < 0)
+		{
+			Shape->SetWorldTransform(FTransform(Rot, P, FVector(1.75f * Girth * FMath::Clamp(Age / 0.08f, 0.2f, 1.f))));
+			continue;
+		}
+		// slim neck, thick middle, long tail; links not yet out of the blade stay hidden
+		const float K = float(i) / N;
+		const float Thick = Girth * (K < 0.25f ? FMath::Lerp(0.62f, 0.95f, K / 0.25f) : FMath::Lerp(0.95f, 0.12f, (K - 0.25f) / 0.75f));
+		LinkXf[i] = FTransform(Rot, P, T > 0.f ? FVector(Spec.Speed * LinkLag / 100.f * 1.5f, Thick, Thick) : FVector::ZeroVector);
 	}
-	Crescent->BatchUpdateInstancesTransforms(0, SegmentXf, true, true, true);
+	Body->BatchUpdateInstancesTransforms(0, LinkXf, true, true, true);
 }
 
 void ANagaraAstra_SerpentsReach::BeginAstra()
 {
 	TravelTime = Spec.Range * SizeScale / FMath::Max(Spec.Speed, 1.f);
-	if (UMaterialInstanceDynamic* MID = MakeMID(EnergyMaterial, EnergyColor, Glow * 1.4f))
+	Ground.SetNum(17);
+	for (int32 i = 0; i < Ground.Num(); ++i)
 	{
-		Crescent->SetMaterial(0, MID);
+		Ground[i] = GroundZ(HeadAt(TravelTime * i / (Ground.Num() - 1)));
 	}
-	InitExtraISM(Crescent, FMath::Max(Segments, 3), Origin, SegmentXf);
+	UMaterialInstanceDynamic* Hide = MakeMID(ObsidianMaterial, EnergyColor, InkGlow * 1.3f);
+	Body->SetMaterial(0, Hide);
+	Shape->SetMaterial(0, Hide);
+	InitExtraISM(Body, FMath::Max(Links, 4), Origin, LinkXf);
+	Shape->SetVisibility(true);
 	PrevHead = HeadAt(0.f);
-	SpawnSparks(NagaraAstraPool::Energy, PrevHead, 10, 250.f, 600.f, 0.2f, 0.35f, 0.07f);
-	SpawnSparks(NagaraAstraPool::Gold, PrevHead, 6, 300.f, 700.f, 0.3f, 0.35f);
+	const FVector Mouth = PrevHead + Aim * 60.f;
+	SpawnSparks(NagaraAstraPool::Energy, Mouth, 14, 350.f, 900.f, 0.2f, 0.4f, 0.06f);
+	SpawnSmoke(Mouth, 6, Aim, 420.f, 30.f, 85.f, 0.6f, 20.f);
+	SpawnRing(Origin, 30.f, 190.f, 0.35f, 45.f);
 	PulseLight(PrevHead, Spec.ImpactFeel.LightIntensity, TravelTime + 0.3f);
 }
 
@@ -262,13 +275,13 @@ void ANagaraAstra_SerpentsReach::TickAstra(float Dt)
 	{
 		return;
 	}
+	DrawSerpent();
 	FVector Heading = Aim;
-	if (DissolveAge < 0.f)
+	if (!bDived)
 	{
 		const float T = FMath::Min(Age, TravelTime);
-		const FVector Head = HeadAt(T, &Heading);
-		const float Grow = FMath::InterpEaseOut(0.f, 1.f, FMath::Clamp(T / 0.1f, 0.f, 1.f), 2.f);
-		DrawCrescent(Head, Heading, Grow);
+		FVector Head = HeadAt(T, &Heading);
+		Head.Z = SpineAt(T).Z;
 		Light->SetWorldLocation(Head);
 
 		// pierce: sweep the crescent from last frame's position to this one
@@ -315,46 +328,43 @@ void ANagaraAstra_SerpentsReach::TickAstra(float Dt)
 			}
 		}
 
-		// trail: motes peel off the crescent tips, gold glints every few
-		const FVector Side = RightOf(Heading);
-		TrailCarry += float(FVector::Dist(PrevHead, Head));
-		const float Spacing = 22.f * 100.f / float(Budget(100, 35));
-		int32 Count = 0;
-		while (TrailCarry >= Spacing)
+		// it drags ink and torn earth along the ground
+		TrailCarry += float(FVector::Dist2D(PrevHead, Head));
+		while (TrailCarry >= 95.f)
 		{
-			TrailCarry -= Spacing;
-			for (int32 s = -1; s <= 1; s += 2)
-			{
-				const FVector Tip = Head + Side * (s * HitR * 0.95f) - Heading * (HitR * 0.45f);
-				const FVector Vel = -Heading * 80.f + Side * (s * 60.f) + FVector(0, 0, 40.f) + Rng.VRand() * 30.f;
-				SpawnParticle(NagaraAstraPool::Energy, Tip, Vel, FVector(0.07f), FVector(0.03f), 0.45f, 0.f, 3.f, 360.f);
-			}
-			if ((++Count % 3) == 0)
-			{
-				SpawnParticle(NagaraAstraPool::Gold, Head - Heading * 30.f + Side * Rng.FRandRange(-HitR, HitR), -Heading * 150.f + FVector(0, 0, 60.f),
-					FVector(0.06f, 0.025f, 0.025f), FVector(0.04f, 0.02f, 0.02f), 0.35f, -400.f, 2.f, 0.f, NagaraAstraParticleFlags::Stretch);
-			}
+			TrailCarry -= 95.f;
+			const FVector Foot(Head.X, Head.Y, Head.Z - Height);
+			SpawnSmoke(Foot, 2, -Heading, 120.f, 45.f, 135.f, 0.9f, 35.f);
+			SpawnSparks(NagaraAstraPool::Energy, Head, 2, 150.f, 450.f, 0.3f, 0.5f, 0.05f);
+			SpawnSparks(NagaraAstraPool::Gold, Foot, 1, 250.f, 600.f, 0.8f, 0.4f, 0.04f);
 		}
 		PrevHead = Head;
-
-		if (Age >= TravelTime)
-		{
-			DissolveAge = Age;
-			SpawnSparks(NagaraAstraPool::Energy, Head, 14, 200.f, 500.f, 0.3f, 0.5f, 0.08f);
-			SpawnSparks(NagaraAstraPool::Gold, Head, 8, 200.f, 500.f, 0.4f, 0.4f);
-		}
+		bDived = Age >= TravelTime;
+		return;
 	}
-	else
+
+	// the dive: the earth splits where the head goes under, and the body follows it down
+	const FVector Head = SpineAt(Age);
+	if (!bBurst && Head.Z < Ground.Last())
 	{
-		// follow-through: the crescent widens and fades out (eased, never pops)
-		const float K = FMath::Clamp((Age - DissolveAge) / 0.22f, 0.f, 1.f);
-		const FVector Head = HeadAt(TravelTime, &Heading) + Heading * (K * 60.f);
-		DrawCrescent(Head, Heading, FMath::InterpEaseIn(1.f, 0.f, K, 2.f) * (1.f + 0.4f * K));
-		if (K >= 1.f)
+		bBurst = true;
+		const FVector At(Head.X, Head.Y, Ground.Last());
+		SpawnMark(CrackTex, At, 230.f * SizeScale, Rng.FRandRange(0.f, 360.f), 2.6f, 0.1f, 1.4f, EnergyColor, InkGlow * 0.75f);
+		SpawnRing(At, 30.f, 260.f * SizeScale, 0.42f, 75.f);
+		SpawnSmoke(At, 9, FVector::ZeroVector, 360.f, 60.f, 180.f, 1.1f);
+		SpawnChunks(NagaraAstraPool::Stone, At, 12, FVector::ZeroVector, 120.f, 380.f, 620.f, 0.07f, 0.2f, 1.2f);
+		for (int32 k = 0; k < 7; ++k)
 		{
-			DrawCrescent(Head, Heading, 0.f);
-			bFinished = true;
+			const FVector Dir = YawDir(k * 51.4f + Rng.FRandRange(-12.f, 12.f));
+			SpawnCrystal(At + Dir * 75.f, Dir, Rng.FRandRange(24.f, 42.f), Rng.FRandRange(60.f, 130.f) * SizeScale, Rng.FRandRange(0.8f, 1.1f));
 		}
+		PulseLight(At, Spec.ImpactFeel.LightIntensity, 0.4f);
+	}
+	if (Age > TravelTime + LinkXf.Num() * LinkLag + 0.5f)
+	{
+		Shape->SetVisibility(false);
+		Body->SetVisibility(false);
+		bFinished = true;
 	}
 }
 
@@ -364,23 +374,18 @@ void ANagaraAstra_SerpentsReach::TickAstra(float Dt)
 
 ANagaraAstra_DivineBastion::ANagaraAstra_DivineBastion()
 {
-	EnergyCapacity = 100; // motes + shatter shards
+	EnergyCapacity = 80;
 	GoldCapacity = 50;
 	StoneCapacity = 0;
 	RingCapacity = 4;
+	CrystalCapacity = 18;
+	SmokeCapacity = 24;
 	LightRadius = 900.f;
 	// palette: warm white dome, gold runes (a big translucent dome needs far less emissive)
 	EnergyColor = FLinearColor(0.04f, 1.f, 0.38f);   // emerald core (Madhu, 17 Nov)
 	GoldColor = FLinearColor(1.f, 0.85f, 0.45f);     // accent: white/gold
 	Glow = 2.f;
-	Runes = MakeExtraISM(this, Root, TEXT("Runes"));
-	BarrierShader = TSoftObjectPtr<UMaterialInterface>(FSoftObjectPath(
-		TEXT("/Game/StylizedBarrierShader/Materials/StylizedBarrierShader/MI/MI_BarrierShader_01.MI_BarrierShader_01")));
-}
-
-float ANagaraAstra_DivineBastion::DomeRadius() const
-{
-	return Radius;
+	Petals = MakeExtraISM(this, Root, TEXT("Petals"), FXMesh(TEXT("SM_FX_Petal")));
 }
 
 void ANagaraAstra_DivineBastion::BeginAstra()
@@ -394,46 +399,39 @@ void ANagaraAstra_DivineBastion::BeginAstra()
 			AttachToActor(Caster, FAttachmentTransformRules::KeepWorldTransform);
 		}
 	}
-	DomeMID = nullptr;
-	const IConsoleVariable* FabVFX = IConsoleManager::Get().FindConsoleVariable(TEXT("nagara.FabVFX"));
-	if ((!FabVFX || FabVFX->GetInt() != 0) && !BarrierShader.IsNull())
-	{
-		if (UMaterialInterface* Barrier = BarrierShader.LoadSynchronous())
-		{
-			DomeMID = UMaterialInstanceDynamic::Create(Barrier, this);
-			DomeMID->SetVectorParameterValue(TEXT("Barrier Color"), EnergyColor * 1.6f);
-			DomeMID->SetVectorParameterValue(TEXT("Edge Color"), GoldColor * 2.f);
-			DomeMID->SetVectorParameterValue(TEXT("Smoke Color"), EnergyColor * 0.6f);
-			// the preset's secondary tints and refraction turned the hero inside blue-purple (seen 2026-11-30)
-			DomeMID->SetScalarParameterValue(TEXT("Barrier Secondary Color"), 0.f);
-			DomeMID->SetScalarParameterValue(TEXT("Smoke Secondary Color"), 0.f);
-			DomeMID->SetScalarParameterValue(TEXT("Refraction"), 1.f);
-		}
-	}
-	if (!DomeMID)
-	{
-		DomeMID = MakeMID(ShapeMaterial, EnergyColor, Glow * 0.5f);
-	}
-	if (DomeMID)
-	{
-		Shape->SetMaterial(0, DomeMID);
-	}
-	Shape->SetRelativeLocation(FVector::ZeroVector); // centred on the feet: the visible half is a dome
-	Shape->SetRelativeScale3D(FVector(0.01f));
-	Shape->SetVisibility(true);
+	PetalMID = MakeMID(InkMaterial, EnergyColor, PetalGlow, PetalTex);
+	PetalMID->SetScalarParameterValue(TEXT("Opacity"), 0.45f);
+	PetalMID->SetScalarParameterValue(TEXT("Core"), 0.7f);
+	PetalMID->SetScalarParameterValue(TEXT("Ink"), 0.12f);
+	Petals->SetMaterial(0, PetalMID);
+	InitExtraISM(Petals, PetalCount * 2, GetActorLocation(), PetalXf);
+	DrawPetals(1.f, 0.f);
 
-	RuneMID = MakeMID(GoldMaterial, GoldColor, Glow * 0.9f);
-	if (RuneMID)
-	{
-		Runes->SetMaterial(0, RuneMID);
-	}
-	InitExtraISM(Runes, RuneCount, GetActorLocation(), RuneXf);
-
-	SpawnRing(GetActorLocation(), 20.f, Radius * 1.3f, 0.45f, 8.f);
-	SpawnRing(GetActorLocation(), Radius * 0.9f, Radius * 1.0f, Spec.Duration, 3.f, true); // gold base circle for the whole life
-	SpawnSparks(NagaraAstraPool::Gold, GetActorLocation() + FVector(0, 0, 40.f), 16, 300.f, 700.f, 1.2f, 0.6f);
+	SpawnMark(SealTex, GetActorLocation(), Radius * 1.15f, 0.f, Spec.Duration + 0.35f, 0.35f, 0.4f, FMath::Lerp(EnergyColor, GoldColor, 0.35f), InkGlow * 0.9f, 22.f, Root);
+	SpawnRing(GetActorLocation(), 60.f, Radius * 1.5f, 0.45f, 70.f);
+	SpawnSparks(NagaraAstraPool::Gold, GetActorLocation() + FVector(0, 0, 40.f), 16, 300.f, 700.f, 1.2f, 0.6f, 0.05f);
+	SpawnSmoke(GetActorLocation(), 10, FVector::ZeroVector, 420.f, 60.f, 170.f, 1.f, 120.f);
 	PulseLight(GetActorLocation(), Spec.ImpactFeel.LightIntensity, 0.5f);
 	Repel(true);
+}
+
+void ANagaraAstra_DivineBastion::DrawPetals(float Open, float Burst)
+{
+	// two rings of thorn petals hinged on the ground round the hero: Open 1 = laid back, 0 = closed over the head
+	const FVector Center = GetActorLocation();
+	for (int32 i = 0; i < PetalXf.Num(); ++i)
+	{
+		const bool bInner = i >= PetalCount;
+		const float Yaw = (i % PetalCount + (bInner ? 0.5f : 0.f)) * 360.f / PetalCount + Age * (bInner ? -9.f : 9.f);
+		const float S = Radius / 100.f * (bInner ? 0.9f : 1.f) * (1.f + 0.04f * Flash);
+		// each petal of a ring closes a beat after its neighbour
+		const float Late = FMath::Clamp(Open * 1.25f - 0.25f * ((i * 5) % PetalCount) / float(PetalCount), -0.1f, 1.f);
+		const FQuat Turn = FRotator(0.f, Yaw, 0.f).Quaternion();
+		const FQuat Rot = Turn * FQuat(FVector::RightVector, FMath::DegreesToRadians(Late * 78.f));
+		const FVector Hinge(100.f * S, 0.f, 0.f);
+		PetalXf[i] = FTransform(Rot, Center + Turn.RotateVector(Hinge + FVector(Burst * 190.f, 0.f, Burst * 70.f)) - Rot.RotateVector(Hinge), FVector(S));
+	}
+	Petals->BatchUpdateInstancesTransforms(0, PetalXf, true, true, true);
 }
 
 void ANagaraAstra_DivineBastion::Repel(bool bInitialBlast)
@@ -517,34 +515,13 @@ void ANagaraAstra_DivineBastion::TickAstra(float Dt)
 			Shatter();
 			return;
 		}
-		const float Grow = NagaraAstra::EaseOutBack(Age / GrowTime, 1.2f);
-		const float Breathe = 1.f + 0.025f * FMath::Sin(Age * 5.5f);
 		Flash = FMath::Max(0.f, Flash - Dt * 4.f);
-		const float Scale = Radius * 2.f / 100.f * Grow * Breathe * (1.f + 0.05f * Flash);
-		Shape->SetRelativeScale3D(FVector(FMath::Max(Scale, 0.01f)));
-		CollapseFrom = Scale;
+		DrawPetals(1.f - NagaraAstra::EaseOutBack(FMath::Min(Age / GrowTime, 1.f), 1.2f) + 0.02f * FMath::Sin(Age * 5.5f), 0.f);
 
 		// the last 0.7 s flicker warns that the barrier is about to go
 		const float Left = Spec.Duration - Age;
 		const float Flicker = Left < 0.7f ? 0.65f + 0.35f * FMath::Sin(Age * 30.f) : 1.f;
-		if (DomeMID)
-		{
-			DomeMID->SetScalarParameterValue(TEXT("Glow"), Glow * 0.5f * (1.f + 2.5f * Flash) * Flicker);
-			DomeMID->SetScalarParameterValue(TEXT("Total Intensity"), (1.f + 2.5f * Flash) * Flicker);   // the barrier shader's
-		}
-
-		// gold rune tiles orbit the warrior
-		const float Base = Age * RuneSpin;
-		const float RuneGrow = FMath::Clamp(Grow, 0.f, 1.1f);
-		for (int32 i = 0; i < RuneXf.Num(); ++i)
-		{
-			const float A = Base + 360.f * float(i) / float(FMath::Max(RuneXf.Num(), 1));
-			const FVector Dir = YawDir(A);
-			const float Z = 70.f + 35.f * FMath::Sin(Age * 2.f + float(i));
-			RuneXf[i] = FTransform(FRotator(0.f, A, 0.f).Quaternion(), Center + Dir * (Radius * 0.88f * RuneGrow) + FVector(0, 0, Z),
-				FVector(0.03f, 0.22f, 0.32f) * RuneGrow * SizeScale);
-		}
-		Runes->BatchUpdateInstancesTransforms(0, RuneXf, true, true, true);
+		PetalMID->SetScalarParameterValue(TEXT("Glow"), PetalGlow * (1.f + 2.5f * Flash) * Flicker);
 
 		// motes drift up inside the dome
 		MoteCarry += Dt * float(Budget(24, 6));
@@ -565,18 +542,12 @@ void ANagaraAstra_DivineBastion::TickAstra(float Dt)
 	}
 	else
 	{
-		// collapse: eased shrink while the shards fly
-		const float K = FMath::Clamp((Age - ShatterAge) / 0.15f, 0.f, 1.f);
-		Shape->SetRelativeScale3D(FVector(FMath::Max(CollapseFrom * FMath::InterpEaseIn(1.f, 0.f, K, 2.f), 0.001f)));
-		for (FTransform& X : RuneXf)
-		{
-			X.SetScale3D(X.GetScale3D() * (1.f - K));
-		}
-		Runes->BatchUpdateInstancesTransforms(0, RuneXf, true, true, true);
-		if (K >= 1.f)
-		{
-			Shape->SetVisibility(false);
-		}
+		// the bud is torn open: petals thrown back and burning away
+		const float K = FMath::Clamp((Age - ShatterAge) / 0.45f, 0.f, 1.f);
+		const float Out = FMath::InterpEaseOut(0.f, 1.f, K, 2.5f);
+		DrawPetals(Out * 0.9f, Out);
+		PetalMID->SetScalarParameterValue(TEXT("Life"), 1.f - K);
+		Petals->SetVisibility(K < 1.f);
 	}
 }
 
@@ -609,19 +580,16 @@ void ANagaraAstra_DivineBastion::Shatter()
 	ShatterAge = Age;
 	const FVector Center = GetActorLocation();
 
-	// shards burst from the dome surface
-	const int32 N = Budget(40, 10);
-	for (int32 i = 0; i < N; ++i)
+	// splinters of the bud, and a thicket of thorns where it stood
+	SpawnSparks(NagaraAstraPool::Energy, Center + FVector(0, 0, 90.f), 34, 600.f, 1300.f, 0.15f, 0.6f, 0.08f);
+	SpawnSmoke(Center, 12, FVector::ZeroVector, 620.f, 70.f, 220.f, 1.1f, Radius * 0.7f);
+	for (int32 k = 0; k < 14; ++k)
 	{
-		FVector Dir = Rng.VRand();
-		Dir.Z = FMath::Abs(Dir.Z) * 0.8f + 0.1f;
-		Dir.Normalize();
-		SpawnParticle(NagaraAstraPool::Energy, Center + Dir * Radius, Dir * Rng.FRandRange(500.f, 900.f) + FVector(0, 0, 150.f),
-			FVector(0.16f, 0.11f, 0.02f), FVector(0.1f, 0.07f, 0.02f), Rng.FRandRange(0.7f, 1.0f), -900.f, 1.2f, Rng.FRandRange(500.f, 900.f),
-			NagaraAstraParticleFlags::NoGrow, FQuat(Rng.VRand(), Rng.FRandRange(0.f, PI)));
+		const FVector Dir = YawDir(k * 25.7f + Rng.FRandRange(-8.f, 8.f));
+		SpawnCrystal(Center + Dir * Radius * Rng.FRandRange(0.85f, 1.1f), Dir, Rng.FRandRange(28.f, 48.f), Rng.FRandRange(70.f, 150.f) * SizeScale, Rng.FRandRange(0.8f, 1.1f));
 	}
 	SpawnSparks(NagaraAstraPool::Gold, Center + FVector(0, 0, 60.f), 20, 400.f, 900.f, 0.4f, 0.6f);
-	SpawnRing(Center, Radius * 0.8f, Radius * 1.8f, 0.4f, 8.f);
+	SpawnRing(Center, Radius * 0.8f, Radius * 2.f, 0.45f, 130.f);
 	PulseLight(Center, Spec.ImpactFeel.LightIntensity * 1.2f, 0.45f);
 
 	// the shatter shoves everything back
@@ -660,10 +628,13 @@ void ANagaraAstra_DivineBastion::EndPlay(const EEndPlayReason::Type EndPlayReaso
 
 ANagaraAstra_VajraStorm::ANagaraAstra_VajraStorm()
 {
-	EnergyCapacity = 150;
-	GoldCapacity = 100;
+	EnergyCapacity = 130;
+	GoldCapacity = 90;
 	StoneCapacity = 80;
-	RingCapacity = 28;
+	RingCapacity = 14;
+	CrystalCapacity = 80;
+	SmokeCapacity = 90;
+	BoltCapacity = 24;
 	LightRadius = 2600.f;
 	// palette: blue storm, white lightning
 	EnergyColor = FLinearColor(0.04f, 1.f, 0.38f);   // emerald core (Madhu, 17 Nov)
@@ -675,25 +646,28 @@ void ANagaraAstra_VajraStorm::BeginAstra()
 {
 	const float R = Spec.Radius * SizeScale;
 
-	// flash dome
-	FlashMID = MakeMID(ShapeMaterial, EnergyColor, Glow * 2.f);
-	if (FlashMID)
+	// the slam: sky and earth meet. One bolt down the blade, six round it, three walls, a crown of thorns, ink rolling out
+	Bolt(Origin, 26.f, 0.34f);
+	for (int32 k = 0; k < 6; ++k)
 	{
-		Shape->SetMaterial(0, FlashMID);
+		Bolt(Origin + YawDir(k * 60.f + Rng.FRandRange(-14.f, 14.f)) * R * Rng.FRandRange(0.35f, 0.6f), 22.f, Rng.FRandRange(0.2f, 0.42f));
 	}
-	Shape->SetRelativeScale3D(FVector(0.01f));
-	Shape->SetVisibility(true);
-	FlashAge = 0.f;
-
-	// the biggest of everything: three rings, rock storm, emerald shards, gold fountain
-	SpawnRing(Origin, 40.f, R * 1.15f, 0.55f, 16.f);
-	SpawnRing(Origin, 30.f, R * 0.75f, 0.75f, 8.f, true);
-	SpawnRing(Origin, 20.f, R * 0.45f, 0.95f, 22.f);
-	SpawnChunks(NagaraAstraPool::Stone, Origin, 36, FVector::ZeroVector, 300.f, 900.f, 750.f, 0.1f, 0.26f, 1.6f);
-	SpawnSparks(NagaraAstraPool::Energy, Origin + FVector(0, 0, 30.f), 40, 700.f, 1500.f, 0.15f, 0.7f, 0.1f);
-	SpawnSparks(NagaraAstraPool::Gold, Origin + FVector(0, 0, 50.f), 30, 500.f, 1200.f, 1.5f, 0.9f);
-	PulseLight(Origin, Spec.ImpactFeel.LightIntensity, 0.9f);
-	SpawnGroundDecal(Origin, R * 0.7f, float(Aim.Rotation().Yaw));
+	SpawnRing(Origin, 40.f, R * 1.2f, 0.65f, 260.f);
+	SpawnRing(Origin, 30.f, R * 0.8f, 0.8f, 130.f, true);
+	SpawnRing(Origin, 20.f, R * 0.45f, 0.95f, 190.f);
+	for (int32 k = 0; k < 34; ++k)
+	{
+		const FVector Dir = YawDir(k * 137.5f);
+		const float D = FMath::Lerp(0.16f, 0.5f, FMath::Sqrt(k / 34.f));
+		if (FVector::DotProduct(Dir, RightOf(Aim)) > 0.72f && D > 0.2f) { continue; } // the cut-scene films the slam from this side
+		SpawnCrystal(Origin + Dir * R * D, Dir, Rng.FRandRange(20.f, 44.f), FMath::Lerp(110.f, 270.f, D * 2.f) * Rng.FRandRange(0.75f, 1.2f), Rng.FRandRange(1.5f, 2.3f));
+	}
+	SpawnChunks(NagaraAstraPool::Stone, Origin, 36, FVector::ZeroVector, 300.f, 950.f, 800.f, 0.1f, 0.34f, 1.7f);
+	SpawnSparks(NagaraAstraPool::Energy, Origin + FVector(0, 0, 30.f), 44, 800.f, 1900.f, 0.2f, 0.7f, 0.08f);
+	SpawnSparks(NagaraAstraPool::Gold, Origin + FVector(0, 0, 50.f), 26, 600.f, 1400.f, 1.4f, 0.8f, 0.06f);
+	SpawnSmoke(Origin, 26, FVector::ZeroVector, 1500.f, 70.f, 230.f, 1.5f, 160.f);
+	PulseLight(Origin, Spec.ImpactFeel.LightIntensity, 1.1f);
+	SpawnMark(CrackTex, Origin, R * 0.75f, float(Aim.Rotation().Yaw), Spec.Duration + 2.f, 0.16f, 2.f, EnergyColor, InkGlow * 0.8f);
 
 	// shockwave
 	TArray<FNagaraAstraCandidate> Near;
@@ -770,21 +744,35 @@ FVector ANagaraAstra_VajraStorm::PickStrikePoint(int32 Index)
 	return P;
 }
 
+void ANagaraAstra_VajraStorm::Bolt(const FVector& At, float HeightMetres, float Life)
+{
+	// the bolt mesh is 1 m tall and jagged: turned at random, so no two look alike
+	const float W = HeightMetres * 0.75f;
+	SpawnParticle(NagaraAstraPool::Bolt, At - FVector(0, 0, 10.f), FVector::ZeroVector, FVector(W, W, HeightMetres), FVector(W * 0.7f, W * 0.7f, HeightMetres), Life, 0.f, 0.f, 0.f,
+		NagaraAstraParticleFlags::NoGrow | NagaraAstraParticleFlags::KeepSize, FRotator(Rng.FRandRange(-5.f, 5.f), Rng.FRandRange(0.f, 360.f), 0.f).Quaternion());
+}
+
 void ANagaraAstra_VajraStorm::Strike(FStrike& S)
 {
 	S.bDone = true;
 	const FVector L = S.Location;
 	const float SR = Spec.SecondaryRadius * SizeScale;
 
-	// pillar of light from the sky, gold core, impact ring, sparks, rubble
-	SpawnParticle(NagaraAstraPool::Ring, L + FVector(0, 0, 900.f), FVector::ZeroVector, FVector(0.9f, 0.9f, 18.f), FVector(0.3f, 0.3f, 18.f), 0.32f,
-		0.f, 0.f, 0.f, NagaraAstraParticleFlags::ThinOut | NagaraAstraParticleFlags::NoGrow);
-	SpawnParticle(NagaraAstraPool::Gold, L + FVector(0, 0, 900.f), FVector::ZeroVector, FVector(0.22f, 0.22f, 18.f), FVector(0.1f, 0.1f, 18.f), 0.24f,
-		0.f, 0.f, 0.f, NagaraAstraParticleFlags::ThinOut | NagaraAstraParticleFlags::NoGrow);
-	SpawnRing(L, 20.f, SR * 1.2f, 0.4f, 10.f);
-	SpawnSparks(NagaraAstraPool::Gold, L + FVector(0, 0, 20.f), 10, 400.f, 900.f, 0.8f, 0.5f);
-	SpawnSparks(NagaraAstraPool::Energy, L + FVector(0, 0, 20.f), 8, 300.f, 800.f, 0.4f, 0.45f, 0.08f);
-	SpawnChunks(NagaraAstraPool::Stone, L, 6, FVector::ZeroVector, 150.f, 400.f, 550.f, 0.06f, 0.14f, 1.f);
+	// a bolt with an afterimage, the ground split under it, thorns, ink and rubble
+	NagaraAudio::Play(this, ENagaraSound::AstraBolt, L);
+	Bolt(L, 20.f, 0.24f);
+	Bolt(L, 20.f, 0.42f);
+	SpawnMark(CrackTex, L, SR * 0.9f, Rng.FRandRange(0.f, 360.f), 2.4f, 0.06f, 1.5f, EnergyColor, InkGlow * 0.8f);
+	SpawnRing(L, 20.f, SR * 1.15f, 0.4f, 95.f);
+	SpawnSparks(NagaraAstraPool::Gold, L + FVector(0, 0, 20.f), 9, 500.f, 1200.f, 0.8f, 0.5f, 0.05f);
+	SpawnSparks(NagaraAstraPool::Energy, L + FVector(0, 0, 20.f), 8, 400.f, 1000.f, 0.4f, 0.45f, 0.06f);
+	SpawnChunks(NagaraAstraPool::Stone, L, 6, FVector::ZeroVector, 150.f, 400.f, 600.f, 0.07f, 0.18f, 1.f);
+	SpawnSmoke(L, 5, FVector::ZeroVector, 380.f, 60.f, 170.f, 1.f);
+	for (int32 k = 0; k < 4; ++k)
+	{
+		const FVector Dir = YawDir(k * 90.f + Rng.FRandRange(-30.f, 30.f));
+		SpawnCrystal(L + Dir * 55.f, Dir, Rng.FRandRange(18.f, 38.f), Rng.FRandRange(70.f, 150.f), Rng.FRandRange(0.8f, 1.2f));
+	}
 	PulseLight(L, Spec.HitFeel.LightIntensity, 0.35f);
 
 	TArray<FNagaraAstraCandidate> Near;
@@ -804,24 +792,6 @@ void ANagaraAstra_VajraStorm::Strike(FStrike& S)
 
 void ANagaraAstra_VajraStorm::TickAstra(float Dt)
 {
-	const float R = Spec.Radius * SizeScale;
-
-	if (FlashAge >= 0.f)
-	{
-		FlashAge += Dt;
-		const float K = FMath::Clamp(FlashAge / 0.45f, 0.f, 1.f);
-		Shape->SetRelativeScale3D(FVector(FMath::Max(R * 1.2f * 2.f / 100.f * FMath::InterpEaseOut(0.f, 1.f, K, 3.f), 0.01f)));
-		if (FlashMID)
-		{
-			FlashMID->SetScalarParameterValue(TEXT("Glow"), Glow * 2.f * FMath::Square(1.f - K));
-		}
-		if (K >= 1.f)
-		{
-			Shape->SetVisibility(false);
-			FlashAge = -1.f;
-		}
-	}
-
 	for (int32 i = 0; i < Strikes.Num(); ++i)
 	{
 		FStrike& S = Strikes[i];
@@ -834,7 +804,7 @@ void ANagaraAstra_VajraStorm::TickAstra(float Dt)
 			S.Location = PickStrikePoint(i);
 			S.bTelegraphed = true;
 			const float SR = Spec.SecondaryRadius * SizeScale;
-			SpawnRing(S.Location, SR * 0.25f, SR, TelegraphTime + 0.1f, 4.f, true);
+			SpawnMark(SealTex, S.Location, SR, Rng.FRandRange(0.f, 360.f), TelegraphTime + 0.25f, TelegraphTime * 0.8f, 0.2f, GoldColor, InkGlow * 1.4f, 120.f);
 		}
 		if (S.bTelegraphed && Age >= S.Time)
 		{
@@ -871,5 +841,63 @@ bool ANagaraAstra_VajraStorm::IsAstraDone() const
 		}
 	}
 	const UNagaraCombatComponent* C = Combat.Get();
-	return FlashAge < 0.f && (!C || C->GetEmpoweredRemaining() <= 0.f);
+	return (!C || C->GetEmpoweredRemaining() <= 0.f);
+}
+
+// =====================================================================================================================
+// The gathering before every Astra
+// =====================================================================================================================
+
+ANagaraAstra_Gather::ANagaraAstra_Gather()
+{
+	EnergyCapacity = 90;
+	GoldCapacity = 40;
+	StoneCapacity = 24;
+	RingCapacity = 0;
+	SmokeCapacity = 30;
+	LightRadius = 900.f;
+	Glow = 4.f;
+	// the same light as the Astras themselves (made by phase6_astras.py)
+	static ConstructorHelpers::FObjectFinder<UMaterialInterface> Emerald(TEXT("/Game/Combat/Materials/MI_Astra_Emerald.MI_Astra_Emerald"));
+	static ConstructorHelpers::FObjectFinder<UMaterialInterface> Gold(TEXT("/Game/Combat/Materials/MI_Astra_Gold.MI_Astra_Gold"));
+	EnergyMaterial = Emerald.Object;
+	GoldMaterial = Gold.Object;
+}
+
+void ANagaraAstra_Gather::BeginAstra()
+{
+	// the seal writes itself on the ground under the hero and burns away as the blow lands
+	const bool bStorm = Spec.Type == ENagaraAstraType::VajraStorm;
+	const float R = bStorm ? 430.f : Spec.Type == ENagaraAstraType::DivineBastion ? 190.f : 150.f;
+	SpawnMark(SealTex, Origin, R, float(Aim.Rotation().Yaw), Spec.ImpactDelay + (bStorm ? 0.9f : 0.45f), Spec.ImpactDelay * 0.85f, bStorm ? 0.7f : 0.4f, EnergyColor, InkGlow * 1.2f, bStorm ? 60.f : 110.f);
+	SpawnSmoke(Origin, bStorm ? 16 : 6, FVector::ZeroVector, bStorm ? 260.f : 140.f, 40.f, bStorm ? 190.f : 100.f, bStorm ? 1.3f : 0.8f, R * 0.5f);
+	PulseLight(Origin, bStorm ? 12000.f : 4000.f, Spec.ImpactDelay * 1.3f);
+}
+
+void ANagaraAstra_Gather::TickAstra(float Dt)
+{
+	const AActor* Caster = Combat.IsValid() ? Combat->GetOwner() : nullptr;
+	if (!Caster || IsAstraDone())
+	{
+		return;
+	}
+	// needles of light pulled in from all round to the chest; for the Storm, broken ground lifts with the hero
+	const bool bStorm = Spec.Type == ENagaraAstraType::VajraStorm;
+	const FVector Heart = Caster->GetActorLocation() + FVector(0, 0, 35.f);
+	Carry += Dt * float(Budget(bStorm ? 90 : 60, 12));
+	while (Carry >= 1.f)
+	{
+		Carry -= 1.f;
+		FVector Dir = Rng.VRand();
+		Dir.Z = FMath::Abs(Dir.Z) * 0.6f;
+		const float D = Rng.FRandRange(140.f, bStorm ? 420.f : 240.f), Life = Rng.FRandRange(0.16f, 0.26f);
+		SpawnParticle(Rng.FRand() < 0.3f ? NagaraAstraPool::Gold : NagaraAstraPool::Energy, Heart + Dir * D, -Dir * (D / Life) * 0.85f,
+			FVector(0.10f, 0.02f, 0.02f), FVector(0.22f, 0.012f, 0.012f), Life, 0.f, 0.f, 0.f, NagaraAstraParticleFlags::Stretch);
+		if (bStorm && Rng.FRand() < 0.2f)
+		{
+			const float S = Rng.FRandRange(0.05f, 0.2f);
+			SpawnParticle(NagaraAstraPool::Stone, Origin + YawDir(Rng.FRandRange(0.f, 360.f)) * Rng.FRandRange(90.f, 380.f), FVector(0, 0, Rng.FRandRange(120.f, 420.f)),
+				FVector(S), FVector(S), 0.9f, -120.f, 0.5f, Rng.FRandRange(60.f, 200.f));
+		}
+	}
 }

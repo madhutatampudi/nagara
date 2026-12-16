@@ -12,12 +12,16 @@
 #include "NagaraHUD.h"
 #include "NagaraHUDPalette.h"
 #include "NagaraCombatComponent.h"
+#include "NagaraGameUserSettings.h"
+#include "CommonInputSubsystem.h"
+#include "Misc/App.h"
 #include "NagaraItems.h"
 #include "NagaraMapGenerator.h"
 #include "NagaraPlayerController.h"
 #include "NagaraRouteSubsystem.h"
 #include "NagaraRunSubsystem.h"
 #include "NagaraSideMission.h"
+#include "NagaraInteractable.h"
 #include "NagaraTerrain.h"
 #include "NagaraTerrainActor.h"
 #include "NagaraWorlds.h"
@@ -43,8 +47,6 @@ namespace
 	// texture sizes (pixels) and the rectangles the code draws into, from hud_art.py's HUD_LAYOUT
 	constexpr float VitalsTexW = 544.f, VitalsTexH = 111.f;
 	constexpr float VitalsCutU = 418.f;                       // up to the long bar's arrow tip; its three diamonds left out
-	constexpr float HealthX0 = 99.f, HealthY0 = 47.f, HealthX1 = 390.f, HealthY1 = 76.f;
-	constexpr float SmallX0 = 115.f, SmallY0 = 81.f, SmallX1 = 192.f, SmallY1 = 95.f;
 	constexpr float MedalX = 57.f, MedalY = 59.f;
 	constexpr float CompassTexW = 685.f, CompassTexH = 106.f;
 	constexpr float BandX0 = 53.f, BandY0 = 53.f, BandX1 = 633.f, BandY1 = 74.f, CrestX = 347.f;
@@ -63,7 +65,7 @@ namespace
 	};
 
 	/** Unexplored land on the maps: dimmer, still readable as land */
-	FLinearColor Unseen(const FLinearColor& C) { return FMath::Lerp(C, FLinearColor(0.20f, 0.22f, 0.13f), 0.45f); }
+	FLinearColor Unseen(const FLinearColor& C) { return FMath::Lerp(C, FLinearColor(0.10f, 0.15f, 0.15f), 0.56f); }
 
 	/** One map sample in the owner's painted style (olive land, darker woods, slate water, pale trails), used by the
 	 *  minimap and the Tab map; unseen land is darkened */
@@ -76,11 +78,11 @@ namespace
 		}
 		else if (const float Depth = NagaraTerrain::SampleWaterDepth(T, L); Depth > 0.f)
 		{
-			C = FMath::Lerp(FLinearColor(0.36f, 0.50f, 0.50f), FLinearColor(0.20f, 0.33f, 0.38f), FMath::Clamp(Depth / 300.f, 0.f, 1.f));
+			C = FMath::Lerp(FLinearColor(0.32f, 0.63f, 0.63f), FLinearColor(0.10f, 0.34f, 0.42f), FMath::Clamp(Depth / 300.f, 0.f, 1.f));
 		}
 		else if (NagaraTerrain::SampleTrailEdgeDistance(T, L) < 0.f)
 		{
-			C = FLinearColor(0.80f, 0.74f, 0.52f);
+			C = FLinearColor(0.95f, 0.84f, 0.57f);
 		}
 		else if (NagaraTerrain::SlopeDegAt(T, L) >= T.Spec.MaxWalkSlopeDeg)
 		{
@@ -298,7 +300,7 @@ void ANagaraHUD::DrawCompass(const UNagaraRouteSubsystem* Route)
 	const float K = BarW / CompassTexW;
 	const float BarH = CompassTexH * K;
 	const float X0 = W * 0.5f - BarW * 0.5f;
-	const float Y0 = 22.f;
+	const float Y0 = 34.f; // the distance above the bar needs its own line on the screen
 	const float CX = X0 + CrestX * K;
 	const float BandMidY = Y0 + (BandY0 + BandY1) * 0.5f * K;
 	// the live-tracking shimmer: a glow breathing under the crest and sparks rising from it (drawn behind the bar)
@@ -350,6 +352,14 @@ void ANagaraHUD::DrawCompass(const UNagaraRouteSubsystem* Route)
 			Box(SX - 0.75f, BandMidY - 4.f, 1.5f, 8.f, A(Gold, 0.5f * Alpha));
 		}
 	}
+	if (bWaypoint)
+	{
+		const FVector To = Waypoint - Pawn->GetActorLocation();
+		const float WX = CX + FMath::Clamp(FMath::FindDeltaAngleDegrees(Heading, float(To.Rotation().Yaw)) / 90.f, -1.f, 1.f) * Half;
+		Arrow(Canvas, S, HudOpacityScale, WX, BandMidY + 24.f, 8.f, 0.f, Obsidian);
+		Arrow(Canvas, S, HudOpacityScale, WX, BandMidY + 24.f, 6.f, 0.f, Teal);
+		Label(FString::Printf(TEXT("%.0f m"), To.Size2D() / 100.f), WX, BandMidY + 34.f, Font(15.f, true), Teal, EAlign::Center);
+	}
 	// the objective: a gold diamond on the band, its distance above the bar on a thin line
 	FVector Target;
 	if (!ObjectiveWorld(Route, Target))
@@ -377,24 +387,39 @@ void ANagaraHUD::DrawCompass(const UNagaraRouteSubsystem* Route)
 
 void ANagaraHUD::DrawVitals(const UNagaraCombatComponent* Combat, float Dt)
 {
-	const float MaxHP = FMath::Max(Combat->GetMaxHP(), 1.f);
-	const float HP = FMath::Clamp(Combat->GetHP(), 0.f, MaxHP);
-	if (ShownHP < 0.f)
-	{
-		ShownHP = GhostHP = LastHP = HP;
-	}
-	if (HP < LastHP - 0.01f) { HurtFlash = 1.f; }
-	// a flash for a real heal (a potion), not for a Ration's slow trickle
-	if (HP > LastHP + MaxHP * 0.01f) { HealFlash = 1.f; }
-	LastHP = HP;
-	HurtFlash = FMath::Max(0.f, HurtFlash - Dt * 3.f);
-	HealFlash = FMath::Max(0.f, HealFlash - Dt * 1.6f);
-	ShownHP = FMath::FInterpTo(ShownHP, HP, Dt, 14.f);
-	GhostHP = GhostHP > HP ? FMath::FInterpConstantTo(GhostHP, HP, Dt, MaxHP * 0.22f) : HP;
-	const bool bLow = HP / MaxHP < 0.3f && Combat->IsAlive();
-	const float Pulse = 0.5f + 0.5f * FMath::Sin(float(Time) * 7.f);
+	const UNagaraGameUserSettings* Settings = UNagaraGameUserSettings::Get();
+	const bool bMotion = !Settings || !Settings->bReduceMotion;
+	const bool bGlow = bMotion && (!Settings || !Settings->bReduceFlashing);
+	const float HP = FMath::Clamp(Combat->GetHP() / FMath::Max(Combat->GetMaxHP(), 1.f), 0.f, 1.f);
+	const bool bLegacy = Combat->bUseLegacyAgniAstra;
+	const float CD = Combat->GetAstraCooldownRemaining();
+	const float Ready = bLegacy ? (Combat->AstraCooldown > 0.f ? 1.f - FMath::Clamp(CD / Combat->AstraCooldown, 0.f, 1.f) : 1.f)
+		: FMath::Clamp(Combat->GetAstraEnergy() / FMath::Max(Combat->GetMaxAstraEnergy(), 1.f), 0.f, 1.f);
+	const bool bReady = bLegacy ? CD <= 0.f : Combat->CanCastAstra(Combat->GetSelectedAstra());
 
-	// the owner's frame: medallion and long bar, 1 unit per texture pixel
+	// Losses register immediately with a trailing chip. Gains ease up and settle exactly on the rail.
+	auto Advance = [Dt, bMotion](float Value, float& Shown, float& Trail)
+	{
+		if (!bMotion || Shown < 0.f)
+		{
+			Shown = Trail = Value;
+			return;
+		}
+		Shown = FMath::Min(Value, FMath::Lerp(Shown, Value, 1.f - FMath::Exp(-16.f * Dt)));
+		if (Value - Shown < 0.001f) { Shown = Value; }
+		Trail = FMath::Max(Shown, FMath::FInterpConstantTo(Trail, Shown, Dt, 0.85f));
+	};
+	Advance(HP, ShownHP, GhostHP);
+	Advance(Ready, ShownEnergy, GhostEnergy);
+	HurtFlash = HP < LastHP ? 1.f : FMath::Max(0.f, HurtFlash - Dt * 3.f);
+	HealFlash = LastHP >= 0.f && HP > LastHP + 0.01f ? 1.f : FMath::Max(0.f, HealFlash - Dt * 1.6f);
+	EnergyGlow = LastEnergy >= 0.f && ((bReady && !bWasAstraReady) || (Ready == 1.f && LastEnergy < 1.f))
+		? 1.f : FMath::Max(0.f, EnergyGlow - Dt * 1.6f);
+	LastHP = HP;
+	LastEnergy = Ready;
+	bWasAstraReady = bReady;
+	const bool bLow = HP < 0.3f && Combat->IsAlive();
+	const float Pulse = bGlow ? 0.5f + 0.5f * FMath::Sin(float(Time) * 5.f) : 0.f;
 	const float X = 34.f;
 	const float Y = H - 146.f;
 	if (UTexture2D* Frame = HudTex(TEXT("T_HUD_VitalsFrame")))
@@ -402,57 +427,89 @@ void ANagaraHUD::DrawVitals(const UNagaraCombatComponent* Combat, float Dt)
 		Tex(Frame, X, Y, VitalsCutU, VitalsTexH, FLinearColor::White, 0.f, 0.f, VitalsCutU / VitalsTexW, 1.f);
 	}
 
-	// Owner 2026-12-01: the bars are swapped - Astra energy fills the long bar, health the small bar under it.
-	const float LongX = X + HealthX0 + 1.f;
-	const float LongY = Y + HealthY0;
-	const float LongW = HealthX1 - HealthX0 - 14.f;   // the fill stops short of the bar's arrow tip, as in the sheet
-	const float LongH = HealthY1 - HealthY0;
-
-	// ---- health (small bar): the sheet's own painted fill, stretched to the share left, its bright tip riding the end
-	const float BX = X + SmallX0 + 1.f;
-	const float BY = Y + SmallY0 + 1.f;
-	const float BW = SmallX1 - SmallX0 - 12.f;
-	const float BH = SmallY1 - SmallY0 - 2.f;
-	const float Pct = FMath::Clamp(ShownHP / MaxHP, 0.f, 1.f);
-	const float Ghost = FMath::Clamp(GhostHP / MaxHP, 0.f, 1.f);
-	Box(BX, BY + BH * 0.14f, BW * Ghost, BH * 0.72f, A(Parchment, 0.28f)); // what the last hits took, draining
-	const FLinearColor Tint = bLow ? FMath::Lerp(FLinearColor(1.f, 0.35f, 0.3f), FLinearColor(1.f, 0.15f, 0.1f), Pulse)
-		: FMath::Lerp(FLinearColor::White, FLinearColor(1.4f, 1.4f, 1.4f), HealFlash * 0.5f);
-	UTexture2D* Fill = HudTex(TEXT("T_HUD_HealthFill"));
-	UTexture2D* Tip = HudTex(TEXT("T_HUD_HealthTip"));
-	const float FillW = BW * Pct;
-	if (Fill && FillW > 0.5f)
+	// Pixel coordinates inside the 544x111 gold frame. The painted fills have their own dark trim, cropped by V0/V1.
+	struct FRail { float StartX, TopY, FlatEnd, TipX, Height, V0, V1; };
+	constexpr FRail AstraRail{99.f, 48.f, 393.f, 406.f, 24.f, 0.07f, 0.88f};
+	constexpr FRail HealthRail{115.f, 82.f, 187.f, 193.f, 12.f, 0.14f, 0.77f};
+	auto DrawRail = [&](const FRail& Rail, UTexture2D* Paint, float Share, float Trail, FLinearColor Tint,
+		FLinearColor Chip, float Flash, bool bRound)
 	{
-		// the left part of the painted fill, so a low bar is the sheet's darker green and a full one reaches the light
-		Tex(Fill, BX, BY, FillW, BH, Tint, 0.f, 0.f, FMath::Max(Pct, 0.05f), 1.f);
-	}
-	if (Tip && Pct > 0.02f)
+		const float Length = Rail.TipX - Rail.StartX;
+		const float End = Rail.StartX + Length * Share;
+		const float FlatW = FMath::Min(End, Rail.FlatEnd) - Rail.StartX;
+		const float Top = Y + Rail.TopY;
+		const float Left = X + Rail.StartX;
+		const float Height = Rail.Height;
+		if (Trail > Share)
+		{
+			const float ChipEnd = FMath::Min(Rail.FlatEnd, Rail.StartX + Length * Trail);
+			if (ChipEnd > End) { Box(X + End, Top + Height * 0.1f, ChipEnd - End, Height * 0.8f, Chip); }
+		}
+		if (Share <= 0.f || !Paint || !Paint->GetResource()) { return; }
+		auto U = [&](float Px) { return 0.10f + 0.82f * (Px - Rail.StartX) / Length; };
+		const float Bright = bGlow ? Flash : 0.f;
+		Tint = FMath::Lerp(Tint, FLinearColor(1.5f, 1.5f, 1.3f), Bright * 0.7f);
+		Tex(Paint, Left, Top, FlatW, Height, Tint, U(Rail.StartX), Rail.V0, U(Rail.StartX + FlatW), Rail.V1);
+		if (End > Rail.FlatEnd)
+		{
+			// Clip the arrow or rounded cap at the live fill point, preserving the outer gold frame.
+			auto Point = [&](float Px, float V) { return FVector2D(X + Px, Top + V * Height) * S; };
+			auto UV = [&](float Px, float V) { return FVector2D(U(Px), FMath::Lerp(Rail.V0, Rail.V1, V)); };
+			auto Triangle = [&](float A0, float A1, float B0, float B1, float C0, float C1)
+			{
+				FCanvasTriangleItem Tri(Point(A0,A1), Point(B0,B1), Point(C0,C1),
+					UV(A0,A1), UV(B0,B1), UV(C0,C1), Paint->GetResource());
+				FLinearColor TriColor = Tint;
+				TriColor.A *= HudOpacityScale;
+				Tri.SetColor(TriColor);
+				Tri.BlendMode = SE_BLEND_Translucent;
+				Canvas->DrawItem(Tri);
+			};
+			const int32 Steps = bRound ? 3 : 1;
+			float PrevX = Rail.FlatEnd;
+			float PrevInset = 0.f;
+			for (int32 i = 1; i <= Steps; ++i)
+			{
+				const float NextX = FMath::Min(End, FMath::Lerp(Rail.FlatEnd, Rail.TipX, float(i) / Steps));
+				const float T = (NextX - Rail.FlatEnd) / (Rail.TipX - Rail.FlatEnd);
+				const float Inset = 0.5f * (bRound ? 1.f - FMath::Sqrt(FMath::Max(0.f, 1.f - T*T)) : T);
+				Triangle(PrevX, PrevInset, NextX, Inset, PrevX, 1.f - PrevInset);
+				if (Inset < 0.5f) { Triangle(NextX, Inset, NextX, 1.f - Inset, PrevX, 1.f - PrevInset); }
+				if (NextX >= End) { break; }
+				PrevX = NextX;
+				PrevInset = Inset;
+			}
+		}
+		// the live end glows: light gathering toward it over a short run, then one bright edge (the sheet's tip)
+		constexpr int32 Slices = 16;
+		const float TipWidth = FMath::Min(FlatW, Height * 2.4f);
+		const float Shine = Share < 1.f ? 0.55f + 0.15f * Pulse : 0.f;
+		const FLinearColor Light = FMath::Lerp(Tint, FLinearColor(0.85f, 1.f, 0.72f), 0.7f);
+		for (int32 i = 0; i < Slices; ++i)
+		{
+			Box(Left + FlatW - TipWidth + TipWidth * i / Slices, Top, TipWidth / Slices, Height, A(Light, Shine * FMath::Square((i + 1.f) / Slices)));
+		}
+		if (Share < 1.f) { Box(Left + FlatW - 1.5f, Top - 1.f, 2.5f, Height + 2.f, A(FLinearColor(0.95f, 1.f, 0.86f), 0.9f)); }
+		if (Bright > 0.f)
+		{
+			const float SweepW = FMath::Min(FlatW, Height * 3.f);
+			for (int32 i = 0; i < Slices; ++i)
+			{
+				Box(Left + (FlatW - SweepW) * (1.f - Bright) + SweepW * i / Slices, Top, SweepW / Slices, Height,
+					A(Light, 0.5f * FMath::Sin(PI * Bright) * FMath::Sin(PI * (i + 0.5f) / Slices)));
+			}
+		}
+	};
+	const FLinearColor HealthTint = bLow ? FLinearColor(1.f, 0.36f - 0.19f * Pulse, 0.24f) : FLinearColor::White;
+	DrawRail(HealthRail, HudTex(TEXT("T_HUD_HealthFill")), ShownHP, GhostHP, HealthTint, A(Blood, 0.85f), HealFlash, true);
+	DrawRail(AstraRail, HudTex(TEXT("T_HUD_SmallFill")), ShownEnergy, GhostEnergy, FLinearColor::White, A(Teal, 0.38f), EnergyGlow, false);
+	if (Combat->GetState() == ENagaraCombatState::Staggered)
 	{
-		const float TipW = 23.f * (BH / 29.f);
-		const float Glow = 0.85f + 0.15f * FMath::Sin(float(Time) * 4.f);
-		Tex(Tip, BX + FillW - TipW * 0.6f, BY, TipW, BH, FLinearColor(Tint.R, Tint.G, Tint.B, Glow));
-	}
-	const ENagaraCombatState State = Combat->GetState();
-	if (State == ENagaraCombatState::Staggered)
-	{
-		Label(TEXT("STAGGERED"), LongX + LongW, Y + 25.f, Font(11.f, true), Blood, EAlign::Right);
-	}
-
-	// ---- Astra energy in the long bar (the sheet's small fill), the medallion's orb glowing when the Astra is ready
-	const bool bLegacy = Combat->bUseLegacyAgniAstra;
-	const float MaxEnergy = FMath::Max(Combat->GetMaxAstraEnergy(), 1.f);
-	const float Energy = Combat->GetAstraEnergy();
-	const float CD = Combat->GetAstraCooldownRemaining();
-	const float Ready = bLegacy ? (Combat->AstraCooldown > 0.f ? 1.f - FMath::Clamp(CD / Combat->AstraCooldown, 0.f, 1.f) : 1.f)
-		: FMath::Clamp(Energy / MaxEnergy, 0.f, 1.f);
-	const bool bReady = bLegacy ? CD <= 0.f : Combat->CanCastAstra(Combat->GetSelectedAstra());
-	if (UTexture2D* Small = HudTex(TEXT("T_HUD_SmallFill")); Small && Ready > 0.01f)
-	{
-		Tex(Small, LongX, LongY, LongW * Ready, LongH, FLinearColor::White, 0.f, 0.f, FMath::Max(Ready, 0.05f), 1.f);
+		Label(TEXT("STAGGERED"), X + AstraRail.TipX, Y + 25.f, Font(11.f, true), Blood, EAlign::Right);
 	}
 	const float EX = X + MedalX;
 	const float EY = Y + MedalY;
-	const float OrbBreath = 0.5f + 0.5f * FMath::Sin(float(Time) * 3.f);
+	const float OrbBreath = bGlow ? 0.5f + 0.5f * FMath::Sin(float(Time) * 3.f) : 0.f;
 	Disc(Canvas, S, HudOpacityScale, EX, EY, 21.f, A(Obsidian, 0.5f * (1.f - Ready)));
 	Disc(Canvas, S, HudOpacityScale, EX, EY, 26.f + 3.f * OrbBreath, A(Emerald, (bReady ? 0.16f : 0.05f) + 0.08f * OrbBreath));
 	if (!bLegacy)
@@ -460,7 +517,7 @@ void ANagaraHUD::DrawVitals(const UNagaraCombatComponent* Combat, float Dt)
 		DrawAstraSlots(Combat, X + VitalsCutU + 28.f, Y + MedalY);
 	}
 	DrawBuffs(X + VitalsCutU + 6.f, Y + VitalsTexH - 2.f);
-	DrawQuickSlots(Combat, X + 84.f, Y - 84.f);
+	if (!bFullMapWasOpen) { DrawQuickSlots(Combat, X + 84.f, Y - 84.f); }
 }
 
 void ANagaraHUD::DrawAstraSlots(const UNagaraCombatComponent* Combat, float X, float CY)
@@ -524,7 +581,11 @@ void ANagaraHUD::DrawQuickSlots(const UNagaraCombatComponent* Combat, float X, f
 		const float SX = X + i * (Size + Gap);
 		const int32 Held = Run->GetItemCount(Item);
 		// the selected slot: a soft gold glow behind it and a little larger (Q moves it, G uses it)
-		const float Grow = i == Selected ? 4.f : 0.f;
+		if (SlotSeen[i] >= 0 && (SlotSeen[i] != Held || (i == Selected && SlotSelected != Selected))) { SlotPop[i] = 1.f; }
+		SlotSeen[i] = Held;
+		SlotPop[i] = FMath::Max(0.f, SlotPop[i] - GetWorld()->GetDeltaSeconds() * 5.f);
+		const UNagaraGameUserSettings* Calm = UNagaraGameUserSettings::Get();
+		const float Grow = (i == Selected ? 4.f : 0.f) + (Calm && Calm->bReduceMotion ? 0.f : 7.f * SlotPop[i] * SlotPop[i]);
 		if (i == Selected)
 		{
 			const float Glow = 0.5f + 0.5f * FMath::Sin(float(Time) * 3.f);
@@ -554,6 +615,7 @@ void ANagaraHUD::DrawQuickSlots(const UNagaraCombatComponent* Combat, float X, f
 			Label(FString::Printf(TEXT("%.0fs"), FMath::CeilToFloat(Left)), SX + Size * 0.5f, Y + SlotH + 3.f, Font(10.f, true), A(Gold, 0.95f), EAlign::Center);
 		}
 	}
+	SlotSelected = Selected;
 }
 
 // ------------------------------------------------------------------ the world's map colours, painted once (C72)
@@ -692,8 +754,8 @@ void ANagaraHUD::DrawMinimapV2(const ANagaraMapGenerator* Map)
 {
 	const ANagaraTerrain* TerrainActor = Map ? Map->GetTerrain() : nullptr;
 	const APawn* Pawn = GetOwningPawn();
-	const APlayerController* PC = GetOwningPlayerController();
-	if (!TerrainActor || !Pawn || !PC)
+	const ANagaraPlayerController* PC = Cast<ANagaraPlayerController>(GetOwningPlayerController());
+	if (!TerrainActor || !Pawn || !PC || PC->IsFullMapOpen())
 	{
 		return;
 	}
@@ -710,11 +772,13 @@ void ANagaraHUD::DrawMinimapV2(const ANagaraMapGenerator* Map)
 	const float CmPerPixel = CmPerUnit * (2.f * R) / MinimapPx;
 
 	// repaint the disc round the hero ten times a second; it is turned with the camera every frame, so turning is smooth
-	if (Time - MinimapPaintedAt > 0.1 || Time < MinimapPaintedAt || !MinimapTexture)
+	if (!MinimapTexture || Time < MinimapPaintedAt || Time - MinimapPaintedAt > 1.0
+		|| (Time - MinimapPaintedAt > 0.1 && FVector2D::DistSquared(Me, LastDiscCentre) >= 2500.0))
 	{
 		EnsureMapColourGrid(T); // once per world, logged on its own line; not counted in the repaint time below
 		const double T0 = FPlatformTime::Seconds();
 		PaintMinimap(Map, Me, CmPerPixel);
+		LastDiscCentre = Me;
 		MinimapPaintedAt = Time;
 		// its cost on the game thread, logged every 100 paints (C72)
 		static double PaintMs = 0.0, PaintMax = 0.0;
@@ -746,14 +810,11 @@ void ANagaraHUD::DrawMinimapV2(const ANagaraMapGenerator* Map)
 
 	// the radar: rings round the hero and two arrowed arcs sweeping round (the sheet's "spinning radar animation")
 	const float Spin = float(Time) * 70.f;
-	for (const float RR : { 14.f, 25.f, 36.f })
-	{
-		Arc(Canvas, S, HudOpacityScale, CX, CY, RR, 0.f, 360.f, 1.3f, A(Teal, 0.5f));
-	}
+	Arc(Canvas, S, HudOpacityScale, CX, CY, 25.f, 0.f, 360.f, 1.3f, A(Teal, 0.30f));
 	for (int32 k = 0; k < 2; ++k)
 	{
 		const float Start = Spin + k * 180.f;
-		Arc(Canvas, S, HudOpacityScale, CX, CY, 44.f, Start, 70.f, 2.f, A(Teal, 0.75f));
+		Arc(Canvas, S, HudOpacityScale, CX, CY, 44.f, Start, 70.f, 1.6f, A(Teal, 0.38f));
 		const float End = FMath::DegreesToRadians(Start + 70.f);
 		Arrow(Canvas, S, HudOpacityScale, CX + FMath::Sin(End) * 44.f, CY - FMath::Cos(End) * 44.f, 5.f, Start + 70.f + 90.f, A(Teal, 0.9f));
 	}
@@ -782,16 +843,32 @@ void ANagaraHUD::DrawMinimapV2(const ANagaraMapGenerator* Map)
 	RefreshMissions();
 	for (const TWeakObjectPtr<ANagaraSideMission>& Mi : Missions)
 	{
-		if (!Mi.IsValid() || Mi->GetMissionState() == ENagaraSideMissionState::Hidden)
+		if (!Mi.IsValid() || (Mi->GetMissionState() == ENagaraSideMissionState::Hidden && Mi->GetKind() != ENagaraMissionKind::ShrineTrial))
 		{
 			continue;
 		}
 		const FVector2D P = ToScreen(TerrainActor->ToLocal(Mi->GetSiteWorld()));
 		if (FVector2D::Distance(P, FVector2D(CX, CY)) <= Inside)
 		{
-			DrawMissionMark(Mi.Get(), P.X, P.Y, 1.f);
+			if (Mi->GetKind() == ENagaraMissionKind::ShrineTrial && Mi->GetMissionState() != ENagaraSideMissionState::Done)
+			{
+				DrawShrinePin(P.X, P.Y, 0.85f, Gold);
+			}
+			else { DrawMissionMark(Mi.Get(), P.X, P.Y, 1.f); }
 		}
 	}
+	auto MiniShrine = [&](const FVector& Location, FLinearColor Tint)
+	{
+		const FVector2D P = ToScreen(TerrainActor->ToLocal(Location));
+		const FVector2D Offset = P - FVector2D(CX, CY);
+		if (Offset.Size() > Inside) { return; }
+		// The opening shrine is only a few metres away, so lift its symbol clear of the player.
+		const FVector2D Pin = Offset.Size() >= 20.f ? P : FVector2D(CX, CY) +
+			(Offset.IsNearlyZero() ? FVector2D(0.f, -1.f) : Offset.GetSafeNormal()) * 20.f;
+		DrawShrinePin(Pin.X, Pin.Y, 0.86f, Tint);
+	};
+	for (const FVector& Location : Map->GetShrineLocations()) { MiniShrine(Location, Parchment); }
+	if (MapBoonShrine.IsValid() && MapBoonShrine->CanInteractNow()) { MiniShrine(MapBoonShrine->GetActorLocation(), Teal); }
 	// the objective: on the map in range, otherwise on the rim pointing toward it
 	if (FVector Target; ObjectiveWorld(GetWorld()->GetSubsystem<UNagaraRouteSubsystem>(), Target))
 	{
@@ -803,6 +880,14 @@ void ANagaraHUD::DrawMinimapV2(const ANagaraMapGenerator* Map)
 		}
 		Diamond(G.X, G.Y, 7.f, Obsidian);
 		Diamond(G.X, G.Y, 5.f, Gold);
+	}
+	if (bWaypoint)
+	{
+		FVector2D G = ToScreen(TerrainActor->ToLocal(Waypoint));
+		const FVector2D D = G - FVector2D(CX, CY);
+		if (D.Size() > Inside) { G = FVector2D(CX, CY) + D.GetSafeNormal() * Inside; }
+		Arrow(Canvas, S, HudOpacityScale, G.X, G.Y, 9.f, 180.f, Obsidian);
+		Arrow(Canvas, S, HudOpacityScale, G.X, G.Y, 7.f, 180.f, Teal);
 	}
 	// the hero: a teal arrow for where they face, relative to the camera
 	const float Facing = FMath::FindDeltaAngleDegrees(Yaw, Pawn->GetActorRotation().Yaw);
@@ -840,9 +925,28 @@ void ANagaraHUD::RefreshMissions()
 	}
 	MissionsAt = Time;
 	Missions.Reset();
+	MapBoonShrine.Reset();
+	for (TActorIterator<ANagaraInteractable> It(GetWorld()); It; ++It)
+	{
+		if (It->bRunShrine) { MapBoonShrine = *It; break; }
+	}
 	for (TActorIterator<ANagaraSideMission> It(GetWorld()); It; ++It)
 	{
 		Missions.Add(*It);
+	}
+}
+
+// A stepped spire, shared by the legend and both maps. Numbers match nagara.GoShrine.
+void ANagaraHUD::DrawShrinePin(float X, float Y, float Scale, FLinearColor Tint, int32 Number)
+{
+	Disc(Canvas, S, HudOpacityScale, X, Y, 12.f * Scale, Obsidian);
+	Box(X - 7.f * Scale, Y + 5.f * Scale, 14.f * Scale, 2.f * Scale, Tint);
+	Box(X - 5.f * Scale, Y + 1.f * Scale, 10.f * Scale, 2.5f * Scale, Tint);
+	Diamond(X, Y - 4.f * Scale, 4.2f * Scale, Tint);
+	if (Number > 0)
+	{
+		Disc(Canvas, S, HudOpacityScale, X + 14.f, Y - 10.f, 10.f, Obsidian);
+		Label(FString::FromInt(Number), X + 14.f, Y - 19.f, Font(12.f, true), Tint, EAlign::Center);
 	}
 }
 
@@ -888,6 +992,28 @@ void ANagaraHUD::BuildFullMapTexture(const ANagaraMapGenerator* Map)
 		return;
 	}
 	const float Step = T.SizeX / TW;
+	// seen ground as a small blurred mask, so its edge is a soft glow of memory and not a staircase of squares
+	constexpr int32 Div = 8;
+	const int32 MW = TW / Div + 1, MH = TH / Div + 2;
+	TArray<float> Seen, Tmp;
+	Seen.SetNumZeroed(MW * MH);
+	for (int32 Y = 0; Y < MH; ++Y)
+	{
+		for (int32 X = 0; X < MW; ++X) { Seen[Y * MW + X] = Map->IsSeenV2(FVector2D(X * Div * Step, Y * Div * Step - T.SizeY * 0.5f)) ? 1.f : 0.f; }
+	}
+	for (int32 Pass = 0; Pass < 3; ++Pass)
+	{
+		Tmp = Seen;
+		for (int32 Y = 1; Y < MH - 1; ++Y)
+		{
+			for (int32 X = 1; X < MW - 1; ++X)
+			{
+				float Sum = 0.f;
+				for (int32 DY = -1; DY <= 1; ++DY) { for (int32 DX = -1; DX <= 1; ++DX) { Sum += Tmp[(Y + DY) * MW + X + DX]; } }
+				Seen[Y * MW + X] = Sum / 9.f;
+			}
+		}
+	}
 	TArray64<uint8> Pixels;
 	Pixels.SetNumUninitialized(int64(TW) * TH * 4);
 	for (int32 Y = 0; Y < TH; ++Y)
@@ -898,14 +1024,16 @@ void ANagaraHUD::BuildFullMapTexture(const ANagaraMapGenerator* Map)
 			const FVector2D L((X + 0.5f) * Step, (Y + 0.5f) * Step - T.SizeY * 0.5f);
 			float Shade;
 			FLinearColor C = GridColour(L, Shade);
-			if (!Map->IsSeenV2(L))
-			{
-				C = Unseen(C);
-			}
+			const int32 MX = X / Div, MY = Y / Div;
+			const float FX = float(X % Div) / Div, FY = float(Y % Div) / Div;
+			const float* M = &Seen[MY * MW + MX];
+			C = FMath::Lerp(Unseen(C), C, FMath::Lerp(FMath::Lerp(M[0], M[1], FX), FMath::Lerp(M[MW], M[MW + 1], FX), FY));
 			C *= Shade; // hill shade, light from the upper left
+			const float Edge = FMath::Min(FMath::Min(X, TW - 1 - X) / (TW * 0.05f), FMath::Min(Y, TH - 1 - Y) / (TH * 0.16f));
+			const float Fade = FMath::SmoothStep(0.f, 1.f, Edge);
 			const FColor P = ToBGRA(C, 1.f);
 			uint8* Out = &Pixels[(int64(Y) * TW + X) * 4];
-			Out[0] = P.B; Out[1] = P.G; Out[2] = P.R; Out[3] = 255;
+			Out[0] = P.B; Out[1] = P.G; Out[2] = P.R; Out[3] = uint8(255.f * Fade);
 		}
 	}
 	FullMapTexture = UTexture2D::CreateTransient(TW, TH, PF_B8G8R8A8, NAME_None, Pixels);
@@ -935,6 +1063,7 @@ void ANagaraHUD::DrawFullMap(const ANagaraMapGenerator* Map)
 	{
 		bFullMapWasOpen = false;
 		bMapDragging = false;
+		bMapMouseDown = false;
 		return;
 	}
 	const FNagaraTerrain& T = TerrainActor->GetTerrain();
@@ -944,40 +1073,104 @@ void ANagaraHUD::DrawFullMap(const ANagaraMapGenerator* Map)
 		const double T0 = FPlatformTime::Seconds();
 		BuildFullMapTexture(Map);
 		UE_LOG(LogTemp, Display, TEXT("NAGARA_HUD Tab map painted in %.1f ms"), (FPlatformTime::Seconds() - T0) * 1000.0);
-		MapZoom = 1.f;
+		MapZoom = MapZoomTarget = 1.f;
 		MapCentre = FVector2D(T.SizeX * 0.5f, 0.f);
+		bMapGliding = false;
+		MapRow = INDEX_NONE;
 		bFullMapWasOpen = true;
 	}
+	const TArray<FVector>& Shrines = Map->GetShrineLocations();
+	const float PX = W * 0.04f, PY = 92.f;
+	const float RailW = Shrines.IsEmpty() ? 0.f : FMath::Clamp(0.19f * W, 232.f, 330.f);
+	const float PW = W - 2.f * PX - RailW, PH = H - PY - 176.f;
+	const float RailX = PX + PW + 34.f, RailRight = W - PX;
+	const float RowH = FMath::Min(60.f, (PH - 200.f) / FMath::Max(1, Shrines.Num()));
+	const float BaseScale = FMath::Min(PW / T.SizeX, PH / T.SizeY);
+	const UNagaraGameUserSettings* Settings = UNagaraGameUserSettings::Get();
+	const bool bCalm = Settings && Settings->bReduceMotion;
+	const float Dt = FMath::Min(float(FApp::GetDeltaTime()), 0.1f);
+	const UCommonInputSubsystem* Input = UCommonInputSubsystem::Get(PC->GetLocalPlayer());
+	const bool bPad = Input && Input->GetCurrentInputType() == ECommonInputType::Gamepad;
+	const FVector2D Mid(PX + PW * 0.5f, PY + PH * 0.5f);
+	const float FirstRowY = PY + 76.f;
+	// a press and release that barely moved is a click; anything longer is a drag
+	bool bClick = false, bClear = false, bInside = false;
+	int32 HoverShrine = INDEX_NONE, PickRow = INDEX_NONE;
+	FVector2D Mouse(-1000.f, -1000.f);
+
 	const float Steps = PC->ConsumeMapZoomSteps();
-	if (Steps != 0.f)
-	{
-		MapZoom = FMath::Clamp(MapZoom * FMath::Pow(1.25f, Steps), 1.f, 8.f);
-	}
-
-	Box(0.f, 0.f, W, H, A(Obsidian, 0.8f));
-	const float PX = 110.f, PY = 92.f;
-	const float PW = W - 220.f, PH = H - 200.f;
-	const float Scale = FMath::Min(PW / T.SizeX, PH / T.SizeY) * MapZoom; // units per cm
-
-	// drag with the left mouse button
+	if (Steps != 0.f) { MapZoomTarget = FMath::Clamp(MapZoomTarget * FMath::Pow(1.25f, Steps), 1.f, 8.f); bMapGliding = false; MapZoomAnchor = FVector2D::ZeroVector; }
 	float MouseX = 0.f, MouseY = 0.f;
-	if (PC->GetMousePosition(MouseX, MouseY))
+	if (!bPad && PC->GetMousePosition(MouseX, MouseY))
 	{
-		const FVector2D Mouse(MouseX / S, MouseY / S);
-		if (PC->IsInputKeyDown(EKeys::LeftMouseButton))
+		Mouse = FVector2D(MouseX / S, MouseY / S);
+		bInside = Mouse.X >= PX && Mouse.X <= PX + PW && Mouse.Y >= PY && Mouse.Y <= PY + PH;
+		const bool bDown = PC->IsInputKeyDown(EKeys::LeftMouseButton);
+		if (bInside && Steps != 0.f) { MapZoomAnchor = Mouse - Mid; }
+		if (Mouse.X >= RailX && Mouse.X <= RailRight && Shrines.IsValidIndex(FMath::FloorToInt((Mouse.Y - FirstRowY) / RowH)) && Mouse.Y >= FirstRowY)
 		{
-			if (bMapDragging)
-			{
-				MapCentre -= (Mouse - LastMouse) / Scale;
-			}
-			bMapDragging = true;
+			HoverShrine = FMath::FloorToInt((Mouse.Y - FirstRowY) / RowH);
 		}
-		else
+		if (bDown && !bMapMouseDown)
 		{
-			bMapDragging = false;
+			MapPressTravel = 0.f;
+			PickRow = HoverShrine;
+			bMapDragging = bInside;
 		}
+		if (bDown && bMapDragging)
+		{
+			MapPressTravel += float(FVector2D::Distance(Mouse, LastMouse));
+			if (MapPressTravel > 5.f) { MapCentre -= (Mouse - LastMouse) / (BaseScale * MapZoom); bMapGliding = false; }
+		}
+		if (!bDown && bMapMouseDown && bMapDragging) { bClick = MapPressTravel <= 5.f; }
+		if (!bDown) { bMapDragging = false; }
+		bMapMouseDown = bDown;
+		bClear = PC->WasInputKeyJustPressed(EKeys::RightMouseButton);
 		LastMouse = Mouse;
 	}
+	else { bMapDragging = bMapMouseDown = false; }
+	if (bPad)
+	{
+		// right stick pans, triggers zoom, D-pad walks the list, X marks the row, B side keys stay the hero's
+		const FVector2D Stick(PC->GetInputAnalogKeyState(EKeys::Gamepad_RightX), -PC->GetInputAnalogKeyState(EKeys::Gamepad_RightY));
+		if (Stick.SizeSquared() > 0.04) { MapCentre += Stick * (900.f * Dt / (BaseScale * MapZoom)); bMapGliding = false; }
+		const float Push = PC->GetInputAnalogKeyState(EKeys::Gamepad_RightTriggerAxis) - PC->GetInputAnalogKeyState(EKeys::Gamepad_LeftTriggerAxis);
+		if (FMath::Abs(Push) > 0.15f) { MapZoomTarget = FMath::Clamp(MapZoomTarget * FMath::Exp(1.6f * Push * Dt), 1.f, 8.f); MapZoomAnchor = FVector2D::ZeroVector; }
+		const int32 Move = int32(PC->WasInputKeyJustPressed(EKeys::Gamepad_DPad_Down)) - int32(PC->WasInputKeyJustPressed(EKeys::Gamepad_DPad_Up));
+		if (Move != 0 && Shrines.Num() > 0)
+		{
+			MapRow = MapRow == INDEX_NONE ? 0 : (MapRow + Move + Shrines.Num()) % Shrines.Num();
+			PickRow = MapRow;
+		}
+		HoverShrine = Shrines.IsValidIndex(MapRow) ? MapRow : INDEX_NONE;
+		if (HoverShrine != INDEX_NONE && PC->WasInputKeyJustPressed(EKeys::Gamepad_FaceButton_Left))
+		{
+			bWaypoint = !bWaypoint || !Waypoint.Equals(Shrines[HoverShrine], 1.f);
+			Waypoint = Shrines[HoverShrine];
+		}
+	}
+	if (PickRow != INDEX_NONE)
+	{
+		MapZoomTarget = FMath::Max(MapZoomTarget, 3.f);
+		MapZoomAnchor = FVector2D::ZeroVector;
+		MapGlideTo = TerrainActor->ToLocal(Shrines[PickRow]);
+		bMapGliding = true;
+		if (!bPad) { Waypoint = Shrines[PickRow]; bWaypoint = true; }
+	}
+	if (bClear) { bWaypoint = false; }
+	const float OldZoom = MapZoom;
+	MapZoom = bCalm || FMath::IsNearlyEqual(MapZoom, MapZoomTarget, 0.002f) ? MapZoomTarget : FMath::Lerp(MapZoom, MapZoomTarget, 1.f - FMath::Exp(-14.f * Dt));
+	const float Scale = BaseScale * MapZoom;
+	MapCentre += MapZoomAnchor * (1.f / (BaseScale * OldZoom) - 1.f / Scale); // the point under the cursor stays put
+	if (bMapGliding)
+	{
+		MapCentre = bCalm ? MapGlideTo : FMath::Lerp(MapCentre, MapGlideTo, 1.0 - FMath::Exp(-10.0 * Dt));
+		bMapGliding = FVector2D::DistSquared(MapCentre, MapGlideTo) > 2500.0;
+	}
+	Box(0.f, 0.f, W, H, A(Obsidian, 0.965f));
+	struct FMapPin { FVector2D P; FString Name; FVector World; };
+	TArray<FMapPin> Pins; // everything that can be pointed at
+
 	const FVector2D HalfView(PW * 0.5f / Scale, PH * 0.5f / Scale);
 	MapCentre.X = HalfView.X * 2.f >= T.SizeX ? T.SizeX * 0.5f : FMath::Clamp(MapCentre.X, HalfView.X, T.SizeX - HalfView.X);
 	MapCentre.Y = HalfView.Y * 2.f >= T.SizeY ? 0.f : FMath::Clamp(MapCentre.Y, -T.SizeY * 0.5f + HalfView.Y, T.SizeY * 0.5f - HalfView.Y);
@@ -988,12 +1181,12 @@ void ANagaraHUD::DrawFullMap(const ANagaraMapGenerator* Map)
 	const FVector2D Lo(FMath::Max(MapCentre.X - HalfView.X, 0.f), FMath::Max(MapCentre.Y - HalfView.Y, -T.SizeY * 0.5f));
 	const FVector2D Hi(FMath::Min(MapCentre.X + HalfView.X, T.SizeX), FMath::Min(MapCentre.Y + HalfView.Y, T.SizeY * 0.5f));
 	const FVector2D S0 = ToScreen(Lo), S1 = ToScreen(Hi);
-	Box(S0.X - 6.f, S0.Y - 6.f, S1.X - S0.X + 12.f, S1.Y - S0.Y + 12.f, A(Obsidian, 0.95f));
-	Frame(S0.X - 6.f, S0.Y - 6.f, S1.X - S0.X + 12.f, S1.Y - S0.Y + 12.f, Gold, 2.f);
+	Panel(PX - 22.f, PY - 22.f, PW + 44.f, PH + 44.f);
 	Tex(FullMapTexture, S0.X, S0.Y, S1.X - S0.X, S1.Y - S0.Y, FLinearColor::White,
 		Lo.X / T.SizeX, (Lo.Y + T.SizeY * 0.5f) / T.SizeY, Hi.X / T.SizeX, (Hi.Y + T.SizeY * 0.5f) / T.SizeY);
 
-	// sites, the trails' PLACEHOLDER ends, start, goal, the objective and the hero
+	// Prefer real mission markers over generic trail ends.
+	RefreshMissions();
 	const FNagaraMapLayout& Layout = Map->GetLayout();
 	for (int32 i = 0; i < T.Sites.Num() && i < Layout.Chunks.Num(); ++i)
 	{
@@ -1006,6 +1199,7 @@ void ANagaraHUD::DrawFullMap(const ANagaraMapGenerator* Map)
 		if (Type == ENagaraChunkType::Camp || Type == ENagaraChunkType::Elite)
 		{
 			Diamond(P.X, P.Y, 8.f, Obsidian);
+			Pins.Add({ P, Map->IsCampCleared(i) ? TEXT("Cleared camp") : TEXT("Enemy camp"), TerrainActor->ToWorld(T.Sites[i].Local, T.Sites[i].Height) });
 			Diamond(P.X, P.Y, 6.f, Map->IsCampCleared(i) ? FLinearColor(0.45f, 0.32f, 0.26f, 1.f) : FLinearColor(0.9f, 0.26f, 0.15f, 1.f));
 		}
 		else
@@ -1021,7 +1215,11 @@ void ANagaraHUD::DrawFullMap(const ANagaraMapGenerator* Map)
 			continue;
 		}
 		const FVector2D P = ToScreen(Tr.Points.Last());
-		if (InPanel(P))
+		const bool bMissionHere = Missions.ContainsByPredicate([&](const TWeakObjectPtr<ANagaraSideMission>& Mi)
+		{
+			return Mi.IsValid() && FVector2D::DistSquared(TerrainActor->ToLocal(Mi->GetSiteWorld()), Tr.Points.Last()) < 1000000.0;
+		});
+		if (!bMissionHere && InPanel(P))
 		{
 			const bool bQuest = Tr.End == ENagaraTrailEnd::SideQuest;
 			Diamond(P.X, P.Y, 9.f, Obsidian);
@@ -1029,15 +1227,26 @@ void ANagaraHUD::DrawFullMap(const ANagaraMapGenerator* Map)
 			Label(bQuest ? TEXT("?") : TEXT("D"), P.X, P.Y - 8.f, Font(10.f, true), Obsidian, EAlign::Center);
 		}
 	}
-	RefreshMissions();
 	for (const TWeakObjectPtr<ANagaraSideMission>& Mi : Missions)
 	{
-		if (Mi.IsValid() && Mi->GetMissionState() != ENagaraSideMissionState::Hidden)
+		if (!Mi.IsValid()) { continue; }
+		const bool bTrial = Mi->GetKind() == ENagaraMissionKind::ShrineTrial;
+		if (bTrial || Mi->GetMissionState() != ENagaraSideMissionState::Hidden)
 		{
 			const FVector2D P = ToScreen(TerrainActor->ToLocal(Mi->GetSiteWorld()));
 			if (InPanel(P))
 			{
-				DrawMissionMark(Mi.Get(), P.X, P.Y, 1.5f);
+				const TCHAR* What = bTrial ? TEXT("Shrine trial") : TEXT("Side mission");
+				Pins.Add({ P, Mi->GetMissionState() == ENagaraSideMissionState::Done ? FString(What) + TEXT(" (done)") : FString(What), Mi->GetSiteWorld() });
+				if (bTrial && Mi->GetMissionState() != ENagaraSideMissionState::Done)
+				{
+					DrawShrinePin(P.X, P.Y, 1.35f, Gold);
+					if (Mi->GetMissionState() == ENagaraSideMissionState::Active)
+					{
+						Arc(Canvas, S, HudOpacityScale, P.X, P.Y, 17.f, 0.f, 360.f, 2.f, Gold);
+					}
+				}
+				else { DrawMissionMark(Mi.Get(), P.X, P.Y, 1.5f); }
 			}
 		}
 	}
@@ -1066,6 +1275,7 @@ void ANagaraHUD::DrawFullMap(const ANagaraMapGenerator* Map)
 		{
 			Diamond(P.X, P.Y, 11.f, Obsidian);
 			Diamond(P.X, P.Y, 9.f, SiteIdx == T.GoalSite ? Gold : Emerald);
+			Pins.Add({ P, SiteIdx == T.GoalSite ? TEXT("Goal") : TEXT("Start"), TerrainActor->ToWorld(T.Sites[SiteIdx].Local, T.Sites[SiteIdx].Height) });
 		}
 	}
 	if (FVector Target; ObjectiveWorld(GetWorld()->GetSubsystem<UNagaraRouteSubsystem>(), Target))
@@ -1077,6 +1287,34 @@ void ANagaraHUD::DrawFullMap(const ANagaraMapGenerator* Map)
 		}
 	}
 	const FVector2D Hero = ToScreen(Me);
+	// Lift markers off the player without changing their world locations.
+	auto ClearHero = [&](const FVector2D& P)
+	{
+		if (FVector2D::DistSquared(P, Hero) > 900.0) { return P; }
+		const double Side = P.X < PX + PW * 0.5f ? 1.0 : -1.0;
+		const FVector2D Pin(Hero.X + 36.0 * Side, P.Y);
+		Box(FMath::Min(P.X, Pin.X), P.Y - 1.f, FMath::Abs(P.X - Pin.X), 2.f, A(Parchment, 0.8f));
+		return Pin;
+	};
+	for (int32 i = 0; i < Shrines.Num(); ++i)
+	{
+		const FVector2D P = ToScreen(TerrainActor->ToLocal(Shrines[i]));
+		if (!InPanel(P)) { continue; }
+		const FVector2D Pin = ClearHero(P);
+		if (i == HoverShrine) { Arc(Canvas, S, HudOpacityScale, Pin.X, Pin.Y, 21.f, 0.f, 360.f, 2.f, Gold); }
+		DrawShrinePin(Pin.X, Pin.Y, 1.28f, i == HoverShrine ? Gold : Parchment, i + 1);
+		Pins.Add({ Pin, FString::Printf(TEXT("Shrine %d"), i + 1), Shrines[i] });
+	}
+	if (MapBoonShrine.IsValid() && MapBoonShrine->CanInteractNow())
+	{
+		const FVector2D P = ToScreen(TerrainActor->ToLocal(MapBoonShrine->GetActorLocation()));
+		if (InPanel(P))
+		{
+			const FVector2D Pin = ClearHero(P);
+			DrawShrinePin(Pin.X, Pin.Y, 1.3f, Teal);
+			Pins.Add({ Pin, TEXT("Opening boon"), MapBoonShrine->GetActorLocation() });
+		}
+	}
 	if (InPanel(Hero))
 	{
 		// screen up is north (-Y): a yaw of -90 points up
@@ -1087,33 +1325,104 @@ void ANagaraHUD::DrawFullMap(const ANagaraMapGenerator* Map)
 		Arrow(Canvas, S, HudOpacityScale, Hero.X, Hero.Y, 8.5f, Facing, Teal);
 	}
 
+	// point at something to read it; click it, or bare land, to mark it (click the mark again, or right click, to clear)
+	if (bWaypoint)
+	{
+		const FVector2D P = ToScreen(TerrainActor->ToLocal(Waypoint));
+		if (InPanel(P))
+		{
+			const float Drop = bCalm ? 0.f : 3.f * FMath::Abs(FMath::Sin(float(FPlatformTime::Seconds() - GStartTime) * 3.f));
+			Arc(Canvas, S, HudOpacityScale, P.X, P.Y, 9.f, 0.f, 360.f, 2.f, Teal);
+			Arrow(Canvas, S, HudOpacityScale, P.X, P.Y - 24.f - Drop, 13.f, 180.f, Obsidian);
+			Arrow(Canvas, S, HudOpacityScale, P.X, P.Y - 24.f - Drop, 10.f, 180.f, Teal);
+		}
+	}
+	const FMapPin* Over = nullptr;
+	for (const FMapPin& Pin : Pins)
+	{
+		if (bInside && !(bMapDragging && MapPressTravel > 5.f) && FVector2D::DistSquared(Pin.P, Mouse) < 400.0
+			&& (!Over || FVector2D::DistSquared(Pin.P, Mouse) < FVector2D::DistSquared(Over->P, Mouse))) { Over = &Pin; }
+	}
+	if (bClick)
+	{
+		const FVector2D Land = MapCentre + (Mouse - Mid) / Scale;
+		if (bWaypoint && FVector2D::DistSquared(ToScreen(TerrainActor->ToLocal(Waypoint)), Mouse) < 400.0) { bWaypoint = false; }
+		else if (Over) { Waypoint = Over->World; bWaypoint = true; }
+		else if (Land.X > 0.f && Land.X < T.SizeX && FMath::Abs(Land.Y) < T.SizeY * 0.5f)
+		{
+			Waypoint = TerrainActor->ToWorld(Land, NagaraTerrain::SampleHeight(T, Land));
+			bWaypoint = true;
+		}
+	}
+	if (Over)
+	{
+		const FString Far = FString::Printf(TEXT("%.0f m"), FVector::Dist2D(Over->World, Pawn->GetActorLocation()) * 0.01);
+		const float TipW = FMath::Max(Measure(Over->Name, Font(16.f, true)).X, Measure(Far, Font(13.f)).X) + 28.f;
+		const float TX = FMath::Clamp(float(Over->P.X) + 22.f, PX, PX + PW - TipW);
+		const float TY = FMath::Clamp(float(Over->P.Y) - 58.f, PY, PY + PH - 50.f);
+		Arc(Canvas, S, HudOpacityScale, Over->P.X, Over->P.Y, 21.f, 0.f, 360.f, 2.f, Gold);
+		Box(TX, TY, TipW, 50.f, A(Obsidian, 0.95f));
+		Box(TX, TY, 3.f, 50.f, Gold);
+		Label(Over->Name, TX + 14.f, TY + 4.f, Font(16.f, true), Parchment);
+		Label(Far, TX + 14.f, TY + 27.f, Font(13.f), Teal);
+	}
+
 	// title, legend, keys
 	const UNagaraRunSubsystem* Run = GetGameInstance() ? GetGameInstance()->GetSubsystem<UNagaraRunSubsystem>() : nullptr;
 	const int32 WorldIdx = Run ? Run->GetWorldIndex() : 0;
-	Label(WorldIdx > 0 ? FString(NagaraWorlds::Get(WorldIdx).Name).ToUpper() : FString(TEXT("MAP")), W * 0.5f, 34.f, Font(22.f, true), Gold, EAlign::Center);
-	Label(TEXT("N"), PX + PW * 0.5f, PY - 26.f, Font(12.f, true), Parchment, EAlign::Center);
-	const float LY = H - 82.f;
-	float LX = PX;
-	auto Legend = [&](const FString& Text, TFunctionRef<void(float, float)> Mark)
+	const FString Region = WorldIdx > 0 ? FString(NagaraWorlds::Get(WorldIdx).Name).ToUpper() : FString(TEXT("MAP"));
+	Label(Region, PX, 28.f, Font(25.f, true), Gold);
+	Label(TEXT("N"), PX + PW * 0.5f, PY - 10.f, Font(15.f, true), Gold, EAlign::Center);
+	if (!Shrines.IsEmpty())
 	{
-		Mark(LX + 8.f, LY + 9.f);
-		Label(Text, LX + 22.f, LY, Font(11.f), A(Parchment, 0.85f));
-		LX += 22.f + Measure(Text, Font(11.f)).X + 26.f;
-	};
-	Legend(TEXT("You"), [&](float X, float Y) { Arrow(Canvas, S, HudOpacityScale, X, Y, 7.f, 0.f, Teal); });
-	Legend(TEXT("Start"), [&](float X, float Y) { Diamond(X, Y, 7.f, Emerald); });
-	Legend(TEXT("Goal"), [&](float X, float Y) { Diamond(X, Y, 7.f, Gold); });
-	Legend(TEXT("Enemy camp"), [&](float X, float Y) { Diamond(X, Y, 6.f, FLinearColor(0.9f, 0.26f, 0.15f, 1.f)); });
-	Legend(TEXT("Place"), [&](float X, float Y) { Box(X - 4.f, Y - 4.f, 8.f, 8.f, Parchment); });
-	Legend(TEXT("Side quest (placeholder)"), [&](float X, float Y) { Diamond(X, Y, 7.f, FLinearColor(0.85f, 0.35f, 0.85f, 1.f)); });
-	Legend(TEXT("Dungeon (placeholder)"), [&](float X, float Y) { Diamond(X, Y, 7.f, FLinearColor(0.3f, 0.85f, 0.9f, 1.f)); });
-	if (T.Spec.Plan.Landmarks.Num() > 0)   // only a world whose plan has landmarks draws them
-	{
-		Legend(TEXT("Landmark (placeholder)"), [&](float X, float Y) { Arc(Canvas, S, HudOpacityScale, X, Y, 6.f, 0.f, 360.f, 2.f, Gold); });
+		const float TextX = RailX + 26.f;
+		Panel(RailX, PY - 22.f, RailRight - RailX, PH + 44.f);
+		Label(TEXT("SHRINES"), TextX, PY + 12.f, Font(22.f, true), Gold);
+		Box(TextX, PY + 50.f, RailRight - TextX - 26.f, 1.f, A(GoldDim, 0.7f));
+		float RowY = FirstRowY;
+		for (int32 i = 0; i < Shrines.Num(); ++i)
+		{
+			const bool bHover = HoverShrine == i;
+			const bool bMarked = bWaypoint && Waypoint.Equals(Shrines[i], 1.f);
+			const float MidY = RowY + RowH * 0.5f;
+			const float Nudge = bHover && !bCalm ? 6.f : 0.f;
+			if (bHover)
+			{
+				for (int32 k = 0; k < 10; ++k) { Box(RailX + 14.f + (RailRight - RailX - 28.f) * k / 10.f, RowY, (RailRight - RailX - 28.f) / 10.f, RowH, A(Emerald, 0.24f * (1.f - k / 10.f))); }
+				Box(RailX + 14.f, RowY, 3.f, RowH, Emerald);
+			}
+			DrawShrinePin(TextX + 10.f + Nudge, MidY, 0.96f, bMarked ? Teal : (bHover ? Gold : Parchment));
+			Label(FString::Printf(TEXT("Shrine %d"), i + 1), TextX + 32.f + Nudge, MidY - 12.f, Font(17.f, true), bHover ? Gold : Parchment);
+			Label(FString::Printf(TEXT("%.0f m"), FVector::Dist2D(Pawn->GetActorLocation(), Shrines[i]) * 0.01), RailRight - 26.f, MidY - 11.f, Font(15.f, true), bMarked ? Teal : A(Parchment, 0.7f), EAlign::Right);
+			RowY += RowH;
+		}
+		Box(TextX, RowY + 15.f, RailRight - TextX - 26.f, 1.f, A(GoldDim, 0.7f));
+		DrawShrinePin(TextX + 10.f, RowY + 44.f, 1.f, Gold);
+		Label(TEXT("Shrine trial"), TextX + 32.f, RowY + 33.f, Font(15.f, true), Gold);
+		if (MapBoonShrine.IsValid() && MapBoonShrine->CanInteractNow())
+		{
+			DrawShrinePin(TextX + 10.f, RowY + 78.f, 1.f, Teal);
+			Label(TEXT("Opening boon"), TextX + 32.f, RowY + 67.f, Font(15.f, true), Teal);
+		}
 	}
-	Legend(TEXT("Mission: found"), [&](float X, float Y) { Arrow(Canvas, S, HudOpacityScale, X, Y, 6.f, 0.f, Parchment); Arrow(Canvas, S, HudOpacityScale, X, Y, 3.2f, 0.f, Obsidian); });
-	Legend(TEXT("active"), [&](float X, float Y) { Arrow(Canvas, S, HudOpacityScale, X, Y, 6.f, 0.f, Gold); });
-	Legend(TEXT("done"), [&](float X, float Y) { Disc(Canvas, S, HudOpacityScale, X, Y, 3.f, FLinearColor(0.45f, 0.5f, 0.45f, 1.f)); });
-	Legend(TEXT("Trail"), [&](float X, float Y) { Box(X - 7.f, Y - 2.f, 14.f, 4.f, FLinearColor(0.88f, 0.82f, 0.60f, 1.f)); });
-	Label(FString::Printf(TEXT("Drag to move     Wheel to zoom (x%.1f)     Tab or Esc to close"), MapZoom), W * 0.5f, H - 48.f, Font(11.f, true), A(Parchment, 0.6f), EAlign::Center);
+	const float LY = H - 88.f;
+	const float CellW = FMath::Min((W - PX - 680.f) / 9.f, 130.f);   // clear of the bars, bottom left
+	int32 Entry = 0;
+	auto Legend = [&](const TCHAR* Text, TFunctionRef<void(float, float)> Mark)
+	{
+		const float X = 680.f + Entry++ * CellW;
+		Mark(X + 8.f, LY + 10.f);
+		Label(Text, X + 24.f, LY, Font(CellW >= 130.f ? 14.f : 12.f), A(Parchment, 0.94f));
+	};
+	Legend(TEXT("You"), [&](float X, float Y) { Arrow(Canvas, S, HudOpacityScale, X, Y, 9.f, 0.f, Teal); });
+	Legend(TEXT("Start"), [&](float X, float Y) { Diamond(X, Y, 8.f, Emerald); });
+	Legend(TEXT("Goal"), [&](float X, float Y) { Diamond(X, Y, 8.f, Gold); });
+	Legend(TEXT("Camp"), [&](float X, float Y) { Diamond(X, Y, 7.f, FLinearColor(0.9f, 0.26f, 0.15f)); });
+	Legend(TEXT("Place"), [&](float X, float Y) { Box(X - 4.f, Y - 4.f, 8.f, 8.f, Parchment); });
+	Legend(TEXT("Landmark"), [&](float X, float Y) { Arc(Canvas, S, HudOpacityScale, X, Y, 7.f, 0.f, 360.f, 2.f, Gold); });
+	Legend(TEXT("Mission"), [&](float X, float Y) { Arrow(Canvas, S, HudOpacityScale, X, Y, 8.f, 0.f, Parchment); Arrow(Canvas, S, HudOpacityScale, X, Y, 4.f, 0.f, Obsidian); });
+	Legend(TEXT("Active"), [&](float X, float Y) { Arrow(Canvas, S, HudOpacityScale, X, Y, 8.f, 0.f, Gold); });
+	Legend(TEXT("Done"), [&](float X, float Y) { Disc(Canvas, S, HudOpacityScale, X, Y, 4.f, FLinearColor(0.45f, 0.5f, 0.45f)); });
+	Label(bPad ? TEXT("RIGHT STICK move      LT / RT zoom      D-PAD choose      X mark      VIEW close")
+		: TEXT("CLICK mark      DRAG move      WHEEL zoom      RIGHT CLICK clear mark      TAB close"), 680.f, H - 50.f, Font(15.f, true), A(Gold, 0.9f));
 }

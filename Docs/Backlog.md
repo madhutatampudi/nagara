@@ -2,6 +2,12 @@
 
 Ideas the owner wants kept for later. Not scheduled; each needs the owner's go-ahead before work starts. Newest first.
 
+## Massive caves and an underground that joins the map (owner, 2026-12-16)
+- **What the owner asked:** the world should have massive caves, and underground caves that lead to different parts of the map.
+- **Status:** in the pipeline, not designed. Design first (entrances, routes, what is down there), owner approves, then build.
+- **What exists to build on:** the Moss Cave front (its back wall has a sealed slab that can become a way in) at (254, -316) m; the approved Waterfall Cave mouth at (0.682, 0.137); the rock builder in `Tools/Blender/build_poi_moss_cave.py`.
+- **To settle in the design:** the land is a height field, so it cannot hold a hole: either cut holes in the terrain at the mouths or enter through a door and stream the cave in below the map. Also the navmesh under the land, the minimap underground, fog and light without sun, and the 4 GB video memory budget.
+
 ## Forma for hard-edged pieces (owner, 2026-12-07)
 - **What:** Forma (https://github.com/wrong-nebula/forma, GPL-3.0, local, free): code-driven modeling (CSG, bevel, sweep) with an MCP server, GLB/OBJ/.blend export, UVs + basic PBR values. No textures, no FBX, no Unreal plugin yet; first release 2 Dec 2026.
 - **Use:** quick hard-edged pieces (arches, door frames, gold trim, pillars) and maybe the Meshy-replacement step once it matures. Not a replacement for the Blender kit scripts (vertex masks, sockets).
