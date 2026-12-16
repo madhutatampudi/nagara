@@ -1,6 +1,7 @@
 // NAGARA - Astra effect base: CPU particles on instanced meshes, light pulse, decal, hit helpers.
 
 #include "NagaraAstraEffect.h"
+#include "NagaraAstraEffects.h"
 #include "NagaraCombatComponent.h"
 #include "NagaraCombatTarget.h"
 #include "NagaraPhysicsInterfaces.h"
@@ -105,12 +106,16 @@ ANagaraAstraEffect::ANagaraAstraEffect()
 	InkMaterial = Mat(TEXT("M_FX_Ink"));
 	GroundMaterial = Mat(TEXT("M_FX_InkDecal"));
 	ObsidianMaterial = Mat(TEXT("M_FX_Obsidian"));
+	PaintMaterial = Mat(TEXT("M_FX_Paint"));
+	PaintMesh = PlaneMesh.Object;
 	StreakTex = Tex(TEXT("T_FX_Streak"));
 	CrackTex = Tex(TEXT("T_FX_Crack"));
 	SealTex = Tex(TEXT("T_FX_Seal"));
 	PuffTex = Tex(TEXT("T_FX_Puff"));
 	PetalTex = Tex(TEXT("T_FX_Petal"));
 	BoltTex = Tex(TEXT("T_FX_Bolt"));
+	SplashTex = Tex(TEXT("T_FX_Splash"));
+	RippleTex = Tex(TEXT("T_FX_Ripple"));
 }
 
 UMaterialInstanceDynamic* ANagaraAstraEffect::MakeMID(UMaterialInterface* Base, const FLinearColor& Color, float InGlow, UTexture2D* Tex)
@@ -170,7 +175,7 @@ void ANagaraAstraEffect::StartAstra(UNagaraCombatComponent* InCombat, const FNag
 	InitPool(NagaraAstraPool::Gold, GoldPool, Cap(GoldCapacity), GoldMaterial, GoldColor, Glow * 0.8f);
 	InitPool(NagaraAstraPool::Stone, StonePool, Cap(StoneCapacity), StoneMaterial, StoneColor, 0.f);
 	InitPool(NagaraAstraPool::Ring, RingPool, RingCapacity, InkMaterial, EnergyColor, InkGlow);
-	InitPool(NagaraAstraPool::GoldRing, GoldRingPool, RingCapacity, InkMaterial, GoldColor, InkGlow);
+	InitPool(NagaraAstraPool::GoldRing, GoldRingPool, RingCapacity, InkMaterial, CrownColor.A > 0.f ? CrownColor : GoldColor, InkGlow);
 	InitPool(NagaraAstraPool::Crystal, CrystalPool, Cap(CrystalCapacity), ObsidianMaterial, EnergyColor, InkGlow);
 	InitPool(NagaraAstraPool::Smoke, SmokePool, Cap(SmokeCapacity), InkMaterial, SmokeColor, 1.f);
 	InitPool(NagaraAstraPool::Bolt, BoltPool, BoltCapacity, InkMaterial, FMath::Lerp(EnergyColor, FLinearColor::White, 0.25f), InkGlow * 4.f);
@@ -185,7 +190,18 @@ void ANagaraAstraEffect::StartAstra(UNagaraCombatComponent* InCombat, const FNag
 		}
 	};
 	Ink(RingPool, StreakTex, 0.35f, 0.8f, 0.04f);
-	Ink(GoldRingPool, StreakTex, -0.5f, 0.8f, 0.04f);
+	if (CrownColor.A > 0.f)
+	{
+		Ink(GoldRingPool, SplashTex, 0.03f, CrownColor.A, 0.5f);
+		if (UMaterialInstanceDynamic* MID = Cast<UMaterialInstanceDynamic>(GoldRingPool->GetMaterial(0)))
+		{
+			MID->SetScalarParameterValue(TEXT("TileU"), 2.f);   // finer jets, and no two crowns alike
+		}
+	}
+	else
+	{
+		Ink(GoldRingPool, StreakTex, -0.5f, 0.8f, 0.04f);
+	}
 	Ink(SmokePool, PuffTex, 0.f, 0.035f, 0.35f);
 	if (UMaterialInstanceDynamic* MID = Cast<UMaterialInstanceDynamic>(SmokePool->GetMaterial(0)))
 	{
@@ -450,8 +466,9 @@ void ANagaraAstraEffect::Tick(float DeltaSeconds)
 	UpdatePools(DeltaSeconds);
 	UpdateLight(DeltaSeconds);
 	UpdateMarks(DeltaSeconds);
+	UpdatePaints(DeltaSeconds);
 
-	if (IsAstraDone() && GetLiveParticleCount() == 0 && Marks.Num() == 0 && LightAge >= LightDuration)
+	if (IsAstraDone() && GetLiveParticleCount() == 0 && Marks.Num() == 0 && Paints.Num() == 0 && LightAge >= LightDuration)
 	{
 		Destroy();
 	}
@@ -484,6 +501,107 @@ void ANagaraAstraEffect::UpdateMarks(float DeltaSeconds)
 	}
 }
 
+void ANagaraAstraEffect::WarmUp(AActor* Hero)
+{
+	const FVector Feet = Hero->GetActorLocation() - FVector(0, 0, Hero->GetSimpleCollisionHalfHeight());
+	if (ANagaraAstraEffect* FX = Hero->GetWorld()->SpawnActor<ANagaraAstraEffect>(ANagaraAstra_Gather::StaticClass(), FTransform(Feet)))
+	{
+		FX->bStarted = true; // nothing to cast: it goes away with its two specks
+		FX->SpawnMark(FX->RippleTex, Feet, 2.f, 0.f, 4.f, 400.f, 400.f, FLinearColor::Black, 0.f);
+		FX->SpawnPaint(FX->RippleTex, Feet, 2.f, 4.f, 400.f, 400.f, 0.f);
+	}
+}
+
+UTexture2D* ANagaraAstraEffect::PaintTex(const TCHAR* Name)
+{
+	return ConstructorHelpers::FObjectFinder<UTexture2D>(*FString::Printf(TEXT("/Game/Combat/FX/T_FX_P_%s.T_FX_P_%s"), Name, Name)).Object;
+}
+
+ANagaraAstraEffect::FPaint* ANagaraAstraEffect::SpawnPaint(UTexture2D* Tex, const FVector& Foot, float Height, float Life, float In, float Out, float InGlow, float Reveal, float Wobble)
+{
+	if (!Tex || !PaintMaterial || !PaintMesh)
+	{
+		return nullptr;
+	}
+	UStaticMeshComponent* Comp = NewObject<UStaticMeshComponent>(this);
+	Comp->SetStaticMesh(PaintMesh);
+	Comp->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	Comp->SetGenerateOverlapEvents(false);
+	Comp->SetCanEverAffectNavigation(false);
+	Comp->SetCastShadow(false);
+	Comp->SetReceivesDecals(false);
+	Comp->SetUsingAbsoluteLocation(true);
+	Comp->SetUsingAbsoluteRotation(true);
+	Comp->SetUsingAbsoluteScale(true);
+	UMaterialInstanceDynamic* MID = MakeMID(PaintMaterial, EnergyColor, InGlow, Tex);
+	MID->SetScalarParameterValue(TEXT("Reveal"), Reveal);
+	MID->SetScalarParameterValue(TEXT("Wobble"), Wobble);
+	MID->SetScalarParameterValue(TEXT("Seed"), Rng.FRandRange(0.f, 20.f));
+	MID->SetScalarParameterValue(LifeParam, 0.f);
+	Comp->SetMaterial(0, MID);
+	Comp->SetupAttachment(Root);
+	Comp->RegisterComponent();
+	FPaint& P = Paints.AddDefaulted_GetRef();
+	P.Comp = Comp;
+	P.MID = MID;
+	P.Foot = Foot;
+	P.Height = Height;
+	P.Aspect = float(Tex->GetSizeX()) / FMath::Max(Tex->GetSizeY(), 1);
+	P.Life = Life; P.In = FMath::Max(In, 0.01f); P.Out = FMath::Max(Out, 0.01f);
+	P.Id = ++NextPaint;
+	return &P;
+}
+
+void ANagaraAstraEffect::UpdatePaints(float Dt)
+{
+	if (Paints.Num() == 0)
+	{
+		return;
+	}
+	FVector Eye = GetActorLocation() + FVector(-500.f, 0.f, 200.f);
+	FRotator EyeRot = FRotator::ZeroRotator;
+	if (const APlayerController* Viewer = GetWorld()->GetFirstPlayerController())
+	{
+		Viewer->GetPlayerViewPoint(Eye, EyeRot);
+	}
+	const FVector EyeRight = FRotationMatrix(FRotator(0.f, EyeRot.Yaw, 0.f)).GetUnitAxis(EAxis::Y);
+	for (int32 i = Paints.Num() - 1; i >= 0; --i)
+	{
+		FPaint& P = Paints[i];
+		UStaticMeshComponent* Comp = P.Comp.Get();
+		P.Age += Dt;
+		if (!Comp || P.Age >= P.Life)
+		{
+			if (Comp)
+			{
+				Comp->DestroyComponent();
+			}
+			Paints.RemoveAtSwap(i);
+			continue;
+		}
+		P.Foot += P.Vel * Dt;
+		P.Side += P.Drift * Dt;
+		if (const ACharacter* Who = Cast<ACharacter>(P.Follow.Get()))
+		{
+			P.Foot = Who->GetActorLocation() - FVector(0, 0, Who->GetSimpleCollisionHalfHeight());
+		}
+		FVector ToEye = (Eye - P.Foot).GetSafeNormal2D();
+		if (ToEye.IsNearlyZero())
+		{
+			ToEye = -FRotator(0.f, EyeRot.Yaw, 0.f).Vector();
+		}
+		const float H = P.Height * FMath::Lerp(P.Grow, 1.f, FMath::InterpEaseOut(0.f, 1.f, FMath::Min(P.Age / (P.In * 1.5f), 1.f), 2.f));
+		const float W = H * P.Aspect * ((P.Toward | EyeRight) < 0.f ? -1.f : 1.f);
+		// the plane's +X is the picture's right, +Y its foot, +Z faces the viewer
+		Comp->SetWorldTransform(FTransform(FRotationMatrix::MakeFromZY(ToEye, -FVector::UpVector).ToQuat(),
+			P.Foot + EyeRight * P.Side - ToEye * P.Push + FVector(0, 0, H * 0.5f), FVector(W, H, 100.f) / 100.f));
+		if (UMaterialInstanceDynamic* MID = P.MID.Get())
+		{
+			MID->SetScalarParameterValue(LifeParam, FMath::Min3(1.f, P.Age / P.In, (P.Life - P.Age) / P.Out));
+		}
+	}
+}
+
 void ANagaraAstraEffect::UpdateLight(float DeltaSeconds)
 {
 	if (LightAge >= LightDuration)
@@ -499,7 +617,7 @@ void ANagaraAstraEffect::UpdateLight(float DeltaSeconds)
 	constexpr float Attack = 0.04f;
 	const float U = FMath::Clamp(LightAge / LightDuration, 0.f, 1.f);
 	const float Env = LightAge < Attack ? FMath::InterpEaseOut(0.f, 1.f, LightAge / Attack, 2.f) : FMath::Square(1.f - U);
-	Light->SetIntensity(LightPeak * Env);
+	Light->SetIntensity(LightPeak * Env * LightGain);
 }
 
 void ANagaraAstraEffect::UpdatePools(float Dt)

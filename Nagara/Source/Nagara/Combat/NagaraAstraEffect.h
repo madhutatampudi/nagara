@@ -83,6 +83,8 @@ class ANagaraAstraEffect : public AActor
 	GENERATED_BODY()
 
 public:
+	/** Draws one speck of each Astra material at the hero's feet when the level starts: the first use of a material shows late (or white for a frame) */
+	static void WarmUp(AActor* Hero);
 
 	ANagaraAstraEffect();
 
@@ -172,6 +174,11 @@ protected:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Astra|Look")
 	TObjectPtr<UMaterialInterface> GroundMaterial;
 
+	/** Upright painted layers (M_FX_Paint) */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Astra|Look")
+	TObjectPtr<UMaterialInterface> PaintMaterial;
+	UPROPERTY() TObjectPtr<UStaticMesh> PaintMesh;
+
 	/** Near-black crystal lit from inside (M_FX_Obsidian) */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Astra|Look")
 	TObjectPtr<UMaterialInterface> ObsidianMaterial;
@@ -183,6 +190,12 @@ protected:
 	UPROPERTY() TObjectPtr<UTexture2D> PuffTex;
 	UPROPERTY() TObjectPtr<UTexture2D> PetalTex;
 	UPROPERTY() TObjectPtr<UTexture2D> BoltTex;
+	UPROPERTY() TObjectPtr<UTexture2D> SplashTex;
+	UPROPERTY() TObjectPtr<UTexture2D> RippleTex;
+
+	/** The second ring pool stands as a torn crown (water, dust) in this colour instead of a gold wall of light.
+	 *  Alpha = how much pale foam it carries, 0 = off */
+	FLinearColor CrownColor = FLinearColor(0.f, 0.f, 0.f, 0.f);
 
 	/** Brightness of the ink and obsidian pieces */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Astra|Look", meta=(ClampMin=0))
@@ -190,6 +203,10 @@ protected:
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Astra|Look")
 	FLinearColor SmokeColor = FLinearColor(0.012f, 0.03f, 0.025f);
+
+	/** How much of the light pulse reaches the world */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Astra|Look", meta=(ClampMin=0))
+	float LightGain = 1.f;
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Astra|Look")
 	FLinearColor EnergyColor = FLinearColor(0.04f, 1.f, 0.38f);
@@ -234,6 +251,28 @@ protected:
 	/** Returns false when the pool is full (the spawn is skipped rather than popping an older particle) */
 	bool SpawnParticle(uint8 Pool, const FVector& Pos, const FVector& Vel, const FVector& Scale0, const FVector& Scale1,
 		float Life, float Gravity = 0.f, float Drag = 0.f, float SpinDegPerSec = 0.f, uint8 Flags = 0, const FQuat& Rot = FQuat::Identity);
+
+	/**
+	 *  A painted layer that stands upright on Foot and turns to the viewer. Age drives everything: it appears over In, burns away over
+	 *  Out, grows from Grow to full height. The picture may be moved afterwards through FindPaint.
+	 */
+	struct FPaint
+	{
+		TWeakObjectPtr<UStaticMeshComponent> Comp;
+		TWeakObjectPtr<UMaterialInstanceDynamic> MID;
+		TWeakObjectPtr<const AActor> Follow;  // stands at this actor's feet instead
+		FVector Foot = FVector::ZeroVector;
+		FVector Vel = FVector::ZeroVector;
+		FVector Toward = FVector::ZeroVector; // world direction the picture's right side points to (zero = as painted)
+		float Height = 300.f, Aspect = 1.f, Grow = 0.6f;
+		float Drift = 0.f, Side = 0.f;        // cm/s and cm along the viewer's right
+		float Push = 0.f;                     // cm away from the viewer
+		float Age = 0.f, Life = 1.f, In = 0.1f, Out = 0.4f;
+		int32 Id = 0;
+	};
+	FPaint* SpawnPaint(UTexture2D* Tex, const FVector& Foot, float Height, float Life, float In, float Out, float Glow = 1.f, float Reveal = 0.f, float Wobble = 0.008f);
+	FPaint* FindPaint(int32 Id) { return Paints.FindByPredicate([Id](const FPaint& P) { return P.Id == Id; }); }
+	static UTexture2D* PaintTex(const TCHAR* Name);
 
 	/** A wall of torn light running outward over the ground */
 	void SpawnRing(const FVector& Center, float RadiusFrom, float RadiusTo, float Life, float Height = 60.f, bool bGold = false);
@@ -300,6 +339,9 @@ private:
 	void InitPool(uint8 Index, UInstancedStaticMeshComponent* ISM, int32 Capacity, UMaterialInterface* Material, const FLinearColor& Color, float InGlow);
 	void UpdatePools(float DeltaSeconds);
 	void UpdateLight(float DeltaSeconds);
+	void UpdatePaints(float DeltaSeconds);
+	TArray<FPaint> Paints;
+	int32 NextPaint = 0;
 	void UpdateMarks(float DeltaSeconds);
 
 	struct FMark

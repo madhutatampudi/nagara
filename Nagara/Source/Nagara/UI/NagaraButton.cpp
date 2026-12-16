@@ -20,6 +20,20 @@
 
 #define LOCTEXT_NAMESPACE "NagaraMenu"
 
+namespace
+{
+	FSlateBrush CellFrame(const FLinearColor& Inside, const FLinearColor& Edge, float Width)
+	{
+		FSlateBrush B;
+		B.DrawAs = ESlateBrushDrawType::RoundedBox;
+		B.TintColor = FSlateColor(Inside);
+		B.OutlineSettings = FSlateBrushOutlineSettings(FVector4(2.f, 2.f, 2.f, 2.f), FSlateColor(Edge), Width);
+		B.OutlineSettings.RoundingType = ESlateBrushRoundingType::FixedRadius;
+		B.OutlineSettings.bUseBrushTransparency = true;   // otherwise an outline ignores the widget's opacity
+		return B;
+	}
+}
+
 // ======================================================================== style
 
 UNagaraButtonStyle::UNagaraButtonStyle()
@@ -177,6 +191,33 @@ void UNagaraButton::Setup(UNagaraScreen* InOwner, ENagaraButtonKind InKind, cons
 		Fit(Content->AddChildToOverlay(Label), HAlign_Center, VAlign_Center);
 		break;
 	}
+	case ENagaraButtonKind::Cell:
+	{
+		// picture, colours and size come from SetCell
+		Content->SetRenderTransformPivot(FVector2D(0.5f, 0.5f));
+		if (UOverlaySlot* S = Content->AddChildToOverlay(Glow)) { Fit(S, HAlign_Fill, VAlign_Fill); S->SetPadding(FMargin(-18.f)); }
+		ImgIdle = Img(FSlateBrush(), FVector2D(8.f, 8.f));
+		Fit(Content->AddChildToOverlay(ImgIdle), HAlign_Fill, VAlign_Fill);
+		Fill = Img(NagaraUI::SoftBrush(FLinearColor::White), FVector2D(8.f, 8.f));
+		Fit(Content->AddChildToOverlay(Fill), HAlign_Fill, VAlign_Fill);
+		Pic = Img(FSlateBrush(), FVector2D(8.f, 8.f));
+		if (UOverlaySlot* S = Content->AddChildToOverlay(Pic)) { Fit(S, HAlign_Fill, VAlign_Fill); S->SetPadding(FMargin(5.f)); }
+		Joint = Img(NagaraUI::SolidBrush(FLinearColor::White), FVector2D(8.f, 3.f));
+		if (UOverlaySlot* S = Content->AddChildToOverlay(Joint)) { Fit(S, HAlign_Fill, VAlign_Bottom); S->SetPadding(FMargin(3.f, 0.f, 3.f, 3.f)); }
+		ImgLit = Img(FSlateBrush(), FVector2D(8.f, 8.f));   // its outline is set by ApplyVisuals
+		ImgLit->SetRenderOpacity(0.f);
+		Fit(Content->AddChildToOverlay(ImgLit), HAlign_Fill, VAlign_Fill);
+		Label->SetJustification(ETextJustify::Center);
+		Label->SetShadowOffset(FVector2D(0.f, 1.f));
+		Label->SetShadowColorAndOpacity(FLinearColor(0.f, 0.f, 0.f, 0.9f));
+		if (UOverlaySlot* S = Content->AddChildToOverlay(Label)) { Fit(S, HAlign_Center, VAlign_Bottom); S->SetPadding(FMargin(4.f, 0.f, 4.f, 9.f)); }
+		Value = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass());
+		Value->SetVisibility(ESlateVisibility::HitTestInvisible);
+		Value->SetShadowOffset(FVector2D(0.f, 1.f));
+		Value->SetShadowColorAndOpacity(FLinearColor(0.f, 0.f, 0.f, 0.9f));
+		if (UOverlaySlot* S = Content->AddChildToOverlay(Value)) { Fit(S, HAlign_Right, VAlign_Top); S->SetPadding(FMargin(0.f, 5.f, 8.f, 0.f)); }
+		break;
+	}
 	case ENagaraButtonKind::Word:
 	default:
 	{
@@ -201,6 +242,25 @@ void UNagaraButton::Setup(UNagaraScreen* InOwner, ENagaraButtonKind InKind, cons
 }
 
 // ======================================================================== setters
+
+void UNagaraButton::SetCell(const FVector2D& Size, const FSlateBrush& Picture, const FLinearColor& Edge, bool bFaint)
+{
+	if (!Pic || !Box) { return; }
+	Box->SetWidthOverride(Size.X);
+	Box->SetHeightOverride(Size.Y);
+	ImgIdle->SetBrush(CellFrame(FLinearColor(0.004f, 0.006f, 0.0056f, 0.92f), bFaint ? NagaraUI::GoldDim() : FMath::Lerp(NagaraUI::GoldDim(), Edge, 0.45f), 1.f));
+	Pic->SetBrush(Picture);
+	if (UOverlaySlot* S = Cast<UOverlaySlot>(Pic->Slot); S && Size.X == Size.Y && !Label->GetText().IsEmpty())
+	{
+		S->SetPadding(FMargin(16.f, 5.f, 16.f, 27.f));   // a square cell's name stands under its picture; a tall card's stands on it
+	}
+	Pic->SetColorAndOpacity(bFaint ? FLinearColor(0.05f, 0.06f, 0.055f, 0.55f) : FLinearColor::White);
+	RestColor = FLinearColor(Edge.R, Edge.G, Edge.B, bFaint ? 0.f : 0.16f);
+	Joint->SetColorAndOpacity(Edge);
+	Joint->SetRenderOpacity(bFaint ? 0.f : 0.9f);
+	bDirty = true;
+	ApplyVisuals(true);
+}
 
 void UNagaraButton::SetLabel(const FText& InLabel)
 {
@@ -285,6 +345,17 @@ void UNagaraButton::NativeOnClicked()
 	}
 }
 
+FReply UNagaraButton::NativeOnKeyDown(const FGeometry& InGeometry, const FKeyEvent& InKeyEvent)
+{
+	// CommonUI turns the gamepad's accept into a click itself, but drops Enter and Space (its AcceptKeyHandling is Ignore)
+	if (!InKeyEvent.GetKey().IsGamepadKey() && FSlateApplication::Get().GetNavigationActionFromKey(InKeyEvent) == EUINavigationAction::Accept)
+	{
+		if (GetIsEnabled() && !InKeyEvent.IsRepeat()) { NativeOnClicked(); }
+		return FReply::Handled();
+	}
+	return Super::NativeOnKeyDown(InGeometry, InKeyEvent);
+}
+
 FNavigationReply UNagaraButton::NativeOnNavigation(const FGeometry& MyGeometry, const FNavigationEvent& InNavigationEvent, const FNavigationReply& InDefaultReply)
 {
 	// settings rows: Left / Right (keys, D-pad, stick) change the value instead of moving focus
@@ -323,7 +394,8 @@ void UNagaraButton::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
 	const float TargetLit = (bUsable && (bFocused || IsHovered() || ((Kind == ENagaraButtonKind::Rail || Kind == ENagaraButtonKind::Tab) && bActive))) ? 1.f : 0.f;
 	const float TargetPress = (bUsable && IsPressed()) ? 1.f : 0.f;
 	const bool bCalm = IsReduceMotion();
-	const bool bMoving = !FMath::IsNearlyEqual(Lit, TargetLit, 0.002f) || !FMath::IsNearlyEqual(Press, TargetPress, 0.002f);
+	const bool bMoving = !FMath::IsNearlyEqual(Lit, TargetLit, 0.002f) || !FMath::IsNearlyEqual(Press, TargetPress, 0.002f) || FlashLeft > 0.f;
+	FlashLeft = FMath::Max(0.f, FlashLeft - UiDt * 1.8f);
 	const bool bPulsing = !bCalm && TargetLit > 0.5f && Glow != nullptr && Kind != ENagaraButtonKind::Rail;
 	if (!bDirty && !bMoving && !bPulsing)
 	{
@@ -353,6 +425,7 @@ void UNagaraButton::ApplyVisuals(bool bForce)
 	case ENagaraButtonKind::Branch: Rest = NagaraUI::Parchment(); break;
 	case ENagaraButtonKind::Rail:   Rest = bActive ? NagaraUI::GoldBright() : NagaraUI::Muted(); break;
 	case ENagaraButtonKind::Row:    Rest = NagaraUI::Parchment(); break;
+	case ENagaraButtonKind::Cell:   Rest = NagaraUI::Parchment(); break;
 	case ENagaraButtonKind::Word:   Rest = bAccent ? NagaraUI::Emerald() : NagaraUI::Gold(); break;
 	}
 	if (bLabelRest)
@@ -374,13 +447,21 @@ void UNagaraButton::ApplyVisuals(bool bForce)
 	}
 	if (ImgLit)
 	{
-		ImgLit->SetRenderOpacity(bUsable ? FMath::Max(Kind == ENagaraButtonKind::Tab && bActive ? 1.f : 0.f, L) : 0.f);
+		const float Show = bUsable ? FMath::Max(Kind == ENagaraButtonKind::Tab && bActive ? 1.f : FlashLeft, L) : 0.f;
+		ImgLit->SetRenderOpacity(Show);
+		if (Kind == ENagaraButtonKind::Cell)
+		{
+			// the outline alone, over a clear middle: its strength is in its colour
+			FSlateBrush B = CellFrame(NagaraUI::Clear(), NagaraUI::EmeraldBright().CopyWithNewOpacity(Show), 2.5f);
+			B.OutlineSettings.bUseBrushTransparency = false;
+			ImgLit->SetBrush(B);
+		}
 	}
 	if (Glow)
 	{
-		Glow->SetRenderOpacity(L * Breath * (Kind == ENagaraButtonKind::Branch ? 0.95f : 0.25f));
+		Glow->SetRenderOpacity(L * Breath * (Kind == ENagaraButtonKind::Branch ? 0.95f : 0.25f) + 0.6f * FlashLeft);
 	}
-	if (Joint && Kind != ENagaraButtonKind::Row)
+	if (Joint && Kind != ENagaraButtonKind::Row && Kind != ENagaraButtonKind::Cell)
 	{
 		Joint->SetColorAndOpacity(FMath::Lerp(bActive ? NagaraUI::GoldBright() : NagaraUI::GoldDim(), NagaraUI::Emerald(), L));
 	}
@@ -414,11 +495,12 @@ void UNagaraButton::ApplyVisuals(bool bForce)
 	}
 	if (Content)
 	{
-		const bool bScales = !bCalm && (Kind == ENagaraButtonKind::Branch || Kind == ENagaraButtonKind::Word || Kind == ENagaraButtonKind::Plate || Kind == ENagaraButtonKind::BackPlate);
+		const bool bScales = !bCalm && (Kind == ENagaraButtonKind::Branch || Kind == ENagaraButtonKind::Word || Kind == ENagaraButtonKind::Plate || Kind == ENagaraButtonKind::BackPlate
+			|| Kind == ENagaraButtonKind::Cell);
 		const float Scale = bScales ? 1.f + 0.03f * L - 0.04f * Press : 1.f;
 		Content->SetRenderScale(FVector2D(Scale, Scale));
 		Content->SetRenderOpacity(Reveal);
-		Content->SetRenderTranslation(FVector2D((1.f - Reveal) * -24.f, 0.f));
+		Content->SetRenderTranslation(Kind == ENagaraButtonKind::Cell ? FVector2D(0.f, (1.f - Reveal) * 16.f) : FVector2D((1.f - Reveal) * -24.f, 0.f));
 	}
 	bDirty = false;
 }

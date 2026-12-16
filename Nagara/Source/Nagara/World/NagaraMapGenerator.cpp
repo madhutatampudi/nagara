@@ -3144,6 +3144,7 @@ void ANagaraMapGenerator::TickCheck(float DeltaSeconds)
 				CheckCampGoFar(FeetUp);
 				return;
 			}
+			CheckGear->ShowPage(ENagaraGearPage::Bag);
 			GearItemId = Profile->Bag[0].Id;
 			GearSlot = int32(Profile->Bag[0].Slot);
 			LootBagBefore = Profile->Bag.Num();

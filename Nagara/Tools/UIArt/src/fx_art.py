@@ -1,6 +1,8 @@
 """NAGARA - Astra effect textures (our own, drawn here). Grey masks in RGB+A; the material colours and erodes them.
 T_FX_Streak  long torn strokes along U (slashes, beams, shock walls)      T_FX_Crack  a ground fissure seen from above (radial)
 T_FX_Seal    the etched casting circle, same hand as the UI sigils        T_FX_Puff   one billow of ink smoke
+T_FX_Splash a torn crown of water (or dust) standing on the ground
+T_FX_Ripple  rings on a wet ground, from above
 R = shape, G = a second, finer layer used for the pale core, B = erosion noise (what burns away first)"""
 import os
 import numpy as np
@@ -93,13 +95,31 @@ save("T_FX_Puff", mask, np.clip(gaussian_filter(shade, 3), 0, 1) * mask, np.clip
 H = W = 512; yy, xx = np.mgrid[0:H, 0:W] / H; s_ = np.abs(xx * 2 - 1); t_ = 1 - yy
 rim = np.exp(-((1 - s_) / 0.035) ** 2) + np.exp(-((1 - t_) / 0.035) ** 2) + 0.8 * np.exp(-(t_ / 0.03) ** 2)
 vein = 0.7 * np.exp(-(s_ / 0.016) ** 2) * (1 - 0.7 * t_) + 0.30 * np.exp(-(((t_ * 5 - s_ * 2.2) % 1 - 0.5) / 0.04) ** 2) * (1 - s_) * step(s_, 0.02, 0.1) * step(0.75 - t_, 0, 0.3)
-skin = 0.16 + 0.14 * fbm(H, W, 60, 120) + 0.30 * s_ ** 4
-save("T_FX_Petal", np.clip(skin + 0.85 * rim + 0.6 * vein, 0, 1), np.clip(rim * 0.8 + vein * 0.5, 0, 1), np.clip(0.55 * fbm(H, W, 40, 130) + 0.45 * t_, 0, 1))
+skin = 0.05 + 0.10 * fbm(H, W, 60, 120) + 0.34 * s_ ** 5 + 0.30 * (1 - t_) ** 6     # clear in the middle: the fight must be seen through it
+burnt = np.clip(0.55 * fbm(H, W, 40, 130) + 0.45 * t_, 0, 1)
+save("T_FX_Petal", np.clip(skin, 0, 1), np.clip(rim * 0.12, 0, 1), burnt)
+
+# --- splash crown: spikes of water thrown up from a foaming foot, beads above them (V 0 = ground; U tiles)
+H, W = 512, 1024; v = np.linspace(0, 1, H)[:, None]; yy, xx = np.mgrid[0:H, 0:W]
+lean = xx + (noise(1, W, .1, 60, 225) - .5) * 260 * v ** 1.5                                                               # the jets bend as they climb
+comb = 0.55 * noise(1, W, .1, 34, 226)[0] + 0.45 * noise(1, W, .1, 9, 227)[0]; jet = map_coordinates(comb, [lean % W], order=1, mode="wrap")
+tip = 0.10 + 0.95 * step(jet, 0.30, 0.95) ** 1.3 + 0.16 * (map_coordinates(noise(H, W, 26, 4, 228), [yy, lean % W], order=1, mode="wrap") - .5) + 0.10 * (fbm(H, W, 8, 221) - .5)
+spray = step(tip - v, 0, 0.05); beads = step(noise(H, W, 2.4, 2.4, 222), 0.88, 0.97) * step(0.95 - v, 0, 0.3); lace = 1 - np.abs(fbm(H, W, 10, 223) * 2 - 1)
+save("T_FX_Splash", np.clip(spray * (0.34 + 0.5 * step(lace, 0.45, 0.8) + 0.3 * step(0.2 - v, 0, 0.2)) + 0.8 * beads, 0, 1),
+     np.clip(spray * step(lace, 0.6, 0.9) + spray * np.exp(-((tip - v) / 0.05) ** 2) * 0.8 + beads, 0, 1), np.clip(0.75 * v + 0.35 * fbm(H, W, 16, 224), 0, 1))
+
+# --- ripples from above: thin broken rings, closer together toward the rim
+S = 1024; C = S / 2; gy, gx = np.mgrid[0:S, 0:S] - C; rad = np.hypot(gy, gx) / C; bend = rad + 0.035 * (fbm(S, S, 60, 230) - .5)
+rings = sum(a * np.exp(-((bend - r) / w) ** 2) for r, w, a in ((0.16, .012, .8), (0.33, .012, .7), (0.50, .013, .9), (0.66, .011, .7), (0.80, .010, .8), (0.91, .008, .6))) * (0.25 + 0.75 * step(fbm(S, S, 45, 231), 0.3, 0.6))
+wet = 0.22 * step(0.93 - bend, 0, 0.3) * (0.6 + 0.4 * fbm(S, S, 30, 232))
+save("T_FX_Ripple", np.clip(wet + 0.75 * rings, 0, 1) * step(1 - rad, 0, 0.04), np.clip(rings * 0.6, 0, 1), np.clip(rad * 0.7 + 0.3 * fbm(S, S, 40, 233), 0, 1))
 
 # --- lightning ribbon: white-hot thread, torn sheath (U along the bolt)
 H, W = 64, 512; v = np.abs(np.linspace(-1, 1, H))[:, None]; j = noise(1, W, .1, 5, 140)
 save("T_FX_Bolt", np.clip(np.exp(-(v / (0.34 + 0.3 * j)) ** 2) * step(1 - v, 0, 0.3), 0, 1) * np.ones((H, W)), np.clip(np.exp(-(v / 0.17) ** 2), 0, 1) * np.ones((H, W)), np.clip(noise(H, W, 6, 10, 150), 0, 1))
-o = Image.new("RGB", (1536, 768))
+o = Image.new("RGB", (1536, 1280))
+for i, (n, sz) in enumerate((("Splash", (1024, 512)), ("Ripple", (512, 512)))):
+    o.paste(Image.open(os.path.join(OUT, f"T_FX_{n}.png")).convert("RGB").resize(sz), ((0, 768), (1024, 768))[i])
 for i, (n, sz) in enumerate((("Streak", (1024, 256)), ("Crack", (512, 512)), ("Seal", (512, 512)), ("Puff", (512, 512)), ("Petal", (256, 256)), ("Bolt", (256, 256)))):
     o.paste(Image.open(os.path.join(OUT, f"T_FX_{n}.png")).convert("RGB").resize(sz), ((0, 0), (0, 256), (512, 256), (1024, 256), (1024, 0), (1280, 0))[i])
 o.save(os.path.join(OUT, "..", "..", "..", "Saved", "Review", "fx.png"))

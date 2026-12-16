@@ -143,6 +143,11 @@ void UNagaraCombatComponent::BeginPlay()
 		LoadedArcs.Add(Arc.LoadSynchronous());
 	}
 
+	if (Cast<ANagaraCharacter>(GetOwner()))
+	{
+		ANagaraAstraEffect::WarmUp(GetOwner());
+	}
+
 	NagaraAudio::BindHero(this);
 	BaseMaxHP = MaxHP;
 	HP = MaxHP;
@@ -2936,7 +2941,7 @@ void UNagaraCombatComponent::PlayAstraFeel(const FNagaraAstraFeel& Feel, const F
 	{
 		Hero->AddCameraPunch(Feel.FOVKick * Cam, Feel.FOVKickIn, Feel.FOVKickOut, Feel.CameraArmPush * Cam,
 			Feel.ShakeAmplitude * Cam, Feel.ShakeDuration, Feel.ShakeFrequency);
-		Hero->AddAstraGlow(Feel.Glow);
+		Hero->AddAstraGlow(Feel.Glow * 0.25f); // a glint on the armour; the Astra itself is the light
 	}
 	if (APlayerController* PC = Char ? Cast<APlayerController>(Char->GetController()) : nullptr)
 	{

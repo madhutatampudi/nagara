@@ -12,6 +12,7 @@
 //   Plate   - start menu button cut from the owner's reference art: a dark gilded plate that turns emerald on focus.
 //   Tab     - settings tab (same art language); the active tab is emerald.
 //   BackPlate - the emerald BACK button.
+//   Cell    - inventory cell: a picture on a dark tile, its edge and glow in the item's tier colour; focus lights it emerald.
 //   Word    - plain word buttons (footer, dialog, value arrows): a gold underline that grows and turns emerald on focus.
 //
 // Mouse hover moves keyboard focus to the button, so mouse, keyboard, gamepad and touch share one highlight.
@@ -31,7 +32,7 @@ class UTextBlock;
 class UNagaraScreen;
 
 UENUM()
-enum class ENagaraButtonKind : uint8 { Branch, Rail, Row, Word, Plate, Tab, BackPlate };
+enum class ENagaraButtonKind : uint8 { Branch, Rail, Row, Word, Plate, Tab, BackPlate, Cell };
 
 /** Transparent CommonUI button style: Nagara buttons draw their own states */
 UCLASS()
@@ -64,6 +65,10 @@ public:
 	void SetRestColor(const FLinearColor& InColor);
 	/** Gear rows: the label rests in this colour (the item's tier) instead of the kind's own; focus still lights it */
 	void SetLabelRestColor(const FLinearColor& InColor) { LabelRest = InColor; bLabelRest = true; ApplyVisuals(true); }
+	/** Cell: its size, picture and edge colour. bFaint draws the picture as a dark outline (an empty slot). */
+	void SetCell(const FVector2D& Size, const FSlateBrush& Picture, const FLinearColor& Edge, bool bFaint = false);
+	/** Cell: one bright pulse (the piece just went on) */
+	void Flash() { FlashLeft = 1.f; }
 	/** Re-applies fonts (text size setting) */
 	void RefreshFonts(float TextScale);
 
@@ -86,6 +91,7 @@ protected:
 	virtual void NativeTick(const FGeometry& MyGeometry, float InDeltaTime) override;
 	virtual void NativeOnHovered() override;
 	virtual void NativeOnClicked() override;
+	virtual FReply NativeOnKeyDown(const FGeometry& InGeometry, const FKeyEvent& InKeyEvent) override;
 	virtual FNavigationReply NativeOnNavigation(const FGeometry& MyGeometry, const FNavigationEvent& InNavigationEvent, const FNavigationReply& InDefaultReply) override;
 
 private:
@@ -107,6 +113,7 @@ private:
 
 	float Lit = 0.f;
 	float Press = 0.f;
+	float FlashLeft = 0.f;
 	float Reveal = 1.f;
 	float Time = 0.f;
 	bool bDirty = true;
@@ -117,6 +124,7 @@ private:
 	UPROPERTY() TObjectPtr<UImage> Fill = nullptr;     // Row: stripe / emerald fill
 	UPROPERTY() TObjectPtr<UImage> ImgIdle = nullptr;  // Plate / Tab / BackPlate: resting art
 	UPROPERTY() TObjectPtr<UImage> ImgLit = nullptr;   // Plate / Tab: emerald art, faded in by focus
+	UPROPERTY() TObjectPtr<UImage> Pic = nullptr;      // Cell: the item's picture
 	UPROPERTY() TObjectPtr<UImage> Glow = nullptr;     // soft emerald glow behind the label
 	UPROPERTY() TObjectPtr<UImage> Joint = nullptr;    // Branch / Rail: diamond where the branch meets the trunk
 	UPROPERTY() TObjectPtr<UImage> Line = nullptr;     // Branch: the branch; Word: the underline

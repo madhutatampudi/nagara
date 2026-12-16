@@ -10,9 +10,9 @@
 class UInstancedStaticMeshComponent;
 
 /**
- *  1. Vajra Breaker - an energy-charged ground strike. A curved front of force runs forward through a cone: the ground
- *  splits behind it, obsidian thorns grow out of the split, rock and ink smoke fly, and everything in the cone is
- *  hit as the front reaches it (launched forward and up; breakables shatter).
+ *  1. Vajra Breaker - an energy-charged ground strike. A dart of brass and emerald is thrown off the blade, dragging the air
+ *  and a fan of dust and broken stone with it, and bursts in two torn rings of dust; everything in the cone is
+ *  hit as the dart passes it (launched forward and up; breakables shatter).
  */
 UCLASS()
 class ANagaraAstra_VajraBreaker : public ANagaraAstraEffect
@@ -35,7 +35,7 @@ private:
 	TArray<FNagaraAstraCandidate> Candidates;
 	UPROPERTY(Transient)
 	TObjectPtr<UMaterialInstanceDynamic> FrontMID;
-	int32 Splits = 0;
+	UPROPERTY() TObjectPtr<UTexture2D> DustTex;
 	float Front = 0.f;
 	float WaveTime = 0.5f;
 	float LastEmit = 0.f;
@@ -44,8 +44,8 @@ private:
 };
 
 /**
- *  2. Serpent's Reach - an obsidian serpent lunges out of the blade, slithers forward at medium range, piercing everything
- *  on its path and throwing targets sideways off the line, then leaps and dives into the ground.
+ *  2. Serpent's Reach - a river breaks out of the blade: two waves run forward either side of a winding line, piercing
+ *  everything on it and throwing targets sideways, and close over its end into one thin white seam of water.
  */
 UCLASS()
 class ANagaraAstra_SerpentsReach : public ANagaraAstraEffect
@@ -60,17 +60,6 @@ protected:
 	virtual void TickAstra(float DeltaSeconds) override;
 	virtual bool IsAstraDone() const override { return bFinished; }
 
-	/** Body links, drawn along the path the head took (the head is Shape) */
-	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Astra")
-	TObjectPtr<UInstancedStaticMeshComponent> Body;
-
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Astra|Look", meta=(ClampMin=4, ClampMax=48))
-	int32 Links = 24;
-
-	/** How far each link trails the one before it */
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Astra|Look", meta=(ClampMin=0.005, Units="s"))
-	float LinkLag = 0.018f;
-
 	/** Sideways sway of the serpent path (cm) and its frequency (Hz) */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Astra|Look", meta=(ClampMin=0, Units="cm"))
 	float SwayAmplitude = 55.f;
@@ -84,25 +73,29 @@ protected:
 
 private:
 	FVector HeadAt(float T, FVector* OutHeading = nullptr) const;
-	FVector SpineAt(float T) const;
-	void DrawSerpent();
+	FVector FloorAt(float T) const;
+	void DrawWaves();
 
 	TSet<TWeakObjectPtr<AActor>> HitActors;
 	TSet<TWeakObjectPtr<UPrimitiveComponent>> HitComps;
-	TArray<FTransform> LinkXf;
 	TArray<float> Ground;   // heights along the path
 	FVector PrevHead = FVector::ZeroVector;
 	float TravelTime = 0.6f;
 	float TrailCarry = 0.f;
-	bool bDived = false;
-	bool bBurst = false;
+	UPROPERTY() TObjectPtr<UTexture2D> CurlPaint;
+	UPROPERTY() TObjectPtr<UTexture2D> WavePaint;
+	UPROPERTY() TObjectPtr<UTexture2D> SeamPaint;
+	UPROPERTY() TObjectPtr<UTexture2D> SplashPaint;
+	int32 Waves[2] = { 0, 0 };
+	bool bTall = false;
+	bool bClosed = false;
 	bool bFinished = false;
 };
 
 /**
- *  3. Divine Bastion - a bud of thorn petals closes over the warrior above a turning seal. While it stands it
+ *  3. Divine Bastion - an empty coat of clear green cloth, sewn in gold thread, stands up round the warrior. While it stands it
  *  soaks most incoming damage (the combat component routes hits through it), reflects projectiles, and pushes enemies
- *  and props outward. When its time or strength runs out it shatters in a burst that shoves everything back.
+ *  and props outward. When its time or strength runs out the seams give: threads fly loose and everything is shoved back.
  */
 UCLASS()
 class ANagaraAstra_DivineBastion : public ANagaraAstraEffect
@@ -123,15 +116,12 @@ protected:
 	virtual bool IsAstraDone() const override { return bShattered && Age - ShatterAge > 0.5f; }
 	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 
-	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Astra")
-	TObjectPtr<UInstancedStaticMeshComponent> Petals;
-
-	/** Petals in each of the two rings */
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Astra|Look", meta=(ClampMin=3, ClampMax=16))
-	int32 PetalCount = 8;
+	/** How loosely the coat sits on the body (1 = as modelled) */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Astra|Look", meta=(ClampMin=0.5, ClampMax=2))
+	float CoatFit = 1.f;
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Astra|Look", meta=(ClampMin=0))
-	float PetalGlow = 0.8f;
+	float ThreadGlow = 1.1f;
 
 	/** Outward acceleration on props and push speed on fighters inside the dome */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Astra|Physics", meta=(ClampMin=0, Units="cm/s"))
@@ -141,7 +131,7 @@ protected:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Astra|Budget", meta=(ClampMin=1, ClampMax=60))
 	float RepelRate = 10.f;
 
-	/** Seconds for the bud to close */
+	/** Seconds for the coat to be sewn around the body, collar to hem */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Astra|Look", meta=(ClampMin=0.05, Units="s"))
 	float GrowTime = 0.34f;
 
@@ -149,9 +139,8 @@ private:
 	void Repel(bool bInitialBlast);
 	void Shatter();
 
-	void DrawPetals(float Open, float Burst);
+	void LooseThreads(const FVector& At, int32 Num, const FVector& Dir, float Speed, float Length, float Life);
 
-	TArray<FTransform> PetalXf;
 	float Radius = 260.f;
 	float RepelCarry = 0.f;
 	float MoteCarry = 0.f;
@@ -159,13 +148,25 @@ private:
 	float ShatterAge = 0.f;
 	bool bShattered = false;
 
-	UPROPERTY(Transient)
-	TObjectPtr<UMaterialInstanceDynamic> PetalMID;
+	/** The coat is worn: every piece follows the warrior's own bones */
+	void MakeCoat();
+	void UpdateCoat(float Dt);
+
+	UPROPERTY() TObjectPtr<UStaticMesh> ChestMesh;
+	UPROPERTY() TObjectPtr<UStaticMesh> SkirtMesh;
+	UPROPERTY() TObjectPtr<UStaticMesh> SleeveUpperMesh;
+	UPROPERTY() TObjectPtr<UStaticMesh> SleeveLowerMesh;
+	UPROPERTY() TObjectPtr<UTexture2D> ClothPaint;
+	UPROPERTY() TObjectPtr<UTexture2D> SleevePaint;
+
+	/** Chest, skirt, upper sleeve L/R, lower sleeve L/R */
+	UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> CoatParts;
+	FVector Sway = FVector::ZeroVector;
 };
 
 /**
- *  4. Vajra Storm (ultimate, activation pass) - the warrior rises and slams down: bolts, walls of light and
- *  a crown of thorns, then strikes rain around for a few seconds (a seal on the ground warns, then the bolt),
+ *  4. Vajra Storm (ultimate, activation pass) - rain hangs in the air while the warrior rises and takes the shape of an
+ *  elephant; it charges as he slams down and breaks in heavy white water, then strikes rain around for a few seconds (a seal on the ground warns, then the bolt),
  *  each favouring a nearby enemy. Leaves him empowered (aura motes) for EmpowerTime. The armour / helmet transformation
  *  is out of scope here; UNagaraCombatComponent::OnVajraStormChanged is the hook for it.
  */
@@ -206,10 +207,14 @@ private:
 	TArray<FStrike> Strikes;
 	TSet<TWeakObjectPtr<AActor>> RecentTargets;
 	float AuraCarry = 0.f;
+	float RainCarry = 0.f;
+	UPROPERTY() TObjectPtr<UTexture2D> BeastPaint;
+	UPROPERTY() TObjectPtr<UTexture2D> SplashPaint;
 };
 
 /**
  *  The wind-up every Astra shares: a seal draws itself under the hero while needles of light are pulled into the chest.
+ *  Three add their own sign: brass hoops run down the raised blade (Breaker), dry leaves turn (Serpent), rain hangs (Storm).
  *  Purely visual; the combat component spawns it when a cast starts.
  */
 UCLASS()
@@ -225,6 +230,16 @@ protected:
 	virtual void TickAstra(float DeltaSeconds) override;
 	virtual bool IsAstraDone() const override { return Age >= Spec.ImpactDelay; }
 
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Astra")
+	TObjectPtr<UInstancedStaticMeshComponent> Hoops;
+
 private:
+	void DrawHoops();
+
+	UPROPERTY()
+	TObjectPtr<UStaticMesh> LeafMesh;
+	UPROPERTY() TObjectPtr<UTexture2D> FormPaint;
+	bool bFormed = false;
+	TArray<FTransform> HoopXf;
 	float Carry = 0.f;
 };

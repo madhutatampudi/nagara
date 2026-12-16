@@ -1,10 +1,14 @@
-// NAGARA - the gear screen (loot core task 5, 2026-11-30), in three modes:
-//  - Gear (I, or pause > GEAR): what the hero wears, the bag, and the focused bag piece compared with the worn piece it would
-//    replace (BETTER in green, WORSE in red). Enter / (A) wears it; the piece it replaces goes back in the bag.
+// NAGARA - the player's inventory (rebuilt 2026-12-16 to the owner's layout pictures), in three modes:
+//  - Gear (I, or pause > GEAR), three pages (Q / E, LB / RB):
+//      EQUIPMENT  the hero in the middle, the five slots around them, what the worn gear adds up to
+//      BAG        a grid of 20 cells with slot filters and sorting, and the potions carried
+//      ASTRAS     the four Astras and the boons of this run
+//    The flow: a slot on EQUIPMENT opens the bag on the pieces that fit it; wearing one goes back to that slot.
 //  - Stash (the PLACEHOLDER stash chest at the world start): stash and bag side by side; Enter moves a piece across.
-//  - Death pick (owner's option C, on top of the death screen in open world): worn and bag in one list; the player keeps one
+//  - Death pick (owner's option C, on top of the death screen in open world): worn and bag in one grid; the player keeps one
 //    piece, which goes to the stash; the rest is lost. Back does nothing until a piece is kept.
-// Every change is saved to the profile at once. Gear stats are not applied in combat yet (loot task 4); the screen says so.
+// Every change is saved to the profile at once. The card on the right always shows the focused thing.
+// Not here because the game has none: weight, crafting, selling, salvage. Gear has no meshes on the hero yet.
 
 #pragma once
 
@@ -13,13 +17,23 @@
 #include "NagaraLoot.h"
 #include "NagaraGearScreen.generated.h"
 
-class UScrollBox;
+class ANagaraHeroPreview;
+class UImage;
+class UOverlay;
 class UTextBlock;
+class UUniformGridPanel;
 class UVerticalBox;
+class UNagaraCombatComponent;
 class UNagaraProfileSave;
+enum class ENagaraItem : uint8;
+enum class ENagaraAstraType : uint8;
 
 UENUM()
 enum class ENagaraGearMode : uint8 { Gear, Stash, DeathPick };
+
+/** The pages of gear mode */
+UENUM()
+enum class ENagaraGearPage : uint8 { Equipment, Bag, Astras, Count UMETA(Hidden) };
 
 UCLASS()
 class UNagaraGearScreen : public UNagaraScreen
@@ -53,61 +67,101 @@ public:
 	 *  when they fall, and the pick is permanent (the death and boon screens lock 0.35-0.40 s for the same reason) */
 	UPROPERTY(EditAnywhere, Category="Gear") float DeathPickLockSeconds = 0.45f;
 
-	/** How many rows the lists show (for the checks) */
-	int32 NumBagRows() const { return NumItems(); }
+	/** How many pieces the bag grid (or the death pick) shows, for the checks */
+	int32 NumBagRows() const;
 	ENagaraGearMode GetMode() const { return Mode; }
+	/** Turns to a page of gear mode; the bag shows every piece */
+	void ShowPage(ENagaraGearPage NewPage);
+	ENagaraGearPage GetPage() const { return Page; }
 
 protected:
 
 	virtual void BuildTree() override;
 	virtual void OnScreenActivated() override;
 	virtual void NativeOnDeactivated() override;
+	virtual void NativeTick(const FGeometry& MyGeometry, float InDeltaTime) override;
+	virtual FReply NativeOnMouseMove(const FGeometry& InGeometry, const FPointerEvent& InMouseEvent) override;
+	virtual FReply NativeOnAnalogValueChanged(const FGeometry& InGeometry, const FAnalogInputEvent& InAnalogEvent) override;
 	virtual void OnActivateItem(int32 Index) override;
+	virtual void OnButtonClicked(int32 Id) override;
 	virtual void OnFocusChanged(int32 NewIndex) override;
 	virtual bool HandleExtraKey(const FKey& Key) override;
 	virtual FText GetPromptText(ECommonInputType InputType) const override;
 
 private:
 
-	/** Which list a row belongs to, and its index there */
+	/** What a focus stop stands for, and its index there (a filter's index is the slot, -1 for all) */
 	struct FRowRef
 	{
-		enum EList : uint8 { Bag, Stash, Pick } List = Bag;
+		enum EList : uint8 { Bag, Stash, Pick, Worn, Filter, Potion, Astra, Boon } List = Bag;
 		int32 Index = 0;
+		bool operator==(const FRowRef& O) const { return List == O.List && Index == O.Index; }
 	};
 
 	static UNagaraGearScreen* OpenMode(APlayerController* PC, ENagaraGearMode InMode, bool bPause, bool bOnTop);
 	UNagaraProfileSave* GetProfile() const;
+	UNagaraCombatComponent* GetCombat() const;
 	bool SaveProfile() const;
-	/** The piece a row stands for (empty when out of range) */
 	FNagaraGearItem RowItem(const FRowRef& Row) const;
-	/** Rebuilds headings, lists and totals from the profile, for the current mode */
-	void Refresh();
-	void AddRow(UVerticalBox* List, const FNagaraGearItem& Item, const FRowRef& Ref, bool bWorn);
-	/** Fills the detail card for a row (or clears it) */
-	void ShowDetail(int32 RowIndex);
-	/** A plain text block that is not scaled with the menu text setting (rebuilt rows) */
-	UTextBlock* MakeRowText(const FText& Text, float Size, const FLinearColor& Colour);
+	/** Rebuilds the page from the profile and puts the focus on Want (or the nearest stop to where it was) */
+	void Refresh(const FRowRef* Want = nullptr);
+	/** Turns the page with a short slide */
+	void SetPage(ENagaraGearPage NewPage, const FRowRef* Want = nullptr);
 
+	void BuildEquipment();
+	void BuildBag();
+	void BuildAstras();
+	void BuildStash();
+	void BuildPick();
+	/** The bag as it is shown: filtered and sorted, as indices into the profile's bag */
+	TArray<int32> BagOrder() const;
+
+	/** One picture cell in a grid; returns its item index */
+	int32 AddCell(UUniformGridPanel* Grid, int32 At, int32 Cols, const FVector2D& Size, const FRowRef& Ref, const FSlateBrush& Picture,
+		const FLinearColor& Edge, const FText& Label, const FText& Badge, bool bFaint = false);
+	int32 AddGearCell(UUniformGridPanel* Grid, int32 At, int32 Cols, float Size, const FRowRef& Ref, const FNagaraGearItem& Item, const FText& Badge);
+	/** Empty cells after the pieces, so the grid keeps its shape */
+	void AddEmptyCells(UUniformGridPanel* Grid, int32 From, int32 To, int32 Cols, float Size);
+	/** Arrow keys inside a grid, and where each edge leads (INDEX_NONE: stays) */
+	void LinkGrid(int32 First, int32 Count, int32 Cols, int32 Left, int32 Right, int32 Up, int32 Down);
+
+	void ShowDetail(int32 Index);
+	void DetailText(const FText& Text, float Size, const FLinearColor& Colour, float Above = 0.f, bool bBold = false);
+	void DetailPicture(const FSlateBrush& Picture, const FVector2D& Size, const FLinearColor& Edge);
+	/** A stat line with the gain or loss against the worn piece and a bar that shows both */
+	void DetailStat(ENagaraAffix Affix, float New, float Worn, int32 ItemLevel, bool bCompare);
+	void DetailAction(const FText& What);
+	/** A plain text block that is not scaled with the menu text setting (rebuilt parts) */
+	UTextBlock* MakeRowText(const FText& Text, float Size, const FLinearColor& Colour, bool bBold = false);
+	UWidget* MakeMeter(float Width, float Value, const FLinearColor& Colour);
+	void RefreshHeader();
+
+	UPROPERTY() TObjectPtr<UWidget> Tabs = nullptr;
+	UPROPERTY() TArray<TObjectPtr<UNagaraButton>> TabButtons;
+	UPROPERTY() TArray<TObjectPtr<UTextBlock>> TabKeys;
 	UPROPERTY() TObjectPtr<UTextBlock> TitleText = nullptr;
 	UPROPERTY() TObjectPtr<UTextBlock> SubText = nullptr;
-	UPROPERTY() TObjectPtr<UWidget> LeftCard = nullptr;
-	UPROPERTY() TObjectPtr<UWidget> WornBox = nullptr;
-	UPROPERTY() TObjectPtr<UWidget> StashBox = nullptr;
-	UPROPERTY() TObjectPtr<UScrollBox> StashScroll = nullptr;
-	UPROPERTY() TObjectPtr<UVerticalBox> StashList = nullptr;
-	UPROPERTY() TObjectPtr<UTextBlock> StashHeading = nullptr;
-	UPROPERTY() TObjectPtr<UScrollBox> BagScroll = nullptr;
-	UPROPERTY() TObjectPtr<UVerticalBox> BagList = nullptr;
-	UPROPERTY() TObjectPtr<UTextBlock> BagHeading = nullptr;
-	UPROPERTY() TArray<TObjectPtr<UTextBlock>> WornNames;
-	UPROPERTY() TObjectPtr<UTextBlock> TotalText = nullptr;
-	UPROPERTY() TObjectPtr<UTextBlock> DetailName = nullptr;
-	UPROPERTY() TObjectPtr<UTextBlock> DetailSub = nullptr;
-	UPROPERTY() TArray<TObjectPtr<UTextBlock>> DetailLines;
+	UPROPERTY() TObjectPtr<UTextBlock> LevelText = nullptr;
+	UPROPERTY() TObjectPtr<UTextBlock> GoldText = nullptr;
+	UPROPERTY() TObjectPtr<UOverlay> PageHost = nullptr;
+	UPROPERTY() TObjectPtr<UVerticalBox> DetailBox = nullptr;
+	UPROPERTY() TObjectPtr<UImage> HeroImage = nullptr;
+	TWeakObjectPtr<ANagaraHeroPreview> Preview;
 
 	ENagaraGearMode Mode = ENagaraGearMode::Gear;
+	ENagaraGearPage Page = ENagaraGearPage::Equipment;
 	TArray<FRowRef> Rows;
-	/** A one-off line under the title (BAG FULL, STASH FULL), cleared on the next refresh */
+	/** Bag filter: a gear slot, or -1 for everything */
+	int32 Filter = -1;
+	bool bSortByTier = false;
+	/** The bag was opened from this slot on EQUIPMENT: wearing a piece, or Back, goes back to it (-1: opened by itself) */
+	int32 FromSlot = -1;
+	/** What the last change of gear did to the worn totals, indexed by ENagaraAffix */
+	TArray<float> WornDelta;
+	/** A one-off line under the title (THE STASH IS FULL), cleared on the next refresh */
 	FText Notice;
+	float PageTime = 1.f;
+	float PageDir = 1.f;
+	float DetailTime = 1.f;
+	ECommonInputType LastInput = ECommonInputType::Count;
 };

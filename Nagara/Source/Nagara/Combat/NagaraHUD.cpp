@@ -12,6 +12,7 @@
 #include "NagaraBoonDraft.h"
 #include "NagaraBoonScreen.h"
 #include "NagaraGearScreen.h"
+#include "NagaraProfileSave.h"
 #include "NagaraPauseScreen.h"
 #include "NagaraPlayerController.h"
 #include "NagaraUIManager.h"
@@ -25,6 +26,7 @@
 #include "NagaraRunGenerator.h"
 #include "NagaraRunSubsystem.h"
 #include "NagaraStorySubsystem.h"
+#include "NagaraConfirmDialog.h"
 #include "NagaraDeathScreen.h"
 #include "NagaraModeScreen.h"
 #include "NagaraTitleScreen.h"
@@ -303,6 +305,8 @@ void ANagaraHUD::DrawHUD()
 	DrawFullMap(MapGenerator.Get()); // shut: lets go of the drag
 }
 
+static int32 TourEnter = 0;
+
 void ANagaraHUD::TickUITour()
 {
 	const double Now = FPlatformTime::Seconds(); // real time: the menus pause the world
@@ -343,6 +347,12 @@ void ANagaraHUD::TickUITour()
 	// the real cursor takes over again every frame, so a hover is re-sent until it is let go
 	static FVector2D Hold(-1.0, -1.0);
 	if (Hold.X >= 0.0) { Mouse(float(Hold.X), float(Hold.Y), 0); }
+	auto Key = [](const FKey& K)
+	{
+		const FKeyEvent E(K, FModifierKeysState(), 0, false, 0, 0);
+		FSlateApplication::Get().ProcessKeyDownEvent(E);
+		FSlateApplication::Get().ProcessKeyUpEvent(E);
+	};
 	auto LookAt = [Hero, PC](const FVector& At) { PC->SetControlRotation(FRotator(-2.f, (At - Hero->GetActorLocation()).Rotation().Yaw, 0.f)); };
 	const double At = Now - TourStart;
 	if ((At > 4.0 && At < 5.4) || (At > 9.0 && At < 9.8))
@@ -386,6 +396,13 @@ void ANagaraHUD::TickUITour()
 		} },
 		{ 21.f, [&]() { UNagaraPauseScreen::Open(PC); } },
 		{ 23.f, [&]() { Shot(TEXT("08_Pause")); } },
+		{ 23.3f, [&]()
+		{
+			TourEnter = 0;
+			UNagaraConfirmDialog::Open(PC, INVTEXT("TOUR"), INVTEXT("Enter must answer once."), INVTEXT("YES"), INVTEXT("NO"), []() { TourEnter += 1; }, []() { TourEnter += 100; });
+		} },
+		{ 23.7f, [&]() { Key(EKeys::Enter); } },
+		{ 23.9f, [&]() { UE_LOG(LogTemp, Display, TEXT("NAGARA_UITOUR [%s] Enter answers the confirm box once (%d)"), TourEnter == 1 || TourEnter == 100 ? TEXT("PASS") : TEXT("FAIL"), TourEnter); } },
 		{ 24.f, CloseMenus },
 		{ 25.f, [&]() { UNagaraGearScreen::Open(PC); } },
 		{ 27.f, [&]() { Shot(TEXT("09_Gear")); } },
@@ -403,7 +420,64 @@ void ANagaraHUD::TickUITour()
 		{ 41.f, CloseMenus },
 		{ 41.5f, [&]() { if (UNagaraUIManager* UI = UNagaraUIManager::Get(PC)) { UI->PushScreen(UNagaraDeathScreen::StaticClass()); } } },
 		{ 44.f, [&]() { Shot(TEXT("14_Death")); } },
-		{ 46.f, []() { FPlatformMisc::RequestExit(false, TEXT("NagaraUITour")); } },
+		// the inventory, walked with real keys: slot -> the pieces that fit -> wear -> back on the hero; then its other pages
+		{ 45.f, [&]()
+		{
+			CloseMenus();
+			Combat->Heal(1.0e6f);
+			UNagaraProfileSave* Profile = GetGameInstance()->GetSubsystem<UNagaraProfileSubsystem>()->GetProfile();   // the tour never saves it
+			FRandomStream Rng(11);
+			for (int32 i = 0; i < 14; ++i)
+			{
+				NagaraProfile::AddToBag(*Profile, NagaraLoot::RollItem(ENagaraGearTier(i % 5), 3, Profile->OwnedSetMask, Profile->NextItemId, Rng, FNagaraLootTuning(),
+					ENagaraDropSource(i % 5)));
+			}
+			UNagaraRunSubsystem* Bag = GetGameInstance()->GetSubsystem<UNagaraRunSubsystem>();
+			Bag->AddItem(ENagaraItem(0), 3, 9);
+			Bag->AddItem(ENagaraItem(1), 1, 9);
+			Bag->AddItem(ENagaraItem(3), 2, 9);
+			UNagaraGearScreen::Open(PC);
+		} },
+		{ 46.5f, [&]() { Shot(TEXT("15_Inv_Empty")); } },
+		{ 47.f, [&]() { Key(EKeys::Enter); } },
+		{ 48.f, [&]() { Shot(TEXT("16_Inv_Choose")); } },
+		{ 48.5f, [&]() { Key(EKeys::Enter); } },
+		{ 48.7f, [&]() { Shot(TEXT("17_Inv_Flash")); } },
+		{ 49.5f, [&]()
+		{
+			const UNagaraGearScreen* G = UNagaraGearScreen::GetOpen();
+			const UNagaraProfileSave* Profile = GetGameInstance()->GetSubsystem<UNagaraProfileSubsystem>()->GetProfile();
+			const bool bWorn = NagaraProfile::WornList(*Profile).Num() == 1 && Profile->Worn[int32(ENagaraGearSlot::Helm)].IsValid();
+			UE_LOG(LogTemp, Display, TEXT("NAGARA_UITOUR [%s] helm slot -> bag -> wear -> back on the hero"),
+				G && G->GetPage() == ENagaraGearPage::Equipment && bWorn ? TEXT("PASS") : TEXT("FAIL"));
+			for (int32 i = Profile->Bag.Num() - 1; i >= 0; --i) { UNagaraGearScreen::GetOpen()->EquipBagItem(i); }
+		} },
+		{ 50.5f, [&]() { Shot(TEXT("18_Inv_Worn")); } },
+		{ 51.f, [&]() { Key(EKeys::E); } },
+		{ 51.1f, [&]() { Shot(TEXT("19_Inv_BagMoving")); } },
+		{ 52.f, [&]() { Key(EKeys::Right); } },
+		{ 52.3f, [&]() { Key(EKeys::Right); } },
+		{ 52.6f, [&]() { Key(EKeys::Down); } },
+		{ 53.5f, [&]() { Shot(TEXT("20_Inv_Bag")); } },
+		{ 54.f, [&]() { Key(EKeys::X); } },
+		{ 55.f, [&]() { Shot(TEXT("21_Inv_BagByTier")); } },
+		{ 55.5f, [&]() { Key(EKeys::Gamepad_RightShoulder); } },   // this page with the gamepad
+		{ 56.5f, [&]() { Key(EKeys::Gamepad_DPad_Right); } },
+		{ 57.f, [&]() { Key(EKeys::Gamepad_FaceButton_Bottom); } },
+		{ 58.f, [&]() { Shot(TEXT("22_Inv_Astras")); } },
+		{ 58.5f, [&]()
+		{
+			const UNagaraGearScreen* G = UNagaraGearScreen::GetOpen();
+			UE_LOG(LogTemp, Display, TEXT("NAGARA_UITOUR [%s] gamepad: RB turns the page, D-pad and A make the second Astra ready"),
+				G && G->GetPage() == ENagaraGearPage::Astras && Combat->GetSelectedAstra() == ENagaraAstraType::SerpentsReach ? TEXT("PASS") : TEXT("FAIL"));
+			CloseMenus();
+		} },
+		{ 59.f, [&]() { UNagaraGearScreen::OpenStash(PC); } },
+		{ 60.5f, [&]() { Shot(TEXT("23_Inv_Stash")); } },
+		{ 61.f, CloseMenus },
+		{ 61.5f, [&]() { UNagaraGearScreen::OpenDeathPick(PC); } },
+		{ 63.f, [&]() { Shot(TEXT("24_Inv_DeathPick")); } },
+		{ 65.f, []() { FPlatformMisc::RequestExit(false, TEXT("NagaraUITour")); } },
 	};
 	if (TourStep < int32(UE_ARRAY_COUNT(Steps)) && Now - TourStart >= Steps[TourStep].At)
 	{

@@ -141,9 +141,86 @@ crystal(bm, Vector((-0.05, 0, 0.36)), Vector((-1, 0, .9)).normalized(), .62, .24
 for s in (-1, 1): crystal(bm, Vector((-0.2, .42 * s, .1)), Vector((-1, .8 * s, .25)).normalized(), .36, .16, 5)
 bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:]); save("SM_FX_SerpentLink", bm)
 
+bm = bmesh.new(); L_ = 8                                      # a dry leaf, 1 m long, folded along its rib and curled
+for side in (False, True): sheet(bm, [[Vector((i / L_ - .5, s * 0.21 * math.sin(math.pi * (i / L_) ** 0.8), abs(s) * 0.10 + 0.22 * (i / L_ - .5) ** 2)) for i in range(L_ + 1)] for s in (-1, -0.5, 0, 0.5, 1)], flip=side)
+save("SM_FX_Leaf", bm)
+
+bm = bmesh.new()                                             # a loose gold thread, 1 m: pulled straight at one end, still curled at the other
+ribbon([Vector((0.16 * (1 - t) ** 1.3 * math.sin(t * 19), 0.16 * (1 - t) ** 1.3 * math.cos(t * 19) + 0.05 * math.sin(t * 5), t)) for t in [i / 47 for i in range(48)]], 0.0035, 0.002); save("SM_FX_Strand", bm, True)
+
+# the Breaker's hoop, radius 1 m, axis Z: slot 0 = brass (rims and a raised double braid), slot 1 = the light inside
+bm = bmesh.new(); N = 96; arc = lambda r, z, f=lambda a: 0.0: [Vector((math.cos(i * 2 * math.pi / N) * (r + f(i * 2 * math.pi / N)), math.sin(i * 2 * math.pi / N) * (r + f(i * 2 * math.pi / N)), z)) for i in range(N + 1)]
+sheet(bm, [arc(0.93, -.15), arc(1.04, -.15), arc(1.04, -.12), arc(0.99, -.11), arc(0.99, .11), arc(1.04, .12), arc(1.04, .15), arc(0.93, .15)], 8.0)
+for ph in (0, math.pi):                                      # two strands that cross nine times round the band
+    row = []
+    for i in range(N * 2 + 1):
+        a = i * math.pi / N; z = 0.085 * math.sin(a * 9 + ph); row.append((a, z))
+    sheet(bm, [[Vector((math.cos(a) * r, math.sin(a) * r, z + w)) for a, z in row] for w, r in ((-.028, .985), (0, 1.035), (.028, .985))], 8.0)
+uv_ = bm.loops.layers.uv.verify()
+for f in bm.faces:                                           # gold light only on the two rims and the braid; the band between stays dark
+    rim = max(v.co.xy.length for v in f.verts) > 1.01 and min(v.co.xy.length for v in f.verts) > 0.97
+    for l in f.loops: l[uv_].uv = (l[uv_].uv[0], 0.12 if rim else 0.9)
+outer = len(bm.faces); sheet(bm, [arc(0.925, -.145), arc(0.925, .145)], 8.0); bm.faces.ensure_lookup_table()
+for f in bm.faces[outer:]:
+    f.material_index = 1
+    for l in f.loops: l[bm.loops.layers.uv.verify()].uv = (0.5, 0.0)   # all light in M_FX_Obsidian
+for n in ("FX", "FX_Light"): bpy.data.materials.get(n) or bpy.data.materials.new(n)
+bpy.ops.object.select_all(action="DESELECT"); bm.normal_update(); me = bpy.data.meshes.new("SM_FX_Hoop"); bm.to_mesh(me); bm.free()
+me.materials.append(bpy.data.materials["FX"]); me.materials.append(bpy.data.materials["FX_Light"]); ob = bpy.data.objects.new("SM_FX_Hoop", me); bpy.context.scene.collection.objects.link(ob)
+ob.select_set(True); bpy.context.view_layer.objects.active = ob; bpy.ops.export_scene.fbx(filepath=os.path.join(OUT, "SM_FX_Hoop.fbx"), use_selection=True, object_types={"MESH"}, mesh_smooth_type="FACE", bake_anim=False)
+print("OUT SM_FX_Hoop", len(me.vertices), [round(x, 2) for x in ob.dimensions])
+
+bm = bmesh.new(); N = 20                                      # the Breaker's dart, 1 m long toward +X: two brass blades closed over a light. Slot 0 brass, slot 1 the light
+def hull(r, x0, x1, gap, v): return [[Vector((x0 + (x1 - x0) * i / N, math.cos(a) * r * math.sin(math.pi * (i / N) ** 1.35) ** 0.8, math.sin(a) * r * 0.62 * math.sin(math.pi * (i / N) ** 1.35) ** 0.8)) for i in range(N + 1)] for a in [gap + (math.pi - 2 * gap) * k / 8 + v for k in range(9)]]
+for v in (0, math.pi): sheet(bm, hull(0.062, -0.5, 0.5, 0.42, v))
+uv_ = bm.loops.layers.uv.verify()
+for f in bm.faces:
+    for l in f.loops: e = abs(l[uv_].uv[1] - 0.5) * 2; l[uv_].uv = (l[uv_].uv[0], 0.55 - 0.45 * e)   # gold along the open edges
+outer = len(bm.faces); sheet(bm, hull(0.050, -0.36, 0.40, -0.02, 0)); sheet(bm, hull(0.050, -0.36, 0.40, -0.02, math.pi)); bm.faces.ensure_lookup_table()
+for f in bm.faces[outer:]:
+    f.material_index = 1
+    for l in f.loops: l[uv_].uv = (0.5, 0.0)
+bpy.ops.object.select_all(action="DESELECT"); bm.normal_update(); me = bpy.data.meshes.new("SM_FX_Dart"); bm.to_mesh(me); bm.free()
+me.materials.append(bpy.data.materials["FX"]); me.materials.append(bpy.data.materials["FX_Light"]); ob = bpy.data.objects.new("SM_FX_Dart", me); bpy.context.scene.collection.objects.link(ob)
+ob.select_set(True); bpy.context.view_layer.objects.active = ob; bpy.ops.export_scene.fbx(filepath=os.path.join(OUT, "SM_FX_Dart.fbx"), use_selection=True, object_types={"MESH"}, mesh_smooth_type="FACE", bake_anim=False)
+print("OUT SM_FX_Dart", len(me.vertices), [round(x, 2) for x in ob.dimensions])
+
+# the Bastion's coat, worn over the hero: real size in metres, +X = his front. Cloth picture T_FX_P_CoatCloth: U 0 side seam, 1 front edge or back seam; V = height in
+# the painting (y .035 collar .. .915 hem). Chest and skirt hang from the hips (z 0 = pelvis), so each can follow its own bones
+COAT = [(.035, .60, .19, .20), (.062, .575, .165, .18), (.085, .55, .17, .18), (.105, .535, .30, .24), (.125, .50, .43, .29), (.17, .44, .43, .32), (.23, .30, .38, .32), (.29, .14, .34, .30), (.335, 0, .33, .30),
+        (.40, -.12, .37, .34), (.48, -.27, .45, .42), (.56, -.42, .55, .52), (.64, -.57, .65, .62), (.72, -.71, .75, .72), (.80, -.84, .84, .81), (.915, -1.0, .92, .90)]   # painting height, z, half width, half depth
+def coat(name, rows):
+    bm = bmesh.new(); uv = bm.loops.layers.uv.verify(); n = 14
+    for side in (1, -1):
+        for half in (0, 1):                                  # front: from the side seam to the open front edge; back: from the side seam to the back seam
+            grid = []
+            for y, z, w, d in rows:
+                r = []; fold = max(0.0, -z) * 0.055
+                for i in range(n + 1):
+                    u = i / n; gap = 0.16 if half == 0 else 0.0; a = math.pi / 2 - u * (math.pi / 2 - gap) if half == 0 else math.pi / 2 + u * math.pi / 2
+                    k = 1 + fold * math.cos(u * math.pi * 5) / max(w, .1)
+                    r.append((bm.verts.new((math.cos(a) * d * k, side * math.sin(a) * w * k, z)), u, 1 - (y - .035) / .88))
+                grid.append(r)
+            for j in range(len(rows) - 1):
+                for i in range(n):
+                    q = [grid[j][i], grid[j][i + 1], grid[j + 1][i + 1], grid[j + 1][i]]; f = bm.faces.new([c[0] for c in q])
+                    for l, c in zip(f.loops, q): l[uv].uv = (c[1], c[2])
+    save(name, bm, True)
+def sleeve(name, rows):
+    """A tube along +X, 1 long; rows of (x, radius, V)"""
+    bm = bmesh.new(); uv = bm.loops.layers.uv.verify(); n = 20; grid = [[(bm.verts.new((x, math.cos(2 * math.pi * i / n) * r, math.sin(2 * math.pi * i / n) * r)), 1 - abs(i / n * 2 - 1), 1 - v) for i in range(n + 1)] for x, r, v in rows]
+    for j in range(len(rows) - 1):
+        for i in range(n):
+            q = [grid[j][i], grid[j][i + 1], grid[j + 1][i + 1], grid[j + 1][i]]; f = bm.faces.new([c[0] for c in q])
+            for l, c in zip(f.loops, q): l[uv].uv = (c[1], c[2])
+    save(name, bm, True)
+coat("SM_FX_CoatChest", COAT[:9]); coat("SM_FX_CoatSkirt", COAT[8:])
+# radius in metres; the code stretches the length to the arm and leaves the radius
+sleeve("SM_FX_SleeveUpper", [(-.08, .15, 0), (.25, .155, .13), (.6, .145, .28), (1.0, .14, .45), (1.1, .145, .5)]); sleeve("SM_FX_SleeveLower", [(-.1, .14, .42), (.25, .155, .58), (.6, .19, .75), (.9, .235, .9), (1.12, .27, 1.0)])
+
 # a contact sheet of everything, so the shapes can be judged before they reach the engine
-sc = bpy.context.scene; sc.render.engine = "BLENDER_WORKBENCH"; sc.display.shading.show_cavity = True; sc.display.shading.light = "MATCAP"; sc.render.resolution_x, sc.render.resolution_y = 1400, 700
+sc = bpy.context.scene; sc.render.engine = "BLENDER_WORKBENCH"; sc.display.shading.show_cavity = True; sc.display.shading.light = "MATCAP"; sc.render.resolution_x, sc.render.resolution_y = 1400, 800
 for i, ob in enumerate([o for o in sc.objects if o.type == "MESH"]): ob.location = ((i % 5) * 2.6, 0, -(i // 5) * 2.4); ob.rotation_euler = (math.radians(0), 0, math.radians(-35))
-cam = bpy.data.objects.new("c", bpy.data.cameras.new("c")); sc.collection.objects.link(cam); sc.camera = cam; cam.data.type = "ORTHO"; cam.data.ortho_scale = 13.5
-cam.location = (5.2, -12, 3.2); cam.rotation_euler = (Vector((5.2, 0, -0.9)) - cam.location).to_track_quat("-Z", "Y").to_euler()
+cam = bpy.data.objects.new("c", bpy.data.cameras.new("c")); sc.collection.objects.link(cam); sc.camera = cam; cam.data.type = "ORTHO"; cam.data.ortho_scale = 15.5
+cam.location = (5.2, -12, 1.4); cam.rotation_euler = (Vector((5.2, 0, -2.7)) - cam.location).to_track_quat("-Z", "Y").to_euler()
 sc.render.filepath = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "Saved", "Review", "fx_meshes.png")); bpy.ops.render.render(write_still=True)

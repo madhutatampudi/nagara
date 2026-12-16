@@ -4,12 +4,13 @@ rooted and cannot be rebuilt: delete Content/Combat/FX/M_FX_*.uasset before runn
 Run with -AllowCommandletRendering. NAGARA_FX=tex,mesh,mat picks stages.
   M_FX_Ink       translucent, drawn look: dark outline, coloured body, pale core. Custom data 0 (life 1 -> 0) ERODES the shape.
   M_FX_InkDecal  the same on the ground (a decal follows slopes); "Life" is a parameter
+  M_FX_Paint     an upright painted layer (T_FX_P_*, cut by paint_art.py): ripples, appears from the top or foot, burns away ("paint" stage)
   M_FX_Obsidian  opaque crystal: near-black facets with light inside, burns away at the end of its life"""
 import os
 import unreal
 ROOT = "D:/AI/Game/Nagara/Tools/UIArt/FX"; FBX = "D:/AI/Game/Downloads/Blender/FX"; DST = "/Game/Combat/FX"
 A = unreal.EditorAssetLibrary; T = unreal.AssetToolsHelpers.get_asset_tools(); L = unreal.MaterialEditingLibrary; MP = unreal.MaterialProperty
-STAGE = os.environ.get("NAGARA_FX", "tex,mesh,mat")
+STAGE = os.environ.get("NAGARA_FX", "tex,mesh,mat"); ONLY = [n for n in os.environ.get("NAGARA_FX_ONLY", "").split(",") if n]   # ONLY: names to bring in, the rest stay as they are
 
 
 def run(tasks): T.import_asset_tasks(tasks)
@@ -22,16 +23,17 @@ def task(path, name, options=None):
 
 
 if "tex" in STAGE:
-    names = sorted(f[:-4] for f in os.listdir(ROOT) if f.endswith(".png")); run([task(f"{ROOT}/{n}.png", n) for n in names])
+    names = sorted(f[:-4] for f in os.listdir(ROOT) if f.endswith(".png") and (not ONLY or f[:-4] in ONLY)); run([task(f"{ROOT}/{n}.png", n) for n in names])
     for n in names:
-        x = A.load_asset(f"{DST}/{n}"); x.set_editor_property("srgb", False); x.set_editor_property("compression_settings", unreal.TextureCompressionSettings.TC_DEFAULT)
-        if n != "T_FX_Streak" and n != "T_FX_Bolt":
+        x = A.load_asset(f"{DST}/{n}"); x.set_editor_property("srgb", n.startswith("T_FX_P_")); x.set_editor_property("never_stream", True);   # a cast is over before a streamed picture has sharpened
+        x.set_editor_property("compression_settings", unreal.TextureCompressionSettings.TC_DEFAULT)
+        if n not in ("T_FX_Streak", "T_FX_Bolt", "T_FX_Splash"):
             x.set_editor_property("address_x", unreal.TextureAddress.TA_CLAMP); x.set_editor_property("address_y", unreal.TextureAddress.TA_CLAMP)
         A.save_loaded_asset(x); unreal.log(f"NAGARA_FX texture {n}")
 
 if "mesh" in STAGE:
     for f in sorted(os.listdir(FBX)):
-        if not f.endswith(".fbx"): continue
+        if not f.endswith(".fbx") or (ONLY and f[:-4] not in ONLY): continue
         o = unreal.FbxImportUI(); o.import_mesh = True; o.import_materials = o.import_textures = o.import_animations = False
         d = o.static_mesh_import_data; d.combine_meshes = True; d.auto_generate_collision = False; d.build_nanite = False; d.generate_lightmap_u_vs = False
         run([task(f"{FBX}/{f}", f[:-4], o)]); m = A.load_asset(f"{DST}/{f[:-4]}"); b = m.get_bounding_box()
@@ -90,6 +92,22 @@ def ink(name, decal):
     if decal: L.connect_material_property(g.n("Constant3Vector", constant=unreal.LinearColor(0.01, 0.012, 0.011, 1)), "", MP.MP_BASE_COLOR)
     g.done()
 
+
+PAINT = """
+float gone = Reveal > 0 ? UV.y : 1.0 - UV.y;
+float left = saturate(Life) * 1.35 - lerp(N.b, gone * 0.8 + N.b * 0.3, abs(Reveal));
+float keep = saturate(left * 5.0); float burn = saturate(1.0 - abs(left - 0.1) * 8.0) * step(Life, 0.98);
+return float4(Tex.rgb * Glow * (1.0 + 1.5 * burn), Tex.a * keep * Opacity);"""
+if "paint" in STAGE:
+    g = G("M_FX_Paint"); m = g.m; m.set_editor_property("use_translucency_vertex_fog", False);   # the valley mist would wash the picture out
+    m.set_editor_property("blend_mode", unreal.BlendMode.BLEND_TRANSLUCENT); m.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_UNLIT); m.set_editor_property("two_sided", True)
+    uv = g.n("TextureCoordinate"); tm = g.n("Time")
+    st = g.custom("""float up = 0.25 + 0.75 * (1.0 - UV.y); float2 w = float2(sin(UV.y * 9.0 + T * 4.3 + Seed) + 0.6 * sin(UV.y * 23.0 - T * 6.1 + UV.x * 7.0), 0.8 * cos(UV.x * 11.0 + T * 3.7 + Seed));
+return saturate(UV + w * Wobble * up);""", {"UV": (uv, ""), "T": (tm, ""), "Wobble": (g.sc("Wobble", 0.008), ""), "Seed": (g.sc("Seed", 0.0), "")}, "CMOT_FLOAT2")
+    tex = g.n("TextureSampleParameter2D", parameter_name="Tex", texture=A.load_asset(f"{DST}/T_FX_P_Wave")); L.connect_material_expressions(st, "", tex, "UVs")
+    noise = g.n("TextureSampleParameter2D", parameter_name="Noise", texture=A.load_asset(f"{DST}/T_FX_Puff"), sampler_type=unreal.MaterialSamplerType.SAMPLERTYPE_LINEAR_COLOR); L.connect_material_expressions(uv, "", noise, "UVs")
+    out = g.custom(PAINT, {"Tex": (tex, "RGBA"), "N": (noise, "RGB"), "UV": (uv, ""), "Life": (g.sc("Life", 1.0), ""), "Glow": (g.sc("Glow", 1.0), ""), "Opacity": (g.sc("Opacity", 1.0), ""), "Reveal": (g.sc("Reveal", 0.0), "")})
+    g.light(g.mask(out, "rgb")); L.connect_material_property(g.mask(out, "a"), "", MP.MP_OPACITY); g.done()
 
 if "mat" in STAGE:
     ink("M_FX_Ink", False); ink("M_FX_InkDecal", True)

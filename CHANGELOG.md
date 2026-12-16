@@ -1,5 +1,34 @@
 # NAGARA — Change Log
 
+## 2026-12-16 - Divine Bastion: the hero wears the coat (Claude)
+
+- Owner: the coat must cover the hero like a guard, not hang on the screen beside him. The flat collar, coat and button pictures are gone; a 3D coat in six pieces now closes around his chest, arms and legs and follows his bones, trails when he runs, brightens when hit and bursts outward at the end. Damage, timing and rules unchanged.
+- The Vajra Storm's water elephant stays (owner).
+- The collar sits at the neck with the face clear; the cloth is emerald glass with gold thread on bright and dark ground. New film switch `-NagaraCastRun` (with `-NagaraCastClip`): he runs a circle inside the Bastion.
+- Verified: build clean; filmed and looked at standing and running, in the arena and World 1; CastPose 4/4 in each; combat check 82/82 (Bastion blocks, barrier 90 -> 79). Not verified: dodge, block, jump, attack and death in the coat, the second hero, GPU cost, unit tests and Blueprint compile after this change (C120).
+
+## 2026-12-16 - The Astras, after Codex's pictures
+
+- Owner: "for astras to look exactly like in the images from codex". Our four Astras keep their names, rules, damage, hits and timings; only the look changed. The effects are cut from Codex's boards 15 and 16 (`Tools/UIArt/src/paint_art.py` -> `T_FX_P_*`) and shown by one new material, `M_FX_Paint`, on upright layers that turn to the viewer, ripple, grow and burn away (`SpawnPaint` in `NagaraAstraEffect`).
+  - **Serpent's Reach**: two curls of water rise into tall green waves that run beside the path, leave a white wake and close into one white seam. Leaves turn first.
+  - **Vajra Breaker**: brass hoops gather on the raised blade, a brass and emerald dart (`SM_FX_Dart`) flies from the shoulder dragging threads of air, and bursts in a torn ring of dust.
+  - **Divine Bastion**: collar, then the whole empty coat, sewn in gold, stands at the hero's right hand; a blow pulls threads out; it ends in loose threads and the last button.
+  - **Vajra Storm**: the hanging rain finds an ear and a trunk in the wind-up; the water elephant charges past with the slam, white water breaks round the circle, then the strikes.
+- Gone: the green seal on the ground, black smoke puffs, the neon wash on hero and ground (`LightGain`, hero glow x0.25).
+- **Fixed:** the first Astra of a run flashed the ground white for one frame and showed its picture about half a second late (materials used for the first time). `ANagaraAstraEffect::WarmUp` draws an invisible speck of each at the start. FX textures never stream, so no cast starts blurry.
+- Cast clip: enemies stay passive in it, so a filmed cast cannot be interrupted.
+- Verified: build clean; filmed in the arena and in World 1 from behind and from the side, pictures compared with Codex's (`Saved/Review/astras_before`, `astras_after`); CastPose 4/4; combat check 82/82 (damage 40 / 28 / barrier / 50 + strikes as before); Combat, Astra and UI unit tests 30/30; UI tour 5/5, now with Enter answering a confirm box once. The white frame: there in the run before the fix, gone in two runs after it, one from the same camera. Blueprint compile: the same 30 errors as before, all in downloaded packs.
+- Not verified: see C119.
+
+## 2026-12-16 - The player's inventory
+
+- `UI/NagaraGearScreen` rebuilt from the owner's three layout pictures, in our dark style and only with what the game has. **EQUIPMENT**: the hero, live, between five slots, with vitals and what the worn gear adds up to. **BAG**: 5x4 grid, filters, sort, carried items. **ASTRAS**: four cards, boons of the run. The card on the right shows the chosen thing; gear is compared with what is worn (arrow, number, two-part bar).
+- Flow: slot -> the pieces that fit -> wear -> back on the hero with the slot lit and the changed stats marked. Stash and death pick use the same grid; their rules did not change.
+- `UI/NagaraHeroPreview`: a copy of the hero far below the world with three lights of its own, filmed into a picture only while the EQUIPMENT page is shown. Drag or right stick turns it.
+- **Fixed for every menu: Enter and Space clicked nothing.** CommonUI turns the gamepad's A into a click but drops the keyboard's accept keys; `UNagaraButton` now takes them.
+- Pictures: 25 gear icons (a look per maker) and 4 Astra cards, made with SDXL on the rented GPU, chosen by eye (`Tools/UIArt/src/gear_art.py`). Weapon pieces are fittings for the hero's own sword, painted over renders of it. PLACEHOLDER: the helms are closed, the canon says no helm covers the forehead mark; helms are not shown on the hero.
+- Verified: build clean; the UI tour walks the flow with real keys and gamepad buttons, 4/4 at 1920x1080, 1280x800 and 1890x800, pictures looked at; Loot and UI unit tests 15/15; World 1 MapCheck: LootDrop, LootGear, LootStash, LootDeath pass, the two failures are the known Sightlines and strict 60 FPS. Not verified: a person with a real gamepad, touch, the page opened from the pause menu.
+
 ## 2026-12-16 - The Moss Cave (World 1, place 4)
 
 - New place (name PLACEHOLDER), approved 2026-11-29: a fractured rock outcrop with four carved pillars, a lintel and an arched window, roots and ivy over the lip, a sealed slab at the back, teal light. One warden and a reward inside. Model `Tools/Blender/build_poi_moss_cave.py`, rock texture our own.

@@ -337,7 +337,7 @@ void ANagaraCharacter::Tick(float DeltaSeconds)
 	static const bool bCmdCombatCheck = FParse::Param(FCommandLine::Get(), TEXT("NagaraCombatCheck"));
 	static TWeakObjectPtr<UWorld> QuietedQAWorld;
 	if (!bCmdCombatCheck && QuietedQAWorld.Get() != GetWorld()
-		&& (bCmdHeroQA || bCmdIdleShot || bCmdIdleClip || bCmdSwordClip || bCmdGaitClip || bCmdCombatClip || bCmdArmedClip))
+		&& (bCmdHeroQA || bCmdIdleShot || bCmdIdleClip || bCmdSwordClip || bCmdGaitClip || bCmdCombatClip || bCmdArmedClip || bCmdCastClip))
 	{
 		QuietedQAWorld = GetWorld();
 		for (TActorIterator<ANagaraEnemy> It(GetWorld()); It; ++It)
@@ -731,6 +731,12 @@ void ANagaraCharacter::Tick(float DeltaSeconds)
 			Combat->AddAstraEnergy(200.f);
 			const bool bCast = Combat->CastAstra(Order[CastIdx]);
 			UE_LOG(LogTemp, Display, TEXT("NAGARA_CAST start %s cast=%d"), Names[CastIdx], bCast ? 1 : 0);
+		}
+		// -NagaraCastRun: run a circle inside the Bastion, to see the coat on a moving body
+		static const bool bCastRun = FParse::Param(FCommandLine::Get(), TEXT("NagaraCastRun"));
+		if (bCastRun && CastIdx == 2 && CastT - CastStartT > 1.f && CastT - CastStartT < 3.8f)
+		{
+			AddMovementInput(FRotator(0.f, (CastT - CastStartT) * 130.f, 0.f).Vector());
 		}
 		if (CastIdx >= 0 && HAI)
 		{

@@ -628,6 +628,8 @@ public:
 
 	/** What the blade did during the current / last attack step */
 	const FNagaraBladeStats& GetBladeStats() const { return BladeStats; }
+	/** World grip and tip of the blade this frame (tip includes BladeReachBonus). False if the owner has no blade. */
+	bool GetBladeSegment(FVector& OutGrip, FVector& OutTip) const;
 
 	/** Runtime checks: starts the named attack step from neutral (no input rules). False if unknown or it could not play. */
 	bool DebugStartStep(FName StepName);
@@ -857,8 +859,6 @@ private:
 	bool ApplySweepHit(const FHitResult& H, const FNagaraAttackStep& Step);
 	/** Opens the blade window for a step from its montage's DoAttackTrace notify (no window = the old sweep) */
 	void SetupBladeWindow(const FNagaraAttackStep& Step);
-	/** World grip and tip of the blade this frame (tip includes BladeReachBonus). False if the owner has no blade. */
-	bool GetBladeSegment(FVector& OutGrip, FVector& OutTip) const;
 	/** Sweeps the blade from last frame's pose to this frame's */
 	void SweepBlade(const FVector& PrevGrip, const FVector& PrevTip, const FVector& Grip, const FVector& Tip, const FNagaraAttackStep& Step, float MontagePos);
 	void ApplyDamageAmount(float Amount);
