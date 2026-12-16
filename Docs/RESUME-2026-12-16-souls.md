@@ -85,5 +85,5 @@ The owner allows renting the GridShare server when it speeds up a job (textures,
 ## Divine Bastion: the coat is WORN (owner 2026-12-16: "covering the main character like a guard, right now it is just displaying on the screen").
 - Owner: the Storm's water elephant STAYS (settled, do not ask again).
 - Done in files: the flat collar, coat and button pictures beside the hero are out of the code. New 3D coat in 6 pieces (chest, skirt, 2 upper + 2 lower sleeves) follows the hero's bones: `MakeCoat` / `UpdateCoat` in Combat/NagaraAstraEffects.cpp. Meshes SM_FX_CoatChest/CoatSkirt/SleeveUpper/SleeveLower from Tools/Blender/build_astra_fx.py; cloth T_FX_P_CoatCloth/CoatSleeve unwrapped from Codex's board 15 by `unwrap` in Tools/UIArt/src/paint_art.py. Damage, timing and rules untouched.
-- DONE: collar at the neck, cloth emerald, filmed running in the arena and World 1 (Nagara/Saved/Review/astras_after/bastion_{running,world1}.jpg), combat check 82/82. Old flat pictures deleted. Nothing committed. Owed: C120.
-- Next: owner's verdict, commit (if the owner says so), then the Broken Bridge.
+- DONE: collar at the neck, cloth emerald, filmed running in the arena and World 1 (Nagara/Saved/Review/astras_after/bastion_{running,world1}.jpg), combat check 82/82. Old flat pictures deleted. Committed 2026-12-16 with the inventory and the Astras, not pushed. Owed: C120.
+- Next: the Broken Bridge (approved, parked).
