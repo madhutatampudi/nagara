@@ -108,6 +108,8 @@ ANagaraAstraEffect::ANagaraAstraEffect()
 	ObsidianMaterial = Mat(TEXT("M_FX_Obsidian"));
 	PaintMaterial = Mat(TEXT("M_FX_Paint"));
 	PaintMesh = PlaneMesh.Object;
+	MorphMaterial = Mat(TEXT("M_FX_PaintMorph"));
+	SplashArt = MorphArt(TEXT("Splash"), TEXT("Splash"), TEXT("Splash"));
 	StreakTex = Tex(TEXT("T_FX_Streak"));
 	CrackTex = Tex(TEXT("T_FX_Crack"));
 	SealTex = Tex(TEXT("T_FX_Seal"));
@@ -509,6 +511,7 @@ void ANagaraAstraEffect::WarmUp(AActor* Hero)
 		FX->bStarted = true; // nothing to cast: it goes away with its two specks
 		FX->SpawnMark(FX->RippleTex, Feet, 2.f, 0.f, 4.f, 400.f, 400.f, FLinearColor::Black, 0.f);
 		FX->SpawnPaint(FX->RippleTex, Feet, 2.f, 4.f, 400.f, 400.f, 0.f);
+		FX->SpawnMorph(FX->SplashArt, Feet, 2.f, 4.f, 400.f, 400.f, 0.f);
 	}
 }
 
@@ -550,6 +553,63 @@ ANagaraAstraEffect::FPaint* ANagaraAstraEffect::SpawnPaint(UTexture2D* Tex, cons
 	P.Life = Life; P.In = FMath::Max(In, 0.01f); P.Out = FMath::Max(Out, 0.01f);
 	P.Id = ++NextPaint;
 	return &P;
+}
+
+FNagaraPaintMorph ANagaraAstraEffect::MorphArt(const TCHAR* Name, const TCHAR* From, const TCHAR* To)
+{
+	FNagaraPaintMorph Art;
+	Art.Mesh = FXMesh(*FString::Printf(TEXT("SM_FX_M_%s"), Name));
+	Art.From = PaintTex(From);
+	Art.To = PaintTex(To);
+	Art.Flow = ConstructorHelpers::FObjectFinder<UTexture2D>(*FString::Printf(TEXT("/Game/Combat/FX/T_FX_F_%s.T_FX_F_%s"), Name, Name)).Object;
+	return Art;
+}
+
+ANagaraAstraEffect::FPaint* ANagaraAstraEffect::SpawnMorph(const FNagaraPaintMorph& Art, const FVector& Foot, float Height, float Life, float In, float Out, float InGlow, float Rise, float Fall, float Reveal)
+{
+	if (!Art.Mesh || !Art.From || !Art.Flow || !MorphMaterial)
+	{
+		return nullptr;
+	}
+	FPaint* P = SpawnPaint(Art.To, Foot, Height, Life, In, Out);
+	if (!P)
+	{
+		return nullptr;
+	}
+	UMaterialInstanceDynamic* MID = MakeMID(MorphMaterial, EnergyColor, InGlow, Art.To);
+	MID->SetTextureParameterValue(TEXT("TexA"), Art.From);
+	MID->SetTextureParameterValue(TEXT("Flow"), Art.Flow);
+	MID->SetScalarParameterValue(TEXT("Reveal"), Reveal);
+	MID->SetScalarParameterValue(LifeParam, 0.f);
+	UStaticMeshComponent* Comp = P->Comp.Get();
+	Comp->SetStaticMesh(Art.Mesh);
+	Comp->SetMaterial(0, MID);
+	Comp->SetBoundsScale(3.f);   // the sheet bends outside its resting shape
+	P->MID = MID;
+	P->bMorph = true;
+	P->Grow = 1.f;
+	P->Rise = Rise;
+	P->Fall = Fall;
+	P->Morph = Rise > 0.f ? 0.f : 1.f;
+	return P;
+}
+
+FVector ANagaraAstraEffect::PaintPoint(const FPaint& P, float U, float V)
+{
+	const UStaticMeshComponent* Comp = P.Comp.Get();
+	return Comp ? Comp->GetComponentTransform().TransformPosition(FVector((U - 0.5f) * 100.f, (V - 0.5f) * 100.f, 0.f)) : P.Foot;
+}
+
+void ANagaraAstraEffect::SpawnSpray(const FPaint& P, const FVector2f& From, const FVector2f& To, int32 Num, float Back, float Up)
+{
+	const FVector Along = (PaintPoint(P, 1.f, 0.5f) - PaintPoint(P, 0.f, 0.5f)).GetSafeNormal();
+	for (int32 i = 0; i < Num; ++i)
+	{
+		const FVector2f At = FMath::Lerp(From, To, Rng.FRand());
+		const float S = Rng.FRandRange(0.018f, 0.045f);   // round drops, a few of them long
+		SpawnParticle(NagaraAstraPool::Gold, PaintPoint(P, At.X, At.Y) + Rng.VRand() * 14.f, -Along * (Back * Rng.FRandRange(0.4f, 1.2f)) + FVector(0, 0, Up * Rng.FRandRange(0.3f, 1.2f)) + Rng.VRand() * 70.f,
+			FVector(S * (Rng.FRand() < 0.3f ? 4.f : 1.3f), S, S), FVector(S, S * 0.7f, S * 0.7f), Rng.FRandRange(0.4f, 0.8f), -900.f, 0.6f, 0.f, NagaraAstraParticleFlags::Stretch | NagaraAstraParticleFlags::NoGrow);
+	}
 }
 
 void ANagaraAstraEffect::UpdatePaints(float Dt)
@@ -607,6 +667,15 @@ void ANagaraAstraEffect::UpdatePaints(float Dt)
 			const float Clearance = float(FVector::Dist2D(Eye, Comp->GetComponentLocation()));
 			const float Lens = FMath::SmoothStep(45.f, 165.f, Clearance);
 			MID->SetScalarParameterValue(LifeParam, FMath::SmoothStep(0.f, 1.f, Life) * Lens);
+			if (P.bMorph)
+			{
+				if (P.Rise > 0.f) { P.Morph = NagaraAstra::EaseOutBack(FMath::Min(P.Age / P.Rise, 1.f), 0.9f); }
+				if (P.Fall > 0.f) { P.End = FMath::SmoothStep(0.f, 1.f, 1.f - FMath::Min((P.Life - P.Age) / P.Fall, 1.f)); }
+				MID->SetScalarParameterValue(TEXT("Morph"), P.Morph);
+				MID->SetScalarParameterValue(TEXT("SwingC"), P.SwingC);
+				MID->SetScalarParameterValue(TEXT("SwingD"), P.SwingD);
+				MID->SetScalarParameterValue(TEXT("End"), P.End);
+			}
 		}
 	}
 }

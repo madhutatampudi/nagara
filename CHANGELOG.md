@@ -1,5 +1,15 @@
 # NAGARA — Change Log
 
+## 2026-12-17 - Water with a body, sword looks, effects that stay on the blade, a better walk (Codex, finished by Claude)
+
+- Owner's clip: the slash arcs hung in the air away from the sword; asked for a better walk, sword designs to choose from, and all four Astras with moving 3D water and a running elephant. World 1 only; damage, reach and timing unchanged.
+- **Sword effects (Codex):** small sparks are born on the moving blade, hits throw sparks along the cut. The old detached arcs are off (`nagara.SwingArcs` 2 brings them back, 0 = none).
+- **Sword looks (Codex):** gear screen, new page SWORD (key V): 3 blades, 3 guards, 3 hilts, 3 glows, or the original sword, which stays the default. `Combat/NagaraSwordStyle`; saved in the user settings, apart from loot.
+- **Astras (Codex):** Storm: a jointed elephant that runs past, plants its feet on the real ground and splashes (`Combat/NagaraMonsoonBeast`). Serpent: two 3D waves. Bastion: plates and a halo over the worn coat. Breaker: a spray along the ground.
+- **Walk (Codex):** weight shifts over the standing leg (it went the wrong way), same at any frame rate, feet plant again straight after a dodge.
+- **Claude:** two compile errors fixed. New water `M_W1_Tide` (`Tools/Python/monsoon_water_material.py`): emerald, bends what is behind it, white threads of foam, and only the nearest surface is drawn, so the elephant's joints no longer show through. The waves have their white splash at the foot again. The sword page shows the blade's broad side (it was edge-on). **Fixed (older):** a flat yellow prototype disc stood in front of the hero whenever he blocked.
+- Verified: build clean; combat check 83/83 and hit timing 11/11 on the final code; unit tests Combat, Hero, UI, Loot 52/52; CastPose 4/4 in World 1; UI tour 6/6; filmed and looked at: four Astras in World 1, walk, run, combo, block, one custom sword in the hand (`Saved/Review/World1ClaudeDec17`). Not verified: see C122.
+
 ## 2026-12-16 - Villagers with real bodies, and smoother hero, combat and Astra animation (Codex, then Claude)
 
 - **Villagers.** Torvan, Maren and the captive were grey mannequins. Codex's eight World 1 reference pictures are now eight bodies: Hunyuan3D shape and paint, UniRig weights (rented GPU), then `Tools/Blender/build_villagers.py` puts each on the mannequin skeleton in its own proportions and bakes the fine detail into a normal map. `Tools/Python/import_villagers.py` -> `/Game/World/Places/Villagers` (40k triangles, 3 LODs, one material). `ANagaraInteractable::SetVillager`. Torvan and Maren stand in the story map; Kavi's body is a PLACEHOLDER for the captive; Ysa, Haddu, Nesh, Oru and the Surveyor are imported but stand nowhere yet.

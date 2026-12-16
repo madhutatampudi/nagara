@@ -35,7 +35,7 @@ private:
 	TArray<FNagaraAstraCandidate> Candidates;
 	UPROPERTY(Transient)
 	TObjectPtr<UMaterialInstanceDynamic> FrontMID;
-	UPROPERTY() TObjectPtr<UTexture2D> DustTex;
+	UPROPERTY() FNagaraPaintMorph DustArt;
 	float Front = 0.f;
 	float WaveTime = 0.5f;
 	float LastEmit = 0.f;
@@ -75,6 +75,8 @@ private:
 	FVector HeadAt(float T, FVector* OutHeading = nullptr) const;
 	FVector FloorAt(float T) const;
 	void DrawWaves();
+	UPROPERTY() TObjectPtr<UStaticMesh> BillowMesh;
+	UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> Billows;
 
 	TSet<TWeakObjectPtr<AActor>> HitActors;
 	TSet<TWeakObjectPtr<UPrimitiveComponent>> HitComps;
@@ -82,12 +84,10 @@ private:
 	FVector PrevHead = FVector::ZeroVector;
 	float TravelTime = 0.6f;
 	float TrailCarry = 0.f;
-	UPROPERTY() TObjectPtr<UTexture2D> CurlPaint;
-	UPROPERTY() TObjectPtr<UTexture2D> WavePaint;
-	UPROPERTY() TObjectPtr<UTexture2D> SeamPaint;
-	UPROPERTY() TObjectPtr<UTexture2D> SplashPaint;
+	UPROPERTY() FNagaraPaintMorph WaveArt;   // the low curl that grows into the tall breaker
+	UPROPERTY() FNagaraPaintMorph SeamArt;   // the column where the two meet
 	int32 Waves[2] = { 0, 0 };
-	bool bTall = false;
+	float SprayCarry = 0.f;
 	bool bClosed = false;
 	bool bFinished = false;
 };
@@ -151,6 +151,13 @@ private:
 	/** The coat is worn: every piece follows the warrior's own bones */
 	void MakeCoat();
 	void UpdateCoat(float Dt);
+	UPROPERTY() TObjectPtr<UStaticMesh> ArmorMesh;
+	UPROPERTY() TObjectPtr<UStaticMesh> HaloMesh;
+	UPROPERTY() TObjectPtr<UStaticMeshComponent> Armor;
+	UPROPERTY() TObjectPtr<UStaticMeshComponent> Halo;
+	UPROPERTY() FNagaraPaintMorph ThreadsArt;   // the gold threads that stream from the coat's front
+	UPROPERTY() FNagaraPaintMorph ButtonArt;    // all that is left of it
+	int32 ThreadsId = 0;
 
 	UPROPERTY() TObjectPtr<UStaticMesh> ChestMesh;
 	UPROPERTY() TObjectPtr<UStaticMesh> SkirtMesh;
@@ -208,8 +215,11 @@ private:
 	TSet<TWeakObjectPtr<AActor>> RecentTargets;
 	float AuraCarry = 0.f;
 	float RainCarry = 0.f;
-	UPROPERTY() TObjectPtr<UTexture2D> BeastPaint;
-	UPROPERTY() TObjectPtr<UTexture2D> SplashPaint;
+	UPROPERTY() FNagaraPaintMorph BeastArt;
+	int32 BeastId = 0;
+	int32 Strides = 0;
+	float SprayCarry = 0.f;
+	void DriveBeast(float Dt);
 };
 
 /**
@@ -238,7 +248,8 @@ private:
 
 	UPROPERTY()
 	TObjectPtr<UStaticMesh> LeafMesh;
-	UPROPERTY() TObjectPtr<UTexture2D> FormPaint;
+	UPROPERTY() FNagaraPaintMorph BeastArt;   // the same picture the Storm carries on with
+	int32 FormId = 0;
 	bool bFormed = false;
 	TArray<FTransform> HoopXf;
 	float Carry = 0.f;

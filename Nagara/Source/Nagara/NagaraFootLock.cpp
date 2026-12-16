@@ -8,6 +8,10 @@ FVector NagaraFootLock::Update(FNagaraFootLockState& S, const FVector& ClipCS, c
 	Dt = FMath::Max(Dt, 0.f);
 	if (!S.bInit)
 	{
+		if (P.bGroundedContacts && !bActive)
+		{
+			return ClipCS;
+		}
 		S.bInit = true;
 		S.MinZ = ClipCS.Z;
 		S.Offset = FVector::ZeroVector;
@@ -16,7 +20,12 @@ FVector NagaraFootLock::Update(FNagaraFootLockState& S, const FVector& ClipCS, c
 		S.PrevBody = C2W.GetLocation();
 	}
 	// lowest recent height: follows the foot down at once, rises slowly (a new pose, a crouch)
-	S.MinZ = FMath::Min(S.MinZ + P.Forget * Dt, ClipCS.Z);
+	// A dodge or an airborne pose can dip below the standing sole. Learning that height
+	// would disable planting for several strides after the character lands.
+	if (bActive || !P.bGroundedContacts)
+	{
+		S.MinZ = FMath::Min(S.MinZ + P.Forget * Dt, ClipCS.Z);
+	}
 	// how fast the clip moves the foot over the ground, and how fast the body moves (horizontal, cm/s)
 	const FVector ClipWorld = C2W.TransformPosition(ClipCS);
 	const float FootGround = Dt > 0.f ? FVector::Dist2D(ClipWorld, S.PrevClipWorld) / Dt : 0.f;
@@ -24,9 +33,11 @@ FVector NagaraFootLock::Update(FNagaraFootLockState& S, const FVector& ClipCS, c
 	S.PrevClipWorld = ClipWorld;
 	S.PrevBody = C2W.GetLocation();
 	// down = low, and nearly still over the ground (a lifting or landing foot that still swings forward does not count)
-	const bool bDown = bActive && (ClipCS.Z - S.MinZ) < P.Band && FootGround < P.StillSpeed + P.StillSpeedPerBody * Body;
+	const bool bLow = bActive && (ClipCS.Z - S.MinZ) < P.Band;
+	const bool bDown = bLow && FootGround < P.StillSpeed + P.StillSpeedPerBody * Body;
 
-	if (!bDown)
+	// A one-frame velocity spike while the foot is low is not a new step.
+	if (P.bGroundedContacts ? !bLow : !bDown)
 	{
 		S.bWaitLift = false;
 	}
@@ -66,7 +77,6 @@ FVector NagaraFootLock::Update(FNagaraFootLockState& S, const FVector& ClipCS, c
 	{
 		// a let-go foot still on the ground keeps its correction (easing it there would drag the foot along the ground)
 		// until it lifts, for HoldLow at most; after a break (the body is far away) or in the air it eases straight out
-		const bool bLow = bActive && (ClipCS.Z - S.MinZ) < P.Band;
 		S.LowSinceRelease = bLow ? S.LowSinceRelease + Dt : 0.f;
 		if (!bLow || S.bWaitLift || S.LowSinceRelease > P.HoldLow)
 		{

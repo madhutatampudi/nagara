@@ -9,6 +9,7 @@
 #include "NagaraProfileSave.h"
 #include "NagaraRunSubsystem.h"
 #include "NagaraStoryTypes.h"
+#include "NagaraSwordStyle.h"
 #include "NagaraUIManager.h"
 #include "NagaraUIStyle.h"
 #include "Blueprint/WidgetTree.h"
@@ -16,11 +17,13 @@
 #include "Components/HorizontalBox.h"
 #include "Components/HorizontalBoxSlot.h"
 #include "Components/Image.h"
+#include "Components/NativeWidgetHost.h"
 #include "Components/Overlay.h"
 #include "Components/OverlaySlot.h"
 #include "Components/SafeZone.h"
 #include "Components/ScaleBox.h"
 #include "Components/ScaleBoxSlot.h"
+#include "Components/ScrollBox.h"
 #include "Components/SizeBox.h"
 #include "Components/TextBlock.h"
 #include "Components/UniformGridPanel.h"
@@ -31,6 +34,8 @@
 #include "GameFramework/PlayerController.h"
 #include "Kismet/GameplayStatics.h"
 #include "Materials/MaterialInstanceDynamic.h"
+#include "Rendering/DrawElements.h"
+#include "Widgets/SLeafWidget.h"
 
 #define LOCTEXT_NAMESPACE "NagaraGear"
 
@@ -40,13 +45,106 @@ namespace
 {
 	constexpr int32 TabId = 100;
 	constexpr int32 SortId = 150;
+	constexpr int32 SwordChoices = 3;
+	constexpr int32 SwordParts = 4;
+	constexpr int32 OriginalSword = SwordParts * SwordChoices;
 	constexpr float PageWidth = 1120.f;
-	constexpr float DetailWidth = 440.f;
+	constexpr float DetailWidth = 470.f;
 	constexpr float BodyHeight = 760.f;
 
 	/** Better / worse: the arrow carries it too, not colour alone */
-	FLinearColor GearBetter() { return FLinearColor(0.36f, 0.72f, 0.38f); }
-	FLinearColor GearWorse() { return FLinearColor(0.72f, 0.22f, 0.16f); }
+	FLinearColor GearBetter() { return FLinearColor(0.36f, 0.90f, 0.55f); }
+	FLinearColor GearWorse() { return FLinearColor(1.f, 0.37f, 0.26f); }
+
+	FText SwordPartName(int32 Part)
+	{
+		static const FText Names[] = { LOCTEXT("Blade", "BLADE"), LOCTEXT("Guard", "GUARD"), LOCTEXT("Hilt", "HILT"), LOCTEXT("Glow", "GLOW") };
+		return Names[Part];
+	}
+
+	int32 SwordChoice(const FNagaraSwordStyle& Style, int32 Part)
+	{
+		const int32 Choices[] = { Style.Blade, Style.Guard, Style.Hilt, Style.Glow };
+		return FMath::Clamp(Choices[Part], 0, SwordChoices - 1);
+	}
+
+	// Every candidate starts with the saved look. Hovering different rows never
+	// silently carries a previous, unconfirmed change into the next selection.
+	FNagaraSwordStyle SwordCandidate(FNagaraSwordStyle Style, int32 Option)
+	{
+		Style.bOriginal = Option == OriginalSword;
+		if (!Style.bOriginal)
+		{
+			const int32 Choice = Option % SwordChoices;
+			switch (Option / SwordChoices)
+			{
+			case 0: Style.Blade = Choice; break;
+			case 1: Style.Guard = Choice; break;
+			case 2: Style.Hilt = Choice; break;
+			case 3: Style.Glow = Choice; break;
+			}
+		}
+		return Style;
+	}
+
+	bool IsSwordEquipped(const FNagaraSwordStyle& Current, int32 Option)
+	{
+		if (Option == OriginalSword) { return Current.bOriginal; }
+		return !Current.bOriginal && SwordChoice(Current, Option / SwordChoices) == Option % SwordChoices;
+	}
+
+	// Tiny engraved family marks stay crisp at any menu scale. They use Slate
+	// lines, so the four rows don't require a second set of rendered thumbnails.
+	class SNagaraSwordMark final : public SLeafWidget
+	{
+	public:
+		SLATE_BEGIN_ARGS(SNagaraSwordMark) {}
+			SLATE_ARGUMENT(int32, Symbol)
+			SLATE_ARGUMENT(FLinearColor, Ink)
+		SLATE_END_ARGS()
+
+		void Construct(const FArguments& Args)
+		{
+			SetCanTick(false);
+			Ink = Args._Ink;
+			switch (Args._Symbol)
+			{
+			case 0: // lotus
+				Lines = { {{0,13},{-6,3},{-5,-7},{0,-16},{5,-7},{6,3},{0,13}},
+					{{-5,-3},{-17,-9},{-15,2},{-10,9},{0,13},{10,9},{15,2},{17,-9},{5,-3}},
+					{{-15,2},{-24,1},{-19,9},{-10,13},{10,13},{19,9},{24,1},{15,2}} };
+				break;
+			case 1: // crescent
+				Lines = { {{1,-16},{-7,-14},{-13,-9},{-16,-1},{-14,7},{-8,13},{0,15},{8,13},{14,7},
+					{16,1},{10,5},{3,6},{-3,3},{-6,-3},{-5,-10},{1,-16}},
+					{{9,-14},{11,-9},{16,-7},{11,-5},{9,0},{7,-5},{2,-7},{7,-9},{9,-14}} };
+				break;
+			case 2: // sun
+				Lines = { {{0,-17},{4,-8},{12,-12},{8,-4},{17,0},{8,4},{12,12},{4,8},{0,17},{-4,8},{-12,12},
+					{-8,4},{-17,0},{-8,-4},{-12,-12},{-4,-8},{0,-17}}, {{0,-5},{5,0},{0,5},{-5,0},{0,-5}} };
+				break;
+			default: // glow swatch
+				Lines = { {{-36,0},{-14,0},{0,-14},{14,0},{0,14},{-14,0}}, {{14,0},{36,0}}, {{0,-7},{7,0},{0,7},{-7,0},{0,-7}} };
+				break;
+			}
+		}
+
+		virtual FVector2D ComputeDesiredSize(float) const override { return FVector2D(84.f, 44.f); }
+		virtual int32 OnPaint(const FPaintArgs&, const FGeometry& Geo, const FSlateRect&, FSlateWindowElementList& Out,
+			int32 Layer, const FWidgetStyle& Style, bool) const override
+		{
+			const FVector2f Size = Geo.GetLocalSize();
+			const FPaintGeometry Shape = Geo.ToPaintGeometry(Size, FSlateLayoutTransform(1.f, Size * 0.5f));
+			for (const TArray<FVector2f>& Stroke : Lines)
+			{
+				FSlateDrawElement::MakeLines(Out, Layer, Shape, Stroke, ESlateDrawEffect::None, Ink * Style.GetColorAndOpacityTint(), true, 1.8f);
+			}
+			return Layer;
+		}
+	private:
+		FLinearColor Ink;
+		TArray<TArray<FVector2f>> Lines;
+	};
 
 	TWeakObjectPtr<UNagaraGearScreen> GOpenGearScreen;
 
@@ -232,11 +330,11 @@ UWidget* UNagaraGearScreen::MakeMeter(float Width, float Value, const FLinearCol
 	auto Bar = [&](float W, const FLinearColor& C)
 	{
 		UImage* I = WidgetTree->ConstructWidget<UImage>(UImage::StaticClass());
-		I->SetBrush(NagaraUI::SolidBrush(C, FVector2D(FMath::Max(W, 1.f), 4.f)));
+		I->SetBrush(NagaraUI::SolidBrush(C, FVector2D(W, 6.f)));
 		Put(O, I, HAlign_Left, VAlign_Center);
 	};
 	Bar(Width, FLinearColor(0.02f, 0.028f, 0.025f));
-	Bar(Width * FMath::Clamp(Value, 0.f, 1.f), Colour);
+	if (Value > 0.f) { Bar(Width * FMath::Min(Value, 1.f), Colour); }
 	return O;
 }
 
@@ -261,12 +359,12 @@ void UNagaraGearScreen::BuildTree()
 
 	// ---- header: level and loop, the pages, the gold
 	UOverlay* Header = Put(Main, WidgetTree->ConstructWidget<UOverlay>(UOverlay::StaticClass()), FMargin(40.f, 34.f, 40.f, 0.f));
-	LevelText = Put(Header, MakeText(FText::GetEmpty(), 14.f, NagaraUI::Muted(), true, 160), HAlign_Left, VAlign_Center);
+	LevelText = Put(Header, MakeText(FText::GetEmpty(), 14.f, NagaraUI::Parchment(), true, 120), HAlign_Left, VAlign_Center);
 	GoldText = Put(Header, MakeText(FText::GetEmpty(), 16.f, NagaraUI::GoldBright(), true, 160), HAlign_Right, VAlign_Center);
 	TitleText = Put(Header, MakeText(FText::GetEmpty(), 32.f, NagaraUI::GoldBright(), true, 320), HAlign_Center, VAlign_Center);
 	UHorizontalBox* TabRow = Put(Header, WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass()), HAlign_Center, VAlign_Center);
 	Tabs = TabRow;
-	const FText Names[] = { LOCTEXT("TabEquipment", "EQUIPMENT"), LOCTEXT("TabBag", "BAG"), LOCTEXT("TabAstras", "ASTRAS") };
+	const FText Names[] = { LOCTEXT("TabEquipment", "EQUIPMENT"), LOCTEXT("TabBag", "BAG"), LOCTEXT("TabAstras", "ASTRAS"), LOCTEXT("TabSword", "SWORD") };
 	TabButtons.Reset();
 	TabKeys.Reset();
 	TabKeys.Add(Put(TabRow, MakeText(FText::GetEmpty(), 14.f, NagaraUI::Gold(), true), FMargin(0.f, 0.f, 18.f, 0.f), VAlign_Center));
@@ -289,13 +387,22 @@ void UNagaraGearScreen::BuildTree()
 	CardSize->SetWidthOverride(DetailWidth);
 	CardSize->SetHeightOverride(BodyHeight);
 	UBorder* Card = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass());
-	Card->SetBrush(PanelBrush(0.72f));
+	Card->SetBrush(PanelBrush(0.88f));
 	Card->SetPadding(FMargin(26.f, 22.f));
 	CardSize->AddChild(Card);
+	UVerticalBox* Ledger = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass());
+	Card->SetContent(Ledger);
+	// Two rare pieces can have eight different affixes. Keep the action visible
+	// while long comparisons, lore and enlarged text scroll independently.
+	DetailScroll = Put(Ledger, WidgetTree->ConstructWidget<UScrollBox>(UScrollBox::StaticClass()));
+	CastChecked<UVerticalBoxSlot>(DetailScroll->Slot)->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
+	DetailScroll->SetScrollbarThickness(FVector2D(4.f, 4.f));
 	DetailBox = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass());
-	Card->SetContent(DetailBox);
+	DetailScroll->AddChild(DetailBox);
+	Actions = Put(Ledger, WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass()));
 
-	PromptText = Put(Main, MakeText(FText::GetEmpty(), 15.f, NagaraUI::Muted()), FMargin(0.f, 20.f, 0.f, 0.f), HAlign_Center);
+	Put(Main, MakeRule(1300.f), FMargin(0.f, 14.f, 0.f, 6.f), HAlign_Center);
+	PromptText = Put(Main, MakeText(FText::GetEmpty(), 15.f, NagaraUI::Parchment()), FMargin(0.f, 2.f, 0.f, 0.f), HAlign_Center);
 
 	HeroImage = WidgetTree->ConstructWidget<UImage>(UImage::StaticClass());
 	HeroImage->SetVisibility(ESlateVisibility::HitTestInvisible);
@@ -316,6 +423,7 @@ void UNagaraGearScreen::NativeOnDeactivated()
 		GOpenGearScreen.Reset();
 	}
 	if (ANagaraHeroPreview* P = Preview.Get()) { P->Destroy(); }
+	if (HeroImage) { HeroImage->SetBrush(FSlateBrush()); }
 	Preview.Reset();
 	Super::NativeOnDeactivated();
 }
@@ -337,19 +445,39 @@ void UNagaraGearScreen::OnBack()
 
 void UNagaraGearScreen::ShowPage(ENagaraGearPage NewPage)
 {
+	if (int32(NewPage) >= PageCount()) { return; }
 	Filter = -1;
 	FromSlot = -1;
 	SetPage(NewPage);
 }
 
+int32 UNagaraGearScreen::PageCount() const
+{
+	return NagaraSwordStyle::IsAvailable(GetOwningPlayer()) ? int32(ENagaraGearPage::Count) : int32(ENagaraGearPage::Sword);
+}
+
 void UNagaraGearScreen::SetPage(ENagaraGearPage NewPage, const FRowRef* Want)
 {
 	if (Mode != ENagaraGearMode::Gear) { return; }
+	if (Preview.IsValid())
+	{
+		Preview->SetSpin(0.f);
+		if (Page == ENagaraGearPage::Sword && NewPage != Page)
+		{
+			Preview->SetSwordStyle(NagaraSwordStyle::Get(GetOwningPlayer()));
+			Preview->SetSwordView(false);
+		}
+	}
 	PageDir = int32(NewPage) >= int32(Page) ? 1.f : -1.f;
 	Page = NewPage;
 	PageTime = 0.f;
 	Notice = FText::GetEmpty();
 	FocusIndex = 0;
+	if (NewPage == ENagaraGearPage::Sword)
+	{
+		const FNagaraSwordStyle Current = NagaraSwordStyle::Get(GetOwningPlayer());
+		FocusIndex = Current.bOriginal ? OriginalSword : SwordChoice(Current, 0);
+	}
 	if (NewPage != ENagaraGearPage::Bag) { FromSlot = -1; Filter = -1; }
 	Refresh(Want);
 	if (NewPage == ENagaraGearPage::Bag)
@@ -367,17 +495,31 @@ void UNagaraGearScreen::RefreshHeader()
 	Tabs->SetVisibility(bGear ? ESlateVisibility::SelfHitTestInvisible : ESlateVisibility::Collapsed);
 	TitleText->SetVisibility(bGear ? ESlateVisibility::Collapsed : ESlateVisibility::HitTestInvisible);
 	TitleText->SetText(Mode == ENagaraGearMode::Stash ? LOCTEXT("StashTitle", "STASH") : LOCTEXT("PickTitle", "KEEP ONE PIECE"));
-	for (int32 i = 0; i < TabButtons.Num(); ++i) { TabButtons[i]->SetActive(i == int32(Page)); }
+	const int32 VisibleTabs = bGear ? PageCount() : 0;
+	for (int32 i = 0; i < TabButtons.Num(); ++i)
+	{
+		TabButtons[i]->SetVisibility(i < VisibleTabs ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
+		TabButtons[i]->SetActive(i == int32(Page));
+	}
 
-	const FText Line = Mode == ENagaraGearMode::Stash ? LOCTEXT("StashSub", "THE STASH IS SAFE WHEN YOU FALL. WORN AND CARRIED GEAR IS NOT.")
-		: Mode == ENagaraGearMode::DeathPick ? LOCTEXT("PickSub", "IT GOES TO THE STASH. EVERYTHING ELSE YOU WORE AND CARRIED IS LOST.") : FText::FromString(TEXT(" "));
+	const UNagaraProfileSave* Profile = GetProfile();
+	FText Line;
+	if (Mode == ENagaraGearMode::Stash) { Line = LOCTEXT("StashSub", "THE STASH IS SAFE WHEN YOU FALL. WORN AND CARRIED GEAR IS NOT."); }
+	else if (Mode == ENagaraGearMode::DeathPick) { Line = LOCTEXT("PickSub", "IT GOES TO THE STASH. EVERYTHING ELSE YOU WORE AND CARRIED IS LOST."); }
+	else if (Page == ENagaraGearPage::Sword) { Line = LOCTEXT("SwordSub", "SWORD APPEARANCE   /   COSMETIC ONLY"); }
+	else if (Page == ENagaraGearPage::Astras) { Line = LOCTEXT("AstraSub", "CHOOSE AN ASTRA TO READY"); }
+	else if (Profile)
+	{
+		Line = FText::Format(LOCTEXT("GearSub", "EQUIPPED  {0} / {1}      •      BAG  {2} / {3}"),
+			FText::AsNumber(NagaraProfile::WornList(*Profile).Num()), FText::AsNumber(NagaraLoot::SlotCount),
+			FText::AsNumber(Profile->Bag.Num()), FText::AsNumber(UNagaraProfileSave::BagSize));
+	}
 	SubText->SetText(Notice.IsEmpty() ? Line : Notice);
-	SubText->SetColorAndOpacity(FSlateColor(Notice.IsEmpty() ? NagaraUI::Muted() : GearWorse()));
+	SubText->SetColorAndOpacity(FSlateColor(Notice.IsEmpty() ? NagaraUI::Parchment() : GearWorse()));
 
 	const UNagaraRunSubsystem* Run = GetGameInstance() ? GetGameInstance()->GetSubsystem<UNagaraRunSubsystem>() : nullptr;
 	LevelText->SetText(Run && Run->IsRunActive() ? FText::Format(LOCTEXT("LevelLoop", "LEVEL {0}   LOOP {1}"), FText::AsNumber(Run->GetLevel()),
 		FText::AsNumber(Run->GetLoop())) : FText::GetEmpty());
-	const UNagaraProfileSave* Profile = GetProfile();
 	GoldText->SetText(FText::Format(LOCTEXT("GoldFmt", "GOLD  {0}"), FText::AsNumber(Profile ? Profile->Gold : 0)));
 }
 
@@ -402,7 +544,8 @@ int32 UNagaraGearScreen::AddGearCell(UUniformGridPanel* Grid, int32 At, int32 Co
 	const FSlateBrush Picture = GearPicture(I.Slot, I.Maker);
 	// the slot's name stands in when its picture is missing
 	return AddCell(Grid, At, Cols, FVector2D(Size, Size), Ref, Picture, NagaraLoot::TierColour(I.Tier),
-		Picture.GetResourceObject() ? FText::GetEmpty() : FText::FromString(NagaraLoot::SlotName(I.Slot)), Badge);
+		Picture.GetResourceObject() ? FText::GetEmpty() : FText::FromString(NagaraLoot::SlotName(I.Slot)),
+		Badge.IsEmpty() ? FText::Format(LOCTEXT("CellLevel", "Lv {0}"), FText::AsNumber(I.ItemLevel)) : Badge);
 }
 
 void UNagaraGearScreen::AddEmptyCells(UUniformGridPanel* Grid, int32 From, int32 To, int32 Cols, float Size)
@@ -464,33 +607,129 @@ TArray<int32> UNagaraGearScreen::BagOrder() const
 	return Order;
 }
 
-void UNagaraGearScreen::BuildEquipment()
+void UNagaraGearScreen::AddPreview(bool bSword)
 {
-	const UNagaraProfileSave* Profile = GetProfile();
-	const UNagaraCombatComponent* Combat = GetCombat();
-
-	// ---- the hero, with the slots around them
 	if (!Preview.IsValid()) { Preview = ANagaraHeroPreview::Spawn(Cast<ANagaraCharacter>(GetOwningPlayerPawn())); }
+	const EHorizontalAlignment Align = bSword ? HAlign_Right : HAlign_Center;
+	const FMargin Offset(bSword ? 0.f : 176.f, 0.f, 0.f, 0.f);
+	UImage* Light = WidgetTree->ConstructWidget<UImage>(UImage::StaticClass());
+	FSlateBrush Halo = NagaraUI::SoftBrush(NagaraUI::Haze(0.23f));
+	Halo.ImageSize = FVector2D(504.f, 740.f);
+	Light->SetBrush(Halo);
+	Light->SetVisibility(ESlateVisibility::HitTestInvisible);
+	Put(PageHost.Get(), Light, Align, VAlign_Center, Offset);
 	if (ANagaraHeroPreview* P = Preview.Get())
 	{
+		if (bSword) { P->SetSwordView(true); }
 		FSlateBrush Film;
 		Film.SetResourceObject(P->GetPicture());
 		Film.ImageSize = FVector2D(507.f, 760.f);
 		HeroImage->SetBrush(Film);
-		Put(PageHost.Get(), HeroImage.Get(), HAlign_Center, VAlign_Center, FMargin(176.f, 0.f, 0.f, 0.f));   // midway between the slots: a centred slot moves by its whole padding
+		Put(PageHost.Get(), HeroImage.Get(), Align, VAlign_Center, Offset);
 	}
+	else if (bSword)
+	{
+		Put(PageHost.Get(), MakeRowText(LOCTEXT("NoSwordPreview", "Preview unavailable"), 16.f, NagaraUI::Parchment()),
+			HAlign_Right, VAlign_Center, FMargin(0.f, 0.f, 135.f, 0.f));
+	}
+}
+
+void UNagaraGearScreen::BuildSword()
+{
+	AddPreview(true);
+	const FNagaraSwordStyle Current = NagaraSwordStyle::Get(GetOwningPlayer());
+	UVerticalBox* Options = Put(PageHost.Get(), WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass()), HAlign_Left, VAlign_Center);
+	for (int32 Part = 0; Part < SwordParts; ++Part)
+	{
+		Put(Options, MakeRowText(SwordPartName(Part), 15.f, NagaraUI::GoldBright(), true), FMargin(5.f, 10.f, 0.f, 3.f));
+		UUniformGridPanel* Grid = Put(Options, WidgetTree->ConstructWidget<UUniformGridPanel>(UUniformGridPanel::StaticClass()));
+		Grid->SetSlotPadding(FMargin(5.f));
+		for (int32 Choice = 0; Choice < SwordChoices; ++Choice)
+		{
+			const int32 Option = Part * SwordChoices + Choice;
+			const bool bWorn = IsSwordEquipped(Current, Option);
+			const FLinearColor Ink = Part == 3 ? NagaraSwordStyle::GlowColor(Choice) : bWorn ? NagaraUI::EmeraldBright() : NagaraUI::GoldBright();
+			const FLinearColor Edge = bWorn ? NagaraUI::Emerald() : Part == 3 ? Ink : NagaraUI::GoldDim();
+			const int32 Item = AddCell(Grid, Choice, SwordChoices, FVector2D(186.f, 102.f), { FRowRef::Appearance, Option },
+				NagaraUI::SoftBrush(Ink.CopyWithNewOpacity(Part == 3 ? 0.16f : 0.05f)), Edge, NagaraSwordStyle::OptionName(Part, Choice),
+				bWorn ? LOCTEXT("SwordWorn", "ON") : FText::GetEmpty());
+			if (bWorn && GetItem(Item)) { GetItem(Item)->SetLabelRestColor(NagaraUI::EmeraldBright()); }
+			UNativeWidgetHost* Mark = WidgetTree->ConstructWidget<UNativeWidgetHost>(UNativeWidgetHost::StaticClass());
+			Mark->SetContent(SNew(SNagaraSwordMark).Symbol(Part == 3 ? 3 : Choice).Ink(Ink));
+			Mark->SetVisibility(ESlateVisibility::HitTestInvisible);
+			UUniformGridSlot* MarkSlot = Grid->AddChildToUniformGrid(Mark, 0, Choice);
+			MarkSlot->SetHorizontalAlignment(HAlign_Center);
+			MarkSlot->SetVerticalAlignment(VAlign_Top);
+			Mark->SetRenderTranslation(FVector2D(0.f, 9.f));
+		}
+	}
+	Put(Options, MakeRule(570.f), FMargin(0.f, 10.f, 0.f, 7.f), HAlign_Center);
+	const int32 Original = AddItem(Options, ENagaraButtonKind::Rail, LOCTEXT("OriginalSword", "ORIGINAL SWORD"), 16.f);
+	Rows.Add({ FRowRef::Appearance, OriginalSword });
+	GetItem(Original)->SetActive(Current.bOriginal);
+	LinkGrid(0, OriginalSword, SwordChoices, INDEX_NONE, INDEX_NONE, Original, Original);
+	LinkGrid(Original, 1, 1, INDEX_NONE, INDEX_NONE, OriginalSword - SwordChoices + SwordChoice(Current, 3), SwordChoice(Current, 0));
+}
+
+void UNagaraGearScreen::ShowSwordDetail(int32 Option)
+{
+	const FNagaraSwordStyle Current = NagaraSwordStyle::Get(GetOwningPlayer());
+	const FNagaraSwordStyle Look = SwordCandidate(Current, Option);
+	if (ANagaraHeroPreview* P = Preview.Get()) { P->SetSwordStyle(Look); }
+	const bool bEquipped = IsSwordEquipped(Current, Option);
+	const int32 Part = Option / SwordChoices;
+	DetailText(bEquipped ? LOCTEXT("SwordEquipped", "EQUIPPED") : LOCTEXT("SwordPreview", "PREVIEW"), 14.f,
+		bEquipped ? NagaraUI::EmeraldBright() : NagaraUI::Gold(), 0.f, true);
+	if (Look.bOriginal)
+	{
+		DetailText(LOCTEXT("OriginalSword", "ORIGINAL SWORD"), 23.f, NagaraUI::GoldBright(), 10.f, true);
+		DetailText(LOCTEXT("SwordOriginalTip", "Keep the original sword, or choose a part to start a custom look."), 16.f, NagaraUI::Parchment(), 20.f);
+	}
+	else
+	{
+		const FText OptionName = NagaraSwordStyle::OptionName(Part, Option % SwordChoices);
+		DetailText(FText::Format(LOCTEXT("SwordTitle", "{0}  /  {1}"), SwordPartName(Part), OptionName), 22.f, NagaraUI::GoldBright(), 10.f, true);
+		Put(DetailBox.Get(), MakeRule(390.f), FMargin(0.f, 18.f, 0.f, 6.f), HAlign_Center);
+		for (int32 Row = 0; Row < SwordParts; ++Row)
+		{
+			UHorizontalBox* Entry = Put(DetailBox.Get(), WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass()), FMargin(0.f, 11.f));
+			Put(Entry, MakeRowText(SwordPartName(Row), 14.f, Row == Part ? NagaraUI::EmeraldBright() : NagaraUI::Parchment(), true), FMargin(0.f), VAlign_Center, true);
+			const FLinearColor Value = Row == 3 ? NagaraSwordStyle::GlowColor(Look.Glow) : NagaraUI::GoldBright();
+			Put(Entry, MakeRowText(NagaraSwordStyle::OptionName(Row, SwordChoice(Look, Row)), 16.f, Value, true), FMargin(0.f), VAlign_Center);
+		}
+		if (!bEquipped)
+		{
+			DetailText(Current.bOriginal ? LOCTEXT("SwordReplace", "Replaces the original sword's appearance.")
+				: FText::Format(LOCTEXT("SwordSwap", "Replaces {0}."), NagaraSwordStyle::OptionName(Part, SwordChoice(Current, Part))),
+				15.f, NagaraUI::Parchment(), 14.f);
+		}
+	}
+	Put(DetailBox.Get(), MakeRule(390.f), FMargin(0.f, 18.f, 0.f, 6.f), HAlign_Center);
+	DetailText(LOCTEXT("SwordStats", "Your weapon's damage, reach and gear bonuses stay the same."), 15.f, NagaraUI::Parchment(), 8.f);
+	if (!bEquipped) { DetailAction(Look.bOriginal ? LOCTEXT("RestoreSword", "RESTORE ORIGINAL") : LOCTEXT("ApplySword", "APPLY LOOK")); }
+}
+
+void UNagaraGearScreen::BuildEquipment()
+{
+	const UNagaraProfileSave* Profile = GetProfile();
+	const UNagaraCombatComponent* Combat = GetCombat();
+	AddPreview(false);
 
 	// ---- left: what the hero is now
 	USizeBox* StatSize = Put(PageHost.Get(), WidgetTree->ConstructWidget<USizeBox>(USizeBox::StaticClass()), HAlign_Left, VAlign_Fill);
 	StatSize->SetWidthOverride(320.f);
 	UBorder* StatCard = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass());
-	StatCard->SetBrush(PanelBrush(0.6f));
+	StatCard->SetBrush(PanelBrush(0.82f));
 	StatCard->SetPadding(FMargin(20.f, 22.f));
 	StatSize->AddChild(StatCard);
+	UScrollBox* StatScroll = WidgetTree->ConstructWidget<UScrollBox>(UScrollBox::StaticClass());
+	StatScroll->SetScrollbarThickness(FVector2D(4.f, 4.f));
+	StatCard->SetContent(StatScroll);
 	UVerticalBox* Stats = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass());
-	StatCard->SetContent(Stats);
+	StatScroll->AddChild(Stats);
 	if (Combat)
 	{
+		Put(Stats, MakeRowText(LOCTEXT("VitalsHeading", "VITALS"), 17.f, NagaraUI::GoldBright(), true), FMargin(0.f, 0.f, 0.f, 16.f));
 		auto Meter = [&](const FText& Name, float V, float Max, const FLinearColor& C)
 		{
 			UHorizontalBox* Line = Put(Stats, WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass()), FMargin(0.f, 0.f, 0.f, 5.f));
@@ -498,14 +737,14 @@ void UNagaraGearScreen::BuildEquipment()
 			UTextBlock* N = MakeRowText(FText::Format(LOCTEXT("OutOf", "{0} / {1}"), FText::AsNumber(FMath::RoundToInt(V)), FText::AsNumber(FMath::RoundToInt(Max))), 15.f, NagaraUI::Parchment());
 			N->SetAutoWrapText(false);
 			Put(Line, N, FMargin(0.f), VAlign_Center);
-			Put(Stats, MakeMeter(278.f, Max > 0.f ? V / Max : 0.f, C), FMargin(0.f, 0.f, 0.f, 14.f), HAlign_Left);
+			Put(Stats, MakeMeter(268.f, Max > 0.f ? V / Max : 0.f, C), FMargin(0.f, 0.f, 0.f, 14.f), HAlign_Left);
 		};
-		Meter(LOCTEXT("Vitality", "VITALITY"), Combat->GetHP(), Combat->GetMaxHP(), FLinearColor(0.34f, 0.025f, 0.02f));
-		Meter(LOCTEXT("AstraEnergy", "ASTRA"), Combat->GetAstraEnergy(), Combat->GetMaxAstraEnergy(), FLinearColor(0.05f, 0.30f, 0.18f));
-		Meter(LOCTEXT("Breath", "BREATH"), Combat->GetBreath(), Combat->GetMaxBreath(), NagaraUI::GoldDim());
+		Meter(LOCTEXT("Vitality", "VITALITY"), Combat->GetHP(), Combat->GetMaxHP(), FLinearColor(0.76f, 0.11f, 0.065f));
+		Meter(LOCTEXT("AstraEnergy", "ASTRA"), Combat->GetAstraEnergy(), Combat->GetMaxAstraEnergy(), FLinearColor(0.08f, 0.67f, 0.47f));
+		Meter(LOCTEXT("Breath", "BREATH"), Combat->GetBreath(), Combat->GetMaxBreath(), NagaraUI::Gold());
 	}
 	Put(Stats, MakeRule(270.f), FMargin(0.f, 4.f, 0.f, 10.f), HAlign_Left);
-	Put(Stats, MakeRowText(LOCTEXT("FromGear", "FROM WORN GEAR"), 13.f, NagaraUI::Gold(), true), FMargin(0.f, 0.f, 0.f, 8.f));
+	Put(Stats, MakeRowText(LOCTEXT("GearBonuses", "GEAR BONUSES"), 15.f, NagaraUI::GoldBright(), true), FMargin(0.f, 0.f, 0.f, 8.f));
 	const FNagaraGearStats Sum = NagaraLoot::SumStats(NagaraProfile::WornList(*Profile), FNagaraLootTuning());
 	bool bAny = false;
 	for (int32 a = 0; a < NagaraLoot::AffixCountAll; ++a)
@@ -527,7 +766,7 @@ void UNagaraGearScreen::BuildEquipment()
 		N->SetAutoWrapText(false);
 		Put(Line, N, FMargin(0.f), VAlign_Center);
 	}
-	if (!bAny) { Put(Stats, MakeRowText(LOCTEXT("NoTotals", "Nothing worn yet."), 14.f, NagaraUI::Muted())); }
+	if (!bAny) { Put(Stats, MakeRowText(LOCTEXT("NoBonuses", "Equip gear to see its bonuses here."), 15.f, NagaraUI::Parchment())); }
 
 	// ---- slots: helm, armour, weapon on the left; amulet, ring on the right
 	auto Column = [&](EHorizontalAlignment H, const FMargin& Pad)
@@ -544,7 +783,8 @@ void UNagaraGearScreen::BuildEquipment()
 		const FNagaraGearItem W = Profile->Worn.IsValidIndex(S) ? Profile->Worn[S] : FNagaraGearItem();
 		AddCell(i < 3 ? LeftCol : RightCol, i < 3 ? i : i - 3, 1, FVector2D(150.f, 150.f), { FRowRef::Worn, S },
 			GearPicture(GSlotLayout[i], W.IsValid() ? W.Maker : ENagaraGearMaker::Kingdom), W.IsValid() ? NagaraLoot::TierColour(W.Tier) : NagaraUI::GoldDim(),
-			FText::FromString(NagaraLoot::SlotName(GSlotLayout[i])), FText::GetEmpty(), !W.IsValid());
+			FText::FromString(NagaraLoot::SlotName(GSlotLayout[i])),
+			W.IsValid() ? FText::Format(LOCTEXT("CellLevel", "Lv {0}"), FText::AsNumber(W.ItemLevel)) : LOCTEXT("EmptySlot", "EMPTY"), !W.IsValid());
 	}
 	LinkGrid(0, 3, 1, INDEX_NONE, 3, 2, 0);
 	LinkGrid(3, 2, 1, 0, INDEX_NONE, 4, 3);
@@ -559,6 +799,7 @@ void UNagaraGearScreen::BuildBag()
 
 	// ---- filters
 	UVerticalBox* Side = Put(PageHost.Get(), WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass()), HAlign_Left, VAlign_Top, FMargin(20.f, 34.f, 0.f, 0.f));
+	Put(Side, MakeRowText(LOCTEXT("FilterHeader", "FILTER BY SLOT"), 14.f, NagaraUI::GoldBright(), true), FMargin(0.f, 0.f, 0.f, 12.f));
 	for (int32 f = -1; f < NagaraLoot::SlotCount; ++f)
 	{
 		int32 N = 0;
@@ -571,12 +812,18 @@ void UNagaraGearScreen::BuildBag()
 	const int32 NumFilters = NumItems();
 	Put(Side, MakeButton(ENagaraButtonKind::Word, bSortByTier ? LOCTEXT("SortTier", "SORT: TIER") : LOCTEXT("SortFound", "SORT: FOUND"), SortId, 13.f),
 		FMargin(0.f, 22.f, 0.f, 0.f), HAlign_Left);
+	Put(Side, MakeRule(230.f), FMargin(0.f, 18.f, 0.f, 14.f), HAlign_Left);
+	Put(Side, MakeRowText(FText::Format(LOCTEXT("Capacity", "CAPACITY  {0} / {1}"), FText::AsNumber(Profile->Bag.Num()),
+		FText::AsNumber(UNagaraProfileSave::BagSize)), 14.f, NagaraUI::Parchment(), true), FMargin(0.f, 0.f, 0.f, 10.f));
+	Put(Side, MakeMeter(230.f, float(Profile->Bag.Num()) / UNagaraProfileSave::BagSize,
+		Profile->Bag.Num() >= UNagaraProfileSave::BagSize ? GearWorse() : NagaraUI::Gold()), FMargin(0.f), HAlign_Left);
 
 	// ---- the bag
 	const float Cell = 126.f;
-	UVerticalBox* Mid = Put(PageHost.Get(), WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass()), HAlign_Left, VAlign_Top, FMargin(300.f, 0.f, 0.f, 0.f));
-	Put(Mid, MakeRowText(FText::Format(LOCTEXT("BagFmt", "BAG  {0} / {1}"), FText::AsNumber(Profile->Bag.Num()), FText::AsNumber(UNagaraProfileSave::BagSize)), 14.f,
-		Profile->Bag.Num() >= UNagaraProfileSave::BagSize ? GearWorse() : NagaraUI::Gold(), true), FMargin(4.f, 0.f, 0.f, 8.f));
+	UVerticalBox* Mid = Put(PageHost.Get(), WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass()), HAlign_Left, VAlign_Top, FMargin(356.f, 0.f, 0.f, 0.f));
+	const FText Category = Filter < 0 ? LOCTEXT("AllGear", "ALL GEAR") : FText::FromString(NagaraLoot::SlotName(ENagaraGearSlot(Filter)));
+	Put(Mid, MakeRowText(FText::Format(LOCTEXT("Matches", "{0}   /   {1}"), Category, FText::AsNumber(Order.Num())), 15.f,
+		NagaraUI::GoldBright(), true), FMargin(4.f, 0.f, 0.f, 8.f));
 	UOverlay* Stack = Put(Mid, WidgetTree->ConstructWidget<UOverlay>(UOverlay::StaticClass()), FMargin(0.f), HAlign_Left);
 	UUniformGridPanel* Grid = Put(Stack, WidgetTree->ConstructWidget<UUniformGridPanel>(UUniformGridPanel::StaticClass()), HAlign_Left, VAlign_Top);
 	Grid->SetSlotPadding(FMargin(4.f));
@@ -701,6 +948,7 @@ void UNagaraGearScreen::Refresh(const FRowRef* Want)
 	else if (Mode == ENagaraGearMode::DeathPick) { BuildPick(); }
 	else if (Page == ENagaraGearPage::Bag) { BuildBag(); }
 	else if (Page == ENagaraGearPage::Astras) { BuildAstras(); }
+	else if (Page == ENagaraGearPage::Sword) { BuildSword(); }
 	else { BuildEquipment(); }
 
 	const int32 Found = Want ? Rows.IndexOfByKey(*Want) : INDEX_NONE;
@@ -743,7 +991,7 @@ void UNagaraGearScreen::NativeTick(const FGeometry& MyGeometry, float InDeltaTim
 		DetailBox->SetRenderOpacity(0.25f + 0.75f * In);
 		DetailBox->SetRenderTranslation(FVector2D(0.f, 10.f * (1.f - In)));
 	}
-	if (Mode == ENagaraGearMode::Gear && Page == ENagaraGearPage::Equipment && Preview.IsValid()) { Preview->Frame(Dt); }
+	if (Mode == ENagaraGearMode::Gear && (Page == ENagaraGearPage::Equipment || Page == ENagaraGearPage::Sword) && Preview.IsValid()) { Preview->Frame(Dt); }
 
 	const ECommonInputType Input = GetInputType();
 	if (Input != LastInput && TabKeys.Num() == 2)
@@ -758,7 +1006,8 @@ void UNagaraGearScreen::NativeTick(const FGeometry& MyGeometry, float InDeltaTim
 
 FReply UNagaraGearScreen::NativeOnMouseMove(const FGeometry& InGeometry, const FPointerEvent& InMouseEvent)
 {
-	if (Preview.IsValid() && Page == ENagaraGearPage::Equipment && InMouseEvent.IsMouseButtonDown(EKeys::LeftMouseButton))
+	if (Preview.IsValid() && (Page == ENagaraGearPage::Equipment || Page == ENagaraGearPage::Sword)
+		&& InMouseEvent.IsMouseButtonDown(EKeys::LeftMouseButton))
 	{
 		Preview->Turn(-0.4f * InMouseEvent.GetCursorDelta().X);
 		return FReply::Handled();
@@ -768,7 +1017,16 @@ FReply UNagaraGearScreen::NativeOnMouseMove(const FGeometry& InGeometry, const F
 
 FReply UNagaraGearScreen::NativeOnAnalogValueChanged(const FGeometry& InGeometry, const FAnalogInputEvent& InAnalogEvent)
 {
-	if (InAnalogEvent.GetKey() == EKeys::Gamepad_RightX && Preview.IsValid())
+	if (InAnalogEvent.GetKey() == EKeys::Gamepad_RightY && DetailScroll && DetailScroll->GetScrollOffsetOfEnd() > 0.f)
+	{
+		const float V = InAnalogEvent.GetAnalogValue();
+		if (FMath::Abs(V) > 0.25f)
+		{
+			DetailScroll->SetScrollOffset(FMath::Clamp(DetailScroll->GetScrollOffset() - V * 12.f, 0.f, DetailScroll->GetScrollOffsetOfEnd()));
+		}
+		return FReply::Handled();
+	}
+	if (InAnalogEvent.GetKey() == EKeys::Gamepad_RightX && Preview.IsValid() && (Page == ENagaraGearPage::Equipment || Page == ENagaraGearPage::Sword))
 	{
 		const float V = InAnalogEvent.GetAnalogValue();
 		Preview->SetSpin(FMath::Abs(V) > 0.2f ? -140.f * V : 0.f);
@@ -804,7 +1062,7 @@ void UNagaraGearScreen::DetailStat(ENagaraAffix A, float New, float Worn, int32 
 	const float D = New - Worn;
 	const bool bChange = bCompare && !FMath::IsNearlyZero(D, 0.05f);
 	UHorizontalBox* Line = Put(DetailBox.Get(), WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass()), FMargin(0.f, 7.f, 0.f, 3.f));
-	Put(Line, MakeRowText(FText::FromString(NagaraLoot::AffixName(A)), 13.f, New > 0.f ? NagaraUI::Parchment() : NagaraUI::Muted()), FMargin(0.f), VAlign_Center, true);
+	Put(Line, MakeRowText(FText::FromString(NagaraLoot::AffixName(A)), 13.f, NagaraUI::Parchment()), FMargin(0.f), VAlign_Center, true);
 	if (bChange)
 	{
 		UTextBlock* C = MakeRowText(StatChange(A, D), 13.f, D > 0.f ? GearBetter() : GearWorse());
@@ -816,23 +1074,34 @@ void UNagaraGearScreen::DetailStat(ENagaraAffix A, float New, float Worn, int32 
 	Put(Line, N, FMargin(0.f), VAlign_Center);
 
 	// the bar: what both give in gold, then the gain in green or the loss in red
-	const float Width = DetailWidth - 52.f;
-	const float Top = FMath::Max3(float(NagaraLoot::AffixRange(A, ItemLevel, FNagaraLootTuning()).Y), New, Worn);
+	const float Width = DetailWidth - 64.f;
+	const float Top = FMath::Max(0.01f, FMath::Max3(float(NagaraLoot::AffixRange(A, ItemLevel, FNagaraLootTuning()).Y), New, Worn));
 	UOverlay* Bar = Put(DetailBox.Get(), WidgetTree->ConstructWidget<UOverlay>(UOverlay::StaticClass()), FMargin(0.f), HAlign_Left);
 	Put(Bar, MakeMeter(Width, bChange ? FMath::Max(New, Worn) / Top : 0.f, D > 0.f ? GearBetter() : GearWorse()), HAlign_Left, VAlign_Center);
-	UImage* Both = WidgetTree->ConstructWidget<UImage>(UImage::StaticClass());
-	Both->SetBrush(NagaraUI::SolidBrush(NagaraUI::Gold(), FVector2D(FMath::Max(1.f, Width * (bCompare ? FMath::Min(New, Worn) : New) / Top), 4.f)));
-	Put(Bar, Both, HAlign_Left, VAlign_Center);
+	const float Shared = bCompare ? FMath::Min(New, Worn) : New;
+	if (Shared > 0.f)
+	{
+		UImage* Both = WidgetTree->ConstructWidget<UImage>(UImage::StaticClass());
+		Both->SetBrush(NagaraUI::SolidBrush(NagaraUI::Gold(), FVector2D(Width * Shared / Top, 6.f)));
+		Put(Bar, Both, HAlign_Left, VAlign_Center);
+	}
+	if (bChange && Worn > 0.f)
+	{
+		// A fine ivory tick marks the equipped amount, even when all of it is lost.
+		UImage* TickMark = WidgetTree->ConstructWidget<UImage>(UImage::StaticClass());
+		TickMark->SetBrush(NagaraUI::SolidBrush(NagaraUI::GoldBright(), FVector2D(2.f, 10.f)));
+		Put(Bar, TickMark, HAlign_Left, VAlign_Center, FMargin(Width * Worn / Top - 1.f, 0.f, 0.f, 0.f));
+	}
 }
 
 void UNagaraGearScreen::DetailAction(const FText& What)
 {
-	Put(DetailBox.Get(), MakeRule(380.f), FMargin(0.f, 16.f, 0.f, 8.f), HAlign_Center);
+	Put(Actions.Get(), MakeRule(380.f), FMargin(0.f, 12.f, 0.f, 8.f), HAlign_Center);
 	const ECommonInputType Input = GetInputType();
 	const FText Key = Input == ECommonInputType::Gamepad ? LOCTEXT("ActPad", "(A)") : Input == ECommonInputType::Touch ? LOCTEXT("ActTouch", "Tap") : LOCTEXT("ActKey", "Enter");
 	UTextBlock* T = MakeRowText(FText::Format(LOCTEXT("ActFmt", "{0}   {1}"), Key, What), 16.f, NagaraUI::EmeraldBright(), true);
 	T->SetJustification(ETextJustify::Center);
-	Put(DetailBox.Get(), T);
+	Put(Actions.Get(), T);
 }
 
 void UNagaraGearScreen::ShowDetail(int32 Index)
@@ -840,11 +1109,18 @@ void UNagaraGearScreen::ShowDetail(int32 Index)
 	const UNagaraProfileSave* Profile = GetProfile();
 	if (!DetailBox || !Profile) { return; }
 	DetailBox->ClearChildren();
+	Actions->ClearChildren();
+	DetailScroll->ScrollToStart();
 	DetailTime = 0.f;
 	const FRowRef Row = Rows.IsValidIndex(Index) ? Rows[Index] : FRowRef{ FRowRef::Filter, -1 };
 	const UNagaraCombatComponent* Combat = GetCombat();
 	const bool bPad = GetInputType() == ECommonInputType::Gamepad;
 
+	if (Row.List == FRowRef::Appearance)
+	{
+		ShowSwordDetail(Row.Index);
+		return;
+	}
 	if (Row.List == FRowRef::Potion)
 	{
 		const UNagaraRunSubsystem* Run = GetGameInstance()->GetSubsystem<UNagaraRunSubsystem>();
@@ -888,7 +1164,7 @@ void UNagaraGearScreen::ShowDetail(int32 Index)
 			UTextBlock* N = MakeRowText(Value, 16.f, NagaraUI::GoldBright());
 			N->SetAutoWrapText(false);
 			Put(L, N, FMargin(0.f), VAlign_Center);
-			Put(DetailBox.Get(), MakeMeter(DetailWidth - 52.f, V / Of, NagaraUI::Gold()), FMargin(0.f), HAlign_Left);
+			Put(DetailBox.Get(), MakeMeter(DetailWidth - 64.f, V / Of, NagaraUI::Gold()), FMargin(0.f), HAlign_Left);
 		};
 		Line(LOCTEXT("AstraCost", "ENERGY"), Spec->EnergyCost, 100.f, FText::AsNumber(FMath::RoundToInt(Spec->EnergyCost)));
 		Line(LOCTEXT("AstraWait", "RECHARGE"), Spec->Cooldown, 30.f, FText::Format(LOCTEXT("SecondsFmt", "{0} S"), FText::AsNumber(FMath::RoundToInt(Spec->Cooldown))));
@@ -908,28 +1184,62 @@ void UNagaraGearScreen::ShowDetail(int32 Index)
 	if (!I.IsValid())
 	{
 		const bool bSlot = Row.Index >= 0 && Row.Index < NagaraLoot::SlotCount && (Row.List == FRowRef::Worn || Row.List == FRowRef::Filter);
+		if (bSlot)
+		{
+			DetailPicture(GearPicture(ENagaraGearSlot(Row.Index), ENagaraGearMaker::Kingdom), FVector2D(160.f, 160.f), NagaraUI::GoldDim());
+		}
 		DetailText(bSlot ? FText::FromString(NagaraLoot::SlotName(ENagaraGearSlot(Row.Index))) : LOCTEXT("BagWord", "BAG"), 22.f, NagaraUI::GoldBright(), 0.f, true);
-		DetailText(bSlot ? LOCTEXT("NothingWorn", "Nothing worn here.") : LOCTEXT("PickOne", "Choose a piece to see it against what you wear."), 16.f, NagaraUI::Muted(), 12.f);
+		DetailText(bSlot ? LOCTEXT("NothingWorn", "Nothing worn here.") : LOCTEXT("PickOne", "Choose a piece to see it against what you wear."), 16.f, NagaraUI::Parchment(), 12.f);
 		if (bSlot && Row.List == FRowRef::Worn)
 		{
-			DetailText(FText::Format(LOCTEXT("FitsFmt", "Pieces in the bag that fit: {0}"), FText::AsNumber(Fits)), 16.f, NagaraUI::Parchment(), 8.f);
-			if (Fits > 0) { DetailAction(LOCTEXT("ChoosePiece", "CHOOSE A PIECE")); }
+			if (Fits > 0)
+			{
+				DetailText(FText::Format(LOCTEXT("FitsCount", "IN YOUR BAG   /   {0}"), FText::AsNumber(Fits)), 15.f, NagaraUI::Gold(), 18.f, true);
+				DetailAction(LOCTEXT("ChoosePiece", "CHOOSE A PIECE"));
+			}
+			else { DetailText(LOCTEXT("NoFits", "Your bag has no gear for this slot. Look for beams of light after a fight."), 15.f, NagaraUI::Parchment(), 16.f); }
+			if (Row.Index == int32(ENagaraGearSlot::Weapon) && PageCount() > int32(ENagaraGearPage::Sword))
+			{
+				DetailText(LOCTEXT("SwordHint", "You can change your sword's appearance in the Sword tab even with this slot empty."), 15.f, NagaraUI::EmeraldBright(), 18.f);
+			}
 		}
 		return;
 	}
 	const int32 S = FMath::Clamp(int32(I.Slot), 0, NagaraLoot::SlotCount - 1);
 	const FNagaraGearItem Worn = Profile->Worn.IsValidIndex(S) ? Profile->Worn[S] : FNagaraGearItem();
 	const FLinearColor Tier = NagaraLoot::TierColour(I.Tier);
-	// item, affix and legendary words come from NagaraLoot as plain strings (localising them is owed: OpenChecks C86)
-	DetailPicture(GearPicture(I.Slot, I.Maker), FVector2D(190.f, 190.f), Tier);
-	DetailText(FText::FromString(I.Legendary != ENagaraLegendary::None ? FString(NagaraLoot::LegendaryName(I.Legendary)) : NagaraLoot::ItemName(I)), 22.f, Tier, 0.f, true);
-	DetailText(FText::Format(LOCTEXT("ItemLevel", "{0} {1}   LEVEL {2}   {3}"), FText::FromString(NagaraLoot::TierName(I.Tier)), FText::FromString(NagaraLoot::SlotName(I.Slot)),
-		FText::AsNumber(I.ItemLevel), FText::FromString(NagaraLoot::MakerName(I.Maker))), 12.f, NagaraUI::Muted(), 3.f, true);
-	if (const FString Story = NagaraLoot::StoryLine(I); !Story.IsEmpty()) { DetailText(FText::FromString(Story), 15.f, NagaraUI::Parchment(), 8.f); }
-	Put(DetailBox.Get(), MakeRule(380.f), FMargin(0.f, 8.f, 0.f, 2.f), HAlign_Center);
-
 	const bool bIsWorn = Worn.IsValid() && Worn.Id == I.Id;
 	const bool bCompare = !bIsWorn && Mode != ENagaraGearMode::DeathPick;
+	// item, affix and legendary words come from NagaraLoot as plain strings (localising them is owed: OpenChecks C86)
+	const float PictureSize = bCompare ? 136.f : 182.f;
+	DetailPicture(GearPicture(I.Slot, I.Maker), FVector2D(PictureSize, PictureSize), Tier);
+	DetailText(FText::FromString(I.Legendary != ENagaraLegendary::None ? FString(NagaraLoot::LegendaryName(I.Legendary)) : NagaraLoot::ItemName(I)), 22.f, Tier, 0.f, true);
+	DetailText(FText::Format(LOCTEXT("GearMeta", "LEVEL {0}   /   {1}"), FText::AsNumber(I.ItemLevel),
+		FText::FromString(NagaraLoot::MakerName(I.Maker))), 13.f, NagaraUI::Parchment(), 3.f, true);
+	if (I.Legendary != ENagaraLegendary::None)
+	{
+		DetailText(FText::Format(LOCTEXT("GearType", "{0} {1}"), FText::FromString(NagaraLoot::TierName(I.Tier)),
+			FText::FromString(NagaraLoot::SlotName(I.Slot))), 12.f, Tier, 3.f, true);
+	}
+	Put(DetailBox.Get(), MakeRule(380.f), FMargin(0.f, 8.f, 0.f, 2.f), HAlign_Center);
+
+	if (bCompare)
+	{
+		DetailText(Worn.IsValid() ? FText::Format(LOCTEXT("WornReference", "VS  {0}  •  Lv {1}"), FText::FromString(NagaraLoot::ItemName(Worn)),
+			FText::AsNumber(Worn.ItemLevel)) : LOCTEXT("FreeSlot", "EMPTY SLOT"), 13.f, NagaraUI::GoldBright(), 6.f, true);
+		int32 Gains = 0;
+		int32 Losses = 0;
+		for (const FNagaraAffixRoll& Change : NagaraLoot::CompareItems(I, Worn))
+		{
+			if (Change.Value > 0.f) { ++Gains; }
+			else { ++Losses; }
+		}
+		UHorizontalBox* Summary = Put(DetailBox.Get(), WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass()), FMargin(0.f, 6.f));
+		if (Gains) { Put(Summary, MakeRowText(FText::Format(LOCTEXT("CountsUp", "▲ {0} BETTER"), FText::AsNumber(Gains)), 13.f, GearBetter(), true), FMargin(0.f, 0.f, 20.f, 0.f)); }
+		if (Losses) { Put(Summary, MakeRowText(FText::Format(LOCTEXT("CountsDown", "▼ {0} WORSE"), FText::AsNumber(Losses)), 13.f, GearWorse(), true)); }
+		if (!Gains && !Losses) { Put(Summary, MakeRowText(LOCTEXT("SameStats", "SAME STATS"), 13.f, NagaraUI::Parchment(), true)); }
+	}
+	else if (bIsWorn) { DetailText(LOCTEXT("ItemEquipped", "EQUIPPED"), 13.f, NagaraUI::EmeraldBright(), 6.f, true); }
 	const TArray<float> New = NagaraLoot::ItemStats(I);
 	const TArray<float> Old = NagaraLoot::ItemStats(bCompare ? Worn : FNagaraGearItem());
 	for (int32 a = 0; a < NagaraLoot::AffixCountAll; ++a)
@@ -943,11 +1253,7 @@ void UNagaraGearScreen::ShowDetail(int32 Index)
 		DetailText(FText::Format(LOCTEXT("SetPiece", "SET: {0}, PIECE {1} OF {2}"), I.SetId == 0 ? LOCTEXT("SetGuardian", "GUARDIAN")
 			: LOCTEXT("SetWeaver", "ASTRA-WEAVER"), FText::AsNumber(I.SetPiece + 1), FText::AsNumber(NagaraLoot::PiecesPerSet)), 13.f, Tier, 12.f, true);
 	}
-	if (bCompare)
-	{
-		DetailText(Worn.IsValid() ? FText::Format(LOCTEXT("AgainstWorn", "Against the worn {0}."), FText::FromString(NagaraLoot::ItemName(Worn).ToLower()))
-			: LOCTEXT("SlotEmpty", "That slot is empty."), 13.f, NagaraUI::Muted(), 12.f);
-	}
+	if (const FString Story = NagaraLoot::StoryLine(I); !Story.IsEmpty()) { DetailText(FText::FromString(Story), 15.f, NagaraUI::Parchment(), 14.f); }
 	if (Mode == ENagaraGearMode::DeathPick) { DetailAction(LOCTEXT("ActKeep", "KEEP THIS ONE")); }
 	else if (Row.List == FRowRef::Stash) { DetailAction(LOCTEXT("ActTake", "TAKE INTO THE BAG")); }
 	else if (Mode == ENagaraGearMode::Stash) { DetailAction(LOCTEXT("ActStore", "PUT IN THE STASH")); }
@@ -985,6 +1291,18 @@ void UNagaraGearScreen::OnActivateItem(int32 Index)
 	const FRowRef Row = Rows[Index];
 	switch (Row.List)
 	{
+	case FRowRef::Appearance:
+	{
+		APlayerController* PC = GetOwningPlayer();
+		if (Mode != ENagaraGearMode::Gear || Page != ENagaraGearPage::Sword || !NagaraSwordStyle::IsAvailable(PC)) { break; }
+		const FNagaraSwordStyle Current = NagaraSwordStyle::Get(PC);
+		if (IsSwordEquipped(Current, Row.Index)) { ShowDetail(Index); break; }
+		const bool bSaved = NagaraSwordStyle::Apply(PC, SwordCandidate(Current, Row.Index));
+		Notice = bSaved ? FText::GetEmpty() : LOCTEXT("SwordError", "COULD NOT APPLY THIS LOOK");
+		Refresh(&Row);
+		if (bSaved && GetItem(Index)) { GetItem(Index)->Flash(); }
+		break;
+	}
 	case FRowRef::Stash:
 		UnstashItem(Row.Index);
 		break;
@@ -1105,13 +1423,24 @@ bool UNagaraGearScreen::KeepDeathPick(int32 PickIndex)
 
 bool UNagaraGearScreen::HandleExtraKey(const FKey& Key)
 {
+	if (DetailScroll && (Key == EKeys::PageUp || Key == EKeys::PageDown))
+	{
+		const float Delta = Key == EKeys::PageDown ? 270.f : -270.f;
+		DetailScroll->SetScrollOffset(FMath::Clamp(DetailScroll->GetScrollOffset() + Delta, 0.f, FMath::Max(0.f, DetailScroll->GetScrollOffsetOfEnd())));
+		return true;
+	}
 	if (Mode != ENagaraGearMode::Gear) { return false; }
 	if (Key == EKeys::I)
 	{
 		CloseScreen();
 		return true;
 	}
-	const int32 Pages = int32(ENagaraGearPage::Count);
+	const int32 Pages = PageCount();
+	if (Key == EKeys::V && Pages > int32(ENagaraGearPage::Sword))
+	{
+		ShowPage(Page == ENagaraGearPage::Sword ? ENagaraGearPage::Equipment : ENagaraGearPage::Sword);
+		return true;
+	}
 	if (Key == EKeys::Q || Key == EKeys::Gamepad_LeftShoulder)
 	{
 		ShowPage(ENagaraGearPage((int32(Page) + Pages - 1) % Pages));
@@ -1158,7 +1487,17 @@ FText UNagaraGearScreen::GetPromptText(ECommonInputType InputType) const
 		return bPad ? LOCTEXT("AstraPad", "(A) Make ready     (LB) (RB) Pages     (B) Back")
 			: LOCTEXT("AstraKeys", "Enter  Make ready     Q  E  Pages     Esc  Back");
 	}
+	if (Page == ENagaraGearPage::Sword)
+	{
+		if (bTouch) { return LOCTEXT("SwordTouch", "Tap a part to apply its appearance"); }
+		return bPad ? LOCTEXT("SwordPad", "D-pad  Preview     (A) Apply     Right stick  Turn     (LB) (RB) Pages     (B) Back")
+			: LOCTEXT("SwordKeys", "Arrows  Preview     Enter  Apply     Drag  Turn     V  Equipment     Esc  Back");
+	}
 	if (bTouch) { return LOCTEXT("EquipTouch", "Tap a slot to change it"); }
+	if (!bPad && PageCount() > int32(ENagaraGearPage::Sword))
+	{
+		return LOCTEXT("EquipKeysSword", "Enter  Change     Drag  Turn     V  Sword     Q  E  Pages     I / Esc  Back");
+	}
 	return bPad ? LOCTEXT("EquipPad", "(A) Change     Right stick  Turn     (LB) (RB) Pages     (B) Back")
 		: LOCTEXT("EquipKeys", "Enter  Change     Drag  Turn     Q  E  Pages     I / Esc  Back");
 }

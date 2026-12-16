@@ -1,6 +1,7 @@
 // NAGARA - the hero in the inventory (see NagaraHeroPreview.h).
 
 #include "NagaraHeroPreview.h"
+#include "NagaraSwordStyle.h"
 #include "NagaraCharacter.h"
 #include "NagaraUIStyle.h"
 #include "Animation/AnimSequence.h"
@@ -88,6 +89,9 @@ ANagaraHeroPreview* ANagaraHeroPreview::Spawn(ANagaraCharacter* Hero)
 		for (int32 i = 0; i < S->GetNumMaterials(); ++i) { P->Sword->SetMaterial(i, S->GetMaterial(i)); }
 		P->Sword->AttachToComponent(P->Body, FAttachmentTransformRules::KeepRelativeTransform, S->GetAttachSocketName());
 		P->Sword->SetRelativeTransform(S->GetRelativeTransform());
+		P->SwordSocket = S->GetAttachSocketName();
+		P->SwordTransform = S->GetRelativeTransform();
+		if (NagaraSwordStyle::InWorldOne(Hero)) { P->SetSwordStyle(NagaraSwordStyle::Get(nullptr)); }
 	}
 
 	P->Target = NewObject<UTextureRenderTarget2D>(P);
@@ -103,6 +107,32 @@ ANagaraHeroPreview* ANagaraHeroPreview::Spawn(ANagaraCharacter* Hero)
 	return P;
 }
 
+void ANagaraHeroPreview::SetSwordStyle(const FNagaraSwordStyle& Style)
+{
+	if (Style.Valid() && LastStyle != Style.Pack() && NagaraSwordStyle::Display(Sword, Style))
+	{
+		LastStyle = Style.Pack();
+		Camera->ClearShowOnlyComponents();
+		Camera->ShowOnlyActorComponents(this);
+	}
+}
+
+void ANagaraHeroPreview::SetSwordView(bool bEnabled)
+{
+	if (bSwordView == bEnabled || !Sword->GetStaticMesh()) { return; }
+	bSwordView = bEnabled;
+	Body->SetVisibility(!bEnabled, false);
+	if (bEnabled)
+	{
+		Sword->AttachToComponent(RootComponent, FAttachmentTransformRules::KeepRelativeTransform);
+	}
+	else
+	{
+		Sword->AttachToComponent(Body, FAttachmentTransformRules::KeepRelativeTransform, SwordSocket);
+		Sword->SetRelativeTransform(SwordTransform);
+	}
+}
+
 void ANagaraHeroPreview::Frame(float Dt)
 {
 	WantYaw += Spin * Dt;
@@ -113,5 +143,14 @@ void ANagaraHeroPreview::Frame(float Dt)
 	const FVector Hips = Body->GetSocketTransform(TEXT("pelvis"), RTS_Component).GetLocation() * Body->GetRelativeScale3D();
 	Middle = FMath::Lerp(Middle, FVector(Hips.X, Hips.Y, 0.f), Age < 0.15f ? 1.f : NagaraUI::Approach(Dt, 1.f));
 	Body->SetRelativeLocationAndRotation(-Turned.RotateVector(Middle), Turned);
+	if (bSwordView)
+	{
+		const FBox B = Sword->GetStaticMesh()->GetBoundingBox();
+		const double Zoom = 178. / FMath::Max(1., B.GetSize().Z);
+		const double Flat = B.GetSize().X > B.GetSize().Y ? 150. : 60.;   // the broad side of the blade faces the camera
+		const FQuat Pose = FQuat(FVector::ForwardVector, -0.32) * FQuat(FVector::UpVector, FMath::DegreesToRadians(Yaw + Flat));
+		const FVector Center(0., 0., 89.);
+		Sword->SetRelativeTransform(FTransform(Pose, Center - Pose.RotateVector(B.GetCenter() * Zoom), FVector(Zoom)));
+	}
 	Camera->CaptureSceneDeferred();
 }

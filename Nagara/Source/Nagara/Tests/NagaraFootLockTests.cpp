@@ -165,6 +165,64 @@ bool FNagaraFootLockLowReleaseTest::RunTest(const FString&)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FNagaraGaitEaseTest, "Nagara.Hero.FootLock.FrameRateIndependentWeight", NagaraFootLockTestFlags)
+bool FNagaraGaitEaseTest::RunTest(const FString&)
+{
+	float At60 = 0.f;
+	for (int32 Frame = 0; Frame < 3; ++Frame)
+	{
+		At60 = NagaraFootLock::EaseGait(At60, 1.f, FootLockTestDt, 18.f);
+	}
+	TestEqual(TEXT("preserve the original 60 Hz weight"), At60, 0.657f, 0.0001f);
+	TestEqual(TEXT("one 50 ms frame matches three at 60 Hz"),
+		NagaraFootLock::EaseGait(0.f, 1.f, 0.05f, 18.f), At60, 0.0001f);
+	TestEqual(TEXT("a paused gait stays still"), NagaraFootLock::EaseGait(-1.f, 1.f, 0.f, 18.f), -1.f);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FNagaraFootLockLandingTest, "Nagara.Hero.FootLock.ResumeAfterDodge", NagaraFootLockTestFlags)
+bool FNagaraFootLockLandingTest::RunTest(const FString&)
+{
+	FNagaraFootLockState S;
+	const FNagaraFootLockParams P;
+	const FVector Floor(0.f, 10.f, 10.f), Dropped(0.f, 10.f, -8.f);
+	auto Tick = [&](const FVector& Foot, bool bGrounded)
+	{
+		NagaraFootLock::Update(S, Foot, FTransform::Identity, FootLockTestDt, bGrounded, P);
+	};
+	Tick(Dropped, false);
+	TestFalse(TEXT("airborne spawn does not set the floor"), S.bInit);
+	Tick(Floor, true);
+	TestTrue(TEXT("first contact plants"), S.bLocked);
+	Tick(Dropped, false);
+	TestFalse(TEXT("dodge releases lock"), S.bLocked);
+	TestEqual(TEXT("dodge cannot lower the standing floor"), S.MinZ, 10.f);
+	Tick(Floor, true);
+	TestTrue(TEXT("plant again immediately on a stationary landing"), S.bLocked && S.Locks == 2);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FNagaraFootLockVelocityTest, "Nagara.Hero.FootLock.WaitForRealLift", NagaraFootLockTestFlags)
+bool FNagaraFootLockVelocityTest::RunTest(const FString&)
+{
+	FNagaraFootLockState S;
+	FNagaraFootLockParams P;
+	P.MaxOffset = 2.f;
+	auto Tick = [&](float X, float Height)
+	{
+		NagaraFootLock::Update(S, FVector(X, 0.f, Height), FTransform::Identity, FootLockTestDt, true, P);
+	};
+	for (int32 X = 0; X <= 3; ++X) { Tick(float(X), 10.f); }
+	TestTrue(TEXT("a slow drift breaks the plant"), S.Breaks == 1 && S.bWaitLift);
+	Tick(13.f, 10.f);
+	Tick(13.f, 10.f);
+	TestTrue(TEXT("a speed spike cannot double-count a footfall"), !S.bLocked && S.Locks == 1);
+	Tick(13.f, 18.f);
+	Tick(13.f, 10.f);
+	TestTrue(TEXT("the next genuine step can plant"), S.bLocked && S.Locks == 2);
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FNagaraFootLockInactiveTest, "Nagara.Hero.FootLock.OffInTheAir", NagaraFootLockTestFlags)
 bool FNagaraFootLockInactiveTest::RunTest(const FString&)
 {

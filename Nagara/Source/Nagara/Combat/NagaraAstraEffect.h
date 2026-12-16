@@ -68,6 +68,17 @@ struct FNagaraAstraParticle
 	uint8 Flags = 0;
 };
 
+/** One of the Astras' bending pictures: the sheet, what it starts as, the painting, and the way its strands run */
+USTRUCT()
+struct FNagaraPaintMorph
+{
+	GENERATED_BODY()
+	UPROPERTY() TObjectPtr<UStaticMesh> Mesh;
+	UPROPERTY() TObjectPtr<UTexture2D> From;
+	UPROPERTY() TObjectPtr<UTexture2D> To;
+	UPROPERTY() TObjectPtr<UTexture2D> Flow;
+};
+
 /** A thing an Astra may hit */
 struct FNagaraAstraCandidate
 {
@@ -178,6 +189,8 @@ protected:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Astra|Look")
 	TObjectPtr<UMaterialInterface> PaintMaterial;
 	UPROPERTY() TObjectPtr<UStaticMesh> PaintMesh;
+	UPROPERTY() TObjectPtr<UMaterialInterface> MorphMaterial;   // M_FX_PaintMorph
+	UPROPERTY() FNagaraPaintMorph SplashArt;                    // the crown of white water, shared by the two water Astras
 
 	/** Near-black crystal lit from inside (M_FX_Obsidian) */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Astra|Look")
@@ -269,7 +282,18 @@ protected:
 		float Push = 0.f;                     // cm away from the viewer
 		float Age = 0.f, Life = 1.f, In = 0.1f, Out = 0.4f;
 		int32 Id = 0;
+		// a bending picture (SpawnMorph): 0..1 from its first stage to the painting, the two swings round it, and 0..1 to its last stage
+		bool bMorph = false;
+		float Morph = 1.f, SwingC = 0.f, SwingD = 0.f, End = 0.f;
+		float Rise = 0.f, Fall = 0.f;         // seconds: Morph runs up by itself after the start, End before the end (0 = the owner drives them)
 	};
+	/** A painted layer on a bending sheet (Tools/UIArt/src/paint_morph.py): one picture that grows, swings and falls without a swap */
+	FPaint* SpawnMorph(const FNagaraPaintMorph& Art, const FVector& Foot, float Height, float Life, float In, float Out, float Glow, float Rise = 0.f, float Fall = 0.f, float Reveal = 0.f);
+	static FNagaraPaintMorph MorphArt(const TCHAR* Name, const TCHAR* From, const TCHAR* To);
+	/** Where a spot of the painting (0..1, v down) is in the world */
+	static FVector PaintPoint(const FPaint& P, float U, float V);
+	/** Drops torn off along a line of the painting, thrown against its right side and up */
+	void SpawnSpray(const FPaint& P, const FVector2f& From, const FVector2f& To, int32 Num, float Back, float Up);
 	FPaint* SpawnPaint(UTexture2D* Tex, const FVector& Foot, float Height, float Life, float In, float Out, float Glow = 1.f, float Reveal = 0.f, float Wobble = 0.008f);
 	FPaint* FindPaint(int32 Id) { return Paints.FindByPredicate([Id](const FPaint& P) { return P.Id == Id; }); }
 	static UTexture2D* PaintTex(const TCHAR* Name);

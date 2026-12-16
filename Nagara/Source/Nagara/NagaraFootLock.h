@@ -27,6 +27,8 @@ struct FNagaraFootLockParams
 	float HoldLow = 0.35f;
 	/** the lock lets go when the locked spot is further than this from where the clip puts the foot (cm) */
 	float MaxOffset = 18.f;
+	/** Learn the floor from grounded poses and require actual lift after an overstretched plant. */
+	bool bGroundedContacts = true;
 };
 
 /** One foot's lock state, kept between frames */
@@ -48,6 +50,14 @@ struct FNagaraFootLockState
 
 namespace NagaraFootLock
 {
+	/** Match the authored 60 Hz easing without snapping weight shifts on a slow frame. */
+	inline float EaseGait(float Value, float Target, float Dt, float Rate)
+	{
+		if (Dt <= 0.f) { return Value; }
+		if (Rate <= 0.f || Rate >= 60.f) { return Target; }
+		return FMath::Lerp(Target, Value, FMath::Pow(1.f - Rate / 60.f, Dt * 60.f));
+	}
+
 	/** Where the leg IK should put the foot this frame (component space). ClipCS is where the animation puts it;
 	 *  ComponentToWorld is the mesh's transform this frame. bActive false (in the air, layer off) lets the foot go. */
 	FVector Update(FNagaraFootLockState& State, const FVector& ClipCS, const FTransform& ComponentToWorld, float Dt,

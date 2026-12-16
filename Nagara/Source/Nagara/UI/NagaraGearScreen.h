@@ -1,8 +1,9 @@
 // NAGARA - the player's inventory (rebuilt 2026-12-16 to the owner's layout pictures), in three modes:
-//  - Gear (I, or pause > GEAR), three pages (Q / E, LB / RB):
+//  - Gear (I, or pause > GEAR), pages (Q / E, LB / RB):
 //      EQUIPMENT  the hero in the middle, the five slots around them, what the worn gear adds up to
 //      BAG        a grid of 20 cells with slot filters and sorting, and the potions carried
 //      ASTRAS     the four Astras and the boons of this run
+//      SWORD      World 1 appearance options. Focus previews, confirm saves.
 //    The flow: a slot on EQUIPMENT opens the bag on the pieces that fit it; wearing one goes back to that slot.
 //  - Stash (the PLACEHOLDER stash chest at the world start): stash and bag side by side; Enter moves a piece across.
 //  - Death pick (owner's option C, on top of the death screen in open world): worn and bag in one grid; the player keeps one
@@ -20,6 +21,7 @@
 class ANagaraHeroPreview;
 class UImage;
 class UOverlay;
+class UScrollBox;
 class UTextBlock;
 class UUniformGridPanel;
 class UVerticalBox;
@@ -33,7 +35,7 @@ enum class ENagaraGearMode : uint8 { Gear, Stash, DeathPick };
 
 /** The pages of gear mode */
 UENUM()
-enum class ENagaraGearPage : uint8 { Equipment, Bag, Astras, Count UMETA(Hidden) };
+enum class ENagaraGearPage : uint8 { Equipment, Bag, Astras, Sword, Count UMETA(Hidden) };
 
 UCLASS()
 class UNagaraGearScreen : public UNagaraScreen
@@ -93,7 +95,7 @@ private:
 	/** What a focus stop stands for, and its index there (a filter's index is the slot, -1 for all) */
 	struct FRowRef
 	{
-		enum EList : uint8 { Bag, Stash, Pick, Worn, Filter, Potion, Astra, Boon } List = Bag;
+		enum EList : uint8 { Bag, Stash, Pick, Worn, Filter, Potion, Astra, Boon, Appearance } List = Bag;
 		int32 Index = 0;
 		bool operator==(const FRowRef& O) const { return List == O.List && Index == O.Index; }
 	};
@@ -111,6 +113,10 @@ private:
 	void BuildEquipment();
 	void BuildBag();
 	void BuildAstras();
+	void BuildSword();
+	void ShowSwordDetail(int32 Option);
+	void AddPreview(bool bSword);
+	int32 PageCount() const;
 	void BuildStash();
 	void BuildPick();
 	/** The bag as it is shown: filtered and sorted, as indices into the profile's bag */
@@ -145,6 +151,8 @@ private:
 	UPROPERTY() TObjectPtr<UTextBlock> GoldText = nullptr;
 	UPROPERTY() TObjectPtr<UOverlay> PageHost = nullptr;
 	UPROPERTY() TObjectPtr<UVerticalBox> DetailBox = nullptr;
+	UPROPERTY() TObjectPtr<UScrollBox> DetailScroll = nullptr;
+	UPROPERTY() TObjectPtr<UVerticalBox> Actions = nullptr;
 	UPROPERTY() TObjectPtr<UImage> HeroImage = nullptr;
 	TWeakObjectPtr<ANagaraHeroPreview> Preview;
 

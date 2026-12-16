@@ -5,6 +5,7 @@ Run with -AllowCommandletRendering. NAGARA_FX=tex,mesh,mat picks stages.
   M_FX_Ink       translucent, drawn look: dark outline, coloured body, pale core. Custom data 0 (life 1 -> 0) ERODES the shape.
   M_FX_InkDecal  the same on the ground (a decal follows slopes); "Life" is a parameter
   M_FX_Paint     an upright painted layer (T_FX_P_*, cut by paint_art.py): ripples, appears from the top or foot, burns away ("paint" stage)
+  M_FX_PaintMorph  a painted layer on a bending sheet (SM_FX_M_*, paint_morph.py): stage A turns into picture B, swings, ends ("morph" stage)
   M_FX_Obsidian  opaque crystal: near-black facets with light inside, burns away at the end of its life"""
 import os
 import unreal
@@ -108,6 +109,29 @@ return saturate(UV + w * Wobble * up);""", {"UV": (uv, ""), "T": (tm, ""), "Wobb
     noise = g.n("TextureSampleParameter2D", parameter_name="Noise", texture=A.load_asset(f"{DST}/T_FX_Puff"), sampler_type=unreal.MaterialSamplerType.SAMPLERTYPE_LINEAR_COLOR); L.connect_material_expressions(uv, "", noise, "UVs")
     out = g.custom(PAINT, {"Tex": (tex, "RGBA"), "N": (noise, "RGB"), "UV": (uv, ""), "Life": (g.sc("Life", 1.0), ""), "Glow": (g.sc("Glow", 1.0), ""), "Opacity": (g.sc("Opacity", 1.0), ""), "Reveal": (g.sc("Reveal", 0.0), "")})
     g.light(g.mask(out, "rgb")); L.connect_material_property(g.mask(out, "a"), "", MP.MP_OPACITY); g.done()
+
+MORPH = """
+float3 fl = Texture2DSample(Flow, FlowSampler, UV).rgb; float2 f = (fl.rg * 2 - 1) * fl.b * FlowAmt;
+float p0 = frac(T * FlowSpeed + Seed), p1 = frac(p0 + 0.5), k = abs(p0 * 2 - 1);
+#define PIC(X, U, P) float4(Texture2DSample(X, X##Sampler, U - f * P)) * all(U > 0.001) * all(U < 0.999)
+float4 b0 = PIC(TexB, UV, p0), b1 = PIC(TexB, UV, p1), a0 = PIC(TexA, UA, p0), a1 = PIC(TexA, UA, p1);
+#undef PIC
+b0.rgb *= b0.a; b1.rgb *= b1.a; a0.rgb *= a0.a; a1.rgb *= a1.a;
+float4 c = lerp(lerp(a0, a1, k), lerp(b0, b1, k), smoothstep(0.2, 0.8, Morph));
+float gone = Reveal > 0 ? UV.y : 1.0 - UV.y; float n = Texture2DSample(Noise, NoiseSampler, UV).b;
+float left = saturate(Life) * 1.35 - lerp(n, gone * 0.8 + n * 0.3, abs(Reveal));
+float keep = saturate(left * 5.0); float burn = saturate(1.0 - abs(left - 0.1) * 8.0) * step(Life, 0.98);
+return float4(c.rgb / max(c.a, 0.02) * Glow * (1.0 + burn), c.a * keep * Opacity);"""
+if "morph" in STAGE:
+    g = G("M_FX_PaintMorph"); m = g.m; m.set_editor_property("use_translucency_vertex_fog", False)
+    m.set_editor_property("blend_mode", unreal.BlendMode.BLEND_TRANSLUCENT); m.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_UNLIT); m.set_editor_property("two_sided", True)
+    uv = [g.n("TextureCoordinate", coordinate_index=i) for i in range(6)]; mo = g.sc("Morph", 1.0)
+    obj = lambda name, t, kind: g.n("TextureObjectParameter", parameter_name=name, texture=A.load_asset(f"{DST}/{t}"), sampler_type=getattr(unreal.MaterialSamplerType, "SAMPLERTYPE_" + kind))
+    out = g.custom(MORPH, {"UV": (uv[0], ""), "UA": (uv[1], ""), "TexA": (obj("TexA", "T_FX_P_Curl", "COLOR"), ""), "TexB": (obj("Tex", "T_FX_P_Wave", "COLOR"), ""), "Flow": (obj("Flow", "T_FX_F_Wave", "LINEAR_COLOR"), ""), "Noise": (obj("Noise", "T_FX_Puff", "LINEAR_COLOR"), ""),
+        "T": (g.n("Time"), ""), "Morph": (mo, ""), "FlowAmt": (g.sc("FlowAmt", 0.05), ""), "FlowSpeed": (g.sc("FlowSpeed", 1.3), ""), "Seed": (g.sc("Seed", 0.0), ""), "Life": (g.sc("Life", 1.0), ""), "Reveal": (g.sc("Reveal", 0.0), ""), "Glow": (g.sc("Glow", 2.0), ""), "Opacity": (g.sc("Opacity", 1.0), "")})
+    g.light(g.mask(out, "rgb")); L.connect_material_property(g.mask(out, "a"), "", MP.MP_OPACITY)
+    go = g.custom("return float3(((PA - PB) * (1 - Morph) + (PC - PB) * C + (PD - PB) * D + (PE - PB) * E) * 100, 0);", {"PB": (uv[0], ""), "PA": (uv[2], ""), "PC": (uv[3], ""), "PD": (uv[4], ""), "PE": (uv[5], ""), "Morph": (mo, ""), "C": (g.sc("SwingC", 0.0), ""), "D": (g.sc("SwingD", 0.0), ""), "E": (g.sc("End", 0.0), "")}, "CMOT_FLOAT3")
+    tr = g.n("Transform", transform_source_type=unreal.MaterialVectorCoordTransformSource.TRANSFORMSOURCE_LOCAL, transform_type=unreal.MaterialVectorCoordTransform.TRANSFORM_WORLD); L.connect_material_expressions(go, "", tr, ""); L.connect_material_property(tr, "", MP.MP_WORLD_POSITION_OFFSET); g.done()
 
 if "mat" in STAGE:
     ink("M_FX_Ink", False); ink("M_FX_InkDecal", True)

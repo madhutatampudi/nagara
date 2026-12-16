@@ -1,6 +1,9 @@
 // NAGARA - the four Astra effect actors.
 
 #include "NagaraAstraEffects.h"
+#include "NagaraMonsoonBeast.h"
+#include "NagaraSwordStyle.h"
+#include "NagaraGameUserSettings.h"
 #include "NagaraAudioSubsystem.h"
 #include "NagaraCombatComponent.h"
 #include "NagaraCombatTarget.h"
@@ -22,6 +25,58 @@
 
 namespace
 {
+	// Shared transient, collision-free volume effects. All materials live on the
+	// meshes and the constructor references keep asset loads off the cast frame.
+	UStaticMeshComponent* MakeVolume(AActor* Owner, UStaticMesh* Mesh)
+	{
+		if (!Mesh) { return nullptr; }
+		UStaticMeshComponent* Part = NewObject<UStaticMeshComponent>(Owner);
+		Part->SetStaticMesh(Mesh);
+		Part->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		Part->SetGenerateOverlapEvents(false);
+		Part->SetCanEverAffectNavigation(false);
+		Part->SetCastShadow(false);
+		Part->SetReceivesDecals(false);
+		Part->SetupAttachment(Owner->GetRootComponent());
+		Part->SetAbsolute(true, true, true);
+		for (int32 I=0; I<Part->GetNumMaterials(); ++I)
+		{
+			if (auto* MID=Part->CreateDynamicMaterialInstance(I)) { MID->SetScalarParameterValue(TEXT("Life"),0.f); }
+		}
+		Part->RegisterComponent();
+		return Part;
+	}
+
+	void VolumeLight(UStaticMeshComponent* Part, float Life, float Glow)
+	{
+		for (int32 I=0; I<Part->GetNumMaterials(); ++I)
+		{
+			if (auto* MID=Cast<UMaterialInstanceDynamic>(Part->GetMaterial(I)))
+			{
+				MID->SetScalarParameterValue(TEXT("Life"),Life);
+				MID->SetScalarParameterValue(TEXT("Glow"),Glow);
+			}
+		}
+	}
+
+	// the painted water's light on screen: Codex's boards are bright against a dark ground, and the world is not dark
+	constexpr float WaterLight = 2.f;
+	// the Storm's beast stands in the same place at the end of the wind-up and at the blow, so one picture runs through both
+	constexpr float BeastHeight = 600.f, BeastPush = 620.f, BeastSide = -330.f, BeastHandOver = 0.62f, StrideRate = 1.45f;
+
+	// Codex's 3D water, armour and running beast (2026-12-17). The owner chose the painted look; 1 brings the volumes back in World 1.
+	TAutoConsoleVariable<int32> CVarAstraVolumes(TEXT("nagara.AstraVolumes"), 0, TEXT("Astras in World 1: 0 = painted layers (default), 1 = 3D volumes"));
+	bool UseVolumes(const AActor* Who)
+	{
+		return CVarAstraVolumes.GetValueOnGameThread() != 0 && NagaraSwordStyle::InWorldOne(Who);
+	}
+
+	bool FullMotion()
+	{
+		const auto* Settings = UNagaraGameUserSettings::Get();
+		return !Settings || !Settings->bReduceMotion;
+	}
+
 	FVector YawDir(float YawDeg)
 	{
 		const float R = FMath::DegreesToRadians(YawDeg);
@@ -91,7 +146,7 @@ ANagaraAstra_VajraBreaker::ANagaraAstra_VajraBreaker()
 	SmokeColor = FLinearColor(0.16f, 0.125f, 0.085f);      // and hanging
 	Glow = 2.f;
 	Shape->SetStaticMesh(FXMesh(TEXT("SM_FX_Dart")));
-	DustTex = PaintTex(TEXT("DustRing"));
+	DustArt = MorphArt(TEXT("Dust"), TEXT("DustRing"), TEXT("DustRing"));
 }
 
 void ANagaraAstra_VajraBreaker::BeginAstra()
@@ -145,9 +200,20 @@ void ANagaraAstra_VajraBreaker::TickAstra(float Dt)
 		// it bursts: two broken rings of dust, one inside the other, and the stone between them
 		Shape->SetVisibility(false);
 		const FVector At(Head.X, Head.Y, Nose.Z - 105.f);
-		if (FPaint* Dust = SpawnPaint(DustTex, At - FVector(0, 0, 40.f), 620.f * SizeScale, 1.15f, 0.07f, 0.7f, 1.f, 0.f, 0.004f))
+		if (UseVolumes(this))
 		{
-			Dust->Grow = 0.35f;
+			// A ground-hugging radial spray instead of an upright blast card.
+			const int32 Count = Budget(FullMotion() ? 26 : 10, 0);
+			for (int32 I=0; I<Count; ++I)
+			{
+				const FVector D = YawDir(I * 137.508f);
+				SpawnParticle(NagaraAstraPool::Gold,At + D*32.f + FVector(0,0,8), D*Rng.FRandRange(220.f,665.f)+FVector(0,0,Rng.FRandRange(110.f,410.f)),
+					FVector(.10,.018,.018),FVector(.012),.6f,-960.f,1.25f,0.f,NagaraAstraParticleFlags::Stretch);
+			}
+		}
+		else
+		{
+			SpawnMorph(DustArt, At - FVector(0, 0, 40.f), 620.f * SizeScale, 1.3f, 0.03f, 0.75f, 2.6f, 0.24f, 1.05f);
 		}
 		SpawnRing(At, 60.f, 330.f * SizeScale, 0.7f, 90.f, true);
 		SpawnChunks(NagaraAstraPool::Stone, Nose, 16, -Aim, 150.f, 620.f, 420.f, 0.06f, 0.2f, 1.3f);
@@ -197,10 +263,7 @@ void ANagaraAstra_VajraBreaker::TickAstra(float Dt)
 		{
 			if (bFirstFighter)
 			{
-				if (FPaint* Dust = SpawnPaint(DustTex, C.Location - FVector(0, 0, 130.f), 260.f, 0.6f, 0.05f, 0.45f, 1.f, 0.f, 0.004f))
-				{
-					Dust->Grow = 0.35f;
-				}
+				SpawnMorph(DustArt, C.Location - FVector(0, 0, 130.f), 260.f, 0.7f, 0.03f, 0.45f, 2.6f, 0.16f, 0.5f);
 			}
 			bFirstFighter = false;
 			SpawnSparks(NagaraAstraPool::Gold, C.Location, 8, 300.f, 800.f, 0.5f, 0.45f);
@@ -228,10 +291,10 @@ ANagaraAstra_SerpentsReach::ANagaraAstra_SerpentsReach()
 	StoneColor = LeafBrown;
 	Glow = 4.5f;
 	StonePool->SetStaticMesh(FXMesh(TEXT("SM_FX_Leaf")));
-	CurlPaint = PaintTex(TEXT("Curl"));
-	WavePaint = PaintTex(TEXT("Wave"));
-	SeamPaint = PaintTex(TEXT("Seam"));
-	SplashPaint = PaintTex(TEXT("Splash"));
+	WaveArt = MorphArt(TEXT("Wave"), TEXT("Curl"), TEXT("Wave"));
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> Curl(TEXT("/Game/World1/Monsoon/SM_W1_Billow.SM_W1_Billow"));
+	BillowMesh = Curl.Object;
+	SeamArt = MorphArt(TEXT("Seam"), TEXT("Seam"), TEXT("Seam"));
 }
 
 FVector ANagaraAstra_SerpentsReach::HeadAt(float T, FVector* OutHeading) const
@@ -259,17 +322,26 @@ FVector ANagaraAstra_SerpentsReach::FloorAt(float T) const
 
 void ANagaraAstra_SerpentsReach::DrawWaves()
 {
-	// the painted face of each wave rides at the front: first a low curl, then the tall breaker, the two drawing together
+	// the painted face of each wave rides at the front: one sheet, a low curl that swells into the tall breaker and is pulled up where the two meet
 	const float Go = FMath::Clamp(Age / TravelTime, 0.f, 1.f);
-	if (!bClosed && !bTall && Go > 0.28f)
+	if (Billows.Num() == 2)
 	{
-		bTall = true;
-		for (int32& Id : Waves)
+		FVector Heading;
+		HeadAt(FMath::Min(Age, TravelTime),&Heading);
+		const float Rise = FMath::SmoothStep(0.f,.42f,Go);
+		const float Fold = FMath::SmoothStep(.72f,1.f,Go);
+		const float Life = FMath::SmoothStep(0.f,.09f,Go) * (1.f-FMath::SmoothStep(.92f,1.f,Go));
+		for (int32 K=0; K<2; ++K)
 		{
-			if (FPaint* Low = FindPaint(Id)) { Low->Life = Low->Age + 0.12f; Low->Out = 0.12f; }
-			FPaint* Wave = SpawnPaint(WavePaint, Origin, 540.f * SizeScale, TravelTime - Age + 0.16f, 0.1f, 0.16f, 1.f, -0.6f, 0.012f);
-			Id = Wave ? Wave->Id : 0;
+			const float Side = K == 0 ? -1.f : 1.f;
+			const FVector RootAt = FloorAt(Age) + RightOf(Heading)*Side*(225.f*(1.f-Fold)+24.f)*SizeScale;
+			const float Tall = (.34f+.78f*Rise)*(1.f-.25f*Fold);
+			const FVector Scale(1.1f,-Side*.96f,Tall);
+			const FRotator Turn(0.,Heading.Rotation().Yaw,Side*Fold*26.f);
+			Billows[K]->SetWorldTransform(FTransform(Turn,RootAt,Scale*SizeScale));
+			VolumeLight(Billows[K],Life,1.f+.3f*Fold);
 		}
+		return;
 	}
 	const FVector Side = RightOf(Aim);
 	for (int32 k = 0; k < 2; ++k)
@@ -280,6 +352,9 @@ void ANagaraAstra_SerpentsReach::DrawWaves()
 			const float Gap = FMath::Lerp(170.f, 0.f, FMath::Square(Go)) * SizeScale;
 			Wave->Foot = FloorAt(Age) + Side * S * (Gap + Wave->Height * Wave->Aspect * 0.42f) - FVector(0, 0, 12.f);
 			Wave->Toward = Side * -S;
+			Wave->Morph = FMath::SmoothStep(0.06f, 0.48f, Go);
+			Wave->SwingD = FMath::SmoothStep(0.80f, 1.f, Go);
+			Wave->SwingC = 0.8f * FMath::SmoothStep(0.45f, 0.75f, Go) * (1.f - Wave->SwingD);
 		}
 	}
 }
@@ -292,10 +367,20 @@ void ANagaraAstra_SerpentsReach::BeginAstra()
 	{
 		Ground[i] = GroundZ(HeadAt(TravelTime * i / (Ground.Num() - 1)));
 	}
-	for (int32& Id : Waves)
+	if (BillowMesh && UseVolumes(this))
 	{
-		FPaint* Low = SpawnPaint(CurlPaint, Origin, 260.f * SizeScale, TravelTime, 0.07f, 0.12f, 1.f, 0.f, 0.012f);
-		Id = Low ? Low->Id : 0;
+		for (int32 K=0; K<2; ++K) 
+		{
+			UStaticMeshComponent* Wave = MakeVolume(this,BillowMesh);
+			Wave->SetRenderCustomDepth(true); // M_W1_Tide draws only the nearest surface
+			Billows.Add(Wave);
+		}
+	}
+	else for (int32& Id : Waves)
+	{
+		FPaint* Wave = SpawnMorph(WaveArt, Origin, 540.f * SizeScale, TravelTime + 0.2f, 0.05f, 0.2f, WaterLight);
+		Id = Wave ? Wave->Id : 0;
+		if (Wave) { Wave->Grow = 0.55f; Wave->Morph = 0.f; }
 	}
 	PrevHead = HeadAt(0.f);
 	SpawnSparks(NagaraAstraPool::Gold, PrevHead + Aim * 60.f, 14, 350.f, 900.f, 0.2f, 0.4f, 0.05f);
@@ -305,11 +390,19 @@ void ANagaraAstra_SerpentsReach::BeginAstra()
 
 void ANagaraAstra_SerpentsReach::TickAstra(float Dt)
 {
+	DrawWaves();
 	if (bFinished)
 	{
 		return;
 	}
-	DrawWaves();
+	// drops torn off the two crests the whole way
+	for (SprayCarry += Dt * float(Budget(70, 16)); SprayCarry >= 1.f; SprayCarry -= 1.f)
+	{
+		if (const FPaint* Wave = FindPaint(Waves[Rng.RandRange(0, 1)]); Wave && Wave->Morph > 0.3f)
+		{
+			SpawnSpray(*Wave, FVector2f(0.35f, 0.18f), FVector2f(0.95f, 0.3f), 1, 260.f, 330.f);
+		}
+	}
 	FVector Heading = Aim;
 	if (!bClosed)
 	{
@@ -370,11 +463,15 @@ void ANagaraAstra_SerpentsReach::TickAstra(float Dt)
 			const FVector Foot(Head.X, Head.Y, Head.Z - Height);
 			for (int32 k = -1; k <= 1; k += 2)
 			{
+				if (Billows.Num())
+				{
+					const FVector Edge = Foot + RightOf(Heading)*(k*165.f);
+					SpawnSparks(NagaraAstraPool::Gold, Edge + FVector(0,0,75), 4, 140.f, 470.f, 1.3f,.52f,.028f);
+				}
 				// white water left standing for a moment where each wave has passed
-				if (FPaint* Wake = SpawnPaint(SplashPaint, Foot + RightOf(Aim) * (k * Rng.FRandRange(200.f, 280.f)) - FVector(0, 0, 14.f), Rng.FRandRange(130.f, 190.f), 0.6f, 0.06f, 0.45f, 1.f, 0.4f, 0.01f))
+				if (FPaint* Wake = SpawnMorph(SplashArt, Foot + RightOf(Aim) * (k * Rng.FRandRange(200.f, 280.f)) - FVector(0, 0, 14.f), Rng.FRandRange(130.f, 190.f), 0.7f, 0.03f, 0.4f, WaterLight, 0.16f, 0.5f))
 				{
 					Wake->Toward = RightOf(Aim) * float(-k);
-					Wake->Grow = 0.4f;
 				}
 				SpawnSparks(NagaraAstraPool::Gold, Foot + RightOf(Heading) * (k * Spec.Radius * 0.8f) + FVector(0, 0, 110.f), 2, 120.f, 420.f, 1.f, 0.55f, 0.035f);
 			}
@@ -388,9 +485,14 @@ void ANagaraAstra_SerpentsReach::TickAstra(float Dt)
 		{
 			// the two waves meet: everything goes up in one thin white seam, and the water falls away round it
 			const FVector At = FloorAt(TravelTime);
-			if (FPaint* Seam = SpawnPaint(SeamPaint, At - FVector(0, 0, 20.f), 640.f * SizeScale, 1.1f, 0.08f, 0.6f, 1.15f, 0.5f, 0.006f))
+			if (Billows.Num())
 			{
-				Seam->Grow = 0.45f;
+				for (UStaticMeshComponent* Part : Billows) { Part->SetVisibility(false); }
+				SpawnSparks(NagaraAstraPool::Gold,At + FVector(0,0,135),16,460.f,940.f,3.f,.85f,.05f);
+			}
+			else
+			{
+				SpawnMorph(SeamArt, At - FVector(0, 0, 20.f), 640.f * SizeScale, 1.35f, 0.03f, 0.6f, WaterLight, 0.26f, 0.85f);
 			}
 			SpawnRing(At, 45.f, 210.f * SizeScale, 0.8f, 130.f, true);
 			SpawnRing(At, 60.f, 330.f * SizeScale, 0.85f, 70.f, true);
@@ -427,10 +529,16 @@ ANagaraAstra_DivineBastion::ANagaraAstra_DivineBastion()
 	GoldColor = FLinearColor(1.f, 0.52f, 0.10f);     // gold thread
 	Glow = 2.f;
 	BoltPool->SetStaticMesh(FXMesh(TEXT("SM_FX_Strand")));
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> Plate(TEXT("/Game/World1/Monsoon/SM_W1_Cuirass.SM_W1_Cuirass"));
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> Crest(TEXT("/Game/World1/Monsoon/SM_W1_Aegis.SM_W1_Aegis"));
+	ArmorMesh = Plate.Object;
+	HaloMesh = Crest.Object;
 	ChestMesh = FXMesh(TEXT("SM_FX_CoatChest"));
 	SkirtMesh = FXMesh(TEXT("SM_FX_CoatSkirt"));
 	SleeveUpperMesh = FXMesh(TEXT("SM_FX_SleeveUpper"));
 	SleeveLowerMesh = FXMesh(TEXT("SM_FX_SleeveLower"));
+	ThreadsArt = MorphArt(TEXT("Threads"), TEXT("Threads"), TEXT("Threads"));
+	ButtonArt = MorphArt(TEXT("Button"), TEXT("Button"), TEXT("Button"));
 	ClothPaint = PaintTex(TEXT("CoatCloth"));
 	SleevePaint = PaintTex(TEXT("CoatSleeve"));
 	PrimaryActorTick.TickGroup = TG_PostUpdateWork;   // after the pose: the coat sits on this frame's bones
@@ -447,7 +555,16 @@ void ANagaraAstra_DivineBastion::BeginAstra()
 			AttachToActor(Caster, FAttachmentTransformRules::KeepWorldTransform);
 		}
 	}
+	if (UseVolumes(this))
+	{
+		Armor = MakeVolume(this,ArmorMesh);
+		Halo = MakeVolume(this,HaloMesh);
+	}
 	MakeCoat();
+	if (FPaint* Threads = Armor ? nullptr : SpawnMorph(ThreadsArt, GetActorLocation(), 175.f, Spec.Duration + 0.5f, 0.12f, 0.45f, 2.4f, 0.5f))
+	{
+		ThreadsId = Threads->Id;
+	}
 	if (UMaterialInstanceDynamic* MID = Cast<UMaterialInstanceDynamic>(BoltPool->GetMaterial(0)))
 	{
 		MID->SetVectorParameterValue(TEXT("Color"), GoldColor);
@@ -535,14 +652,41 @@ void ANagaraAstra_DivineBastion::UpdateCoat(float Dt)
 		CoatParts[4 + i]->SetWorldTransform(FTransform(FRotationMatrix::MakeFromXZ(Lower, Up).ToQuat(), Elbow[i], FVector(Lower.Size() / 100.f, Loose, Loose)));
 	}
 
+	// the threads are held at his chest and stream out past his side
+	if (FPaint* Threads = FindPaint(ThreadsId))
+	{
+		const float Wave = FullMotion() ? 1.f : 0.3f;
+		Threads->Foot = Hips + Back * 0.62f - FVector(0, 0, Threads->Height * 0.65f);
+		Threads->Side = Threads->Height * Threads->Aspect * 0.5f;
+		Threads->SwingC = Wave * FMath::Sin(Age * 4.3f) * (1.f + Flash);
+		Threads->SwingD = Wave * FMath::Sin(Age * 2.9f + 1.f);
+		Threads->End = Gone;
+	}
+
 	// the last 0.7 s flicker warns that the barrier is about to go
 	const float Flicker = !bShattered && Spec.Duration - Age < 0.7f ? 0.65f + 0.35f * FMath::Sin(Age * 30.f) : 1.f;
 	const float Sewn = FMath::Clamp(Age / FMath::Max(GrowTime * 1.8f, 0.05f), 0.f, 1.f);
-	for (UStaticMeshComponent* Part : CoatParts)
+	if (Armor && Halo)
 	{
+		const float Open = FMath::SmoothStep(0.f,1.f,Sewn);
+		const FQuat Frame = FRotationMatrix::MakeFromZX(Up,Front).ToQuat();
+		const float Width = Loose * (1.15f-.15f*Open);
+		Armor->SetWorldTransform(FTransform(Frame,Hips,FVector(Width,Width,Back.Size()/49.)));
+		VolumeLight(Armor, Open*(1.f-Gone), 1.1f + Flash*1.3f);
+		const float Spin = FullMotion() ? 14.f*Age + 18.f*Gone : 0.f;
+		const FQuat Motif = FRotationMatrix::MakeFromZX(-Front, Up).ToQuat() * FQuat(FVector::UpVector,FMath::DegreesToRadians(Spin));
+		const float Breath = FullMotion() ? .022f*FMath::Sin(Age*3.8f) : 0.f;
+		Halo->SetWorldTransform(FTransform(Motif,Hips+Back*.82-Front*(35.f+Gone*30.f),
+			FVector(.48f+.38f*Open+.13f*Flash+Breath+.36f*Gone)));
+		VolumeLight(Halo,.68f*Open*(1.f-Gone),.86f+Flash);
+	}
+	for (const TObjectPtr<UStaticMeshComponent>& PartPtr : CoatParts)
+	{
+		UStaticMeshComponent* Part = PartPtr.Get();
 		if (UMaterialInstanceDynamic* MID = Cast<UMaterialInstanceDynamic>(Part->GetMaterial(0)))
 		{
-			MID->SetScalarParameterValue(TEXT("Life"), FMath::Min(Sewn, 1.f - Gone));
+			const float Weight = (Armor && Part == CoatParts[0]) ? .42f : 1.f;
+			MID->SetScalarParameterValue(TEXT("Life"), Weight * FMath::Min(Sewn, 1.f - Gone));
 			MID->SetScalarParameterValue(TEXT("Glow"), (1.2f + 1.6f * Flash) * Flicker);
 			MID->SetScalarParameterValue(TEXT("Wobble"), 0.004f + 0.015f * Flash);
 		}
@@ -705,6 +849,17 @@ void ANagaraAstra_DivineBastion::Shatter()
 		LooseThreads(Center + Dir * 60.f + FVector(0, 0, Rng.FRandRange(60.f, 260.f)), 3, Dir, 560.f, 130.f, 1.2f);
 	}
 	SpawnSparks(NagaraAstraPool::Gold, Center + FVector(0, 0, 90.f), 34, 400.f, 1100.f, 0.4f, 0.7f, 0.04f);
+	if (FPaint* Threads = FindPaint(ThreadsId))
+	{
+		Threads->Life = Threads->Age + 0.45f;
+		Threads->Out = 0.4f;
+	}
+	if (FPaint* Button = Armor ? nullptr : SpawnMorph(ButtonArt, Center, 190.f, 1.7f, 0.1f, 0.7f, 2.4f, 0.4f))
+	{
+		// one button, hanging on the last thread
+		Button->Side = 95.f;
+		Button->SwingC = FullMotion() ? 1.f : 0.f;
+	}
 	PulseLight(Center, Spec.ImpactFeel.LightIntensity * 0.25f, 0.45f);
 
 	// the shatter shoves everything back
@@ -757,8 +912,7 @@ ANagaraAstra_VajraStorm::ANagaraAstra_VajraStorm()
 	CrownColor = RiverGreen;
 	SmokeColor = FLinearColor(0.10f, 0.15f, 0.13f);  // mist
 	Glow = 5.f;
-	BeastPaint = PaintTex(TEXT("Elephant"));
-	SplashPaint = PaintTex(TEXT("Splash"));
+	BeastArt = MorphArt(TEXT("Beast"), TEXT("ElephantForm"), TEXT("Elephant"));
 }
 
 void ANagaraAstra_VajraStorm::BeginAstra()
@@ -767,12 +921,31 @@ void ANagaraAstra_VajraStorm::BeginAstra()
 
 	// the slam: one bolt down the blade, and the rain that took a shape charges past behind him, its foot landing with the blow
 	Bolt(Origin, 26.f, 0.3f);
-	if (FPaint* Beast = SpawnPaint(BeastPaint, Origin - FVector(0, 0, 30.f), 600.f, 1.7f, 0.1f, 0.8f, 1.05f, 0.f, 0.01f))
+	bool bRunning = false;
+	if (UseVolumes(this))
 	{
-		Beast->Push = 620.f;
-		Beast->Side = -330.f;
+		if (auto* Runner = GetWorld()->SpawnActor<ANagaraMonsoonBeast>(Origin,Aim.Rotation()))
+		{
+			Runner->OnPlant = [Weak = TWeakObjectPtr<ANagaraAstra_VajraStorm>(this)](const FVector& At)
+			{
+				if (auto* Storm = Weak.Get())
+				{
+					Storm->SpawnRing(At,20.f,105.f,.32f,12.f,true);
+					Storm->SpawnSparks(NagaraAstraPool::Gold,At+FVector(0,0,14),FullMotion()?9:3,165.f,485.f,1.f,.36f,.036f);
+				}
+			};
+			bRunning = Runner->Setup(Origin,Aim);
+		}
+	}
+	if (!bRunning)
+	if (FPaint* Beast = SpawnMorph(BeastArt, Origin - FVector(0, 0, 30.f), BeastHeight, 2.1f, 0.04f, 0.6f, WaterLight))
+	{
+		// carries on from where the wind-up's rain shape stands (ANagaraAstra_Gather)
+		BeastId = Beast->Id;
+		Beast->Push = BeastPush;
+		Beast->Side = BeastSide;
 		Beast->Drift = 380.f;
-		Beast->Grow = 0.85f;
+		Beast->Morph = BeastHandOver;
 	}
 	FVector Eye = Origin;
 	if (const APlayerController* Viewer = GetWorld()->GetFirstPlayerController(); Viewer && Viewer->PlayerCameraManager)
@@ -786,10 +959,8 @@ void ANagaraAstra_VajraStorm::BeginAstra()
 		{
 			continue; // not across the lens
 		}
-		if (FPaint* Water = SpawnPaint(SplashPaint, At - FVector(0, 0, 15.f), Rng.FRandRange(260.f, 400.f), Rng.FRandRange(0.8f, 1.2f), 0.09f, 0.6f, 1.1f, 0.5f, 0.006f))
-		{
-			Water->Grow = 0.3f;
-		}
+		if (bRunning) { SpawnSparks(NagaraAstraPool::Energy, At, 6, 180.f, 600.f, 1.3f,.65f,.04f); continue; }
+		SpawnMorph(SplashArt, At - FVector(0, 0, 15.f), Rng.FRandRange(150.f, 240.f), Rng.FRandRange(0.8f, 1.1f), 0.03f, 0.5f, WaterLight, 0.2f, 0.7f);
 	}
 	SpawnRing(Origin, 90.f, R * 0.45f, 0.9f, 190.f, true);
 	SpawnRing(Origin, 120.f, R * 0.95f, 1.1f, 130.f, true);
@@ -893,10 +1064,7 @@ void ANagaraAstra_VajraStorm::Strike(FStrike& S)
 	Bolt(L, 20.f, 0.42f);
 	SpawnMark(RippleTex, L, SR * 1.1f, Rng.FRandRange(0.f, 360.f), 1.8f, 0.08f, 1.2f, WetGround, 0.4f);
 	SpawnRing(L, 40.f, SR * 0.95f, 0.7f, 90.f, true);
-	if (FPaint* Water = SpawnPaint(SplashPaint, L - FVector(0, 0, 12.f), 330.f, 0.8f, 0.07f, 0.5f, 1.1f, 0.5f, 0.006f))
-	{
-		Water->Grow = 0.3f;
-	}
+	SpawnMorph(SplashArt, L - FVector(0, 0, 12.f), 330.f, 0.9f, 0.03f, 0.5f, WaterLight, 0.15f, 0.6f);
 	SpawnSparks(NagaraAstraPool::Gold, L + FVector(0, 0, 20.f), 9, 500.f, 1200.f, 0.8f, 0.5f, 0.05f);
 	SpawnChunks(NagaraAstraPool::Stone, L, 6, FVector::ZeroVector, 150.f, 400.f, 600.f, 0.07f, 0.18f, 1.f);
 	SpawnSmoke(L, 5, FVector::ZeroVector, 380.f, 60.f, 170.f, 1.f);
@@ -917,8 +1085,46 @@ void ANagaraAstra_VajraStorm::Strike(FStrike& S)
 	}
 }
 
+void ANagaraAstra_VajraStorm::DriveBeast(float Dt)
+{
+	FPaint* Beast = FindPaint(BeastId);
+	if (!Beast)
+	{
+		return;
+	}
+	// the body pours out of the rain as the blow lands, then it gallops: the leg lifts and plants, trunk and ear swing behind the beat, and at the end it falls back into water
+	const float T = Beast->Age, Run = FMath::Max(T - 0.3f, 0.f) * StrideRate, Full = FullMotion() ? 1.f : 0.3f;
+	Beast->Morph = FMath::Lerp(BeastHandOver, 1.f, FMath::InterpEaseOut(0.f, 1.f, FMath::Min(T / 0.10f, 1.f), 2.f));
+	Beast->SwingC = Full * (0.5f - 0.5f * FMath::Cos(Run * 2.f * PI));
+	Beast->SwingD = Full * (0.5f - 0.5f * FMath::Cos(FMath::Max(T - 0.15f, 0.f) * StrideRate * 0.7f * 2.f * PI));
+	Beast->End = FMath::SmoothStep(Beast->Life - 0.6f, Beast->Life, T);
+	if (Beast->Morph < 0.7f)
+	{
+		return;
+	}
+	if (const int32 Step = 1 + FMath::FloorToInt32(Run); Step > Strides && Beast->End < 0.3f)
+	{
+		Strides = Step;
+		const FVector At = PaintPoint(*Beast, 0.82f, 0.9f), Foot = PaintPoint(*Beast, 0.82f, 0.97f);
+		const float Height = Rng.FRandRange(170.f, 230.f), Push = Beast->Push;   // Beast is not valid after the next spawn
+		const int32 Num = FullMotion() ? 18 : 6;
+		SpawnSparks(NagaraAstraPool::Gold, At, Num, 250.f, 780.f, 1.3f, 0.6f, 0.04f);
+		SpawnMorph(SplashArt, Foot, Height, 0.8f, 0.03f, 0.5f, WaterLight, 0.14f, 0.55f);
+		Beast = FindPaint(BeastId);
+	}
+	for (SprayCarry += Dt * float(Budget(110, 24)); SprayCarry >= 1.f; SprayCarry -= 1.f)
+	{
+		// water blown off its back and its head, and thrown up along the ground it runs through
+		const float Pick = Rng.FRand();
+		if (Pick < 0.55f) { SpawnSpray(*Beast, FVector2f(0.1f, 0.3f), FVector2f(0.6f, 0.06f), 1, 520.f, 260.f); }
+		else if (Pick < 0.7f) { SpawnSpray(*Beast, FVector2f(0.7f, 0.12f), FVector2f(0.95f, 0.3f), 1, 420.f, 200.f); }
+		else { SpawnSpray(*Beast, FVector2f(0.05f, 0.92f), FVector2f(0.85f, 0.92f), 1, 360.f, 480.f); }
+	}
+}
+
 void ANagaraAstra_VajraStorm::TickAstra(float Dt)
 {
+	DriveBeast(Dt);
 	for (int32 i = 0; i < Strikes.Num(); ++i)
 	{
 		FStrike& S = Strikes[i];
@@ -1001,7 +1207,7 @@ ANagaraAstra_Gather::ANagaraAstra_Gather()
 	Glow = 4.f;
 	Hoops = MakeExtraISM(this, Root, TEXT("Hoops"), FXMesh(TEXT("SM_FX_Hoop")));
 	LeafMesh = FXMesh(TEXT("SM_FX_Leaf"));
-	FormPaint = PaintTex(TEXT("ElephantForm"));
+	BeastArt = MorphArt(TEXT("Beast"), TEXT("ElephantForm"), TEXT("Elephant"));
 	// the same light as the Astras themselves (made by phase6_astras.py)
 	static ConstructorHelpers::FObjectFinder<UMaterialInterface> Emerald(TEXT("/Game/Combat/Materials/MI_Astra_Emerald.MI_Astra_Emerald"));
 	static ConstructorHelpers::FObjectFinder<UMaterialInterface> Gold(TEXT("/Game/Combat/Materials/MI_Astra_Gold.MI_Astra_Gold"));
@@ -1081,12 +1287,24 @@ void ANagaraAstra_Gather::TickAstra(float Dt)
 	{
 		// the hanging rain finds an ear and a trunk
 		bFormed = true;
-		if (FPaint* Form = SpawnPaint(FormPaint, Origin + FVector(0, 0, 330.f), 420.f, Spec.ImpactDelay * 0.85f + 0.12f, Spec.ImpactDelay * 0.3f, 0.12f, 1.f, 0.f, 0.014f))
+		if (UseVolumes(this))
 		{
-			Form->Push = 420.f;
-			Form->Side = -330.f;
-			Form->Drift = 260.f;
+			SpawnRing(Origin + FVector(0,0,280), 250.f,55.f,Spec.ImpactDelay*.8f,28.f,true);
 		}
+		else if (FPaint* Form = SpawnMorph(BeastArt, Origin - FVector(0, 0, 30.f), BeastHeight, Spec.ImpactDelay - Age + 0.04f, Spec.ImpactDelay * 0.35f, 0.04f, WaterLight, 0.f, 0.f, -0.5f))
+		{
+			FormId = Form->Id;
+			Form->Push = BeastPush;
+			Form->Drift = 260.f;
+			Form->Side = BeastSide - Form->Drift * (Spec.ImpactDelay - Age);
+			Form->Morph = 0.f;
+		}
+	}
+	if (FPaint* Form = FindPaint(FormId))
+	{
+		// it starts to find its body just before the blow; the Storm takes over from here
+		const float U = Age / FMath::Max(Spec.ImpactDelay, 0.01f);
+		Form->Morph = BeastHandOver * FMath::SmoothStep(0.35f, 1.f, U);
 	}
 	const FVector Heart = Caster->GetActorLocation() + FVector(0, 0, 35.f);
 	Carry += Dt * float(Budget(bStorm ? 90 : 60, 12));

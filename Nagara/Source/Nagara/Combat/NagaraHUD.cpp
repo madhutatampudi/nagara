@@ -477,7 +477,20 @@ void ANagaraHUD::TickUITour()
 		{ 61.f, CloseMenus },
 		{ 61.5f, [&]() { UNagaraGearScreen::OpenDeathPick(PC); } },
 		{ 63.f, [&]() { Shot(TEXT("24_Inv_DeathPick")); } },
-		{ 65.f, []() { FPlatformMisc::RequestExit(false, TEXT("NagaraUITour")); } },
+		{ 64.f, CloseMenus },
+		{ 64.5f, [&]() { UNagaraGearScreen::Open(PC); } },
+		{ 65.f, [&]() { Key(EKeys::V); } },
+		{ 65.6f, [&]() { Key(EKeys::Down); } },
+		{ 66.f, [&]() { Key(EKeys::Right); } },
+		{ 67.f, [&]()
+		{
+			const UNagaraGearScreen* G = UNagaraGearScreen::GetOpen();
+			UE_LOG(LogTemp, Display, TEXT("NAGARA_UITOUR [%s] Sword preview without committing the player's choice"),
+				G && G->GetPage() == ENagaraGearPage::Sword ? TEXT("PASS") : TEXT("FAIL"));
+			Shot(TEXT("25_Inv_Sword"));
+		} },
+		{ 67.5f, [&]() { Key(EKeys::V); } },
+		{ 68.5f, []() { FPlatformMisc::RequestExit(false, TEXT("NagaraUITour")); } },
 	};
 	if (TourStep < int32(UE_ARRAY_COUNT(Steps)) && Now - TourStart >= Steps[TourStep].At)
 	{

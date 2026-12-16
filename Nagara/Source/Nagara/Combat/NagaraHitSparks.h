@@ -20,6 +20,8 @@ public:
 	void PlayHit(const FVector& Location, const FVector& Normal, bool bBlocked);
 	/** Intense Sekiro steel-on-steel deflect burst: bright golden clash ring and high-velocity directional sparks. */
 	void PlayDeflect(const FVector& Location, const FVector& Normal);
+	void ShedEdge(const FVector& Grip, const FVector& Tip, const FVector& Travel, int32 Tier);
+	void ContactFan(const FVector& Center, const FVector& Direction, bool bHeavy);
 
 protected:
 

@@ -2,6 +2,7 @@
 // NAGARA: extended with GTA-style camera tuning, sprint, zoom and per-device look sensitivity.
 
 #include "NagaraCharacter.h"
+#include "NagaraSwordStyle.h"
 #include "Misc/Paths.h"
 #include "HAL/FileManager.h"
 #include "UnrealClient.h"
@@ -120,7 +121,8 @@ ANagaraCharacter::ANagaraCharacter()
 	GuardShield->SetRelativeScale3D(FVector(1.1f, 1.1f, 0.02f));
 	GuardShield->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	GuardShield->SetCastShadow(false);
-	GuardShield->ComponentTags.Add(TEXT("NagaraGuard"));
+	// the flat prototype disc: the guard pose and the block sparks show a block now. Without the tag nothing ever shows it
+	GuardShield->SetHiddenInGame(true);
 
 	// template enemies only damage actors tagged Player
 	Tags.Add(FName("Player"));
@@ -172,6 +174,7 @@ void ANagaraCharacter::BeginPlay()
 	}
 	// at rest the sword is on the back; it moves to the hand while the hero is attacking or guarding
 	AttachSwordToBack();
+	NagaraSwordStyle::Restore(Sword);
 
 	// Blueprint values are applied after the constructor, so resync derived state here
 	DesiredCameraDistance = FMath::Clamp(DefaultCameraDistance, MinCameraDistance, MaxCameraDistance);
@@ -926,9 +929,6 @@ void ANagaraCharacter::Tick(float DeltaSeconds)
 		if (SwordStep == 0 && SwordT > 0.5f)
 		{
 			++SwordStep;
-			// clip only: the guard disc would hide the guard pose from the front (camera handled by the clip camera above)
-			static const bool bShowGuardDisc = FParse::Param(FCommandLine::Get(), TEXT("NagaraShowGuardDisc"));
-			if (GuardShield && !bShowGuardDisc) { GuardShield->SetHiddenInGame(true); }
 		}
 		struct FCue { float T; int32 Act; };   // 0 light, 1 heavy press, 2 heavy release, 3 block on, 4 block off
 		static const FCue Cues[] = { {3.0f, 0}, {3.6f, 0}, {4.2f, 0}, {7.5f, 1}, {7.65f, 2}, {10.5f, 3}, {13.5f, 4},

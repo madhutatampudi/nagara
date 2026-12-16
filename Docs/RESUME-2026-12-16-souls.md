@@ -93,3 +93,8 @@ The owner allows renting the GridShare server when it speeds up a job (textures,
 - GPU session 5bf87033 STOPPED (about 48 INR, balance 225.33). Codex's saved 1.8 GB in /workspace/nagara_163c8e27 untouched. Results: D:/AI/GridShare/world1_codex_20261216/final (bodies, paint, rigs, spare rigs). Unattended pattern that worked through a network loss: auto_run.sh on the server + D:/AI/GridShare/fetch_when_done.py on the PC (download, checksum, stop).
 - Rebuild: build_villagers.py (Blender) -> Downloads/Villagers -> import_villagers.py (needs -AllowCommandletRendering, not -nullrhi).
 - NEXT: owner answers (licence, Oru); where the other five villagers stand; Broken Bridge.
+
+## Codex's pass of 2026-12-17, finished by Claude: NOT COMMITTED
+- Water, sword looks, blade effects, walk: CHANGELOG top entry, C122. New files: Content/World1, Combat/NagaraMonsoonBeast, Combat/NagaraSwordStyle, Tests/NagaraStyleTests, Tools/Blender/build_{monsoon_beast,torrent_armor,world1_cosmetics}.py, Tools/Python/{import_torrent,import_world1_cosmetics,monsoon_water_material}.py.
+- Codex's state before my changes: Nagara/Saved/Backup/codex_dec17_before_claude*. After import_torrent.py always run monsoon_water_material.py, or the old blue plastic water is back.
+- NEXT: the owner plays and sends changes (PIN codes); commit when they say so.

@@ -30,6 +30,8 @@ public:
 	UMaterialInstanceDynamic* GetPicture() const { return Picture; }
 	/** Once per UI frame while the figure is on screen: turns and films it */
 	void Frame(float Dt);
+	void SetSwordStyle(const struct FNagaraSwordStyle& Style);
+	void SetSwordView(bool bEnabled);
 	void Turn(float Degrees) { WantYaw += Degrees; }
 	/** Degrees per second (right stick); 0 stops */
 	void SetSpin(float DegreesPerSecond) { Spin = DegreesPerSecond; }
@@ -45,5 +47,9 @@ private:
 	float WantYaw = 0.f;
 	float Spin = 0.f;
 	float Age = 0.f;
+	bool bSwordView = false;
+	int32 LastStyle = -1;
+	FName SwordSocket;
+	FTransform SwordTransform;
 	FVector Middle = FVector::ZeroVector;
 };

@@ -25,6 +25,7 @@ struct FNagaraHumanizeInputs
 	float YawRate = 0.f;        // deg/s
 	float MontageWeight = 0.f;  // 0..1, DefaultSlot
 	bool bGrounded = true;
+	bool bWorldOneGait = false;
 	FVector ForwardCS = FVector(0, 1, 0);  // actor forward / right expressed in mesh component space
 	FVector RightCS = FVector(-1, 0, 0);
 	FTransform ComponentToWorld = FTransform::Identity;
@@ -284,6 +285,7 @@ struct FNagaraHeroAnimProxy : public FAnimInstanceProxy
 
 protected:
 	virtual void PreUpdate(UAnimInstance* InAnimInstance, float DeltaSeconds) override;
+	virtual void PreEvaluateAnimation(UAnimInstance* InAnimInstance) override;
 	virtual bool Evaluate_WithRoot(FPoseContext& Output, FAnimNode_Base* InRootNode) override;
 
 private:

@@ -118,6 +118,8 @@ void UNagaraHeroAnimInstance::NativeUpdateAnimation(float DeltaSeconds)
 	I.bDodging = false;
 	I.bCasting = false;
 	I.AttackPosePhase = -1.f;
+	static const bool bGaitClip = FParse::Param(FCommandLine::Get(), TEXT("NagaraGaitClip"));
+	I.bWorldOneGait = bGaitClip;
 	if (const ANagaraCharacter* Hero = Cast<ANagaraCharacter>(Char))
 	{
 		if (const UNagaraCombatComponent* Combat = Hero->GetCombat())
@@ -152,6 +154,7 @@ void UNagaraHeroAnimInstance::NativeUpdateAnimation(float DeltaSeconds)
 				const UNagaraRunSubsystem* Run = Game ? Game->GetSubsystem<UNagaraRunSubsystem>() : nullptr;
 				if (Run && Run->GetWorldIndex() == 1)
 				{
+					I.bWorldOneGait = true;
 					I.AttackPosePhase = I.bAttacking ? -1.f : 1.f;
 					if (I.bAttacking)
 					{
@@ -206,6 +209,25 @@ void FNagaraHeroAnimProxy::PreUpdate(UAnimInstance* InAnimInstance, float DeltaS
 		if (bNoCastPoses) { Settings.bCastPoses = false; }
 	}
 	Dt = FMath::Clamp(DeltaSeconds, 0.f, 0.1f);
+}
+
+void FNagaraHeroAnimProxy::PreEvaluateAnimation(UAnimInstance* InAnimInstance)
+{
+	FAnimInstanceProxy::PreEvaluateAnimation(InAnimInstance);
+	// PreUpdate precedes NativeUpdateAnimation. Refresh just the gait inputs here so the
+	// current foot pose and body motion agree, keeping the montage and cast clocks intact.
+	const FNagaraHumanizeInputs& Gait = CastChecked<UNagaraHeroAnimInstance>(InAnimInstance)->HumanizeInputs;
+	In.bWorldOneGait = Gait.bWorldOneGait;
+	if (In.bWorldOneGait)
+	{
+		In.Speed = Gait.Speed;
+		In.ForwardAccel = Gait.ForwardAccel;
+		In.YawRate = Gait.YawRate;
+		In.bGrounded = Gait.bGrounded;
+		In.bDodging = Gait.bDodging;
+		In.ForwardCS = Gait.ForwardCS;
+		In.RightCS = Gait.RightCS;
+	}
 }
 
 bool FNagaraHeroAnimProxy::Evaluate_WithRoot(FPoseContext& Output, FAnimNode_Base* InRootNode)
@@ -282,8 +304,12 @@ void FNagaraHeroAnimProxy::ApplyHumanize(FPoseContext& Output)
 	const FVector F = In.ForwardCS, R = In.RightCS, U = FVector::CrossProduct(F, R).GetSafeNormal();
 	const float S = Settings.FullGaitSpeed > 1.f ? In.Speed / Settings.FullGaitSpeed : 1.f;
 	const float NotMontage = 1.f - In.MontageWeight;
-	GaitW = Ease(GaitW, In.bGrounded ? FMath::SmoothStep(0.05f, 1.f, S) * NotMontage : 0.f, Dt, Settings.EaseSpeed);
-	MoveW = Ease(MoveW, FMath::SmoothStep(0.f, 1.f, S), Dt, Settings.EaseSpeed);
+	auto EaseGait = [this](float Value, float Target, float Rate)
+	{
+		return In.bWorldOneGait ? NagaraFootLock::EaseGait(Value, Target, Dt, Rate) : Ease(Value, Target, Dt, Rate);
+	};
+	GaitW = EaseGait(GaitW, In.bGrounded ? FMath::SmoothStep(0.05f, 1.f, S) * NotMontage : 0.f, Settings.EaseSpeed);
+	MoveW = EaseGait(MoveW, FMath::SmoothStep(0.f, 1.f, S), Settings.EaseSpeed);
 
 	FCSPose<FCompactPose> CS;
 	CS.InitPose(Output.Pose);
@@ -302,7 +328,7 @@ void FNagaraHeroAnimProxy::ApplyHumanize(FPoseContext& Output)
 	const float dS = Dt > 0.f ? (Sn - PrevS) / Dt : 0.f;
 	PrevS = Sn;
 	const float Omega = FMath::Lerp(8.4f, 10.9f, FMath::Clamp((In.Speed - 300.f) / 300.f, 0.f, 1.f));   // walk / jog cycle, rad/s
-	Quad = Ease(Quad, FMath::Clamp(dS / Omega, -1.f, 1.f), Dt, 18.f);     // + while the left foot swings forward
+	Quad = EaseGait(Quad, FMath::Clamp(dS / Omega, -1.f, 1.f), 18.f);     // + while the left foot swings forward
 	const bool bPos = Sn > 0.f;
 	if (bPos && !bPrevSPositive) { Cycles += 1.f; }
 	bPrevSPositive = bPos;
@@ -339,7 +365,8 @@ void FNagaraHeroAnimProxy::ApplyHumanize(FPoseContext& Output)
 	}
 
 	// 1) pelvis weight shift: toward the stance leg (left foot swinging -> right leg stance -> shift right), lowest at contact
-	const float Sway = -Settings.PelvisSway * Quad * GaitW * Var;
+	const float StanceRight = In.bWorldOneGait ? Quad : -Quad;
+	const float Sway = Settings.PelvisSway * StanceRight * GaitW * Var;
 	const float Bob = -Settings.PelvisBob * (Sn * Sn - 0.5f) * 2.f * GaitW * Var;
 	{
 		FTransform T = CS.GetComponentSpaceTransform(Pelvis);
@@ -351,12 +378,12 @@ void FNagaraHeroAnimProxy::ApplyHumanize(FPoseContext& Output)
 	// 2) torso: side tilt over the stance leg, lean, counter-rotation against the hips
 	const float TargetLean = (Settings.SpeedLean * FMath::Clamp(In.Speed / 600.f, 0.f, 1.2f) +
 		Settings.AccelLean * FMath::Clamp(In.ForwardAccel / 1000.f, -1.f, 1.f)) * (In.bGrounded ? NotMontage : 0.f);
-	LeanDeg = Ease(LeanDeg, TargetLean, Dt, Settings.EaseSpeed);
-	const float SideTilt = Settings.SpineSideTilt * Quad * GaitW;            // lean toward the stance (right when Quad > 0)
+	LeanDeg = EaseGait(LeanDeg, TargetLean, Settings.EaseSpeed);
+	const float SideTilt = -Settings.SpineSideTilt * StanceRight * GaitW;
 	const float Counter = -Settings.TorsoCounterYaw * Sn * GaitW * Var;     // left foot ahead -> shoulders turn left
 	DebugCounter = Counter;
 	{
-		// R x U = F, so +angle about R pitches forward; +angle about F rolls the top toward R; +angle about U yaws right
+		// R x U = F, F x U = -R. A negative rotation about F leans the torso to the right.
 		FTransform T = CS.GetComponentSpaceTransform(Spine1);
 		T.SetRotation(AxisAngle(R, LeanDeg * 0.6f) * AxisAngle(F, SideTilt) * AxisAngle(U, Counter * 0.4f) * T.GetRotation());
 		SetCS(CS, { FBoneTransform(Spine1, T) });
@@ -565,6 +592,8 @@ void FNagaraHeroAnimProxy::ApplyHumanize(FPoseContext& Output)
 
 	// 5a) foot lock: a foot that is down holds where it landed in the world (NagaraFootLock), so the leg IK below targets
 	// that spot instead of the clip's sliding foot. Off in the air and during dodges.
+	// The engine refreshes this proxy transform after root motion, before evaluation.
+	const FTransform& FootToWorld = In.bWorldOneGait ? GetComponentTransform() : In.ComponentToWorld;
 	FVector TargetL = FootLPos, TargetR = FootRPos;
 	if (Settings.bFootLock)
 	{
@@ -576,9 +605,10 @@ void FNagaraHeroAnimProxy::ApplyHumanize(FPoseContext& Output)
 		LP.Release = Settings.FootLockRelease;
 		LP.HoldLow = Settings.FootLockHoldLow;
 		LP.MaxOffset = Settings.FootLockMaxOffset;
+		LP.bGroundedContacts = In.bWorldOneGait;
 		const bool bLockActive = In.bGrounded && !In.bDodging;
-		TargetL = NagaraFootLock::Update(FootLock[0], FootLPos, In.ComponentToWorld, Dt, bLockActive, LP);
-		TargetR = NagaraFootLock::Update(FootLock[1], FootRPos, In.ComponentToWorld, Dt, bLockActive, LP);
+		TargetL = NagaraFootLock::Update(FootLock[0], FootLPos, FootToWorld, Dt, bLockActive, LP);
+		TargetR = NagaraFootLock::Update(FootLock[1], FootRPos, FootToWorld, Dt, bLockActive, LP);
 		DebugFootLockL = FootLock[0].Offset.Size();
 		DebugFootLockR = FootLock[1].Offset.Size();
 	}
@@ -596,8 +626,8 @@ void FNagaraHeroAnimProxy::ApplyHumanize(FPoseContext& Output)
 		};
 		Leg(ThighL, CalfL, FootL, TargetL, FootLRot, KneeL);
 		Leg(ThighR, CalfR, FootR, TargetR, FootRRot, KneeR);
-		FootLock[0].DebugEvalWorld = In.ComponentToWorld.TransformPosition(CS.GetComponentSpaceTransform(FootL).GetLocation());
-		FootLock[1].DebugEvalWorld = In.ComponentToWorld.TransformPosition(CS.GetComponentSpaceTransform(FootR).GetLocation());
+		FootLock[0].DebugEvalWorld = FootToWorld.TransformPosition(CS.GetComponentSpaceTransform(FootL).GetLocation());
+		FootLock[1].DebugEvalWorld = FootToWorld.TransformPosition(CS.GetComponentSpaceTransform(FootR).GetLocation());
 	}
 
 	if (Settings.bClothChains)

@@ -7,6 +7,7 @@
 #include "NagaraAstraBurst.h"
 #include "NagaraAstraEffect.h"
 #include "NagaraHitSparks.h"
+#include "NagaraSwordStyle.h"
 #include "NagaraBloodBurst.h"
 #include "NiagaraFunctionLibrary.h"
 #include "NiagaraComponent.h"
@@ -62,7 +63,7 @@ static TAutoConsoleVariable<int32> CVarSwingTrail(
 
 static TAutoConsoleVariable<int32> CVarSwingArcs(
 	TEXT("nagara.SwingArcs"), 1,
-	TEXT("1 = heavy, charged and special blows draw a slash arc (Knife_light); 0 = none. Reduce Motion also turns them off"));
+	TEXT("1 = particles born on the blade, 2 = legacy arc, 0 = off. Reduce Motion disables both."));
 
 static TAutoConsoleVariable<int32> CVarBlood(
 	TEXT("nagara.Blood"), 1,
@@ -138,6 +139,8 @@ void UNagaraCombatComponent::BeginPlay()
 	Super::BeginPlay();
 
 	// load the slash arc effects now: a synchronous load inside the swing window costs frames the blade sweep needs
+	bWorldOneEdge = NagaraSwordStyle::InWorldOne(GetOwner());
+	if (!bWorldOneEdge || CVarSwingArcs.GetValueOnGameThread() == 2)
 	for (const TSoftObjectPtr<UNiagaraSystem>& Arc : SwingArcSystems)
 	{
 		LoadedArcs.Add(Arc.LoadSynchronous());
@@ -1423,6 +1426,8 @@ void UNagaraCombatComponent::StopSwingTrail(bool bRemoveNow)
 	}
 }
 
+static ANagaraHitSparks* AcquireHitSparks(UWorld* World, TWeakObjectPtr<ANagaraHitSparks>& Cache, const FVector& Location);
+
 void UNagaraCombatComponent::TickSwingTrail()
 {
 	UStaticMeshComponent* Blade = BladeComp.Get();
@@ -1442,6 +1447,40 @@ void UNagaraCombatComponent::TickSwingTrail()
 			StopSwingTrail(bJumped);
 		}
 	}
+	const int32 ArcMode = CVarSwingArcs.GetValueOnGameThread();
+	if (bWorldOneEdge && ArcMode == 1 && bInWindow && ComboData && ComboData->Steps.IsValidIndex(CurrentStep))
+	{
+		const FVector Tip = Blade->GetComponentTransform().TransformPosition(BladeLocalTip);
+		const bool bFresh = EdgeStep != SwingTrailStepSerial || FVector::Dist(Grip,SwingTrailPrevGrip) > BladeTeleportDistance;
+		const FVector Travel = bFresh ? FVector::ZeroVector : Tip - EdgePrevTip;
+		const auto* Settings = UNagaraGameUserSettings::Get();
+		EdgeCarry = bFresh ? 0.f : EdgeCarry;
+		if (!(Settings && Settings->bReduceMotion) && Travel.SizeSquared() > 1.)
+		{
+			const auto& Attack = ComboData->Steps[CurrentStep];
+			const int32 Weight = NagaraCombat::SwingTrailTier(Attack.PoiseDamage,Attack.bGuardBreak,bFinisherActive,SwingTrailHeavyPoise,SwingTrailSpecialPoise);
+			EdgeCarry += float(Travel.Size()) / (Weight ? 12.f : 21.f);
+			const int32 Samples = FMath::Min(6,FMath::FloorToInt(EdgeCarry));
+			EdgeCarry -= FMath::FloorToFloat(EdgeCarry);
+			if (Samples > 0)
+			{
+				if (auto* Fx = AcquireHitSparks(GetWorld(), HitSparks, Grip))
+				{
+					for (int32 I=1; I<=Samples; ++I)
+					{
+						const float U = float(I)/Samples;
+						const FVector H = FMath::Lerp(SwingTrailPrevGrip,Grip,U);
+						const FVector T = NagaraCombat::BladePointAt(SwingTrailPrevGrip,EdgePrevTip,Grip,Tip,U,1.f);
+						Fx->ShedEdge(H,T,Travel,Weight);
+					}
+				}
+			}
+		}
+		EdgePrevTip = Tip;
+		EdgeTravel = Travel;
+		EdgeStep = SwingTrailStepSerial;
+	}
+	else { EdgeStep = -1; EdgeTravel = FVector::ZeroVector; }
 	SwingTrailPrevGrip = Grip;
 	if (SwingTrail.IsSet() || !bInWindow || SwingTrailStartedSerial == SwingTrailStepSerial || !ComboData || !ComboData->Steps.IsValidIndex(CurrentStep))
 	{
@@ -1458,12 +1497,12 @@ void UNagaraCombatComponent::TickSwingTrail()
 	S.StartLocalOffset = BladeLocalGrip;
 	S.EndLocalOffset = BladeLocalTip;
 	S.WidthMultiplier = SwingTrailWidth;
-	S.Color = GetEmpoweredRemaining() > 0.f ? SwingTrailEmpoweredColor : SwingTrailColors[Tier];
+	S.Color = GetEmpoweredRemaining() > 0.f ? SwingTrailEmpoweredColor : NagaraSwordStyle::Trail(Blade,SwingTrailColors[Tier]);
 	S.Opacity = SwingTrailOpacity[Tier];
 	S.Lifetime = SwingTrailLifetime[Tier];
 	S.FadeDuration = SwingTrailLifetime[Tier] * 0.7f;
 	// slash arc: heavy / charged / special blows only, aligned to the hero's facing at the start of the swing window
-	if (Tier >= 1 && CVarSwingArcs.GetValueOnGameThread() != 0)
+	if (Tier >= 1 && (ArcMode == 2 || (!bWorldOneEdge && ArcMode != 0)))
 	{
 		const UNagaraGameUserSettings* ArcSettings = UNagaraGameUserSettings::Get();
 		AActor* Owner = GetOwner();
@@ -1913,6 +1952,13 @@ void UNagaraCombatComponent::PlayMeleeHitFX(const FVector& Location, bool bBlock
 	if (ANagaraHitSparks* FX = AcquireHitSparks(GetWorld(), HitSparks, Location))
 	{
 		FX->PlayHit(Location, FVector::UpVector, bBlocked);
+		const auto* Settings = UNagaraGameUserSettings::Get();
+		if (bWorldOneEdge && !bBlocked && !(Settings && Settings->bReduceMotion) && ComboData && ComboData->Steps.IsValidIndex(CurrentStep))
+		{
+			const auto& Attack = ComboData->Steps[CurrentStep];
+			const FVector Heading = EdgeTravel.GetSafeNormal(UE_SMALL_NUMBER, GetOwner()->GetActorForwardVector());
+			FX->ContactFan(Location, Heading, Attack.PoiseDamage >= SwingTrailHeavyPoise || Attack.bGuardBreak);
+		}
 	}
 }
 

@@ -1043,6 +1043,11 @@ private:
 	int32 SwingTrailStartedSerial = -1;
 	FWeaponTrailLiteHandle SwingTrail;
 	FVector SwingTrailPrevGrip = FVector::ZeroVector;
+	FVector EdgePrevTip = FVector::ZeroVector;
+	FVector EdgeTravel = FVector::ZeroVector;
+	float EdgeCarry = 0.f;
+	int32 EdgeStep = -1;
+	bool bWorldOneEdge = false;
 	int32 SwingTrailsStarted = 0;
 	void StopSwingTrail(bool bRemoveNow);
 	/** a new swing's trail window around its hit frame (no window when HitTime < 0 or M is null) */
