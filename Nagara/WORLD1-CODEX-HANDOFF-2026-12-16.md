@@ -30,4 +30,4 @@ Resume succeeded on 5bf87033-8f6c-4624-96f6-e51f125a6031. Verified original /wor
 Local latest focused.log 33/33. Full runtime combat 82/82 passed in Test/Lvl_CombatArena. Fixed 20 FPS NagaraHitTimingCheck 11/11 passed. See Saved/Review/World1CodexDec16. Cast capture from Lvl_ForestWorldV2 seed 1234 fixed 30 FPS at 960x540 and mission check started. These runs do not measure 1080p 60 FPS performance.
 
 ## 23:00 finished by Claude
-All of the above is built, checked and logged: see ../CHANGELOG.md (top), C121 in ../Docs/OpenChecks.md and the last section of ../Docs/RESUME-2026-12-16-souls.md. GPU session 5bf87033 is stopped, the morning save is intact. Nothing is committed.
+All of the above is built, checked and logged: see ../CHANGELOG.md (top), C121 in ../Docs/OpenChecks.md and the last section of ../Docs/RESUME-2026-12-16-souls.md. GPU session 5bf87033 is stopped, the morning save is intact. Committed as 6e9297b, not pushed.
