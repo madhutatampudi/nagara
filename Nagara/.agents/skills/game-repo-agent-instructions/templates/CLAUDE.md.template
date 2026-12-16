@@ -1,0 +1,46 @@
+# [Game name] - agent instructions
+<!-- Mirror to AGENTS.md (or symlink) so Codex/Cursor/others read the same rules. -->
+
+## The game in 5 lines
+- Genre / references: [e.g. 2D precision platformer like Celeste]
+- Platform / input / target fps: [PC + gamepad, 60 fps; Steam Deck must hold 60]
+- Target feel: [nimble, forgiving, readable]
+- Engine + exact version: [Godot 4.4 / UE 5.x / Unity 6000.x]. Check APIs against THIS version's docs.
+- Scope: [solo, 9 months, commercial on Steam]
+
+## How to think
+- Act as a senior game designer + engine programmer. If genre, platform or target feel is unclear for a task, ask before coding (max 5 questions).
+- Core loop first. Don't add systems the current milestone doesn't need. See docs/design/.
+- Budgets live in docs/budgets.md (frame ms, memory MB per platform). Don't exceed them silently.
+
+## Architecture
+- [Folder map: src/player, src/systems, data/, scenes/ ...]
+- Content is data: data/*.json validated by [tools/validate_content]. Add content there, not in code.
+- [Key singletons/autoloads/subsystems and who owns what]
+
+## Verify (run before ending any turn that touched code or content)
+- Build/compile: [command]
+- Tests: [command]. Fail if the test count drops; don't trust "ALL PASSED" without an exit code.
+- Content validator: [command]
+- Visual check when you change rendering/UI/scenes: [screenshot script], then look at the PNG.
+
+## Hard rules
+- Never hand-write engine IDs (uids/GUIDs). Use the engine or `uuidgen`.
+- Edit scenes via engine scripts/tools, not by hand-editing serialized files, unless trivial.
+- Before editing Unity/Unreal behaviour, inspect the scene/prefab/Blueprint and its serialized values.
+- Never spend credits on paid APIs (3D/audio/image generation, hosted MCPs) without per-call permission.
+- Never commit secrets, .env or API keys.
+- Mark AI-generated shipped content in docs/ai-content-log.md (Steam disclosure).
+
+## Engine gotchas (append when you hit one)
+- See docs/engine-gotchas.md. Add one line per trap, with date and fix.
+
+## Skills to use
+- game-dev-mindset, game-feel-and-player-movement, immersion-and-player-engagement,
+  level-streaming-and-performance, game-content-development, game-bug-testing-qa,
+  character-mapping-blender-unreal, model-selection-and-finetuning,
+  physics-simulation, nvidia-dlss-upscaling, aaa-studio-mindset-and-workflow,
+  procedural-map-generation, roguelike-loop-design (read its DEV_LESSONS.md before big design changes),
+  humanized-npc-dialogue-and-story, game-ui-design, combat-feel-and-encounter-design,
+  game-audio-and-adaptive-music, steam-launch-and-early-access, game-accessibility,
+  game-localization

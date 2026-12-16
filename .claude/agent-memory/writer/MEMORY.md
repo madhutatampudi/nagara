@@ -1,0 +1,2 @@
+- [World 1 shrines + 13b](project-world1-shrines-and-13b.md) — 2026-12-10 files 15/13b written, PROPOSED; shrine-pack canon flags; Amra mask conflict
+- [Lore voice rules](feedback-lore-voice-rules.md) — found-object lore, one writer per entry; quiet AI tells to hunt; keep setups when rewriting
