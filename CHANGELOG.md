@@ -1,5 +1,15 @@
 # NAGARA — Change Log
 
+## 2026-12-17 - The Astras are Codex's paintings again, and they move as one picture (Claude)
+
+- Owner: the painted Astras were better than the 3D ones; wants motion without a seam and particles exactly as in Codex's pictures. The 3D water, armour, halo and beast of the entry below are off (`nagara.AstraVolumes 1` brings them back in World 1). Damage, reach and timing unchanged.
+- **No more swapping of pictures:** each painted layer lies on a fine sheet that bends from one panel of the board into the next while its painted strands keep running. Serpent: the low curl swells into the tall wave, the two are pulled together and shoot up as the white column. Storm: the ear and trunk in the rain grow into the elephant, which gallops, throws water at each step and falls back into water. The wind-up and the blow now share one elephant. Breaker: the dust ring bursts open. Splashes rise and fall.
+- **From the boards, new in the game:** the gold threads streaming from the front of the Bastion coat, the button on its last thread when the coat breaks, drops torn off the wave crests and the elephant's back.
+- Files: `Tools/UIArt/src/paint_morph.py` (stages, flow), `Tools/Blender/build_paint_morph.py`, `astra_fx_import.py` stage `morph` (`M_FX_PaintMorph`), `SpawnMorph` in `NagaraAstraEffect.cpp`.
+- `Docs/SharedMemory.md` and `AGENTS.md`: memory shared by Claude and Codex (owner's request), with the owner's rule to use NVIDIA Kimodo for animation.
+- Verified: build clean; combat check 83/83 twice (`-RenderOffscreen`), hit timing 11/11, unit tests 52/52, CastPose 4/4 in World 1; all four filmed in World 1 and looked at (`Saved/Review/World1ClaudeDec17/astras_painted_seamless.jpg`, stages in `fx_morph.png`).
+- Failures on the way, same build: one graphics-driver crash (DXGI_ERROR_DEVICE_REMOVED, in the lock-on step, no Astra on screen), then 77/81 and 70/83 with a window open. The failures moved about each time and went away without a window, so the owner's own input is the likely cause. Not verified: C122, C123.
+
 ## 2026-12-17 - Water with a body, sword looks, effects that stay on the blade, a better walk (Codex, finished by Claude)
 
 - Owner's clip: the slash arcs hung in the air away from the sword; asked for a better walk, sword designs to choose from, and all four Astras with moving 3D water and a running elephant. World 1 only; damage, reach and timing unchanged.

@@ -43,3 +43,6 @@ Walking edits in NagaraHeroAnimInstance and NagaraFootLock. Weapon look config i
 
 ## 02:00 finished by Claude
 Built, checked and logged: ../CHANGELOG.md (top), C122 in ../Docs/OpenChecks.md, last section of ../Docs/RESUME-2026-12-16-souls.md. The elephant and the waves use a new material, M_W1_Tide; run monsoon_water_material.py after import_torrent.py. Nothing of this pass is committed yet.
+
+## Later on 17 December: for Codex
+The owner prefers your painted Astra boards over the 3D volumes, so the paintings are the default again and now move without a jump. Your volumes are kept behind nagara.AstraVolumes 1. Read ../AGENTS.md and ../Docs/SharedMemory.md first.

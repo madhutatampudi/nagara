@@ -94,7 +94,12 @@ The owner allows renting the GridShare server when it speeds up a job (textures,
 - Rebuild: build_villagers.py (Blender) -> Downloads/Villagers -> import_villagers.py (needs -AllowCommandletRendering, not -nullrhi).
 - NEXT: owner answers (licence, Oru); where the other five villagers stand; Broken Bridge.
 
-## Codex's pass of 2026-12-17, finished by Claude: NOT COMMITTED
+## Codex's pass of 2026-12-17, finished by Claude (committed in a306c73)
 - Water, sword looks, blade effects, walk: CHANGELOG top entry, C122. New files: Content/World1, Combat/NagaraMonsoonBeast, Combat/NagaraSwordStyle, Tests/NagaraStyleTests, Tools/Blender/build_{monsoon_beast,torrent_armor,world1_cosmetics}.py, Tools/Python/{import_torrent,import_world1_cosmetics,monsoon_water_material}.py.
 - Codex's state before my changes: Nagara/Saved/Backup/codex_dec17_before_claude*. After import_torrent.py always run monsoon_water_material.py, or the old blue plastic water is back.
 - NEXT: the owner plays and sends changes (PIN codes); commit when they say so.
+
+## 2026-12-17, later: painted Astras, seamless (code and art are in a306c73, committed 03:18 from outside this Claude session; these notes, SharedMemory.md and AGENTS.md are not committed)
+- The owner wanted the paintings back. Done, see the top of CHANGELOG, C123. Copies of the code before this change: Nagara/Saved/Backup/NagaraAstraEffect*.
+- Tune: stages in paint_morph.py, then paint_morph.py -> build_paint_morph.py (Blender) -> astra_fx_import.py with NAGARA_FX=tex,mesh and NAGARA_FX_ONLY=<names>. Timing in NagaraAstraEffects.cpp (DrawWaves, DriveBeast).
+- Kling MCP server added for all projects (user config); the owner still has to sign in: `claude mcp login kling` in a real terminal.
