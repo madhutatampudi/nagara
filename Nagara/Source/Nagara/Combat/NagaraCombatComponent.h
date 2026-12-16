@@ -33,6 +33,29 @@ DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FNagaraVajraStormEvent, bool, bEmpow
 class UStaticMeshComponent;
 class UNagaraCombatComponent;
 
+namespace NagaraCombat
+{
+	/** Preserve the authored 60 Hz turn response across frame rates. */
+	inline float AttackTurnAlpha(float Seconds, float Speed)
+	{
+		if (Seconds <= 0.f) { return 0.f; }
+		if (Speed <= 0.f || Speed >= 60.f) { return 1.f; }
+		return 1.f - FMath::Pow(1.f - Speed / 60.f, Seconds * 60.f);
+	}
+
+	/** Portion of a forward montage tick inside the damage window, in frame fractions. */
+	inline bool ClipBladeInterval(float Previous, float Current, float Start, float End, float& From, float& To)
+	{
+		if (Current <= Previous || FMath::Min(Current, End) <= FMath::Max(Previous, Start))
+		{
+			return false;
+		}
+		From = (FMath::Max(Previous, Start) - Previous) / (Current - Previous);
+		To = (FMath::Min(Current, End) - Previous) / (Current - Previous);
+		return true;
+	}
+}
+
 /** Runs the blade trace after animation has posed the sword for this frame (TG_PostUpdateWork) */
 struct FNagaraBladeTraceTickFunction : public FTickFunction
 {
@@ -255,7 +278,7 @@ public:
 	UPROPERTY(EditAnywhere, Category="Combat|Combo", meta=(ClampMin=0, Units="s"))
 	float MoveCancelDelay = 0.06f;
 
-	/** After moving out of a recovery, an attack within this still carries the string on */
+	/** After a swing ends (walked out of, or played to its end), a light attack within this still carries the string on */
 	UPROPERTY(EditAnywhere, Category="Combat|Combo", meta=(ClampMin=0, Units="s"))
 	float ComboMemoryTime = 0.4f;
 
@@ -858,9 +881,9 @@ private:
 	/** Applies one swept hit result unless its actor was already hit this step. True if it was a new actor. */
 	bool ApplySweepHit(const FHitResult& H, const FNagaraAttackStep& Step);
 	/** Opens the blade window for a step from its montage's DoAttackTrace notify (no window = the old sweep) */
-	void SetupBladeWindow(const FNagaraAttackStep& Step);
+	void SetupBladeWindow(const FNagaraAttackStep& Step, const UAnimMontage* Montage, FName Section);
 	/** Sweeps the blade from last frame's pose to this frame's */
-	void SweepBlade(const FVector& PrevGrip, const FVector& PrevTip, const FVector& Grip, const FVector& Tip, const FNagaraAttackStep& Step, float MontagePos);
+	void SweepBlade(const FVector& PrevGrip, const FVector& PrevTip, const FVector& Grip, const FVector& Tip, const FNagaraAttackStep& Step, float StartTime, float EndTime);
 	void ApplyDamageAmount(float Amount);
 	void Stagger(float Duration, bool bHeavy);
 	void Die();
@@ -906,7 +929,8 @@ private:
 	double LastDodgeInputTime = 0.0;
 	double ComboOpenTime = 0.0;        // when this swing passed its combo point without a press (0 = not yet)
 	double MoveCancelTime = -100.0;
-	int32 MoveCancelStep = INDEX_NONE; // the swing the hero walked out of
+	int32 MoveCancelStep = INDEX_NONE; // the swing the hero walked out of, or that ended by itself
+	bool bSwingRanOut = false;         // it ended by itself: only a light press carries on, a heavy can still be charged
 	ENagaraAttackInput BufferedInput = ENagaraAttackInput::None;
 
 	bool bHeavyHeld = false;
@@ -1000,10 +1024,11 @@ private:
 	TWeakObjectPtr<UStaticMeshComponent> BladeComp;
 	FVector BladeLocalGrip = FVector::ZeroVector;
 	FVector BladeLocalTip = FVector::ZeroVector;
-	bool bBladeWindowActive = false;
+	TWeakObjectPtr<const UAnimMontage> BladeWindowMontage;
 	float BladeWindowStartT = 0.f;
 	float BladeWindowEndT = 0.f;
 	bool bHasBladeSample = false;
+	float PrevBladeTime = 0.f;
 	FVector PrevBladeGrip = FVector::ZeroVector;
 	FVector PrevBladeTip = FVector::ZeroVector;
 	FNagaraBladeStats BladeStats;

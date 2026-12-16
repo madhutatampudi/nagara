@@ -237,6 +237,10 @@ void UNagaraCombatComponent::SetState(ENagaraCombatState NewState)
 
 	State = NewState;
 	ComboOpenTime = 0.0;
+	if (NewState != ENagaraCombatState::Idle)
+	{
+		MoveCancelTime = -100.0; // a dodge, a block or a hit in between starts the string again
+	}
 
 	// While attacking or blocking, this component turns the character (toward the target / threat / camera)
 	// instead of the movement component turning it toward the stick.
@@ -350,6 +354,7 @@ void UNagaraCombatComponent::ResetCombat()
 	bChargeActive = false;
 	bAstraBurstPending = false;
 	AstraReadyTime = 0.0;
+	MoveCancelTime = -100.0;
 	LastAttackInputTime = 0.0;
 	LastHurtTime = -100.0;
 	LastDodgeCounterTime = -100.0;
@@ -652,6 +657,7 @@ void UNagaraCombatComponent::TickComponent(float DeltaTime, ELevelTick TickType,
 			StopAttackAnims(0.22f);
 			ReturnToNeutral();
 			MoveCancelTime = T;
+			bSwingRanOut = false;
 		}
 	}
 
@@ -715,7 +721,16 @@ void UNagaraCombatComponent::TickComponent(float DeltaTime, ELevelTick TickType,
 		{
 			const FRotator Cur = Char->GetActorRotation();
 			const FRotator Target(0.f, DesiredYaw, 0.f);
-			Char->SetActorRotation(FMath::RInterpTo(Cur, Target, DeltaTime / FMath::Max(Char->CustomTimeDilation, 0.01f), FacingInterpSpeed));
+			if (State == ENagaraCombatState::Attacking)
+			{
+				// Use the world clock directly. Hit-stop changes actor dilation mid-frame.
+				const float Alpha = NagaraCombat::AttackTurnAlpha(GetWorld()->GetDeltaSeconds(), FacingInterpSpeed);
+				Char->SetActorRotation(Cur + (Target - Cur).GetNormalized() * Alpha);
+			}
+			else
+			{
+				Char->SetActorRotation(FMath::RInterpTo(Cur, Target, DeltaTime / FMath::Max(Char->CustomTimeDilation, 0.01f), FacingInterpSpeed));
+			}
 		}
 	}
 
@@ -749,18 +764,21 @@ void UNagaraCombatComponent::TickComponent(float DeltaTime, ELevelTick TickType,
 		break;
 
 	case ENagaraCombatState::CastingAstra:
+		if (UAnimMontage* M = AstraMontage.Get())
+		{
+			// the clip leaves while the hand-keyed pose eases out over the same time, so the recovery goes straight to how the hero stands
+			const FNagaraAstraSpec* Spec = FindAstraSpec(CastingType);
+			const float Out = Spec ? Spec->BlendOut : 0.22f;
+			UAnimInstance* AnimInst = GetAnim();
+			if (T >= StateEndTime - Out && AnimInst && AnimInst->Montage_IsPlaying(M))
+			{
+				AnimInst->Montage_Stop(Out, M);
+				AstraMontage = nullptr;
+			}
+		}
 		if (T >= StateEndTime)
 		{
 			EndAstraMotion();
-			if (UAnimInstance* AnimInst = GetAnim())
-			{
-				// a long sequence is blended out at the end of the cast, never cut
-				if (UAnimMontage* M = AstraMontage.Get(); M && AnimInst->Montage_IsPlaying(M))
-				{
-					const FNagaraAstraSpec* Spec = FindAstraSpec(CastingType);
-					AnimInst->Montage_Stop(Spec ? Spec->BlendOut : 0.22f, M);
-				}
-			}
 			ReturnToNeutral();
 		}
 		break;
@@ -865,9 +883,9 @@ void UNagaraCombatComponent::PressAttack(ENagaraAttackInput Input)
 	{
 	case ENagaraCombatState::Idle:
 	case ENagaraCombatState::Blocking: // attacking drops the guard
-		if (State == ENagaraCombatState::Idle && Now() - MoveCancelTime <= ComboMemoryTime)
+		if (State == ENagaraCombatState::Idle && Now() - MoveCancelTime <= ComboMemoryTime && !(bSwingRanOut && Input == ENagaraAttackInput::Heavy))
 		{
-			// walked out of the last swing's recovery a moment ago: the string carries on
+			// the last swing was a moment ago: the string carries on, so a slow rhythm does not repeat the first swing
 			const int32 Next = NagaraCombat::ResolveNextStep(ComboData->Steps, MoveCancelStep, Input, ComboData->LightStart, ComboData->HeavyStart);
 			MoveCancelTime = -100.0;
 			if (!(Input == ENagaraAttackInput::Light && TryStartFinisher()) && !(Next != INDEX_NONE && StartStep(Next, true)))
@@ -935,7 +953,7 @@ bool UNagaraCombatComponent::StartStep(int32 StepIndex, bool bForceRestart)
 	ComboOpenTime = 0.0;
 	bChargeActive = false;
 	HitThisStep.Reset();
-	SetupBladeWindow(Step);
+	SetupBladeWindow(Step, Step.Montage, Step.Section);
 	StepHistory.Add(Step.Name);
 	FaceBestTarget();
 
@@ -949,7 +967,26 @@ bool UNagaraCombatComponent::StartStep(int32 StepIndex, bool bForceRestart)
 	}
 	else
 	{
-		if (Anim->Montage_Play(Step.Montage, Rate, EMontagePlayReturnType::MontageLength, 0.f, true) <= 0.f)
+		// The light string uses separate clips. Carry the outgoing pose into the
+		// next wind-up for up to 90 ms, ending before the trace window. Leave
+		// openers, dodge cancels, authored long blends and charge releases alone.
+		FAlphaBlendArgs Blend = Step.Montage->GetBlendInArgs();
+		if (!bForceRestart && BladeStats.bBladeWindow && Rate > 0.f && Blend.BlendTime < 0.09f)
+		{
+			float SectionStart = 0.f, SectionEnd = 0.f;
+			const int32 Section = Step.Montage->GetSectionIndex(Step.Section);
+			if (Step.Montage->IsValidSectionIndex(Section))
+			{
+				Step.Montage->GetSectionStartAndEndTime(Section, SectionStart, SectionEnd);
+			}
+			const float Available = (BladeWindowStartT - SectionStart) / Rate;
+			if (Available > Blend.BlendTime)
+			{
+				Blend.BlendTime = FMath::Min(0.09f, Available);
+				Blend.BlendOption = EAlphaBlendOption::HermiteCubic;
+			}
+		}
+		if (Anim->Montage_PlayWithBlendIn(Step.Montage, Blend, Rate, EMontagePlayReturnType::MontageLength, 0.f, true) <= 0.f)
 		{
 			UE_LOG(LogNagaraCombat, Warning, TEXT("Could not play montage for step %s"), *Step.Name.ToString());
 			ReturnToNeutral();
@@ -981,6 +1018,8 @@ void UNagaraCombatComponent::StartCharge()
 	StepStartTime = Now();
 	ComboOpenTime = 0.0;
 	bChargeActive = true;
+	BladeWindowMontage.Reset();
+	bHasBladeSample = false;
 	SetupSwingTrail(nullptr, -1.f, 0.f, 0.f); // no trail while the blow is held; the release sets one
 	bCharged = false;
 	bPressDuringCharge = false;
@@ -1053,11 +1092,8 @@ void UNagaraCombatComponent::ResolveCharge()
 		Anim->Montage_JumpToSection(ComboData->ChargeAttackSection, ComboData->ChargeMontage);
 		Anim->Montage_SetPlayRate(ComboData->ChargeMontage, Step.PlayRate * AttackSpeedScale);
 	}
-	// the released blow draws a blade trail like any other swing
-	float SectionStart = 0.f;
-	float SectionEnd = 0.f;
-	const float HitTime = FindSectionHitTime(ComboData->ChargeMontage, ComboData->ChargeAttackSection, SectionStart, SectionEnd);
-	SetupSwingTrail(ComboData->ChargeMontage, HitTime, SectionStart, SectionEnd);
+	// Release stays on the charge montage, which can differ from the step's regular montage.
+	SetupBladeWindow(Step, ComboData->ChargeMontage, ComboData->ChargeAttackSection);
 	NotifyDangerAhead();
 	OnStepStarted.Broadcast(Step.Name);
 }
@@ -1103,6 +1139,9 @@ void UNagaraCombatComponent::OnAttackBlendingOut(UAnimMontage* Montage, bool bIn
 	}
 	if (!TryChain(true))
 	{
+		MoveCancelStep = CurrentStep;
+		MoveCancelTime = Now();
+		bSwingRanOut = true;
 		ReturnToNeutral();
 	}
 }
@@ -1276,7 +1315,7 @@ void UNagaraCombatComponent::HandleAttackTrace()
 		LandFinisherBlow();
 		return;
 	}
-	if (bBladeWindowActive && Step.AreaRadius <= 0.f)
+	if (BladeWindowMontage.IsValid() && BladeComp.IsValid() && Step.AreaRadius <= 0.f)
 	{
 		return; // the blade lands this swing (TickBladeTrace)
 	}
@@ -1506,7 +1545,7 @@ bool UNagaraCombatComponent::TryStartFinisher()
 	}
 	bFinisherActive = true;
 	FinisherTarget = Target;
-	bBladeWindowActive = false; // the blow lands on its target at the swing's hit frame, never on someone else
+	BladeWindowMontage.Reset(); // the blow lands on its target at the swing's hit frame, never on someone else
 	CT->BeginFinisher(GetOwner(), FinisherHoldTime);
 
 	// face the target and close to the finishing distance (StartStep aimed at the soft-lock target, which may be another enemy)
@@ -1574,22 +1613,22 @@ void UNagaraCombatComponent::LandFinisherBlow()
 	}
 }
 
-void UNagaraCombatComponent::SetupBladeWindow(const FNagaraAttackStep& Step)
+void UNagaraCombatComponent::SetupBladeWindow(const FNagaraAttackStep& Step, const UAnimMontage* Montage, FName Section)
 {
-	bBladeWindowActive = false;
+	BladeWindowMontage.Reset();
 	bHasBladeSample = false;
 	BladeStats = FNagaraBladeStats();
 	BladeStats.Step = Step.Name;
-	if (!Step.Montage)
+	if (!Montage)
 	{
 		SetupSwingTrail(nullptr, -1.f, 0.f, 0.f);
 		return;
 	}
 	float SectionStart = 0.f;
 	float SectionEnd = 0.f;
-	const float HitTime = FindSectionHitTime(Step.Montage, Step.Section, SectionStart, SectionEnd);
+	const float HitTime = FindSectionHitTime(Montage, Section, SectionStart, SectionEnd);
 	// the blade trail's own window (slams and finishers draw one too, and it does not need hit tracing)
-	SetupSwingTrail(Step.Montage, HitTime, SectionStart, SectionEnd);
+	SetupSwingTrail(Montage, HitTime, SectionStart, SectionEnd);
 	if (!bBladeHitTrace || !BladeComp.IsValid() || Step.AreaRadius > 0.f)
 	{
 		return;
@@ -1604,7 +1643,7 @@ void UNagaraCombatComponent::SetupBladeWindow(const FNagaraAttackStep& Step)
 	}
 	BladeWindowStartT = WindowStart;
 	BladeWindowEndT = WindowEnd;
-	bBladeWindowActive = true;
+	BladeWindowMontage = Montage;
 	BladeStats.bBladeWindow = true;
 	BladeStats.HitNotifyTime = HitTime;
 	BladeStats.WindowStart = WindowStart;
@@ -1628,45 +1667,62 @@ bool UNagaraCombatComponent::GetBladeSegment(FVector& OutGrip, FVector& OutTip) 
 
 void UNagaraCombatComponent::TickBladeTrace()
 {
-	const bool bLive = bBladeWindowActive && State == ENagaraCombatState::Attacking && !bChargeActive && ComboData && ComboData->Steps.IsValidIndex(CurrentStep);
+	const UAnimMontage* Montage = BladeWindowMontage.Get();
+	const bool bLive = Montage && State == ENagaraCombatState::Attacking && !bChargeActive && ComboData && ComboData->Steps.IsValidIndex(CurrentStep);
 	UAnimInstance* Anim = bLive ? GetAnim() : nullptr;
-	const FNagaraAttackStep* Step = bLive ? &ComboData->Steps[CurrentStep] : nullptr;
-	if (!Anim || !Step->Montage || !Anim->Montage_IsPlaying(Step->Montage))
+	if (!Anim || !Anim->Montage_IsPlaying(Montage))
 	{
 		bHasBladeSample = false;
 		return;
 	}
-	const float Pos = Anim->Montage_GetPosition(Step->Montage);
+	const float Pos = Anim->Montage_GetPosition(Montage);
 	FVector Grip;
 	FVector Tip;
-	if (Pos < BladeWindowStartT || Pos > BladeWindowEndT || !GetBladeSegment(Grip, Tip))
+	if ((!bHasBladeSample && Pos > BladeWindowEndT) || !GetBladeSegment(Grip, Tip))
 	{
 		bHasBladeSample = false;
 		return;
 	}
+	// Keep a pose before the window so a long frame can cross either edge, or both.
+	// Never connect a teleport, a hand swap or a backwards montage jump.
+	float From = 0.f, To = 0.f;
+	const bool bSweep = bHasBladeSample
+		&& NagaraCombat::ClipBladeInterval(PrevBladeTime, Pos, BladeWindowStartT, BladeWindowEndT, From, To)
+		&& FVector::Dist(PrevBladeGrip, Grip) <= BladeTeleportDistance;
+	const FVector LastGrip = PrevBladeGrip;
+	const FVector LastTip = PrevBladeTip;
+	const float LastTime = PrevBladeTime;
+	PrevBladeGrip = Grip;
+	PrevBladeTip = Tip;
+	PrevBladeTime = Pos;
+	bHasBladeSample = Pos < BladeWindowEndT;
+	if (!bSweep)
+	{
+		return;
+	}
+
+	const FNagaraAttackStep& Step = ComboData->Steps[CurrentStep];
+	const FVector StartGrip = FMath::Lerp(LastGrip, Grip, From);
+	const FVector EndGrip = FMath::Lerp(LastGrip, Grip, To);
+	const FVector StartTip = From == 0.f ? LastTip : NagaraCombat::BladePointAt(LastGrip, LastTip, Grip, Tip, From, 1.f);
+	const FVector EndTip = To == 1.f ? Tip : NagaraCombat::BladePointAt(LastGrip, LastTip, Grip, Tip, To, 1.f);
+	const float EndTime = FMath::Min(Pos, BladeWindowEndT);
 	++BladeStats.Samples;
-	BladeStats.BladeLength = float(FVector::Dist(Grip, Tip));
+	BladeStats.BladeLength = float(FVector::Dist(EndGrip, EndTip));
 	static const bool bBladeLog = FParse::Param(FCommandLine::Get(), TEXT("NagaraBladeLog"));
 	if (bBladeLog || CVarCombatDebug.GetValueOnGameThread() > 1)
 	{
 		// where the blade is on each sample, in the hero's frame (forward, right, up from the actor), for fitting swings to a body
 		const FTransform& A = GetOwner()->GetActorTransform();
-		const FVector TL = A.InverseTransformPosition(Tip), GL = A.InverseTransformPosition(Grip);
-		UE_LOG(LogTemp, Display, TEXT("NAGARA_BLADE step=%s pos=%.2f tip=(%.0f, %.0f, %.0f) grip=(%.0f, %.0f, %.0f)"), *Step->Name.ToString(), Pos,
+		const FVector TL = A.InverseTransformPosition(EndTip), GL = A.InverseTransformPosition(EndGrip);
+		UE_LOG(LogTemp, Display, TEXT("NAGARA_BLADE step=%s pos=%.2f tip=(%.0f, %.0f, %.0f) grip=(%.0f, %.0f, %.0f)"), *Step.Name.ToString(), EndTime,
 			TL.X, TL.Y, TL.Z, GL.X, GL.Y, GL.Z);
 	}
-	BladeStats.MaxTipReach = FMath::Max(BladeStats.MaxTipReach, float(FVector::Dist2D(Tip, GetOwner()->GetActorLocation())));
-	// a long jump is the sword moving between back and hand (or a teleport), not a swing: start the sweep again from here
-	if (bHasBladeSample && FVector::Dist(PrevBladeGrip, Grip) <= BladeTeleportDistance)
-	{
-		SweepBlade(PrevBladeGrip, PrevBladeTip, Grip, Tip, *Step, Pos);
-	}
-	PrevBladeGrip = Grip;
-	PrevBladeTip = Tip;
-	bHasBladeSample = true;
+	BladeStats.MaxTipReach = FMath::Max(BladeStats.MaxTipReach, float(FVector::Dist2D(EndTip, GetOwner()->GetActorLocation())));
+	SweepBlade(StartGrip, StartTip, EndGrip, EndTip, Step, FMath::Max(LastTime, BladeWindowStartT), EndTime);
 }
 
-void UNagaraCombatComponent::SweepBlade(const FVector& G0, const FVector& T0, const FVector& G1, const FVector& T1, const FNagaraAttackStep& Step, float MontagePos)
+void UNagaraCombatComponent::SweepBlade(const FVector& G0, const FVector& T0, const FVector& G1, const FVector& T1, const FNagaraAttackStep& Step, float StartTime, float EndTime)
 {
 	const float Move = float(FMath::Max(FVector::Dist(G0, G1), FVector::Dist(T0, T1)));
 	const int32 Pieces = NagaraCombat::BladeSubsteps(Move, BladeMaxSubstep, 12);
@@ -1681,13 +1737,18 @@ void UNagaraCombatComponent::SweepBlade(const FVector& G0, const FVector& T0, co
 	const bool bDebug = CVarCombatDebug.GetValueOnGameThread() > 0;
 
 	TArray<FHitResult> Hits;
-	for (int32 P = 0; P < Points; ++P)
+	// Evaluate each intermediate pose once, then share it across all trace points.
+	FVector LastGrip = G0, LastTip = T0;
+	for (int32 S = 1; S <= Pieces; ++S)
 	{
-		const float Along = float(P) / float(Points - 1);
-		FVector From = NagaraCombat::BladePointAt(G0, T0, G1, T1, 0.f, Along);
-		for (int32 S = 1; S <= Pieces; ++S)
+		const float Alpha = float(S) / float(Pieces);
+		const FVector Grip = FMath::Lerp(G0, G1, Alpha);
+		const FVector Tip = S == Pieces ? T1 : NagaraCombat::BladePointAt(G0, T0, G1, T1, Alpha, 1.f);
+		for (int32 P = 0; P < Points; ++P)
 		{
-			const FVector To = NagaraCombat::BladePointAt(G0, T0, G1, T1, float(S) / float(Pieces), Along);
+			const float Along = float(P) / float(Points - 1);
+			const FVector From = FMath::Lerp(LastGrip, LastTip, Along);
+			const FVector To = FMath::Lerp(Grip, Tip, Along);
 			Hits.Reset();
 			GetWorld()->SweepMultiByObjectType(Hits, From, To, FQuat::Identity, Objects, Shape, Params);
 			++BladeStats.Sweeps;
@@ -1699,11 +1760,12 @@ void UNagaraCombatComponent::SweepBlade(const FVector& G0, const FVector& T0, co
 			{
 				if (ApplySweepHit(H, Step) && BladeStats.FirstContactTime < 0.f && Cast<INagaraCombatTarget>(H.GetActor()))
 				{
-					BladeStats.FirstContactTime = MontagePos;
+					BladeStats.FirstContactTime = FMath::Lerp(StartTime, EndTime, (float(S - 1) + H.Time) / float(Pieces));
 				}
 			}
-			From = To;
 		}
+		LastGrip = Grip;
+		LastTip = Tip;
 	}
 }
 

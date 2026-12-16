@@ -390,6 +390,17 @@ void ANagaraCombatCheck::Tick(float DeltaSeconds)
 			Record(TEXT("DodgeBuffer"), C->GetState() == ENagaraCombatState::Dodging, FString::Printf(TEXT("a dodge pressed during a dodge: %s, %.2f s after the first"),
 				C->GetState() == ENagaraCombatState::Dodging ? TEXT("came out") : TEXT("LOST"), T - FlowMark));
 			C->ResetCombat();
+			FlowMark = T;
+			Step = 11;
+		}
+		else if (Step == 11 && T - FlowMark > 1.0) { P->DoLightAttack(); FlowMark = T; Step = 12; }
+		else if (Step == 12 && T - FlowMark > 0.1 && C->GetState() == ENagaraCombatState::Idle) { FlowMark = T; Step = 13; }
+		else if (Step == 13 && T - FlowMark > 0.15) { P->DoLightAttack(); FlowMark = T; Step = 14; }
+		else if ((Step == 14 && T - FlowMark > 0.05) || (Step == 12 && T - FlowMark > 4.0))
+		{
+			Record(TEXT("SlowChain"), C->GetCurrentStepName() == TEXT("Light2"),
+				FString::Printf(TEXT("a press 0.15 s after Light1 ended by itself gave %s (want Light2)"), *C->GetCurrentStepName().ToString()));
+			C->ResetCombat();
 			EnterStage(EStage::MeleeSparks);
 		}
 		break;

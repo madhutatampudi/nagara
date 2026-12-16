@@ -11,9 +11,20 @@ namespace
 		return K;
 	}
 
-	// the guard-ready pose every cast starts from and settles back to (the block guard's hand and blade)
+	// the guard-ready pose every cast starts from (the block guard's hand and blade)
 	const FVector ReadyHand(34.f, 10.f, 6.f);
 	const FVector ReadyBlade(0.15f, -0.65f, 0.75f);
+	// where every cast ends: the sword low in front, next to how the hero stands. Ending in the guard threw the blade over
+	// the head after each blow and let it drop again.
+	const FVector RestHand(30.f, 18.f, -16.f);
+	const FVector RestBlade(0.85f, 0.15f, -0.5f);
+
+	// Only carry velocity through a key when both neighbouring segments travel in
+	// the same direction. Harmonic means keep short holds and reversals bounded.
+	double ThroughSpeed(double Before, double After)
+	{
+		return Before * After > 0.0 ? 2.0 * Before * After / (Before + After) : 0.0;
+	}
 
 	TArray<FNagaraCastKey> MakeBreaker()
 	{
@@ -24,7 +35,7 @@ namespace
 			Key(0.24f, FVector(2.f, 6.f, 46.f), FVector(-0.55f, 0.05f, 0.83f), 1.f, 2.f, -9.f, -8.f),   // wind-up: hilt over the head
 			Key(0.36f, FVector(52.f, 2.f, -32.f), FVector(0.85f, 0.f, -0.52f), 1.f, 11.f, 18.f, 0.f),   // impact: blade into the ground
 			Key(0.58f, FVector(50.f, 2.f, -34.f), FVector(0.8f, 0.f, -0.6f), 1.f, 13.f, 20.f, 0.f),     // hold low
-			Key(0.95f, ReadyHand, ReadyBlade, 0.f, 0.f, 0.f, 0.f),
+			Key(0.95f, RestHand, RestBlade, 0.f, 0.f, 0.f, 0.f),
 		};
 	}
 
@@ -37,7 +48,7 @@ namespace
 			Key(0.12f, FVector(6.f, 44.f, 6.f), FVector(-0.6f, 0.75f, 0.25f), 0.f, 4.f, -3.f, 26.f),     // coil: sword back to the right
 			Key(0.22f, FVector(54.f, -4.f, 8.f), FVector(0.25f, -0.96f, 0.1f), 0.f, 6.f, 6.f, -10.f),    // impact: sweeping across
 			Key(0.34f, FVector(34.f, -40.f, 6.f), FVector(-0.3f, -0.92f, 0.2f), 0.f, 6.f, 4.f, -30.f),   // follow-through to the left
-			Key(0.62f, ReadyHand, ReadyBlade, 0.f, 0.f, 0.f, 0.f),
+			Key(0.62f, RestHand, RestBlade, 0.f, 0.f, 0.f, 0.f),
 		};
 	}
 
@@ -50,7 +61,7 @@ namespace
 			Key(0.08f, FVector(30.f, 0.f, 16.f), FVector(0.1f, 0.f, -1.f), 1.f, 3.f, -3.f, 0.f),          // lift, point down
 			Key(0.14f, FVector(42.f, 0.f, -26.f), FVector(0.15f, 0.f, -1.f), 1.f, 13.f, 12.f, 0.f),       // impact: planted
 			Key(0.38f, FVector(42.f, 0.f, -27.f), FVector(0.15f, 0.f, -1.f), 1.f, 14.f, 13.f, 0.f),       // hold over the hilt
-			Key(0.50f, ReadyHand, ReadyBlade, 0.f, 0.f, 0.f, 0.f),
+			Key(0.50f, RestHand, RestBlade, 0.f, 0.f, 0.f, 0.f),
 		};
 	}
 
@@ -65,7 +76,7 @@ namespace
 			Key(0.63f, FVector(30.f, 4.f, 30.f), FVector(0.6f, 0.f, -0.8f), 1.f, 4.f, 6.f, 0.f),          // the plunge begins
 			Key(0.68f, FVector(44.f, 0.f, -44.f), FVector(0.2f, 0.f, -0.98f), 1.f, 18.f, 26.f, 0.f),      // impact: blade into the ground
 			Key(1.00f, FVector(44.f, 0.f, -45.f), FVector(0.2f, 0.f, -0.98f), 1.f, 16.f, 24.f, 0.f),      // hold through the strikes
-			Key(1.45f, ReadyHand, ReadyBlade, 0.f, 0.f, 0.f, 0.f),
+			Key(1.45f, RestHand, RestBlade, 0.f, 0.f, 0.f, 0.f),
 		};
 	}
 }
@@ -94,14 +105,29 @@ FNagaraCastPoseSample NagaraCastPose::Sample(const TArray<FNagaraCastKey>& Keys,
 			const FNagaraCastKey& A = Keys[i - 1];
 			const FNagaraCastKey& B = Keys[i];
 			const float Span = FMath::Max(B.Time - A.Time, KINDA_SMALL_NUMBER);
-			const float U = FMath::SmoothStep(0.f, 1.f, (T - A.Time) / Span);
-			S.Hand = FMath::Lerp(A.Hand, B.Hand, U);
-			S.Blade = FMath::Lerp(A.Blade.GetSafeNormal(), B.Blade.GetSafeNormal(), U).GetSafeNormal();
-			if (S.Blade.IsNearlyZero()) { S.Blade = B.Blade.GetSafeNormal(); }   // opposite keys: take the next one
+			const float Phase = FMath::Clamp((T - A.Time) / Span, 0.f, 1.f);
+			const float U = FMath::SmoothStep(0.f, 1.f, Phase);
+			const FNagaraCastKey& Prev = Keys[FMath::Max(0, i - 2)];
+			const FNagaraCastKey& Next = Keys[FMath::Min(Keys.Num() - 1, i + 1)];
+			const double Lead = Span / FMath::Max(A.Time - Prev.Time, KINDA_SMALL_NUMBER);
+			const double Trail = Span / FMath::Max(Next.Time - B.Time, KINDA_SMALL_NUMBER);
+			auto Curve = [=](double P, double Start, double End, double N)
+			{
+				return FMath::CubicInterp(Start, ThroughSpeed((Start - P) * Lead, End - Start),
+					End, ThroughSpeed(End - Start, (N - End) * Trail), double(Phase));
+			};
+			for (int32 Axis = 0; Axis < 3; ++Axis)
+			{
+				S.Hand[Axis] = Curve(Prev.Hand[Axis], A.Hand[Axis], B.Hand[Axis], Next.Hand[Axis]);
+			}
+			// An eased chord used to concentrate almost an entire reversal in one frame.
+			const FVector FromDir = A.Blade.GetSafeNormal();
+			const FQuat Arc = FQuat::FindBetweenNormals(FromDir, B.Blade.GetSafeNormal());
+			S.Blade = FQuat::Slerp(FQuat::Identity, Arc, U).RotateVector(FromDir);
 			S.OffHand = FMath::Lerp(A.OffHand, B.OffHand, U);
-			S.Sink = FMath::Lerp(A.Sink, B.Sink, U);
-			S.Pitch = FMath::Lerp(A.Pitch, B.Pitch, U);
-			S.Twist = FMath::Lerp(A.Twist, B.Twist, U);
+			S.Sink = float(Curve(Prev.Sink, A.Sink, B.Sink, Next.Sink));
+			S.Pitch = float(Curve(Prev.Pitch, A.Pitch, B.Pitch, Next.Pitch));
+			S.Twist = float(Curve(Prev.Twist, A.Twist, B.Twist, Next.Twist));
 			return S;
 		}
 	}

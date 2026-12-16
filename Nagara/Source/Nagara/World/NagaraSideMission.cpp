@@ -406,11 +406,7 @@ void ANagaraSideMission::SpawnRescueCamp()
 			C->PromptLabel = NSLOCTEXT("NagaraMission", "FreePrompt", "Free the prisoner");   // PLACEHOLDER
 			C->bReusable = false;
 			C->InteractRadius = NagaraSideMission::FreeRadius;
-			// an existing Manny stands in for the captive (no bound or kneeling clip exists in the project: idle only)
-			if (USkeletalMesh* Manny = LoadObject<USkeletalMesh>(nullptr, TEXT("/Game/Characters/Mannequins/Meshes/SKM_Manny_Simple")))
-			{
-				C->SetNpcCharacter(Manny, LoadObject<UAnimationAsset>(nullptr, TEXT("/Game/Characters/Mannequins/Anims/Unarmed/MM_Idle")), nullptr);
-			}
+			C->SetVillager(TEXT("Kavi"));   // PLACEHOLDER body for an unnamed prisoner (no bound or kneeling clip exists in the project: idle only)
 			C->FinishSpawning(Xf);
 			Captive = C;
 		}

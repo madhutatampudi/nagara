@@ -1,5 +1,17 @@
 # NAGARA — Change Log
 
+## 2026-12-16 - Villagers with real bodies, and smoother hero, combat and Astra animation (Codex, then Claude)
+
+- **Villagers.** Torvan, Maren and the captive were grey mannequins. Codex's eight World 1 reference pictures are now eight bodies: Hunyuan3D shape and paint, UniRig weights (rented GPU), then `Tools/Blender/build_villagers.py` puts each on the mannequin skeleton in its own proportions and bakes the fine detail into a normal map. `Tools/Python/import_villagers.py` -> `/Game/World/Places/Villagers` (40k triangles, 3 LODs, one material). `ANagaraInteractable::SetVillager`. Torvan and Maren stand in the story map; Kavi's body is a PLACEHOLDER for the captive; Ysa, Haddu, Nesh, Oru and the Surveyor are imported but stand nowhere yet.
+- **INTERNAL ONLY for now:** Tencent's Hunyuan 2.1 licence, section 5(c), excludes the EU, the UK and South Korea. Codex's hand-built villagers are the licence-free fallback. Owner decides before any release.
+- Villagers idle out of step, look at the hero, breathe and gesture when spoken to (`World/NagaraNpcAnimInstance`, Codex). Maren stood 8 cm inside the hearth stone: raised.
+- **Fixed: heavy attacks slid back.** The hero's skeleton starts with an extra bone, so Unreal never saw the forward step in seven heavy clips: the body lunged up to 130 cm away from the character and snapped back. The step is now on the first bone (`Tools/Python/hero_root_motion_fix.py`), so he really moves; largest gap in the film 11 cm.
+- **Fixed: the light combo kept repeating its first cut** when pressed at a calm pace. A swing that ends by itself is now remembered for a moment, so the next press gives the next cut. New check `SlowChain`.
+- **Fixed: after every Astra the sword flew up over the head and dropped again.** The casts now end with the sword low in front, and the stand-in clip fades during the recovery.
+- Codex: smoother hand and blade curves in the casts, turn speed and blade window independent of frame rate, up to 90 ms blend between combo cuts, the painted waves turn and fade near the camera, third Storm camera raised.
+- New film switch `-NagaraVillagerClip` (arena: all eight; `Lvl_Mission1`: the real ones).
+- Verified: build clean; filmed and looked at (arena, story map; `Saved/Review/Villagers`); combat check 83/83, 82/83, 83/83 (the miss: `EnemyAI`, the raider did not land a blow within the 30 s limit; it has needed 25-28 s before); hit timing 11/11 at 20 FPS; CastPose 4/4; Combat unit tests 26/26; StoryCheck 6/6; side missions 19/19; Blueprints: errors only in third-party packs (PWL_Light_Manager, InGamePhotoMode, AnimGenExample). Not verified: see C121.
+
 ## 2026-12-16 - Divine Bastion: the hero wears the coat (Claude)
 
 - Owner: the coat must cover the hero like a guard, not hang on the screen beside him. The flat collar, coat and button pictures are gone; a 3D coat in six pieces now closes around his chest, arms and legs and follows his bones, trails when he runs, brightens when hit and bursts outward at the end. Damage, timing and rules unchanged.

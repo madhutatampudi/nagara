@@ -591,13 +591,22 @@ void ANagaraAstraEffect::UpdatePaints(float Dt)
 			ToEye = -FRotator(0.f, EyeRot.Yaw, 0.f).Vector();
 		}
 		const float H = P.Height * FMath::Lerp(P.Grow, 1.f, FMath::InterpEaseOut(0.f, 1.f, FMath::Min(P.Age / (P.In * 1.5f), 1.f), 2.f));
-		const float W = H * P.Aspect * ((P.Toward | EyeRight) < 0.f ? -1.f : 1.f);
+		// As the camera crosses a wave edge, turn it through a narrow profile
+		// instead of flipping its painted face across the full width in one frame.
+		const float Facing = P.Toward.IsNearlyZero() ? 1.f : float(P.Toward | EyeRight);
+		const float Profile = FMath::SmoothStep(-0.22f, 0.22f, Facing) * 2.f - 1.f;
+		const float W = H * P.Aspect * Profile;
 		// the plane's +X is the picture's right, +Y its foot, +Z faces the viewer
 		Comp->SetWorldTransform(FTransform(FRotationMatrix::MakeFromZY(ToEye, -FVector::UpVector).ToQuat(),
 			P.Foot + EyeRight * P.Side - ToEye * P.Push + FVector(0, 0, H * 0.5f), FVector(W, H, 100.f) / 100.f));
 		if (UMaterialInstanceDynamic* MID = P.MID.Get())
 		{
-			MID->SetScalarParameterValue(LifeParam, FMath::Min3(1.f, P.Age / P.In, (P.Life - P.Age) / P.Out));
+			const float Life = FMath::Min3(1.f, P.Age / P.In, (P.Life - P.Age) / P.Out);
+			// Only fade sheets near the actual lens. The Storm beast is pushed
+			// behind the hero and must survive the cinematic's camera cuts.
+			const float Clearance = float(FVector::Dist2D(Eye, Comp->GetComponentLocation()));
+			const float Lens = FMath::SmoothStep(45.f, 165.f, Clearance);
+			MID->SetScalarParameterValue(LifeParam, FMath::SmoothStep(0.f, 1.f, Life) * Lens);
 		}
 	}
 }
@@ -656,13 +665,21 @@ void ANagaraAstraEffect::UpdatePools(float Dt)
 			}
 			++Live;
 
-			// integrate (exponential drag is frame-rate independent)
-			P.Vel.Z += P.Gravity * Dt;
+			// Solve constant gravity and linear drag over this step. Semi-implicit
+			// Euler shortened fast trails and dropped debris too far on slow frames.
+			const FVector Gravity(0., 0., P.Gravity);
 			if (P.Drag > 0.f)
 			{
-				P.Vel *= FMath::Exp(-P.Drag * Dt);
+				const double Decay = FMath::Exp(-double(P.Drag) * Dt);
+				const double Travel = (1. - Decay) / P.Drag;
+				P.Pos += P.Vel * Travel + Gravity * ((Dt - Travel) / P.Drag);
+				P.Vel = P.Vel * Decay + Gravity * Travel;
 			}
-			P.Pos += P.Vel * Dt;
+			else
+			{
+				P.Pos += P.Vel * Dt + Gravity * (0.5 * Dt * Dt);
+				P.Vel += Gravity * Dt;
+			}
 			if (P.SpinRad != 0.f)
 			{
 				P.Rot = FQuat(P.SpinAxis, P.SpinRad * Dt) * P.Rot;

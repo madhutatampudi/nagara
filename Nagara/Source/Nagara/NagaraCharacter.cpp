@@ -35,6 +35,8 @@
 #include "HAL/IConsoleManager.h"
 #include "Engine/SkeletalMesh.h"
 #include "NagaraInteractable.h"
+#include "NagaraNpcAnimInstance.h"
+#include "Camera/CameraActor.h"
 #include "NagaraGameUserSettings.h"
 
 ANagaraCharacter::ANagaraCharacter()
@@ -781,6 +783,107 @@ void ANagaraCharacter::Tick(float DeltaSeconds)
 		}
 	}
 
+	// villager clip (launch with -NagaraVillagerClip on Lvl_CombatArena): the eight World 1 villagers in a row, then each one close while
+	// it greets the hero, then quits. On Lvl_Mission1 (story mode) it visits the real Torvan and Maren where they stand instead.
+	static const bool bCmdVillagerClip = FParse::Param(FCommandLine::Get(), TEXT("NagaraVillagerClip"));
+	static const bool bWorldVillagers = bCmdVillagerClip && GetWorld()->GetMapName().Contains(TEXT("Mission1"));
+	if (bWorldVillagers)
+	{
+		static TArray<TWeakObjectPtr<ANagaraInteractable>> Real;
+		static TWeakObjectPtr<ACameraActor> Eye;
+		static float RT = 0.f;
+		static int32 On = -1;
+		APlayerController* PC = Cast<APlayerController>(GetController());
+		if (Real.Num() == 0)
+		{
+			for (TActorIterator<ANagaraInteractable> It(GetWorld()); It; ++It)
+			{
+				const FString Id = It->InteractId.ToString();
+				if (Id == TEXT("M1_TorvanBoon") || Id == TEXT("M1_MarenNPC")) { Real.Add(*It); }
+			}
+			static float Wait = 0.f;
+			if ((Wait += DeltaSeconds) > 60.f) { UE_LOG(LogTemp, Error, TEXT("NAGARA_VILLAGER none found on this map")); FPlatformMisc::RequestExit(false, TEXT("NagaraVillagerClip")); }
+		}
+		else if (PC)
+		{
+			RT += DeltaSeconds;
+			const int32 At = FMath::FloorToInt((RT - 5.f) / 8.f);   // the map settles for 5 s, then 8 s each: 5 to stream in, 3 to watch
+			if (At >= Real.Num()) { FPlatformMisc::RequestExit(false, TEXT("NagaraVillagerClip")); }
+			else if (At >= 0 && Real[At].IsValid())
+			{
+				const AActor* N = Real[At].Get();
+				const FVector Out = N->GetActorForwardVector().GetSafeNormal2D(), Side(-Out.Y, Out.X, 0.f);
+				if (At != On)
+				{
+					On = At;
+					SetActorLocation(N->GetActorLocation() + Out * 260.f - Side * 150.f + FVector(0.f, 0.f, 130.f), false, nullptr, ETeleportType::TeleportPhysics);
+					if (!Eye.IsValid()) { Eye = GetWorld()->SpawnActor<ACameraActor>(); Eye->GetCameraComponent()->SetConstraintAspectRatio(false); PC->SetViewTarget(Eye.Get()); }
+					const FVector Look = N->GetActorLocation() + FVector(0.f, 0.f, 100.f), From = Look + Out * 330.f + Side * 90.f + FVector(0.f, 0.f, 45.f);
+					Eye->SetActorLocationAndRotation(From, (Look - From).Rotation());
+					FHitResult Ground;
+					FCollisionQueryParams Q(NAME_None, true, N); Q.AddIgnoredActor(this);
+					GetWorld()->LineTraceSingleByChannel(Ground, N->GetActorLocation() + FVector(0.f, 0.f, 150.f), N->GetActorLocation() - FVector(0.f, 0.f, 400.f), ECC_Visibility, Q);
+					UE_LOG(LogTemp, Display, TEXT("NAGARA_VILLAGER %s stands at %s, %.1f cm above the ground"), *Real[At]->InteractId.ToString(), *N->GetActorLocation().ToCompactString(), Ground.bBlockingHit ? Ground.Distance - 150.f : -999.f);
+				}
+				if (RT - 5.f - 8.f * At > 5.f)
+				{
+					if (USkeletalMeshComponent* Body = Real[At]->FindComponentByClass<USkeletalMeshComponent>())
+					{
+						if (UNagaraNpcAnimInstance* Npc = Cast<UNagaraNpcAnimInstance>(Body->GetAnimInstance())) { Npc->ReactToHero(); }
+					}
+				}
+			}
+		}
+	}
+	else if (bCmdVillagerClip)
+	{
+		static const TCHAR* Who[] = { TEXT("Torvan"), TEXT("Maren"), TEXT("Ysa"), TEXT("Kavi"), TEXT("Haddu"), TEXT("Nesh"), TEXT("Oru"), TEXT("Surveyor") };
+		static TWeakObjectPtr<ANagaraInteractable> Row[8];
+		static TWeakObjectPtr<ACameraActor> Cam;
+		static float VT = 0.f;
+		static int32 Seen = -1;
+		APlayerController* PC = Cast<APlayerController>(GetController());
+		const FVector Fwd = GetActorForwardVector().GetSafeNormal2D(), Side(-Fwd.Y, Fwd.X, 0.f);
+		const FVector Floor = GetActorLocation() - FVector(0.f, 0.f, GetCapsuleComponent()->GetScaledCapsuleHalfHeight());
+		VT += DeltaSeconds;
+		if (VT > 1.f && !Cam.IsValid() && PC)
+		{
+			for (int32 i = 0; i < 8; ++i)
+			{
+				const FTransform Xf((-Fwd).Rotation(), Floor + Fwd * 520.f + Side * (115.f * (i - 3.5f)));
+				if (ANagaraInteractable* N = GetWorld()->SpawnActorDeferred<ANagaraInteractable>(ANagaraInteractable::StaticClass(), Xf, nullptr, nullptr, ESpawnActorCollisionHandlingMethod::AlwaysSpawn))
+				{
+					N->InteractId = i == 1 ? TEXT("M1_MarenNPC") : TEXT("M1_TorvanBoon");
+					N->SurvivorToReunite = i == 1 ? TEXT("Maren") : TEXT("Torvan");
+					N->SetVillager(Who[i]);
+					N->FinishSpawning(Xf);
+					Row[i] = N;
+				}
+			}
+			Cam = GetWorld()->SpawnActor<ACameraActor>();
+			Cam->GetCameraComponent()->SetConstraintAspectRatio(false);
+			PC->SetViewTarget(Cam.Get());
+		}
+		const int32 At = FMath::FloorToInt((VT - 4.f) / 2.5f);
+		if (Cam.IsValid())
+		{
+			const FVector Look = At < 0 ? Floor + Fwd * 520.f + FVector(0.f, 0.f, 85.f) : Floor + Fwd * 520.f + Side * (115.f * (FMath::Min(At, 7) - 3.5f)) + FVector(0.f, 0.f, 105.f);
+			const FVector From = At < 0 ? Floor + Fwd * 60.f + FVector(0.f, 0.f, 120.f) : Look - Fwd * 235.f - Side * 30.f + FVector(0.f, 0.f, 25.f);
+			Cam->SetActorLocationAndRotation(From, (Look - From).Rotation());
+		}
+		if (At != Seen && At >= 0 && At < 8 && Row[At].IsValid())
+		{
+			Seen = At;
+			if (USkeletalMeshComponent* Body = Row[At]->FindComponentByClass<USkeletalMeshComponent>())
+			{
+				if (UNagaraNpcAnimInstance* Npc = Cast<UNagaraNpcAnimInstance>(Body->GetAnimInstance())) { Npc->ReactToHero(); }
+				UE_LOG(LogTemp, Display, TEXT("NAGARA_VILLAGER %s t=%.2f mesh=%s anim=%s foot=%.1f head=%.1f"), Who[At], VT, *GetNameSafe(Body->GetSkeletalMeshAsset()), *GetNameSafe(Body->GetAnimInstance()),
+					Body->GetSocketLocation(TEXT("foot_l")).Z - Floor.Z, Body->GetSocketLocation(TEXT("head")).Z - Floor.Z);
+			}
+		}
+		if (VT > 24.5f) { FPlatformMisc::RequestExit(false, TEXT("NagaraVillagerClip")); }
+	}
+
 	// idle clip (launch with -NagaraIdleClip): turn toward the camera, stand still ~11 s, three light attacks, logging the idle
 	// layer every half second, quit after 21 s. For recordings and QA.
 	static float IdleT = 0.f;
@@ -904,6 +1007,12 @@ void ANagaraCharacter::Tick(float DeltaSeconds)
 					++CcStep;
 				}
 				else if (C.Act >= 6 && CcT >= C.T + 0.45f) { ++CcStep; }
+			}
+			if (Combat->GetState() == ENagaraCombatState::Attacking || Combat->GetState() == ENagaraCombatState::Idle)
+			{
+				// how far the body is drawn from the character that fights: a large gap slides back when the swing ends
+				const FVector Gap = GetActorTransform().InverseTransformVectorNoScale(GetMesh()->GetSocketLocation(TEXT("pelvis")) - GetActorLocation());
+				UE_LOG(LogTemp, Display, TEXT("NAGARA_BODYGAP t=%.3f step=%s fwd=%.0f right=%.0f x=%.0f y=%.0f"), CcT, *Combat->GetCurrentStepName().ToString(), Gap.X, Gap.Y, GetActorLocation().X, GetActorLocation().Y);
 			}
 			const bool bDodging = Combat->GetState() == ENagaraCombatState::Dodging;
 			if (bDodging && !bWasDodging)
@@ -1173,7 +1282,8 @@ void ANagaraCharacter::CalcCamera(float DeltaTime, FMinimalViewInfo& OutResult)
 	static const FShot Shots[] = {
 		{ FVector(250.f, 105.f, 28.f),    FVector(195.f, 80.f, 40.f),    FVector(0.f, 0.f, 175.f),  -7.f, 62.f },
 		{ FVector(-270.f, -120.f, 560.f), FVector(-210.f, -95.f, 640.f), FVector(60.f, 0.f, 120.f),  5.f, 78.f },
-		{ FVector(250.f, 520.f, 55.f),    FVector(230.f, 470.f, 62.f),   FVector(30.f, 0.f, 120.f),  -4.f, 80.f } };
+		// Keep the slam above waist-high foreground props such as the non-blocking start stash.
+		{ FVector(250.f, 520.f, 152.f),   FVector(230.f, 470.f, 128.f),  FVector(30.f, 0.f, 120.f),  -4.f, 80.f } };
 	const float Cut1 = CineImpact * 0.46f, Cut2 = CineImpact * 0.84f, End = CineImpact + 0.45f;
 	const float T = CineTime < 0.f ? End : CineTime;
 	const int32 i = T < Cut1 ? 0 : T < Cut2 ? 1 : 2;

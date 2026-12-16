@@ -38,7 +38,7 @@ struct FNagaraCastPoseSample
 
 namespace NagaraCastPose
 {
-	/** The pose T seconds into the cast: eased (smoothstep) between the two keys around T, held at the first and last key */
+	/** Bounded cubic hand and body curves with an eased rotation arc, held at the first and last key. */
 	FNagaraCastPoseSample Sample(const TArray<FNagaraCastKey>& Keys, float T);
 
 	/** How much the cast pose shows T seconds in: eases in over BlendIn, holds, eases out over the last BlendOut of CastTime */

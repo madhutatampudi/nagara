@@ -239,6 +239,40 @@ bool FNagaraHitWindowTest::RunTest(const FString&)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FNagaraAttackTurnTest, "Nagara.Combat.HitTiming.AttackTurn", NagaraCombatTestFlags)
+bool FNagaraAttackTurnTest::RunTest(const FString&)
+{
+	const float Single = NagaraCombat::AttackTurnAlpha(1.f / 60.f, 20.f);
+	TestEqual(TEXT("60 Hz keeps the original turn rate"), Single, 1.f / 3.f, 0.0001f);
+	const float Slow = NagaraCombat::AttackTurnAlpha(1.f / 20.f, 20.f);
+	TestTrue(TEXT("a 50 ms frame still eases toward the target"), Slow > Single && Slow < 1.f);
+	TestEqual(TEXT("one 20 Hz frame matches three 60 Hz frames"), Slow, 1.f - FMath::Pow(1.f - Single, 3.f), 0.0001f);
+	TestEqual(TEXT("no time elapsed preserves facing"), NagaraCombat::AttackTurnAlpha(0.f, 20.f), 0.f);
+	TestEqual(TEXT("instant turn setting preserved"), NagaraCombat::AttackTurnAlpha(0.02f, 0.f), 1.f);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FNagaraBladeIntervalTest, "Nagara.Combat.HitTiming.FrameClipping", NagaraCombatTestFlags)
+bool FNagaraBladeIntervalTest::RunTest(const FString&)
+{
+	float From = 0.f, To = 0.f;
+	auto Clip = [&](float A, float B) { return NagaraCombat::ClipBladeInterval(A, B, 0.20f, 0.24f, From, To); };
+	TestFalse(TEXT("windup ends at window start"), Clip(0.15f, 0.20f));
+	TestTrue(TEXT("first partial frame"), Clip(0.18f, 0.22f));
+	TestEqual(TEXT("enter halfway through the frame"), From, 0.5f, 0.0001f);
+	TestEqual(TEXT("end on the current pose"), To, 1.f);
+	TestTrue(TEXT("last partial frame"), Clip(0.22f, 0.26f));
+	TestEqual(TEXT("start on the previous pose"), From, 0.f);
+	TestEqual(TEXT("leave halfway through the frame"), To, 0.5f, 0.0001f);
+	TestTrue(TEXT("hitch spans the whole window"), Clip(0.18f, 0.26f));
+	TestEqual(TEXT("hitch excludes windup"), From, 0.25f, 0.0001f);
+	TestEqual(TEXT("hitch excludes recovery"), To, 0.75f, 0.0001f);
+	TestFalse(TEXT("paused montage"), Clip(0.22f, 0.22f));
+	TestFalse(TEXT("section jump backwards"), Clip(0.23f, 0.21f));
+	TestFalse(TEXT("recovery"), Clip(0.24f, 0.27f));
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FNagaraSwingTrailTierTest, "Nagara.Combat.BladeTrail.Tier", NagaraCombatTestFlags)
 bool FNagaraSwingTrailTierTest::RunTest(const FString&)
 {

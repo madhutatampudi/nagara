@@ -8038,12 +8038,7 @@ void ANagaraMapGenerator::BuildStoryAct1Route()
 			Torvan->bReusable = false;
 			Torvan->bUpdateGuideTarget = true;
 			Torvan->GuideTarget = P2;
-			if (USkeletalMesh* MannyMesh = LoadObject<USkeletalMesh>(nullptr, TEXT("/Game/Characters/Mannequins/Meshes/SKM_Manny_Simple")))
-			{
-				UAnimationAsset* MannyIdle = LoadObject<UAnimationAsset>(nullptr, TEXT("/Game/Characters/Mannequins/Anims/Unarmed/MM_Idle"));
-				UMaterialInterface* TorvanMat = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Combat/Materials/MI_NPC_Torvan"));
-				Torvan->SetNpcCharacter(MannyMesh, MannyIdle, TorvanMat ? TorvanMat : RuinMat.Get());
-			}
+			Torvan->SetVillager(TEXT("Torvan"));
 			Torvan->FinishSpawning(NpcXf);
 		}
 	}
@@ -8307,7 +8302,7 @@ void ANagaraMapGenerator::BuildStoryAct1Route()
 			Hearth->FinishSpawning(HearthXf);
 		}
 
-		const FTransform MarenXf((-Fwd5 - Side5 * 0.25f).Rotation(), P5 + Fwd5 * 95.f - Side5 * 145.f);
+		const FTransform MarenXf((-Fwd5 - Side5 * 0.25f).Rotation(), P5 + Fwd5 * 95.f - Side5 * 145.f + FVector(0.f, 0.f, 8.f));   // on top of the hearth stone
 		if (ANagaraInteractable* Maren = World->SpawnActorDeferred<ANagaraInteractable>(ANagaraInteractable::StaticClass(), MarenXf, nullptr, nullptr, ESpawnActorCollisionHandlingMethod::AlwaysSpawn))
 		{
 			Maren->InteractId = TEXT("M1_MarenNPC");
@@ -8318,12 +8313,7 @@ void ANagaraMapGenerator::BuildStoryAct1Route()
 			Maren->SurvivorToReunite = TEXT("Maren");
 			Maren->FlagToMark = TEXT("MetMaren");
 			Maren->bReusable = true;
-			if (USkeletalMesh* QuinnMesh = LoadObject<USkeletalMesh>(nullptr, TEXT("/Game/Characters/Mannequins/Meshes/SKM_Quinn_Simple")))
-			{
-				UAnimationAsset* QuinnIdle = LoadObject<UAnimationAsset>(nullptr, TEXT("/Game/Characters/Mannequins/Anims/Unarmed/MM_Idle"));
-				UMaterialInterface* MarenMat = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Combat/Materials/MI_NPC_Maren"));
-				Maren->SetNpcCharacter(QuinnMesh, QuinnIdle, MarenMat ? MarenMat : RuinMat.Get());
-			}
+			Maren->SetVillager(TEXT("Maren"));
 			Maren->FinishSpawning(MarenXf);
 		}
 

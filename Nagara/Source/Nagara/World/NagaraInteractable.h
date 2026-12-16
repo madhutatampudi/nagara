@@ -85,6 +85,8 @@ public:
 
 	void SetVisualMeshAndColor(UStaticMesh* Mesh, const FLinearColor& LightColor, float ScaleZ = 1.6f);
 	void SetNpcCharacter(USkeletalMesh* Mesh, UAnimationAsset* IdleAnim = nullptr, UMaterialInterface* BodyMat = nullptr);
+	/** One of the World 1 villagers (Torvan, Maren, Ysa, Kavi, Haddu, Nesh, Oru, Surveyor), standing idle. A missing body leaves a mannequin. */
+	void SetVillager(const TCHAR* Who);
 	bool CanInteractNow() const { return !bConsumed || bReusable; }
 	void Interact(ANagaraCharacter* Hero);
 

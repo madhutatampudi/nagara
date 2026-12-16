@@ -87,3 +87,9 @@ The owner allows renting the GridShare server when it speeds up a job (textures,
 - Done in files: the flat collar, coat and button pictures beside the hero are out of the code. New 3D coat in 6 pieces (chest, skirt, 2 upper + 2 lower sleeves) follows the hero's bones: `MakeCoat` / `UpdateCoat` in Combat/NagaraAstraEffects.cpp. Meshes SM_FX_CoatChest/CoatSkirt/SleeveUpper/SleeveLower from Tools/Blender/build_astra_fx.py; cloth T_FX_P_CoatCloth/CoatSleeve unwrapped from Codex's board 15 by `unwrap` in Tools/UIArt/src/paint_art.py. Damage, timing and rules untouched.
 - DONE: collar at the neck, cloth emerald, filmed running in the arena and World 1 (Nagara/Saved/Review/astras_after/bastion_{running,world1}.jpg), combat check 82/82. Old flat pictures deleted. Committed 2026-12-16 with the inventory and the Astras, not pushed. Owed: C120.
 - Next: the Broken Bridge (approved, parked).
+
+## Codex's World 1 pass, resumed by Claude 2026-12-16 evening: villagers + animation DONE, NOT COMMITTED
+- Handoff: Nagara/WORLD1-CODEX-HANDOFF-2026-12-16.md. CHANGELOG top entry and C121 say what was done and checked.
+- GPU session 5bf87033 STOPPED (about 48 INR, balance 225.33). Codex's saved 1.8 GB in /workspace/nagara_163c8e27 untouched. Results: D:/AI/GridShare/world1_codex_20261216/final (bodies, paint, rigs, spare rigs). Unattended pattern that worked through a network loss: auto_run.sh on the server + D:/AI/GridShare/fetch_when_done.py on the PC (download, checksum, stop).
+- Rebuild: build_villagers.py (Blender) -> Downloads/Villagers -> import_villagers.py (needs -AllowCommandletRendering, not -nullrhi).
+- NEXT: owner looks, commit if they say so; where the other five villagers stand; Broken Bridge.

@@ -1,6 +1,8 @@
 // NAGARA - interactable actor implementation.
 
 #include "NagaraInteractable.h"
+#include "Nagara.h"
+#include "NagaraNpcAnimInstance.h"
 #include "NagaraBoonScreen.h"
 #include "NagaraBoonOffer.h"
 #include "NagaraGearScreen.h"
@@ -72,6 +74,17 @@ void ANagaraInteractable::SetVisualMeshAndColor(UStaticMesh* Mesh, const FLinear
 	}
 }
 
+void ANagaraInteractable::SetVillager(const TCHAR* Who)
+{
+	USkeletalMesh* Mesh = LoadObject<USkeletalMesh>(nullptr, *FString::Printf(TEXT("/Game/World/Places/Villagers/SKM_%s"), Who));
+	if (!Mesh)
+	{
+		UE_LOG(LogNagara, Warning, TEXT("Villager %s has no body: a mannequin stands in"), Who);
+		Mesh = LoadObject<USkeletalMesh>(nullptr, TEXT("/Game/Characters/Mannequins/Meshes/SKM_Manny_Simple"));
+	}
+	SetNpcCharacter(Mesh, LoadObject<UAnimationAsset>(nullptr, TEXT("/Game/Characters/Mannequins/Anims/Unarmed/MM_Idle")), nullptr);
+}
+
 void ANagaraInteractable::SetNpcCharacter(USkeletalMesh* Mesh, UAnimationAsset* IdleAnim, UMaterialInterface* BodyMat)
 {
 	if (!NpcVisual || !Mesh)
@@ -100,6 +113,31 @@ void ANagaraInteractable::SetNpcCharacter(USkeletalMesh* Mesh, UAnimationAsset* 
 	}
 	if (IdleAnim)
 	{
+		const bool bCaptive = InteractId.ToString().StartsWith(TEXT("SideMissionCaptive_"));
+		if (bCaptive || InteractId == TEXT("M1_TorvanBoon") || InteractId == TEXT("M1_MarenNPC"))
+		{
+			// The mannequin's +Y faces the authored approach (+X). The rescue
+			// camp has no authored heading, so face the approach at spawn only.
+			float Yaw = -90.f;
+			if (bCaptive)
+			{
+				if (const APawn* Player = UGameplayStatics::GetPlayerPawn(this, 0))
+				{
+					const FVector Local = GetActorTransform().InverseTransformPosition(Player->GetActorLocation());
+					Yaw += float(Local.Rotation().Yaw);
+				}
+			}
+			NpcVisual->SetRelativeRotation(FRotator(0.f, Yaw, 0.f));
+			NpcVisual->VisibilityBasedAnimTickOption = EVisibilityBasedAnimTickOption::OnlyTickPoseWhenRendered;
+			// Save the phase on the component so deferred spawning and later
+			// animation reinitialization both restore the same looping sequence.
+			FSingleAnimationPlayData& Idle = NpcVisual->AnimationData;
+			Idle.AnimToPlay = IdleAnim;
+			Idle.SavedPosition = IdleAnim->GetPlayLength() * (bCaptive ? 0.37f : Kind == ENagaraInteractKind::Talk ? 0.71f : 0.11f);
+			Idle.SavedPlayRate = bCaptive ? 1.08f : Kind == ENagaraInteractKind::Talk ? 1.01f : 0.91f;
+			NpcVisual->SetAnimInstanceClass(UNagaraNpcAnimInstance::StaticClass());
+			return;
+		}
 		NpcVisual->SetAnimationMode(EAnimationMode::AnimationSingleNode);
 		NpcVisual->SetAnimation(IdleAnim);
 		NpcVisual->Play(true);
@@ -183,6 +221,10 @@ void ANagaraInteractable::Interact(ANagaraCharacter* Hero)
 	if (!Hero || !CanInteractNow())
 	{
 		return;
+	}
+	if (UNagaraNpcAnimInstance* Npc = Cast<UNagaraNpcAnimInstance>(NpcVisual->GetAnimInstance()))
+	{
+		Npc->ReactToHero();
 	}
 
 	UNagaraStorySubsystem* Story = GetGameInstance() ? GetGameInstance()->GetSubsystem<UNagaraStorySubsystem>() : nullptr;

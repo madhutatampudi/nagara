@@ -30,6 +30,43 @@ bool FNagaraCastPoseSampleTest::RunTest(const FString&)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FNagaraCastArcTest, "Nagara.Combat.CastPose.ContinuousArc", NagaraCastPoseTestFlags)
+bool FNagaraCastArcTest::RunTest(const FString&)
+{
+	const TArray<FNagaraCastKey>& Sweep = NagaraCastPose::KeysFor(ENagaraAstraType::SerpentsReach);
+	const float Contact = Sweep[2].Time;
+	const double Across = NagaraCastPose::Sample(Sweep, Contact - .001f).Hand.Y
+		- NagaraCastPose::Sample(Sweep, Contact + .001f).Hand.Y;
+	TestTrue(TEXT("Serpent carries lateral motion through contact"), Across > .4);
+	for (const ENagaraAstraType Type : { ENagaraAstraType::VajraBreaker, ENagaraAstraType::SerpentsReach,
+		ENagaraAstraType::DivineBastion, ENagaraAstraType::VajraStorm })
+	{
+		const auto& Keys = NagaraCastPose::KeysFor(Type);
+		for (int32 I = 1; I < Keys.Num(); ++I)
+		{
+			const auto& A = Keys[I - 1];
+			const auto& B = Keys[I];
+			const auto End = NagaraCastPose::Sample(Keys, B.Time);
+			TestTrue(TEXT("No impact or recovery key drift"), End.Hand.Equals(B.Hand, .001)
+				&& End.Blade.Equals(B.Blade.GetSafeNormal(), .001));
+			const double Arc = FMath::Acos(A.Blade.GetSafeNormal() | B.Blade.GetSafeNormal());
+			for (int32 Frame = 1; Frame < 20; ++Frame)
+			{
+				const float T = Frame / 20.f;
+				const auto Pose = NagaraCastPose::Sample(Keys, FMath::Lerp(A.Time, B.Time, T));
+				const double Angle = FMath::Acos(A.Blade.GetSafeNormal() | Pose.Blade);
+				TestTrue(TEXT("Even angular travel on the eased arc"), FMath::Abs(Angle - Arc * FMath::SmoothStep(0.f, 1.f, T)) < .001);
+				for (int32 Axis = 0; Axis < 3; ++Axis)
+				{
+					TestTrue(TEXT("No overshoot past the authored range"), FMath::IsWithinInclusive(Pose.Hand[Axis],
+						FMath::Min(A.Hand[Axis], B.Hand[Axis]) - .001, FMath::Max(A.Hand[Axis], B.Hand[Axis]) + .001));
+				}
+			}
+		}
+	}
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FNagaraCastPoseWeightTest, "Nagara.Combat.CastPose.Weight", NagaraCastPoseTestFlags)
 bool FNagaraCastPoseWeightTest::RunTest(const FString&)
 {
